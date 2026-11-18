@@ -1396,6 +1396,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open alerts and those resolved in the last week
+         * @description A job looks at the server every five minutes (ADR-0044); what it finds in two looks in a row opens an alert, what is gone resolves it.
+         */
+        get: operations["listAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/alerts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look at the server now */
+        post: operations["checkAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/alerts/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert thresholds */
+        get: operations["getAlertSettings"];
+        /** Change the alert thresholds */
+        put: operations["putAlertSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/alert-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is told about alerts
+         * @description The destinations are shown only as a hint; webhook URLs, secrets and bot tokens are stored encrypted and never returned.
+         */
+        get: operations["listAlertContacts"];
+        put?: never;
+        /** Add a contact */
+        post: operations["addAlertContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/alert-contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a contact
+         * @description Empty destination fields with the same channel keep the stored destination.
+         */
+        put: operations["changeAlertContact"];
+        post?: never;
+        /** Remove a contact */
+        delete: operations["deleteAlertContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/alert-contacts/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message to a contact
+         * @description Queues the message; the job's result says whether it went out, or what the receiver answered.
+         */
+        post: operations["testAlertContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/ips": {
         parameters: {
             query?: never;
@@ -3292,6 +3413,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Alert: {
+            id: string;
+            /** @enum {string} */
+            kind: "service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available";
+            /** @description What it is about: a service, a mount, an account */
+            key: string;
+            /** @enum {string} */
+            severity: "warning" | "critical";
+            subject: string;
+            detail: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            last_seen: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+        };
+        AlertSettings: {
+            /** @description A file system this full (space or inodes) is a warning; 98 % is critical */
+            disk_percent: number;
+            /** @description 5-minute load per CPU core */
+            load_per_core: number;
+            mail_queue: number;
+            /** @description Automatic certificates this close to expiry were not renewed */
+            ssl_days: number;
+            bans_per_hour: number;
+            off: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available")[];
+        };
+        AlertContact: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            channel: "email" | "webhook" | "slack" | "discord" | "telegram";
+            /** @description What may be shown of the destination */
+            hint: string;
+            /** @description Alert kinds the contact gets; empty: all */
+            kinds: string[];
+            enabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AlertContactInput: {
+            name: string;
+            /** @enum {string} */
+            channel: "email" | "webhook" | "slack" | "discord" | "telegram";
+            /** @description email */
+            to?: string;
+            /** @description webhook, Slack, Discord: https only */
+            url?: string;
+            /** @description webhook: key of the X-XCP-Signature HMAC-SHA256 */
+            secret?: string;
+            /** @description Telegram bot token */
+            token?: string;
+            /** @description Telegram chat ID or @channel */
+            chat?: string;
+            kinds?: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available")[];
+            enabled: boolean;
+        };
         ServerIP: {
             id: string;
             address: string;
@@ -7138,6 +7317,233 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    listAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        open: components["schemas"]["Alert"][];
+                        resolved: components["schemas"]["Alert"][];
+                        /**
+                         * Format: date-time
+                         * @description The last look since the panel started
+                         */
+                        checked_at: string | null;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    checkAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getAlertSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thresholds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putAlertSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listAlertContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contacts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AlertContact"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addAlertContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertContactInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertContact"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    changeAlertContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertContactInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertContact"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteAlertContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    testAlertContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listServerIPs: {

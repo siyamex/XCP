@@ -23,7 +23,9 @@ import (
 	agentpkg "github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	agentv1 "github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/app"
+	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
 	"github.com/siyamex/XCP/internal/config"
 	"github.com/siyamex/XCP/internal/cronjobs"
@@ -43,6 +45,7 @@ import (
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
+	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/version"
 	"github.com/siyamex/XCP/internal/zones"
@@ -159,6 +162,32 @@ func serve(args []string) error {
 	rss := resellers.NewService(a.DB, a.Audit, a.Auth, a.Plans)
 	fws := firewall.NewService(a.DB, a.Audit, queue, agent, listenPort(a.Cfg.API.Listen))
 	setts := serversettings.NewService(a.DB, a.Audit, agent, zs, certs, mails, version.Version)
+	// Admin alerts (ADR-0044); they write as the panel's messages do.
+	als := alerts.NewService(a.DB, a.Audit, queue, agent, a.Plans, a.Box, messages.SMTP{}, alerts.Info{
+		Hostname: func(ctx context.Context) string { return hostnameOf(ctx, certs) },
+		PanelURL: func(ctx context.Context) string {
+			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+		},
+		From: func(ctx context.Context) string {
+			var e string
+			_ = a.DB.GetSetting(ctx, "server.admin_email", &e)
+			if e != "" {
+				return e
+			}
+			return "noreply@" + hostnameOf(ctx, certs)
+		},
+	}, a.Log)
+	system := &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}
+	als.Updates = func(ctx context.Context) (string, bool, error) {
+		u, err := setts.CheckUpdates(ctx, system)
+		if err != nil {
+			return "", false, err
+		}
+		if u.Error != "" {
+			return "", false, nil // GitHub out of reach is no alert
+		}
+		return u.Latest, u.Available, nil
+	}
 	setts.SetHooks(accts.ApplyAll, a.Auth.SetSessionLimits, a.Auth.SetMFAPolicy)
 	setts.Start(ctx)
 	doms.SetDefaults(setts.PHPDefaults)
@@ -219,6 +248,7 @@ func serve(args []string) error {
 	bks.RegisterJobs(worker)
 	fws.RegisterJobs(worker)
 	msgs.RegisterJobs(worker)
+	als.RegisterJobs(worker)
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
@@ -240,6 +270,9 @@ func serve(args []string) error {
 	if err := bks.Schedule(sched); err != nil {
 		return err
 	}
+	if err := als.Schedule(sched); err != nil {
+		return err
+	}
 	if err := msgs.Schedule(sched); err != nil {
 		return err
 	}
@@ -255,7 +288,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Terminal: terms, IPs: ipsvc, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

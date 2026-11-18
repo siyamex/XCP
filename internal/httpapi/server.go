@@ -14,6 +14,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/accounts"
 	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
@@ -54,6 +55,7 @@ type Deps struct {
 	SSH        *sshkeys.Service
 	Terminal   *terminal.Service
 	IPs        *ips.Service
+	Alerts     *alerts.Service
 	Stats      *stats.Service
 	Backups    *backups.Service
 	ServerInfo *serverinfo.Service
@@ -187,6 +189,15 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/dns/records/{id}", access: authed, roles: adminOrUser, h: s.deleteRecord},
 		{method: "GET", path: "/api/v1/server/dns", access: authed, roles: adminOnly, h: s.getDNSSettings},
 		{method: "GET", path: "/api/v1/server/ips", access: authed, roles: adminOnly, h: s.listServerIPs},
+		{method: "GET", path: "/api/v1/server/alerts", access: authed, roles: adminOnly, h: s.listAlerts},
+		{method: "POST", path: "/api/v1/server/alerts/check", access: authed, roles: adminOnly, h: s.checkAlerts},
+		{method: "GET", path: "/api/v1/server/alerts/settings", access: authed, roles: adminOnly, h: s.getAlertSettings},
+		{method: "PUT", path: "/api/v1/server/alerts/settings", access: authed, roles: adminOnly, h: s.putAlertSettings},
+		{method: "GET", path: "/api/v1/server/alert-contacts", access: authed, roles: adminOnly, h: s.listAlertContacts},
+		{method: "POST", path: "/api/v1/server/alert-contacts", access: authed, roles: adminOnly, h: s.saveAlertContact},
+		{method: "PUT", path: "/api/v1/server/alert-contacts/{id}", access: authed, roles: adminOnly, h: s.saveAlertContact},
+		{method: "DELETE", path: "/api/v1/server/alert-contacts/{id}", access: authed, roles: adminOnly, h: s.deleteAlertContact},
+		{method: "POST", path: "/api/v1/server/alert-contacts/{id}/test", access: authed, roles: adminOnly, h: s.testAlertContact},
 		{method: "POST", path: "/api/v1/server/ips", access: authed, roles: adminOnly, h: s.addServerIP},
 		{method: "DELETE", path: "/api/v1/server/ips/{id}", access: authed, roles: adminOnly, h: s.removeServerIP},
 		{method: "PUT", path: "/api/v1/accounts/{id}/ips", access: authed, roles: adminOnly, h: s.assignAccountIPs},

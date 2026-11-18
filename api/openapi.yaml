@@ -2020,6 +2020,129 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/alerts:
+    get:
+      tags: [server]
+      summary: Open alerts and those resolved in the last week
+      description: A job looks at the server every five minutes (ADR-0044); what it finds in two looks in a row opens an alert, what is gone resolves it.
+      operationId: listAlerts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [open, resolved, checked_at]
+                properties:
+                  open: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+                  resolved: { type: array, items: { $ref: "#/components/schemas/Alert" } }
+                  checked_at: { type: [string, "null"], format: date-time, description: The last look since the panel started }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/alerts/check:
+    post:
+      tags: [server]
+      summary: Look at the server now
+      operationId: checkAlerts
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/alerts/settings:
+    get:
+      tags: [server]
+      summary: Alert thresholds
+      operationId: getAlertSettings
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The thresholds., content: { application/json: { schema: { $ref: "#/components/schemas/AlertSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Change the alert thresholds
+      operationId: putAlertSettings
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AlertSettings" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/AlertSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/alert-contacts:
+    get:
+      tags: [server]
+      summary: Who is told about alerts
+      description: The destinations are shown only as a hint; webhook URLs, secrets and bot tokens are stored encrypted and never returned.
+      operationId: listAlertContacts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The contacts.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AlertContact" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add a contact
+      operationId: addAlertContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AlertContactInput" } } }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/AlertContact" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/alert-contacts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [server]
+      summary: Change a contact
+      description: Empty destination fields with the same channel keep the stored destination.
+      operationId: changeAlertContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AlertContactInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/AlertContact" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a contact
+      operationId: deleteAlertContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /server/alert-contacts/{id}/test:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [server]
+      summary: Send a test message to a contact
+      description: Queues the message; the job's result says whether it went out, or what the receiver answered.
+      operationId: testAlertContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/ips:
     get:
       tags: [server]
@@ -4381,6 +4504,55 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    Alert:
+      type: object
+      required: [id, kind, key, severity, subject, detail, opened_at, last_seen, resolved_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] }
+        key: { type: string, description: "What it is about: a service, a mount, an account" }
+        severity: { type: string, enum: [warning, critical] }
+        subject: { type: string }
+        detail: { type: string }
+        opened_at: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+    AlertSettings:
+      type: object
+      additionalProperties: false
+      required: [disk_percent, load_per_core, mail_queue, ssl_days, bans_per_hour, off]
+      properties:
+        disk_percent: { type: integer, minimum: 50, maximum: 97, description: "A file system this full (space or inodes) is a warning; 98 % is critical" }
+        load_per_core: { type: number, minimum: 0.5, maximum: 20, description: 5-minute load per CPU core }
+        mail_queue: { type: integer, minimum: 10, maximum: 500 }
+        ssl_days: { type: integer, minimum: 1, maximum: 29, description: Automatic certificates this close to expiry were not renewed }
+        bans_per_hour: { type: integer, minimum: 1, maximum: 1000 }
+        off: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] } }
+    AlertContact:
+      type: object
+      required: [id, name, channel, hint, kinds, enabled, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        channel: { type: string, enum: [email, webhook, slack, discord, telegram] }
+        hint: { type: string, description: What may be shown of the destination }
+        kinds: { type: array, items: { type: string }, description: "Alert kinds the contact gets; empty: all" }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+    AlertContactInput:
+      type: object
+      additionalProperties: false
+      required: [name, channel, enabled]
+      properties:
+        name: { type: string, maxLength: 100 }
+        channel: { type: string, enum: [email, webhook, slack, discord, telegram] }
+        to: { type: string, description: email }
+        url: { type: string, description: "webhook, Slack, Discord: https only" }
+        secret: { type: string, description: "webhook: key of the X-XCP-Signature HMAC-SHA256" }
+        token: { type: string, description: "Telegram bot token" }
+        chat: { type: string, description: "Telegram chat ID or @channel" }
+        kinds: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] } }
+        enabled: { type: boolean }
     ServerIP:
       type: object
       required: [id, address, public, family, note, on_server, account, created_at]

@@ -59,6 +59,7 @@
     "mailServer": "Mail server",
     "firewall": "Firewall",
     "ips": "IP addresses",
+    "alerts": "Alerts",
     "messages": "Messages"
   },
   "role": {
@@ -894,6 +895,65 @@
     "refresh": "Refresh",
     "download": "Download the whole log",
     "noLines": "No lines."
+  },
+  "alerts": {
+    "title": "Alerts",
+    "intro": "The server is checked every five minutes; a problem seen twice in a row opens an alert, and the contacts below are told when it opens and when it is resolved.",
+    "checkedAt": "Last checked {{when}}.",
+    "checkNow": "Check now",
+    "open": "Open alerts",
+    "allGood": "Nothing is wrong.",
+    "resolved": "Resolved in the last week",
+    "dashboard_one": "{{count}} alert is open.",
+    "dashboard_other": "{{count}} alerts are open.",
+    "dashboardLink": "See alerts",
+    "severity": { "warning": "warning", "critical": "critical" },
+    "kinds": {
+      "service_down": "Service down",
+      "disk_full": "Disk full",
+      "high_load": "High load",
+      "mail_queue": "Mail queue",
+      "ssl_expiry": "Certificates not renewed",
+      "backup_failure": "Backup failed",
+      "brute_force": "Many bans",
+      "quota": "Account disk full",
+      "bandwidth": "Account traffic used up",
+      "update_available": "XCP update"
+    },
+    "channels": { "email": "Email", "webhook": "Webhook", "slack": "Slack", "discord": "Discord", "telegram": "Telegram" },
+    "contacts": {
+      "title": "Contacts",
+      "help": "Who is told about alerts, and how. Webhook addresses, secrets and bot tokens are stored encrypted and not shown again.",
+      "none": "No contacts: alerts are only shown on this page.",
+      "add": "Add contact",
+      "edit": "Change contact",
+      "name": "Name",
+      "channel": "How",
+      "to": "Email address",
+      "url_webhook": "Webhook address (https)",
+      "url_slack": "Slack incoming webhook (https://hooks.slack.com/...)",
+      "url_discord": "Discord webhook (https://discord.com/api/webhooks/...)",
+      "secret": "Signing secret (optional; X-XCP-Signature: sha256=HMAC of the body)",
+      "token": "Bot token (from @BotFather)",
+      "chat": "Chat ID or @channel",
+      "keep": "unchanged",
+      "kinds": "Alerts it gets",
+      "kindsHelp": "None ticked: all alerts.",
+      "allKinds": "all alerts",
+      "enabled": "Send to this contact",
+      "paused": "paused",
+      "test": "Send test",
+      "confirmDelete": "Remove the contact {{name}}?"
+    },
+    "settings": {
+      "title": "What is checked",
+      "disk_percent": "Disk full at (%; 98 % is critical)",
+      "load_per_core": "Load per CPU core",
+      "mail_queue": "Messages in the mail queue",
+      "ssl_days": "Certificates not renewed: days before expiry",
+      "bans_per_hour": "Automatic bans in an hour",
+      "checked": "Checks"
+    }
   },
   "ips": {
     "title": "IP addresses",
