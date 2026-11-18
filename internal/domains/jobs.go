@@ -128,6 +128,13 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 		}
 		req.Vhosts = append(req.Vhosts, v)
 	}
+	ded, err := store.AccountServerIPs(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, ip := range ded {
+		req.Addresses = append(req.Addresses, ip.Address)
+	}
 	return req, nil
 }
 

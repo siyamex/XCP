@@ -63,6 +63,7 @@ func TestExportAccountHasEveryTableAndOnlyTheAccountsRows(t *testing.T) {
 		"sessions": true, "usage_bandwidth": true, "jobs": true, "job_logs": true, "audit_events": true, "backups": true, "api_tokens": true, "reseller_limits": true, "notices_sent": true, "notice_templates": true,
 		"account_notes": true, // admins only: a customer can download the backup
 		"mail_holds":    true, // the server's current judgement, not the account's state
+		"server_ips":    true, // the server's addresses; a restore on another server has others
 	}
 	for rows.Next() {
 		var name, ddl string

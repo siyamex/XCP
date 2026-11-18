@@ -2020,6 +2020,108 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/ips:
+    get:
+      tags: [server]
+      summary: The server's IP addresses
+      description: The main (shared) addresses of the DNS settings, the extra addresses admins registered with the account each is dedicated to (ADR-0043), and interface addresses not registered yet.
+      operationId: listServerIPs
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The addresses.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [main, items, unused]
+                properties:
+                  main:
+                    type: object
+                    required: [ipv4, ipv6, accounts]
+                    properties:
+                      ipv4: { type: string }
+                      ipv6: { type: string }
+                      accounts: { type: integer, description: Accounts with no dedicated address }
+                  items: { type: array, items: { $ref: "#/components/schemas/ServerIP" } }
+                  unused: { type: array, items: { type: string } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Register an extra address
+      description: The address must be on one of the server's interfaces (the panel does not change the network configuration) and must not be a main address. Behind NAT, give the public address the world sees.
+      operationId: addServerIP
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [address]
+              properties:
+                address: { type: string }
+                public: { type: string, description: "Behind NAT, the public address (empty = the address itself)" }
+                note: { type: string, maxLength: 200 }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/ServerIP" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/ips/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [server]
+      summary: Remove a free address from the list
+      operationId: removeServerIP
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/ips:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [accounts]
+      summary: Give an account dedicated addresses, or the shared ones back
+      description: >-
+        One IPv4 and one IPv6 at most, by their IDs in the list (empty = shared). The account's websites then also
+        listen on the address and are its default sites; the A/AAAA records of its domains and their www names
+        move from the old address to the new one. Mail records stay on the main addresses, which mail is sent from.
+      operationId: assignAccountIPs
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ipv4: { type: string }
+                ipv6: { type: string }
+      responses:
+        "200":
+          description: Done; the websites' job is queued when something changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records_moved]
+                properties:
+                  job_id: { type: string }
+                  records_moved: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/mysql/map:
     get:
       tags: [databases]
@@ -4279,6 +4381,25 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    ServerIP:
+      type: object
+      required: [id, address, public, family, note, on_server, account, created_at]
+      properties:
+        id: { type: string }
+        address: { type: string }
+        public: { type: string }
+        family: { type: integer, enum: [4, 6] }
+        note: { type: string }
+        on_server: { type: boolean, description: On one of the server's interfaces now }
+        account:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, username]
+              properties:
+                id: { type: string }
+                username: { type: string }
+        created_at: { type: string, format: date-time }
     LoginResult:
       type: object
       required: [mfa_required, must_change_password, csrf_token]

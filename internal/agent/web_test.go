@@ -536,3 +536,24 @@ func TestCheckSite(t *testing.T) {
 		t.Fatalf("php-fpm paths = %v", PHPFPMPaths())
 	}
 }
+
+func TestDedicatedAddresses(t *testing.T) {
+	s := Site{Username: "demo1", UID: 10000, PHPVersion: "8.3", Addresses: []string{"198.51.100.6", "2001:db8::20"}, Vhosts: []Vhost{
+		{Name: "shop.example", DocRoot: "public_html", TLS: testTLS(t, "shop.example")},
+	}}
+	if err := CheckSite(s); err != nil {
+		t.Fatal(err)
+	}
+	got := string(render(vhostTmpl, testWeb().data(s, false)))
+	for _, want := range []string{"<VirtualHost 198.51.100.6:80 [2001:db8::20]:80 *:80>", "<VirtualHost 198.51.100.6:443 [2001:db8::20]:443 *:443>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	for _, bad := range [][]string{{"nope"}, {"127.0.0.1"}, {"0.0.0.0"}, {"fe80::1%eth0"}, {"2001:DB8::20"}, {"192.0.2.1", "192.0.2.2", "192.0.2.3"}} {
+		s.Addresses = bad
+		if err := CheckSite(s); !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("%v: %v", bad, err)
+		}
+	}
+}

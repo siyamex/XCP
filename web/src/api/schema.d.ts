@@ -1396,6 +1396,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server's IP addresses
+         * @description The main (shared) addresses of the DNS settings, the extra addresses admins registered with the account each is dedicated to (ADR-0043), and interface addresses not registered yet.
+         */
+        get: operations["listServerIPs"];
+        put?: never;
+        /**
+         * Register an extra address
+         * @description The address must be on one of the server's interfaces (the panel does not change the network configuration) and must not be a main address. Behind NAT, give the public address the world sees.
+         */
+        post: operations["addServerIP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/ips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a free address from the list */
+        delete: operations["removeServerIP"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give an account dedicated addresses, or the shared ones back
+         * @description One IPv4 and one IPv6 at most, by their IDs in the list (empty = shared). The account's websites then also listen on the address and are its default sites; the A/AAAA records of its domains and their www names move from the old address to the new one. Mail records stay on the main addresses, which mail is sent from.
+         */
+        put: operations["assignAccountIPs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mysql/map": {
         parameters: {
             query?: never;
@@ -3227,6 +3292,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ServerIP: {
+            id: string;
+            address: string;
+            public: string;
+            /** @enum {integer} */
+            family: 4 | 6;
+            note: string;
+            /** @description On one of the server's interfaces now */
+            on_server: boolean;
+            account: null | {
+                id: string;
+                username: string;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
         LoginResult: {
             mfa_required: boolean;
             must_change_password: boolean;
@@ -7057,6 +7138,127 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    listServerIPs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        main: {
+                            ipv4: string;
+                            ipv6: string;
+                            /** @description Accounts with no dedicated address */
+                            accounts: number;
+                        };
+                        items: components["schemas"]["ServerIP"][];
+                        unused: string[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addServerIP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    address: string;
+                    /** @description Behind NAT, the public address (empty = the address itself) */
+                    public?: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerIP"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removeServerIP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    assignAccountIPs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ipv4?: string;
+                    ipv6?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done; the websites' job is queued when something changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id?: string;
+                        records_moved: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getDatabaseMap: {

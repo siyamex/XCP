@@ -58,6 +58,7 @@
     "databaseServer": "Database server",
     "mailServer": "Mail server",
     "firewall": "Firewall",
+    "ips": "IP addresses",
     "messages": "Messages"
   },
   "role": {
@@ -893,6 +894,31 @@
     "refresh": "Refresh",
     "download": "Download the whole log",
     "noLines": "No lines."
+  },
+  "ips": {
+    "title": "IP addresses",
+    "main": "Main addresses (shared)",
+    "mainHelp": "From the DNS settings. Shared by every account without a dedicated address ({{count}} now); mail is always sent from here.",
+    "extra": "Extra addresses",
+    "address": "Address on the server",
+    "public": "Public address",
+    "publicNat": "Public address (behind NAT only)",
+    "usedBy": "Dedicated to",
+    "note": "Note",
+    "free": "free",
+    "missing": "not on the server",
+    "none": "No extra addresses yet.",
+    "add": "Add address",
+    "addHelp": "Add an address that is already on one of the server's network interfaces (set it up in the network configuration or at your provider first). Behind NAT, give the public address the world sees.",
+    "choose": "Choose an address",
+    "confirmRemove": "Remove {{ip}} from the list?",
+    "dedicated": "Dedicated IP addresses",
+    "dedicatedHelp": "The account's websites also answer on these addresses and are the sites shown there; the DNS records of its domains and their www names move to them. Mail stays on the main addresses.",
+    "ipv4": "IPv4",
+    "ipv6": "IPv6",
+    "shared": "Shared ({{ip}})",
+    "saved_one": "Saved; {{count}} DNS record moved.",
+    "saved_other": "Saved; {{count}} DNS records moved."
   },
   "ssh": {
     "title": "SSH access",

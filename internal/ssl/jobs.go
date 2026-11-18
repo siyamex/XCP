@@ -237,6 +237,12 @@ func (s *Service) serverAddresses(ctx context.Context) []string {
 	if len(out) == 0 {
 		out = hostinfo.ServerIPs()
 	}
+	// The extra addresses (ADR-0043): accounts' websites may point there.
+	if ips, err := store.ListServerIPs(ctx, s.db.R); err == nil {
+		for _, ip := range ips {
+			out = append(out, ip.Seen())
+		}
+	}
 	return out
 }
 

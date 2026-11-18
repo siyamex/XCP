@@ -1173,7 +1173,10 @@ type SiteApplyRequest struct {
 	UploadMaxMb uint32                 `protobuf:"varint,8,opt,name=upload_max_mb,json=uploadMaxMb,proto3" json:"upload_max_mb,omitempty"` // PHP upload limit in MB; 0 = 64
 	// One virtual host per domain, the primary domain first. Each also answers
 	// to www.<name>, except a wildcard ("*.example.com").
-	Vhosts        []*VirtualHost `protobuf:"bytes,7,rep,name=vhosts,proto3" json:"vhosts,omitempty"`
+	Vhosts []*VirtualHost `protobuf:"bytes,7,rep,name=vhosts,proto3" json:"vhosts,omitempty"`
+	// The account's dedicated addresses (ADR-0043), on this server's
+	// interfaces: its sites also answer there, and are the default site there.
+	Addresses     []string `protobuf:"bytes,9,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1253,6 +1256,13 @@ func (x *SiteApplyRequest) GetUploadMaxMb() uint32 {
 func (x *SiteApplyRequest) GetVhosts() []*VirtualHost {
 	if x != nil {
 		return x.Vhosts
+	}
+	return nil
+}
+
+func (x *SiteApplyRequest) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
 	}
 	return nil
 }
@@ -9715,7 +9725,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x14AccountDeleteRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"1\n" +
 	"\x15AccountDeleteResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\bR\adeleted\"\x88\x02\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted\"\xa6\x02\n" +
 	"\x10SiteApplyRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x1f\n" +
@@ -9724,7 +9734,8 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\tsuspended\x18\x05 \x01(\bR\tsuspended\x12!\n" +
 	"\fmax_children\x18\x06 \x01(\rR\vmaxChildren\x12\"\n" +
 	"\rupload_max_mb\x18\b \x01(\rR\vuploadMaxMb\x121\n" +
-	"\x06vhosts\x18\a \x03(\v2\x19.xcp.agent.v1.VirtualHostR\x06vhostsJ\x04\b\x03\x10\x04R\adomains\"\xb7\x03\n" +
+	"\x06vhosts\x18\a \x03(\v2\x19.xcp.agent.v1.VirtualHostR\x06vhosts\x12\x1c\n" +
+	"\taddresses\x18\t \x03(\tR\taddressesJ\x04\b\x03\x10\x04R\adomains\"\xb7\x03\n" +
 	"\vVirtualHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bdoc_root\x18\x02 \x01(\tR\adocRoot\x125\n" +

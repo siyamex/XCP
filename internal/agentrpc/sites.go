@@ -23,6 +23,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 	s := agent.Site{
 		Username: req.GetUsername(), UID: req.GetUid(),
 		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
+		Addresses: req.GetAddresses(),
 	}
 	for _, v := range req.GetVhosts() {
 		c, ok := canonicals[v.GetCanonical()]

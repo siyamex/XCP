@@ -485,6 +485,11 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 	if err != nil {
 		return nil, err
 	}
+	ded, err := store.AccountServerIPs(ctx, tx, d.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	web := set.withDedicated(ded)
 	base := strings.TrimPrefix(d.Name, "*.")
 	var home *store.Zone
 	for i, z := range zs {
@@ -509,6 +514,7 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 		if err != nil {
 			return nil, err
 		}
+		retarget(recs, map[string]bool{z.Name: true, "www." + z.Name: true}, set, web)
 		for _, r := range recs {
 			r.ID, r.ZoneID = ids.New(), z.ID
 			if err := store.InsertRecord(ctx, tx, &r); err != nil && !errors.Is(err, store.ErrConflict) {
@@ -521,7 +527,7 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range set.hostRecords(d) {
+	for _, r := range web.hostRecords(d) {
 		if slices.ContainsFunc(existing, func(e store.ZoneRecord) bool { return e.Name == r.Name }) {
 			continue // the name has records already: those win
 		}

@@ -417,6 +417,9 @@ message SiteApplyRequest {
   // One virtual host per domain, the primary domain first. Each also answers
   // to www.<name>, except a wildcard ("*.example.com").
   repeated VirtualHost vhosts = 7;
+  // The account's dedicated addresses (ADR-0043), on this server's
+  // interfaces: its sites also answer there, and are the default site there.
+  repeated string addresses = 9;
 }
 
 // VirtualHost is the website of one domain.

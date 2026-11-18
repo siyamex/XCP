@@ -52,6 +52,12 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 	if err != nil {
 		return ResetResult{}, err
 	}
+	ded, err := store.AccountServerIPs(ctx, s.db.R, a.ID)
+	if err != nil {
+		return ResetResult{}, err
+	}
+	web := set.withDedicated(ded)
+	retarget(want, webNames(z.Name, doms), set, web)
 	var res ResetResult
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		old, err := store.ZoneRecords(ctx, tx, z.ID)
@@ -94,7 +100,7 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 				continue
 			}
 			before := slices.Clone(recs)
-			for _, r := range set.hostRecords(&d) {
+			for _, r := range web.hostRecords(&d) {
 				if slices.ContainsFunc(before, func(o store.ZoneRecord) bool { return o.Name == r.Name }) {
 					continue // the name has records already: those win
 				}

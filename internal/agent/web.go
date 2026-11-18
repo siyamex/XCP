@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"os/user"
 	"path"
@@ -64,7 +65,14 @@ type Site struct {
 	Suspended   bool
 	MaxChildren uint32 // PHP worker processes; 0 = default
 	UploadMB    uint32 // PHP upload limit in MB; 0 = 64
+	// Addresses are the account's dedicated IPs (ADR-0043): its virtual
+	// hosts listen there as well as on all addresses (*), so they are the
+	// sites of those IPs and still reachable by name on the shared ones.
+	Addresses []string
 }
+
+// MaxSiteAddresses bounds a site's dedicated addresses (one per family).
+const MaxSiteAddresses = 2
 
 // Vhost is the website of one domain.
 type Vhost struct {
@@ -127,6 +135,15 @@ func CheckSite(s Site) error {
 	}
 	if s.PHPVersion != "" && !phpVersionRe.MatchString(s.PHPVersion) {
 		return invalid("PHP version %q is not like 8.3", s.PHPVersion)
+	}
+	if len(s.Addresses) > MaxSiteAddresses {
+		return invalid("at most %d dedicated addresses", MaxSiteAddresses)
+	}
+	for _, ip := range s.Addresses {
+		a, err := netip.ParseAddr(ip)
+		if err != nil || a.Zone() != "" || !a.IsGlobalUnicast() && !a.IsPrivate() || a.String() != ip {
+			return invalid("%q is not a usable address", ip)
+		}
 	}
 	for _, v := range s.Vhosts {
 		if v.PHPVersion != "" && !phpVersionRe.MatchString(v.PHPVersion) {
@@ -305,7 +322,7 @@ var (
 {{- end -}}
 # Managed by XCP. Do not edit: changes are overwritten.
 {{- range .Vhosts}}
-<VirtualHost *:80>
+<VirtualHost {{.S.Bind 80}}>
     ServerName {{.ServerName}}
     ServerAlias {{.Alias}}
 {{- if .HTTPSOnly}}
@@ -320,7 +337,7 @@ var (
 {{- end}}
 </VirtualHost>
 {{- if .CertFile}}
-<VirtualHost *:443>
+<VirtualHost {{.S.Bind 443}}>
     ServerName {{.ServerName}}
     ServerAlias {{.Alias}}
     SSLEngine on
@@ -386,6 +403,16 @@ type canonicalRule struct{ From, To string }
 
 // protectedData is a password-protected folder of a vhost (ADR-0025).
 type protectedData struct{ Dir, Realm, File string }
+
+// Bind is the address list of a <VirtualHost> on a port: the dedicated
+// addresses, then all addresses.
+func (d *siteData) Bind(port int) string {
+	var b strings.Builder
+	for _, ip := range d.Addresses {
+		b.WriteString(netip.AddrPortFrom(netip.MustParseAddr(ip), uint16(port)).String() + " ") //nolint:gosec // G115: 80 or 443
+	}
+	return b.String() + "*:" + strconv.Itoa(port)
+}
 
 // data prepares the template fields for the wildcard or the other vhosts.
 // The socket name includes the PHP version: when a site switches version,

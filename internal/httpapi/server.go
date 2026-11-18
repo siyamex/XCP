@@ -24,6 +24,7 @@ import (
 	"github.com/siyamex/XCP/internal/firewall"
 	"github.com/siyamex/XCP/internal/ftp"
 	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/messages"
@@ -52,6 +53,7 @@ type Deps struct {
 	Cron       *cronjobs.Service
 	SSH        *sshkeys.Service
 	Terminal   *terminal.Service
+	IPs        *ips.Service
 	Stats      *stats.Service
 	Backups    *backups.Service
 	ServerInfo *serverinfo.Service
@@ -184,6 +186,10 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/dns/records/{id}", access: authed, roles: adminOrUser, h: s.updateRecord},
 		{method: "DELETE", path: "/api/v1/dns/records/{id}", access: authed, roles: adminOrUser, h: s.deleteRecord},
 		{method: "GET", path: "/api/v1/server/dns", access: authed, roles: adminOnly, h: s.getDNSSettings},
+		{method: "GET", path: "/api/v1/server/ips", access: authed, roles: adminOnly, h: s.listServerIPs},
+		{method: "POST", path: "/api/v1/server/ips", access: authed, roles: adminOnly, h: s.addServerIP},
+		{method: "DELETE", path: "/api/v1/server/ips/{id}", access: authed, roles: adminOnly, h: s.removeServerIP},
+		{method: "PUT", path: "/api/v1/accounts/{id}/ips", access: authed, roles: adminOnly, h: s.assignAccountIPs},
 		{method: "GET", path: "/api/v1/server/dns/orphans", access: authed, roles: adminOnly, h: s.listOrphanZones},
 		{method: "DELETE", path: "/api/v1/server/dns/orphans/{name}", access: authed, roles: adminOnly, h: s.deleteOrphanZone},
 		{method: "POST", path: "/api/v1/server/dns/bulk-mail-routing", access: authed, roles: adminOnly, h: s.bulkMailRouting},

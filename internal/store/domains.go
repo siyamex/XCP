@@ -95,6 +95,12 @@ func (db *DB) ListDomains(ctx context.Context, accountID string) ([]Domain, erro
 		ORDER BY kind != 'primary', name`, accountID)
 }
 
+// AccountDomains returns an account's domains inside q (a transaction).
+func AccountDomains(ctx context.Context, q querier, accountID string) ([]Domain, error) {
+	return queryDomains(ctx, q, `SELECT `+domainColumns+` FROM domains WHERE account_id = ?
+		ORDER BY kind != 'primary', name`, accountID)
+}
+
 // DomainByID returns one domain.
 func (db *DB) DomainByID(ctx context.Context, id string) (*Domain, error) {
 	return scanDomain(db.R.QueryRowContext(ctx, `SELECT `+domainColumns+` FROM domains WHERE id = ?`, id))

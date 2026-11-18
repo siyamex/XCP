@@ -12,6 +12,7 @@ import { cn } from "../lib/cn";
 import { ZoneList } from "./DnsPage";
 import { DomainsPanel } from "./DomainsPage";
 import { usePackages } from "./PackagesPage";
+import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
 
 type Account = components["schemas"]["Account"];
@@ -311,6 +312,7 @@ export function AccountDetailPage() {
 
       {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
       <NoteCard id={a.id} onSaved={refresh} />
+      <AccountIPsCard accountId={a.id} />
       <MailHoldCard id={a.id} />
 
       <Card className="border-red-200 dark:border-red-900">
