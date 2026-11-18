@@ -37,3 +37,21 @@
   counts too: it is sending.
 - Per-mailbox limits, a per-domain limit and a server-wide default are not
   done.
+
+## Addendum (2026-11-18): holding an account's mail
+
+- `mail_holds` holds an account's outgoing mail. `DBDecider` joins it into
+  the lookup it already makes and returns the limit `Held`; `Decide`
+  answers 450 with "sending from this account is held". A temporary answer
+  keeps the mail in the senders' programs, so nothing is lost if the hold
+  was wrong. The answer is cached for a minute like the limit.
+- The panel holds an account by itself (job `mail.holdcheck`, every 10
+  minutes) from the delivery records of the last hour: deliveries to other
+  servers whose sender's domain is the account's, without local deliveries
+  and refusals on arrival. A deferred message makes a row per attempt, so
+  a slow receiving server counts more than once; the minimum (30) keeps
+  one bad recipient from holding an account.
+- Admins hold and release by hand and set the share (0 is off) and the
+  minimum. Customers see the reason on their mail page. There are no
+  admin alerts yet (ADM-NOT-*): the held list and the audit log show it.
+

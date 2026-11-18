@@ -89,6 +89,14 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+func TestHeld(t *testing.T) {
+	s := &Server{Decider: fixed{limit: Held}, Limiter: NewLimiter(), Now: time.Now}
+	a := s.Decide(context.Background(), map[string]string{"protocol_state": "END-OF-MESSAGE", "sasl_username": "a@x.example", "recipient_count": "1"})
+	if !strings.HasPrefix(a, "450 4.7.1 ") || !strings.Contains(strings.ToLower(a), HeldText) {
+		t.Errorf("held: %s", a)
+	}
+}
+
 func TestPolicyProtocol(t *testing.T) {
 	s := &Server{Decider: fixed{limit: 1}, Limiter: NewLimiter(), Now: time.Now}
 	l, err := net.Listen("unix", t.TempDir()+"/p.sock")

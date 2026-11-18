@@ -86,10 +86,16 @@ func (l *Limiter) Allow(key string, n int64, limit int64, now time.Time) (ok boo
 // it in Postfix's log ("track delivery").
 const LimitText = "hourly sending limit"
 
+// HeldText is in every refusal for an account whose mail is held.
+const HeldText = "sending from this account is held"
+
+// Held is the limit of an account whose outgoing mail is held: nothing goes.
+const Held int64 = -1
+
 // Decider tells how much an authenticated sender may send.
 type Decider interface {
 	// Limit returns the account's key and its recipients-per-hour limit
-	// (0: none) for the login that signed in.
+	// (0: none, Held: nothing) for the login that signed in.
 	Limit(ctx context.Context, saslUsername string) (key string, limit int64, err error)
 }
 
@@ -168,6 +174,12 @@ func (s *Server) Decide(ctx context.Context, attrs map[string]string) string {
 			s.Log("look up the sending limit", "user", attrs["sasl_username"], "err", err)
 		}
 		return "dunno" // never stop mail because the panel database is busy
+	}
+	if limit == Held {
+		if s.Log != nil {
+			s.Log("mail held", "user", attrs["sasl_username"])
+		}
+		return "450 4.7.1 " + strings.ToUpper(HeldText[:1]) + HeldText[1:] + ": ask your hosting provider"
 	}
 	n, _ := strconv.ParseInt(attrs["recipient_count"], 10, 64)
 	if n < 1 {

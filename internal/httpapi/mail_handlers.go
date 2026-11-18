@@ -101,6 +101,54 @@ func (s *Server) setCatchAll(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) mailHolds(w http.ResponseWriter, r *http.Request) error {
+	items, err := s.Mail.Holds(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	set, err := s.Mail.HoldSettings(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "settings": set})
+	return nil
+}
+
+func (s *Server) putMailHoldSettings(w http.ResponseWriter, r *http.Request) error {
+	var in mail.HoldSettings
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	set, err := s.Mail.SetHoldSettings(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, set)
+	return nil
+}
+
+func (s *Server) holdAccountMail(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Mail.SetHold(r.Context(), client(r), principal(r), r.PathValue("id"), true, in.Reason); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) releaseAccountMail(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Mail.SetHold(r.Context(), client(r), principal(r), r.PathValue("id"), false, ""); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) mailboxUsage(w http.ResponseWriter, r *http.Request) error {
 	u, err := s.Mail.Usage(r.Context(), principal(r), r.PathValue("id"))
 	if err != nil {

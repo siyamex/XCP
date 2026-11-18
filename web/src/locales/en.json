@@ -1043,6 +1043,17 @@
     "setRoot": "Set root password"
   },
   "email": {
+    "holds": {
+      "title": "Held outgoing mail",
+      "help": "While an account is held, the mail its mailboxes send is deferred: their programs try again later, and it goes once you release the account. The panel holds an account by itself when, within an hour, at least the given number of recipients were tried and the given share or more of them bounced or were deferred, which is what spam sent from a broken password looks like. A share of 0 switches that off.",
+      "percent": "Share that failed (%)",
+      "min": "Of at least (recipients)",
+      "none": "No account is held.",
+      "auto": "held by the panel",
+      "release": "Release",
+      "hold": "Hold outgoing mail",
+      "yours": "The outgoing mail of this account is held: {{reason}}. Mail you send waits and goes once your hosting provider releases it."
+    },
     "usage": {
       "total": "Uses {{size}}",
       "ofQuota": "of {{quota}} MB ({{percent}} %)",

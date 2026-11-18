@@ -514,6 +514,85 @@ func isField(err error, name string) bool {
 	return errors.As(err, &v) && v.Field == name
 }
 
+func TestHolds(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	b, bob := e.account(t, "bob")
+	oa, _ := e.svc.Overview(ctx, user, a.ID)
+	ob, _ := e.svc.Overview(ctx, bob, b.ID)
+	da, db := oa.Domains[0].Name, ob.Domains[0].Name
+	now := time.Now().UTC()
+	var list []store.MailDelivery
+	add := func(domain, status, relay string, n int, at time.Time) {
+		for range n {
+			list = append(list, store.MailDelivery{At: at, Sender: "x@" + domain, Recipient: "y@example.net", Status: status, Relay: relay})
+		}
+	}
+	add(da, store.DeliveryBounced, "none", 25, now.Add(-10*time.Minute))
+	add(da, store.DeliverySent, "mx.example.net[192.0.2.1]:25", 10, now.Add(-10*time.Minute))
+	add(da, store.DeliverySent, "panel[private/dovecot-lmtp]", 100, now.Add(-10*time.Minute)) // local: not counted
+	add(da, store.DeliveryBounced, "none", 500, now.Add(-2*time.Hour))                        // too old
+	add(db, store.DeliveryDeferred, "none", 10, now.Add(-time.Minute))                        // fewer than 30
+	add(db, store.DeliveryRejected, "", 100, now.Add(-time.Minute))                           // refused on arrival: not sending
+	if err := store.AddMailDeliveries(ctx, e.db.W, list); err != nil {
+		t.Fatal(err)
+	}
+	held, err := e.svc.CheckHolds(ctx)
+	if err != nil || !slices.Equal(held, []string{"alice"}) {
+		t.Fatalf("held %v %v", held, err)
+	}
+	if again, _ := e.svc.CheckHolds(ctx); len(again) != 0 {
+		t.Errorf("held twice: %v", again)
+	}
+	hs, err := e.svc.Holds(ctx, e.admin)
+	if err != nil || len(hs) != 1 || !hs[0].Auto || hs[0].Reason != "25 of 35 recipients in an hour bounced or were deferred" {
+		t.Fatalf("%+v %v", hs, err)
+	}
+	if o, _ := e.svc.Overview(ctx, user, a.ID); o.SendingHeld == "" {
+		t.Error("the customer does not see it")
+	}
+	// xcp-mailpolicy sees the hold.
+	d := &mailpolicy.DBDecider{DB: e.db}
+	m, err := e.svc.CreateMailbox(ctx, client, user, a.ID, mail.MailboxInput{DomainID: oa.Domains[0].ID, Local: "info", Password: pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, m.JobID)
+	if _, limit, err := d.Limit(ctx, "info@"+da); err != nil || limit != mailpolicy.Held {
+		t.Fatalf("policy limit %d %v", limit, err)
+	}
+	if _, err := e.svc.Holds(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer: %v", err)
+	}
+	if err := e.svc.SetHold(ctx, client, user, a.ID, false, ""); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer releases: %v", err)
+	}
+	if err := e.svc.SetHold(ctx, client, e.admin, a.ID, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if hs, _ := e.svc.Holds(ctx, e.admin); len(hs) != 0 {
+		t.Errorf("after release: %+v", hs)
+	}
+	if err := e.svc.SetHold(ctx, client, e.admin, b.ID, true, "  complaints  "); err != nil {
+		t.Fatal(err)
+	}
+	if hs, _ := e.svc.Holds(ctx, e.admin); len(hs) != 1 || hs[0].Reason != "complaints" || hs[0].Auto {
+		t.Errorf("by hand: %+v", hs)
+	}
+	// Settings: off holds nothing; bad values are refused.
+	for _, bad := range []mail.HoldSettings{{Percent: 5, Min: 30}, {Percent: 101, Min: 30}, {Percent: 50, Min: 1}} {
+		if _, err := e.svc.SetHoldSettings(ctx, client, e.admin, bad); !errors.Is(err, validate.ErrValidation) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	if _, err := e.svc.SetHoldSettings(ctx, client, e.admin, mail.HoldSettings{Percent: 0, Min: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := e.svc.CheckHolds(ctx); len(held) != 0 {
+		t.Errorf("off: %v", held)
+	}
+}
+
 func TestMailboxUsageAndCleanup(t *testing.T) {
 	e := newEnv(t)
 	a, user := e.account(t, "alice")

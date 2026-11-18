@@ -311,6 +311,7 @@ export function AccountDetailPage() {
 
       {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
       <NoteCard id={a.id} onSaved={refresh} />
+      <MailHoldCard id={a.id} />
 
       <Card className="border-red-200 dark:border-red-900">
         <CardTitle>{t("accounts.terminate")}</CardTitle>
@@ -329,6 +330,43 @@ export function AccountDetailPage() {
 }
 
 /** Sign in as the account's user, after confirming the password (RSL-ACC-05). */
+/** Hold or release the account's outgoing mail (ADM-MAIL-04). */
+function MailHoldCard({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const isAdmin = me.data?.role === "admin";
+  const qc = useQueryClient();
+  const holds = useQuery({ queryKey: ["mail-holds"], queryFn: () => unwrap(api.GET("/server/mail/holds")), enabled: isAdmin, retry: false });
+  const [reason, setReason] = useState("");
+  const path = { params: { path: { id } } };
+  const done = () => void qc.invalidateQueries({ queryKey: ["mail-holds"] });
+  const hold = useMutation({ mutationFn: () => unwrap(api.PUT("/accounts/{id}/mail-hold", { ...path, body: { reason } })), onSuccess: () => { setReason(""); done(); } });
+  const release = useMutation({ mutationFn: () => unwrap(api.DELETE("/accounts/{id}/mail-hold", path)), onSuccess: done });
+  if (!isAdmin || !holds.data) return null;
+  const mine = holds.data.items.find((h) => h.account_id === id);
+  return (
+    <Card>
+      <CardTitle>{t("email.holds.title")}</CardTitle>
+      <ErrorAlert error={hold.error ?? release.error} />
+      {mine ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>{mine.reason}</span>
+          <Button variant="secondary" disabled={release.isPending} onClick={() => release.mutate()}>{t("email.holds.release")}</Button>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); hold.mutate(); }} className="flex max-w-xl flex-wrap items-end gap-2">
+          <div className="flex-1">
+            <Field id="hold-reason" label={t("accounts.suspendReason")}>
+              <Input id="hold-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          </div>
+          <Button type="submit" variant="secondary" disabled={hold.isPending}>{t("email.holds.hold")}</Button>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 /** The admins' internal note and tags on an account (ADM-ACC-18). */
 function NoteCard({ id, onSaved }: { id: string; onSaved: () => void }) {
   const { t } = useTranslation();

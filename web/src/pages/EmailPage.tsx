@@ -33,7 +33,7 @@ export function EmailPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("email.title")}</h1>
-      {me.data?.role === "admin" ? <><SettingsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><DeliveriesCard /></>
+      {me.data?.role === "admin" ? <><SettingsCard /><HoldsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><DeliveriesCard /></>
         : me.data?.account_id ? <AccountMail accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
@@ -62,6 +62,7 @@ export function AccountMail({ accountId }: { accountId: string }) {
   return (
     <div className="space-y-6">
       <JobNotice jobId={jobId} onDone={refresh} />
+      {o.sending_held && <Alert>{t("email.holds.yours", { reason: o.sending_held })}</Alert>}
       {o.max_mail_per_hour != null && (
         <Alert kind={o.send_held > 0 ? "error" : "info"}>
           {t("email.sendLimit", { count: o.max_mail_per_hour })}
@@ -510,6 +511,51 @@ const deliveryStyle: Record<string, string> = {
   expired: "text-red-700 dark:text-red-400",
   rejected: "text-red-700 dark:text-red-400",
 };
+
+/** Accounts whose outgoing mail is held, and the automatic hold (ADM-MAIL-04). */
+function HoldsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["mail-holds"], queryFn: () => unwrap(api.GET("/server/mail/holds")), retry: false });
+  const [set, setSet] = useState({ percent: 60, min: 30 });
+  useEffect(() => { if (q.data) setSet(q.data.settings); }, [q.data]);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["mail-holds"] });
+  const save = useMutation({ mutationFn: () => unwrap(api.PUT("/server/mail/holds/settings", { body: set })), onSuccess: refresh });
+  const release = useMutation({
+    mutationFn: (id: string) => unwrap(api.DELETE("/accounts/{id}/mail-hold", { params: { path: { id } } })),
+    onSuccess: refresh,
+  });
+  if (!q.data) return q.isError ? <ErrorAlert error={q.error} /> : <Spinner />;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("email.holds.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("email.holds.help")}</p>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="flex flex-wrap items-end gap-3">
+        <Field id="hold-pct" label={t("email.holds.percent")}>
+          <Input id="hold-pct" type="number" min={0} max={100} className="w-24" value={set.percent} onChange={(e) => setSet({ ...set, percent: Number(e.target.value) })} />
+        </Field>
+        <Field id="hold-min" label={t("email.holds.min")}>
+          <Input id="hold-min" type="number" min={5} className="w-28" value={set.min} onChange={(e) => setSet({ ...set, min: Number(e.target.value) })} />
+        </Field>
+        <Button type="submit" variant="secondary" disabled={save.isPending}>{t("common.save")}</Button>
+      </form>
+      <ErrorAlert error={save.error ?? release.error} />
+      {save.isSuccess && <Alert kind="success">{t("common.saved")}</Alert>}
+      {q.data.items.length === 0 ? <p className="text-sm text-slate-500">{t("email.holds.none")}</p> : (
+        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {q.data.items.map((h) => (
+            <li key={h.account_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                <span className="font-medium">{h.account}</span> <span className="text-slate-500">· {h.reason} · {new Date(h.held_at).toLocaleString()}{h.auto && ` · ${t("email.holds.auto")}`}</span>
+              </span>
+              <Button variant="ghost" disabled={release.isPending} onClick={() => release.mutate(h.account_id)}>{t("email.holds.release")}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
 
 /** Track delivery: what the mail server did with each message (USR-MAIL-10, ADM-MAIL-03). */
 function DeliveriesCard({ accountId }: { accountId?: string }) {

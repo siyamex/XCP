@@ -2542,6 +2542,83 @@ paths:
                         repairable: { type: boolean }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/mail/holds:
+    get:
+      tags: [mail]
+      summary: Accounts whose outgoing mail is held, and when the panel holds one by itself (admins)
+      operationId: mailHolds
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, settings]
+                properties:
+                  settings: { $ref: "#/components/schemas/MailHoldSettings" }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, account, reason, auto, held_at]
+                      properties:
+                        account_id: { type: string }
+                        account: { type: string }
+                        reason: { type: string }
+                        auto: { type: boolean, description: The panel held it }
+                        held_at: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/mail/holds/settings:
+    put:
+      tags: [mail]
+      summary: When the panel holds an account's outgoing mail by itself (admins)
+      operationId: putMailHoldSettings
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailHoldSettings" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailHoldSettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/mail-hold:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [mail]
+      summary: Hold the account's outgoing mail (admins)
+      description: Mail the account's mailboxes send is deferred (450) until it is released; their programs try again.
+      operationId: holdAccountMail
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { reason: { type: string, maxLength: 300 } } }
+      responses:
+        "204": { description: Held. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [mail]
+      summary: Release the account's outgoing mail (admins)
+      operationId: releaseAccountMail
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Released. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/mail/deliveries:
     get:
       tags: [mail]
@@ -4957,7 +5034,7 @@ components:
 
     MailOverview:
       type: object
-      required: [domains, mailboxes, forwarders, max_mailboxes, max_forwarders, max_quota_mb, max_mail_per_hour, send_held, server]
+      required: [domains, mailboxes, forwarders, max_mailboxes, max_forwarders, max_quota_mb, max_mail_per_hour, send_held, sending_held, server]
       properties:
         domains: { type: array, items: { $ref: "#/components/schemas/MailDomain" } }
         mailboxes: { type: array, items: { $ref: "#/components/schemas/Mailbox" } }
@@ -4967,6 +5044,7 @@ components:
         max_quota_mb: { type: [integer, "null"] }
         max_mail_per_hour: { type: [integer, "null"], description: "Recipients the account may send to in an hour; null: no limit" }
         send_held: { type: integer, description: Recipients held back for the limit in the last hour }
+        sending_held: { type: string, description: "Why the account's outgoing mail is held; empty: it is not" }
         server: { type: string, description: The host name mail clients connect to }
 
     DeliverabilityCheck:
@@ -4978,6 +5056,14 @@ components:
         found: { type: array, items: { type: string } }
         expected: { type: string }
         detail: { type: string }
+
+    MailHoldSettings:
+      type: object
+      additionalProperties: false
+      required: [percent, min]
+      properties:
+        percent: { type: integer, minimum: 0, maximum: 100, description: "Hold when this share of an hour's outgoing recipients failed; 0: off" }
+        min: { type: integer, minimum: 5, maximum: 100000, description: Only with at least this many recipients in the hour }
 
     MailDelivery:
       type: object

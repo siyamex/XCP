@@ -38,7 +38,10 @@ const (
 
 // Schedule adds the expiry of webmail passwords to a scheduler.
 func (s *Service) Schedule(sched *jobs.Scheduler) error {
-	return sched.Every(WebmailSchedule, JobWebmailExpire, struct{}{})
+	if err := sched.Every(WebmailSchedule, JobWebmailExpire, struct{}{}); err != nil {
+		return err
+	}
+	return sched.Every(HoldSchedule, JobHoldCheck, struct{}{})
 }
 
 func (s *Service) webmailExpireJob(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (any, error) {

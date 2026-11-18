@@ -1807,6 +1807,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mail/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accounts whose outgoing mail is held, and when the panel holds one by itself (admins) */
+        get: operations["mailHolds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/mail/holds/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** When the panel holds an account's outgoing mail by itself (admins) */
+        put: operations["putMailHoldSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/mail-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hold the account's outgoing mail (admins)
+         * @description Mail the account's mailboxes send is deferred (450) until it is released; their programs try again.
+         */
+        put: operations["holdAccountMail"];
+        post?: never;
+        /** Release the account's outgoing mail (admins) */
+        delete: operations["releaseAccountMail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mail/deliveries": {
         parameters: {
             query?: never;
@@ -3933,6 +3990,8 @@ export interface components {
             max_mail_per_hour: number | null;
             /** @description Recipients held back for the limit in the last hour */
             send_held: number;
+            /** @description Why the account's outgoing mail is held; empty: it is not */
+            sending_held: string;
             /** @description The host name mail clients connect to */
             server: string;
         };
@@ -3944,6 +4003,12 @@ export interface components {
             found: string[];
             expected?: string;
             detail: string;
+        };
+        MailHoldSettings: {
+            /** @description Hold when this share of an hour's outgoing recipients failed; 0: off */
+            percent: number;
+            /** @description Only with at least this many recipients in the hour */
+            min: number;
         };
         MailDelivery: {
             /** Format: date-time */
@@ -7492,6 +7557,115 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    mailHolds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: components["schemas"]["MailHoldSettings"];
+                        items: {
+                            account_id: string;
+                            account: string;
+                            reason: string;
+                            /** @description The panel held it */
+                            auto: boolean;
+                            /** Format: date-time */
+                            held_at: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putMailHoldSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailHoldSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailHoldSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    holdAccountMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Held. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    releaseAccountMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     allMailDeliveries: {

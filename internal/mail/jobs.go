@@ -34,6 +34,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobSettings, 1, s.settingsJob)
 	w.Register(JobWebmailExpire, 1, s.webmailExpireJob)
 	w.Register(JobCleanup, 2, s.cleanupJob)
+	w.Register(JobHoldCheck, 1, s.holdCheckJob)
 }
 
 // EnqueueApply queues, inside tx, the job that applies an account's mail.

@@ -89,7 +89,9 @@ type Overview struct {
 	// in the last hour (USR-MAIL-17).
 	MaxMailPerHour *int64 `json:"max_mail_per_hour"`
 	SendHeld       int    `json:"send_held"`
-	Server         string `json:"server"` // the host name mail clients connect to
+	// SendingHeld is why the account's outgoing mail is held ("" if it is not).
+	SendingHeld string `json:"sending_held"`
+	Server      string `json:"server"` // the host name mail clients connect to
 }
 
 // MailboxInput creates a mailbox.
@@ -293,6 +295,9 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	o.Forwarders = make([]Forwarder, 0, len(fws))
 	for _, f := range fws {
 		o.Forwarders = append(o.Forwarders, forwarderView(f, byID[f.DomainID].Name))
+	}
+	if o.SendingHeld, err = s.HeldReason(ctx, a.ID); err != nil {
+		return o, err
 	}
 	if lim.MailPerHour != nil {
 		names := make([]string, 0, len(byID))

@@ -94,6 +94,18 @@ try:
         check(True, "inbound mail is not limited")
     except smtplib.SMTPException as ex:
         check(False, "inbound mail is not limited", str(ex))
+    # Held outgoing mail (ADM-MAIL-04): the admin holds lim2; its mail is deferred until released.
+    st, r = api("PUT", f"/accounts/{ids['lim2']}/mail-hold", {"reason": "e2e"})
+    check(st == 204, "the admin holds an account's outgoing mail", f"{st} {r}")
+    time.sleep(61)  # xcp-mailpolicy keeps an answer for a minute
+    e = send(users["lim2"], "held@remote.invalid")
+    check(isinstance(e, smtplib.SMTPResponseException) and e.smtp_code == 450 and "held" in str(e.smtp_error).lower(), "its mail is deferred", str(e))
+    st, o = api("GET", f"/accounts/{ids['lim2']}/mail")
+    check(o.get("sending_held") == "e2e", "the mail page says so", str(o.get("sending_held")))
+    st, r = api("DELETE", f"/accounts/{ids['lim2']}/mail-hold")
+    check(st == 204, "and releases it", f"{st}")
+    time.sleep(61)
+    check(send(users["lim2"], "free@remote.invalid") is None, "then its mail goes again")
     # The mail page tells the customer (USR-MAIL-17); xcp-logd reads the log once a minute.
     held = 0
     for _ in range(150):

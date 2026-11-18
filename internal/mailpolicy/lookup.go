@@ -44,11 +44,13 @@ func (d *DBDecider) Limit(ctx context.Context, login string) (string, int64, err
 	d.mu.Unlock()
 
 	var accountID, limitsJSON string
-	err := d.DB.R.QueryRowContext(ctx, `SELECT a.id, p.limits FROM mailboxes m
+	var held bool
+	err := d.DB.R.QueryRowContext(ctx, `SELECT a.id, p.limits, h.account_id IS NOT NULL FROM mailboxes m
 		JOIN domains dm ON dm.id = m.domain_id
 		JOIN accounts a ON a.id = dm.account_id
 		JOIN packages p ON p.id = a.package_id
-		WHERE lower(m.local_part) || '@' || lower(dm.name) = ?`, login).Scan(&accountID, &limitsJSON)
+		LEFT JOIN mail_holds h ON h.account_id = a.id
+		WHERE lower(m.local_part) || '@' || lower(dm.name) = ?`, login).Scan(&accountID, &limitsJSON, &held)
 	var key string
 	var limit int64
 	switch {
@@ -64,7 +66,10 @@ func (d *DBDecider) Limit(ctx context.Context, login string) (string, int64, err
 			return "", 0, err
 		}
 		key = "account:" + accountID
-		if l.MailPerHour != nil {
+		switch {
+		case held:
+			limit = Held
+		case l.MailPerHour != nil:
 			limit = *l.MailPerHour
 		}
 	}
