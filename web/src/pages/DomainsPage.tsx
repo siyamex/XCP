@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ProtectedDirsCard } from "./ProtectedDirsCard";
 import { WebSettingsCard } from "./WebSettingsCard";
+import { DomainPHPCard } from "./DomainPHPCard";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
@@ -64,6 +65,7 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
       <DomainList domains={list} onStarted={started} />
       <AddDomain accountId={accountId} domains={list} onStarted={started} />
       <WebSettingsCard domains={list} onStarted={started} />
+      <DomainPHPCard domains={list} onStarted={started} />
       <ProtectedDirsCard domains={list} onStarted={started} />
       {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}
     </>

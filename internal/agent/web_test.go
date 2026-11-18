@@ -182,6 +182,62 @@ php_admin_value[post_max_size] = 72M
 	}
 }
 
+func TestDomainPHPPools(t *testing.T) {
+	s := demoSite()
+	s.Vhosts = append(s.Vhosts,
+		Vhost{Name: "old.example", DocRoot: "old", PHPVersion: "8.2"},
+		Vhost{Name: "big.example", DocRoot: "big", PHPIni: map[string]string{"memory_limit": "512M", "display_errors": "On"}},
+		Vhost{Name: "big2.example", DocRoot: "big2", PHPIni: map[string]string{"display_errors": "On", "memory_limit": "512M"}},
+		Vhost{Name: "same.example", DocRoot: "same", PHPVersion: "8.3"},
+	)
+	w := testWeb()
+	d := w.data(s, false)
+	if len(d.Pools) != 3 {
+		t.Fatalf("pools %+v", d.Pools)
+	}
+	sockets := map[string]string{}
+	for _, v := range d.Vhosts {
+		sockets[v.ServerName] = v.Socket
+	}
+	site := "/run/php/xcp-demo1-8.3.sock"
+	if sockets["demo1.example"] != site || sockets["same.example"] != site {
+		t.Errorf("the site's domains: %v", sockets)
+	}
+	if !strings.HasPrefix(sockets["old.example"], "/run/php/xcp-demo1-8.2-") || sockets["big.example"] != sockets["big2.example"] || sockets["big.example"] == site {
+		t.Errorf("own pools: %v", sockets)
+	}
+	vhost := string(render(vhostTmpl, d))
+	if !strings.Contains(vhost, `SetHandler "proxy:unix:`+sockets["old.example"]+`|fcgi://localhost"`) {
+		t.Errorf("vhost does not use the domain's pool:\n%s", vhost)
+	}
+	pool := string(render(poolTmpl, d))
+	for _, want := range []string{"[xcp-demo1]\n", "php_value[display_errors] = On\nphp_value[memory_limit] = 512M\n", "listen = " + sockets["big.example"] + "\n"} {
+		if !strings.Contains(pool, want) {
+			t.Errorf("pool lacks %q:\n%s", want, pool)
+		}
+	}
+	if strings.Count(pool, "php_admin_value[open_basedir] = /home/demo1/:/usr/share/php/") != 3 {
+		t.Error("every pool keeps the server's limits")
+	}
+
+	for name, bad := range map[string]Vhost{
+		"a key that is not allowed": {Name: "x.example", DocRoot: "x", PHPIni: map[string]string{"open_basedir": "/"}},
+		"a newline":                 {Name: "x.example", DocRoot: "x", PHPIni: map[string]string{"date.timezone": "UTC\nphp_admin_value[open_basedir] = /"}},
+		"too much memory":           {Name: "x.example", DocRoot: "x", PHPIni: map[string]string{"memory_limit": "9000M"}},
+		"a bad number":              {Name: "x.example", DocRoot: "x", PHPIni: map[string]string{"max_execution_time": "0"}},
+		"a bad version":             {Name: "x.example", DocRoot: "x", PHPVersion: "8"},
+	} {
+		s2 := demoSite()
+		s2.Vhosts = append(s2.Vhosts, bad)
+		if err := CheckSite(s2); !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := CheckPHPIni(map[string]string{"error_reporting": "E_ALL & ~E_DEPRECATED & ~E_STRICT", "date.timezone": "America/Argentina/Buenos_Aires", "output_buffering": "4096"}); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestMakeDocRootCreatesOnlyWhatIsMissing(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("needs chown (Linux)")

@@ -424,6 +424,8 @@ message VirtualHost {
   TLS tls = 5;           // also serve it over HTTPS; unset = HTTP only
   bool force_https = 6;  // HTTP redirects to HTTPS (needs tls)
   WebOptions web = 7;
+  string php_version = 8;           // "" = the site's
+  map<string, string> php_ini = 9;  // php.ini values of this domain (agent.PHPIniKeys)
 }
 
 // WebOptions are the per-domain web settings of a user.

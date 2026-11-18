@@ -415,6 +415,52 @@ func TestVerificationStopsTakeover(t *testing.T) {
 	}
 }
 
+func TestDomainPHP(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	ds, _ := e.svc.List(ctx, alice, a.ID)
+	dom := ds[0].ID
+	v, err := e.svc.PHPSettings(ctx, alice, dom)
+	if err != nil || v.Version != "" || len(v.Ini) != 0 || !slices.Contains(v.Keys, "memory_limit") || len(v.Versions) == 0 {
+		t.Fatalf("%+v %v", v, err)
+	}
+	if _, err := e.svc.SetPHPSettings(ctx, client, bob, dom, "", nil); err == nil {
+		t.Fatal("bob changed alice's PHP")
+	}
+	for name, c := range map[string]struct {
+		version string
+		ini     map[string]string
+		field   string
+	}{
+		"not installed":   {"7.4", nil, "version"},
+		"a server value":  {"", map[string]string{"open_basedir": "/"}, "ini"},
+		"too much memory": {"", map[string]string{"memory_limit": "9999M"}, "ini"},
+	} {
+		if _, err := e.svc.SetPHPSettings(ctx, client, alice, dom, c.version, c.ini); !field(err, c.field) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	v, err = e.svc.SetPHPSettings(ctx, client, alice, dom, "8.2", map[string]string{"memory_limit": " 512M ", "display_errors": ""})
+	if err != nil || v.Effective != "8.2" || len(v.Ini) != 1 || v.Ini["memory_limit"] != "512M" {
+		t.Fatalf("%+v %v", v, err)
+	}
+	e.waitJob(t, v.JobID)
+	vh := e.vhosts(t, "alice")["alice.example"]
+	if vh.PHPVersion != "8.2" || vh.PHPIni["memory_limit"] != "512M" {
+		t.Fatalf("the agent got %+v", vh)
+	}
+	// Back to the account's: the row goes.
+	v, err = e.svc.SetPHPSettings(ctx, client, alice, dom, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, v.JobID)
+	if vh := e.vhosts(t, "alice")["alice.example"]; vh.PHPVersion != "" || len(vh.PHPIni) != 0 {
+		t.Fatalf("after reset %+v", vh)
+	}
+}
+
 func TestProtectedDirs(t *testing.T) {
 	e := newEnv(t)
 	a, user := e.account(t, "alice", "alice.example")

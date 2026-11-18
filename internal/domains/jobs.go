@@ -80,6 +80,10 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 	if err != nil {
 		return nil, err
 	}
+	phps, err := s.db.AccountDomainPHP(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
 	byID := index(ds)
 	phpVersion, uploadMB := a.PHPVersion, 0
 	if s.defaults != nil {
@@ -106,6 +110,9 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 		}
 		if raw, ok := webs[wid]; ok {
 			v.Web = protoWeb(decodeWeb(raw))
+		}
+		if ph, ok := phps[wid]; ok {
+			v.PhpVersion, v.PhpIni = ph.Version, ph.Ini
 		}
 		if s.certs != nil {
 			if v.Tls, v.ForceHttps, err = s.certs.SiteTLS(ctx, d); err != nil {

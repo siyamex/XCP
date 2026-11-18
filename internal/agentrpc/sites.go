@@ -29,7 +29,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 		if !ok {
 			c = "unknown" // refused by agent.CheckSite
 		}
-		vh := agent.Vhost{Name: v.GetName(), DocRoot: v.GetDocRoot(), Canonical: c, ForceHTTPS: v.GetForceHttps()}
+		vh := agent.Vhost{Name: v.GetName(), DocRoot: v.GetDocRoot(), Canonical: c, ForceHTTPS: v.GetForceHttps(), PHPVersion: v.GetPhpVersion(), PHPIni: v.GetPhpIni()}
 		if t := v.GetTls(); t != nil {
 			vh.TLS = &agent.TLS{CertPEM: t.GetCertPem(), KeyPEM: t.GetKeyPem()}
 		}

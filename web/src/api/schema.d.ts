@@ -626,6 +626,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/php": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A domain's PHP version and php.ini values */
+        get: operations["getDomainPHP"];
+        /**
+         * Give a domain its own PHP version and php.ini values
+         * @description `version` "" uses the account's. Only the settings listed in `keys` can be changed; an empty value
+         *     removes one. A domain with its own version or values gets a PHP-FPM pool of its own.
+         */
+        put: operations["putDomainPHP"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/web": {
         parameters: {
             query?: never;
@@ -4004,6 +4028,20 @@ export interface components {
             expected?: string;
             detail: string;
         };
+        DomainPHP: {
+            /** @description "" = the account's */
+            version: string;
+            ini: {
+                [key: string]: string;
+            };
+            /** @description Versions the domain may choose */
+            versions: string[];
+            /** @description php.ini settings the domain may change */
+            keys: string[];
+            /** @description The version the domain runs */
+            effective: string;
+            job_id?: string;
+        };
         MailHoldSettings: {
             /** @description Hold when this share of an hour's outgoing recipients failed; 0: off */
             percent: number;
@@ -5492,6 +5530,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Redirect"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getDomainPHP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings, and what may be chosen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainPHP"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putDomainPHP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: string;
+                    ini: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the job applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainPHP"];
                 };
             };
             400: components["responses"]["Problem"];

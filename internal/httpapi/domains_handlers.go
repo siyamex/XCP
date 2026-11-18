@@ -104,6 +104,31 @@ func (s *Server) putWebSettings(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) getDomainPHP(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Domains.PHPSettings(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putDomainPHP(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Version string            `json:"version"`
+		Ini     map[string]string `json:"ini"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Domains.SetPHPSettings(r.Context(), client(r), principal(r), r.PathValue("id"), in.Version, in.Ini)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, v)
+	return nil
+}
+
 func (s *Server) putProtectedDirs(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Dirs []domains.ProtectedInput `json:"dirs"`

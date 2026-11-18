@@ -919,6 +919,51 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/php:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: A domain's PHP version and php.ini values
+      operationId: getDomainPHP
+      responses:
+        "200":
+          description: The settings, and what may be chosen.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DomainPHP" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [domains]
+      summary: Give a domain its own PHP version and php.ini values
+      description: |
+        `version` "" uses the account's. Only the settings listed in `keys` can be changed; an empty value
+        removes one. A domain with its own version or values gets a PHP-FPM pool of its own.
+      operationId: putDomainPHP
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, ini]
+              properties:
+                version: { type: string }
+                ini: { type: object, additionalProperties: { type: string } }
+      responses:
+        "202":
+          description: Saved; the job applies it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DomainPHP" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/web:
     get:
       tags: [domains]
@@ -5056,6 +5101,17 @@ components:
         found: { type: array, items: { type: string } }
         expected: { type: string }
         detail: { type: string }
+
+    DomainPHP:
+      type: object
+      required: [version, ini, versions, keys, effective]
+      properties:
+        version: { type: string, description: '"" = the account''s' }
+        ini: { type: object, additionalProperties: { type: string } }
+        versions: { type: array, items: { type: string }, description: Versions the domain may choose }
+        keys: { type: array, items: { type: string }, description: php.ini settings the domain may change }
+        effective: { type: string, description: The version the domain runs }
+        job_id: { type: string }
 
     MailHoldSettings:
       type: object

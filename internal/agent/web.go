@@ -75,6 +75,8 @@ type Vhost struct {
 	TLS        *TLS // served over HTTPS too; nil = HTTP only
 	ForceHTTPS bool // HTTP redirects to HTTPS; needs TLS
 	Web        WebOptions
+	PHPVersion string            // "" = the site's
+	PHPIni     map[string]string // php.ini values (PHPIniKeys)
 }
 
 // TLS is a certificate (followed by its chain) and its private key, PEM.
@@ -125,6 +127,14 @@ func CheckSite(s Site) error {
 	}
 	if s.PHPVersion != "" && !phpVersionRe.MatchString(s.PHPVersion) {
 		return invalid("PHP version %q is not like 8.3", s.PHPVersion)
+	}
+	for _, v := range s.Vhosts {
+		if v.PHPVersion != "" && !phpVersionRe.MatchString(v.PHPVersion) {
+			return invalid("%s: PHP version %q is not like 8.3", v.Name, v.PHPVersion)
+		}
+		if err := CheckPHPIni(v.PHPIni); err != nil {
+			return fmt.Errorf("%s: %w", v.Name, err)
+		}
 	}
 	if s.MaxChildren > 200 {
 		return invalid("max_children above 200")
@@ -275,7 +285,7 @@ var (
     </Directory>
 {{- end}}
     <FilesMatch "\.(php|phtml)$">
-        SetHandler "proxy:unix:{{.S.Socket}}|fcgi://localhost"
+        SetHandler "proxy:unix:{{.Socket}}|fcgi://localhost"
     </FilesMatch>
 {{- if .Options}}
 {{.Options}}
@@ -322,26 +332,31 @@ var (
 {{- end}}
 `))
 	poolTmpl = template.Must(template.New("pool").Parse(`; Managed by XCP. Do not edit: changes are overwritten.
-[xcp-{{.Username}}]
-user = {{.Username}}
-group = {{.Username}}
+{{- range .Pools}}
+[{{.Name}}]
+user = {{$.Username}}
+group = {{$.Username}}
 listen = {{.Socket}}
-listen.owner = {{.WebUser}}
-listen.group = {{.WebUser}}
+listen.owner = {{$.WebUser}}
+listen.group = {{$.WebUser}}
 listen.mode = 0660
 pm = ondemand
-pm.max_children = {{.MaxChildren}}
+pm.max_children = {{$.MaxChildren}}
 pm.process_idle_timeout = 30s
 pm.max_requests = 500
 chdir = /
 security.limit_extensions = .php .phtml
-php_admin_value[open_basedir] = {{.Home}}/:/usr/share/php/
-php_admin_value[upload_tmp_dir] = {{.Home}}/tmp
-php_admin_value[session.save_path] = {{.Home}}/tmp
-php_admin_value[sys_temp_dir] = {{.Home}}/tmp
+php_admin_value[open_basedir] = {{$.Home}}/:/usr/share/php/
+php_admin_value[upload_tmp_dir] = {{$.Home}}/tmp
+php_admin_value[session.save_path] = {{$.Home}}/tmp
+php_admin_value[sys_temp_dir] = {{$.Home}}/tmp
 php_admin_flag[allow_url_include] = off
-php_admin_value[upload_max_filesize] = {{.UploadMB}}M
-php_admin_value[post_max_size] = {{.PostMB}}M
+php_admin_value[upload_max_filesize] = {{$.UploadMB}}M
+php_admin_value[post_max_size] = {{$.PostMB}}M
+{{- range .Ini}}
+php_value[{{index . 0}}] = {{index . 1}}
+{{- end}}
+{{- end}}
 `))
 )
 
@@ -350,11 +365,13 @@ type siteData struct {
 	Home, Socket, SuspendedDir, LogDir, WebUser string
 	PostMB                                      uint32 // the upload limit plus room for the other fields
 	Vhosts                                      []vhostData
+	Pools                                       []phpPool // all pools, the site's first
 }
 
 type vhostData struct {
 	S                          *siteData
 	ServerName, Alias, DocRoot string
+	Socket                     string // the PHP-FPM pool it uses
 	Canonical                  *canonicalRule
 	Redirects                  []string // rendered directives
 	Options                    string   // rendered web options (ADR-0020)
@@ -386,6 +403,12 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 		d.UploadMB = 64
 	}
 	d.PostMB = d.UploadMB + 8
+	d.Pools = []phpPool{{Name: "xcp-" + s.Username, Socket: d.Socket, Version: s.PHPVersion}}
+	for _, v := range s.Vhosts {
+		if p, own := w.poolOf(s, v); own && !slices.ContainsFunc(d.Pools, func(x phpPool) bool { return x.Name == p.Name }) {
+			d.Pools = append(d.Pools, p)
+		}
+	}
 	for _, v := range s.Vhosts {
 		if strings.HasPrefix(v.Name, "*.") == wildcards {
 			d.Vhosts = append(d.Vhosts, w.vhostOf(d, v))
@@ -402,8 +425,27 @@ func certBase(name string) string {
 	return name
 }
 
+// poolOf returns the pool a vhost uses, and whether it is not the site's.
+// The socket names the version, like the site's, for the same reason.
+func (w *Web) poolOf(s Site, v Vhost) (phpPool, bool) {
+	version := v.PHPVersion
+	if version == "" {
+		version = s.PHPVersion
+	}
+	if version == s.PHPVersion && len(v.PHPIni) == 0 {
+		return phpPool{Name: "xcp-" + s.Username, Socket: "/run/php/xcp-" + s.Username + "-" + s.PHPVersion + ".sock", Version: version}, false
+	}
+	key := poolKey(version, v.PHPIni)
+	return phpPool{
+		Name: "xcp-" + s.Username + "-" + key, Socket: "/run/php/xcp-" + s.Username + "-" + version + "-" + key + ".sock",
+		Version: version, Ini: sortedIni(v.PHPIni),
+	}, true
+}
+
 func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
 	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot}
+	p, _ := w.poolOf(s.Site, v)
+	d.Socket = p.Socket
 	if v.TLS != nil {
 		dir := path.Join(w.CertDir, s.Username)
 		d.CertFile, d.KeyFile = path.Join(dir, certBase(v.Name)+".crt"), path.Join(dir, certBase(v.Name)+".key")
@@ -523,10 +565,19 @@ func (w *Web) Apply(ctx context.Context, s Site) (SiteResult, error) {
 	if len(wild.Vhosts) > 0 {
 		files[1].content = render(vhostTmpl, wild)
 	}
+	for _, v := range s.Vhosts {
+		if v.PHPVersion != "" && !slices.Contains(installed, v.PHPVersion) {
+			return SiteResult{}, invalid("%s: PHP %s is not installed (installed: %s)", v.Name, v.PHPVersion, strings.Join(installed, ", "))
+		}
+	}
+	// One file per version, with the pools of that version: the site's, and
+	// those of domains with another version or their own php.ini values.
 	for _, v := range installed {
 		f := managedFile{dir: w.poolDir(v), name: "xcp-" + s.Username + ".conf", unit: fpmUnit(v)}
-		if v == version && !s.Suspended { // a suspended account runs no PHP at all
-			f.content = render(poolTmpl, d)
+		pv := d
+		pv.Pools = slices.DeleteFunc(slices.Clone(d.Pools), func(p phpPool) bool { return p.Version != v })
+		if len(pv.Pools) > 0 && !s.Suspended { // a suspended account runs no PHP at all
+			f.content = render(poolTmpl, pv)
 		}
 		files = append(files, f)
 	}

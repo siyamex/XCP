@@ -321,6 +321,14 @@
     "failed": "Failed: {{error}}"
   },
   "domains": {
+    "php": {
+      "title": "PHP of a domain",
+      "help": "Give a domain another PHP version than the rest of the account, or change some of its php.ini values. Leave a field empty for the default. The server's safety settings (the folders PHP may reach, the upload limit) stay as they are.",
+      "version": "PHP version",
+      "accountVersion": "The account's version",
+      "runs": "This domain runs PHP {{version}}.",
+      "default": "default"
+    },
     "title": "Domains",
     "noAccount": "This login has no hosting account.",
     "name": "Domain",
