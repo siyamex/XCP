@@ -731,7 +731,7 @@ func TestOrphanZones(t *testing.T) {
 	e := newEnv(t)
 	e.account(t, "alice", "example.com")
 	root := &auth.Principal{Login: &store.Login{ID: "admin", Role: store.RoleAdmin}, Session: &store.Session{}}
-	e.waitServed(t, "example.com", func([]string) bool { return true })
+	e.waitServed(t, "example.com", func(got []string) bool { return len(got) > 0 })
 	// A zone someone made in the DNS server by hand.
 	if _, err := e.fake.DNSZoneApply(ctx, &agentv1.DNSZoneApplyRequest{Zone: "stray.test", Nameservers: []string{"ns1.stray.test", "ns2.stray.test"}, Hostmaster: "hostmaster.stray.test"}); err != nil {
 		t.Fatal(err)
