@@ -80,7 +80,7 @@
   },
   "dashboard": {
     "welcome": "Welcome, {{name}}",
-    "intro": "XCP is in early development. Hosting features (accounts, domains, email, DNS) arrive in the next phase.",
+    "intro": "Use the menu to manage your domains, websites, email, databases, files and backups.",
     "enable2fa": "Protect this login with two-factor authentication.",
     "enable2faLink": "Set it up"
   },
@@ -895,6 +895,28 @@
     "refresh": "Refresh",
     "download": "Download the whole log",
     "noLines": "No lines."
+  },
+  "announcements": {
+    "title": "Announcements",
+    "helpAdmin": "News shown on dashboards: to customers (yours and your resellers'), to resellers, or to both. Readers can hide each one.",
+    "helpReseller": "News shown on your customers' dashboards. Readers can hide each one.",
+    "add": "New announcement",
+    "edit": "Change announcement",
+    "titleField": "Title",
+    "body": "Text (plain text)",
+    "audience": "For",
+    "audiences": { "customers": "customers", "resellers": "resellers", "all": "everyone" },
+    "level": "Kind",
+    "info": "Information",
+    "warning": "Important",
+    "starts": "Shown from (empty: now)",
+    "ends": "Until (empty: until removed)",
+    "publish": "Publish",
+    "states": { "scheduled": "scheduled", "shown": "shown", "ended": "ended" },
+    "dismissed_one": "hidden by {{count}} reader",
+    "dismissed_other": "hidden by {{count}} readers",
+    "confirmDelete": "Remove the announcement \"{{title}}\"?",
+    "dismiss": "Hide"
   },
   "alerts": {
     "title": "Alerts",

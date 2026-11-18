@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { AnnouncementsCard } from "./AnnouncementsCard";
 import { JobNotice } from "../components/JobNotice";
 
 type Template = components["schemas"]["MessageTemplate"];
@@ -21,6 +22,7 @@ export function MessagesPage() {
       {q.isPending && <Spinner />}
       {q.isError && <ErrorAlert error={q.error} />}
       {q.data && <Welcome initial={q.data} />}
+      <AnnouncementsCard />
       <Notices />
       <Broadcast variables={q.data?.variables ?? []} />
     </div>

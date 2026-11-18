@@ -2020,6 +2020,99 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /announcements:
+    get:
+      tags: [messages]
+      summary: The caller's own announcements
+      description: Admins and resellers manage what they wrote (ADR-0045); each with its state (scheduled, shown, ended) and how many readers dismissed it.
+      operationId: listAnnouncements
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The announcements, newest start first.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Announcement" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [messages]
+      summary: Write an announcement
+      description: The admin writes to customers (all of them, resellers' too), resellers or all; a reseller to its own customers.
+      operationId: addAnnouncement
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AnnouncementInput" } } } }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /announcements/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [messages]
+      summary: Change one of the caller's announcements
+      operationId: changeAnnouncement
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AnnouncementInput" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/Announcement" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [messages]
+      summary: Remove one of the caller's announcements
+      operationId: deleteAnnouncement
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /me/announcements:
+    get:
+      tags: [me]
+      summary: Announcements for the caller's dashboard
+      description: Started, not ended and not dismissed; warnings first, at most 20. Admins get none.
+      operationId: myAnnouncements
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The announcements.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, level, title, body, starts_at, from]
+                      properties:
+                        id: { type: string }
+                        level: { type: string, enum: [info, warning] }
+                        title: { type: string }
+                        body: { type: string, description: Plain text }
+                        starts_at: { type: string, format: date-time }
+                        from: { type: string, enum: [admin, reseller] }
+
+  /me/announcements/{id}/dismiss:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [me]
+      summary: Hide an announcement from the caller's dashboard
+      operationId: dismissAnnouncement
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Hidden. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/alerts:
     get:
       tags: [server]
@@ -4504,6 +4597,31 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    Announcement:
+      type: object
+      required: [id, audience, level, title, body, starts_at, ends_at, state, dismissed, updated_at]
+      properties:
+        id: { type: string }
+        audience: { type: string, enum: [customers, resellers, all] }
+        level: { type: string, enum: [info, warning] }
+        title: { type: string }
+        body: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: [string, "null"], format: date-time }
+        state: { type: string, enum: [scheduled, shown, ended] }
+        dismissed: { type: integer, description: Readers who hid it }
+        updated_at: { type: string, format: date-time }
+    AnnouncementInput:
+      type: object
+      additionalProperties: false
+      required: [audience, level, title]
+      properties:
+        audience: { type: string, enum: [customers, resellers, all], description: "Resellers: customers only" }
+        level: { type: string, enum: [info, warning] }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 4000, description: Plain text }
+        starts_at: { type: [string, "null"], format: date-time, description: "null: now" }
+        ends_at: { type: [string, "null"], format: date-time, description: "null: until removed" }
     Alert:
       type: object
       required: [id, kind, key, severity, subject, detail, opened_at, last_seen, resolved_at]

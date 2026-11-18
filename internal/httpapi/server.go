@@ -15,6 +15,7 @@ import (
 	"github.com/siyamex/XCP/internal/accounts"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/alerts"
+	"github.com/siyamex/XCP/internal/announcements"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
@@ -43,31 +44,32 @@ import (
 
 // Deps are the services the HTTP layer needs.
 type Deps struct {
-	Auth       *auth.Service
-	Plans      *plans.Service
-	Accounts   *accounts.Service
-	Domains    *domains.Service
-	Databases  *databases.Service
-	Mail       *mail.Service
-	Files      *files.Service
-	FTP        *ftp.Service
-	Cron       *cronjobs.Service
-	SSH        *sshkeys.Service
-	Terminal   *terminal.Service
-	IPs        *ips.Service
-	Alerts     *alerts.Service
-	Stats      *stats.Service
-	Backups    *backups.Service
-	ServerInfo *serverinfo.Service
-	Settings   *serversettings.Service
-	Resellers  *resellers.Service
-	Messages   *messages.Service
-	Firewall   *firewall.Service
-	Zones      *zones.Service
-	SSL        *ssl.Service
-	Jobs       *jobs.Queue
-	Agent      agentrpc.Client
-	Log        *slog.Logger
+	Auth          *auth.Service
+	Plans         *plans.Service
+	Accounts      *accounts.Service
+	Domains       *domains.Service
+	Databases     *databases.Service
+	Mail          *mail.Service
+	Files         *files.Service
+	FTP           *ftp.Service
+	Cron          *cronjobs.Service
+	SSH           *sshkeys.Service
+	Terminal      *terminal.Service
+	IPs           *ips.Service
+	Alerts        *alerts.Service
+	Announcements *announcements.Service
+	Stats         *stats.Service
+	Backups       *backups.Service
+	ServerInfo    *serverinfo.Service
+	Settings      *serversettings.Service
+	Resellers     *resellers.Service
+	Messages      *messages.Service
+	Firewall      *firewall.Service
+	Zones         *zones.Service
+	SSL           *ssl.Service
+	Jobs          *jobs.Queue
+	Agent         agentrpc.Client
+	Log           *slog.Logger
 	// SecureCookies is false only in local development over plain HTTP
 	// (api.insecure_dev_http); it also controls HSTS.
 	SecureCookies bool
@@ -274,6 +276,12 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/mail/queue", access: authed, roles: adminOnly, h: s.mailQueue},
 		{method: "POST", path: "/api/v1/server/mail/queue", access: authed, roles: adminOnly, h: s.mailQueueAction},
 		{method: "GET", path: "/api/v1/messages/welcome", access: authed, roles: adminOrReseller, h: s.getWelcome},
+		{method: "GET", path: "/api/v1/announcements", access: authed, roles: adminOrReseller, h: s.listAnnouncements},
+		{method: "POST", path: "/api/v1/announcements", access: authed, roles: adminOrReseller, h: s.saveAnnouncement},
+		{method: "PUT", path: "/api/v1/announcements/{id}", access: authed, roles: adminOrReseller, h: s.saveAnnouncement},
+		{method: "DELETE", path: "/api/v1/announcements/{id}", access: authed, roles: adminOrReseller, h: s.deleteAnnouncement},
+		{method: "GET", path: "/api/v1/me/announcements", access: authed, h: s.myAnnouncements},
+		{method: "POST", path: "/api/v1/me/announcements/{id}/dismiss", access: authed, h: s.dismissAnnouncement},
 		{method: "PUT", path: "/api/v1/messages/welcome", access: authed, roles: adminOrReseller, h: s.putWelcome},
 		{method: "GET", path: "/api/v1/messages/notices", access: authed, roles: adminOrReseller, h: s.listNotices},
 		{method: "PUT", path: "/api/v1/messages/notices/{kind}", access: authed, roles: adminOrReseller, h: s.putNotice},

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
 import { Alert, Card } from "../components/ui";
+import { DashboardAnnouncements } from "./AnnouncementsCard";
 import { ResellerDashboard } from "./ResellerPages";
 import { ServerDashboard } from "./ServerPages";
 
@@ -20,7 +21,7 @@ export function DashboardPage() {
           <Link to="/account/security" className="font-medium underline">{t("dashboard.enable2faLink")}</Link>
         </Alert>
       )}
-      {me.role === "admin" && <OpenAlerts />}
+      {me.role === "admin" ? <OpenAlerts /> : <DashboardAnnouncements />}
       {me.role === "admin" ? <ServerDashboard /> : me.role === "reseller" ? <ResellerDashboard /> : (
         <Card>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t("dashboard.intro")}</p>

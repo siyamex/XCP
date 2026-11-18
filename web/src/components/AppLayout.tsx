@@ -18,7 +18,7 @@ const menus: Record<string, NavItem[]> = {
   ],
   reseller: [
     { key: "dashboard", to: "/" },
-    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" },
+    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" },
     { key: "security", to: "/account/security" },
   ],
   user: [
