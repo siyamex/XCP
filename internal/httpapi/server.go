@@ -35,6 +35,7 @@ import (
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/zones"
 )
 
@@ -50,6 +51,7 @@ type Deps struct {
 	FTP        *ftp.Service
 	Cron       *cronjobs.Service
 	SSH        *sshkeys.Service
+	Terminal   *terminal.Service
 	Stats      *stats.Service
 	Backups    *backups.Service
 	ServerInfo *serverinfo.Service
@@ -307,6 +309,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys", access: authed, roles: adminOrUser, h: s.addSSHKey},
 		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys/generate", access: authed, roles: adminOrUser, h: s.generateSSHKey},
 		{method: "DELETE", path: "/api/v1/ssh-keys/{id}", access: authed, roles: adminOrUser, h: s.deleteSSHKey},
+		{method: "GET", path: "/api/v1/accounts/{id}/terminal", access: authed, roles: adminOrUser, h: s.openTerminal},
 		{method: "POST", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.createCronJob},
 		{method: "PUT", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.updateCronJob},
 		{method: "DELETE", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.deleteCronJob},
@@ -551,6 +554,10 @@ func (w *statusWriter) WriteHeader(code int) {
 	}
 	w.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap lets http.ResponseController and WebSocket upgrades reach the
+// connection.
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *statusWriter) Write(b []byte) (int, error) {
 	w.wrote = true

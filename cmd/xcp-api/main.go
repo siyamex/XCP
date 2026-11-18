@@ -42,6 +42,7 @@ import (
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
+	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/version"
 	"github.com/siyamex/XCP/internal/zones"
 	"github.com/siyamex/XCP/web"
@@ -108,6 +109,7 @@ func serve(args []string) error {
 	dbs := databases.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Box)
 	accts.Attach("databases", dbs)
 	fls := files.NewService(a.DB, a.Audit, a.Plans, agent, agentpkg.UserHelperSocket)
+	terms := terminal.NewService(a.DB, a.Audit, a.Plans, agent, agentpkg.UserTerminalSocket)
 	certs := ssl.NewService(a.DB, a.Audit, a.Plans, queue, agent, doms, zs, a.Box, net.DefaultResolver,
 		ssl.Options{PanelCert: a.Cfg.API.TLSCert, ChallengeDir: ssl.ChallengeDir})
 	mails := mail.NewService(a.DB, a.Audit, a.Plans, queue, agent, zs, a.Box, net.DefaultResolver, certs)
@@ -251,7 +253,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Terminal: terms, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

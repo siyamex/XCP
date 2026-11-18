@@ -173,8 +173,11 @@ func (f *Fake) AccountDelete(_ context.Context, req *agentv1.AccountDeleteReques
 
 // UserHelperStart implements agentv1.AgentServiceServer.
 func (s *Server) UserHelperStart(ctx context.Context, req *agentv1.UserHelperStartRequest) (*agentv1.UserHelperStartResponse, error) {
-	if err := s.Accounts.StartUserHelper(ctx, req.GetUsername()); err != nil {
+	if err := s.Accounts.StartUserHelper(ctx, req.GetUsername(), req.GetTerminal()); err != nil {
 		return nil, s.toStatus(err)
+	}
+	if req.GetTerminal() {
+		return &agentv1.UserHelperStartResponse{Socket: agent.UserTerminalSocket(req.GetUsername())}, nil
 	}
 	return &agentv1.UserHelperStartResponse{Socket: agent.UserHelperSocket(req.GetUsername())}, nil
 }
@@ -184,6 +187,10 @@ func (s *Server) UserHelperStart(ctx context.Context, req *agentv1.UserHelperSta
 func (f *Fake) UserHelperStart(_ context.Context, req *agentv1.UserHelperStartRequest, _ ...grpc.CallOption) (*agentv1.UserHelperStartResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if req.GetTerminal() {
+		f.record("UserHelperStart %s terminal", req.GetUsername())
+		return &agentv1.UserHelperStartResponse{Socket: agent.UserTerminalSocket(req.GetUsername())}, nil
+	}
 	f.record("UserHelperStart %s", req.GetUsername())
 	return &agentv1.UserHelperStartResponse{Socket: agent.UserHelperSocket(req.GetUsername())}, nil
 }

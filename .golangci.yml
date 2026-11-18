@@ -30,6 +30,9 @@ linters:
             # Runs the account's own cron command as the account's user,
             # with stdout and stderr interleaved as cron does (ADR-0011).
             - "!**/cmd/xcp-cronrun/**"
+            # Starts the account's login shell on a pseudo terminal as the
+            # account's user; it runs as long as the terminal (ADR-0042).
+            - "!**/internal/term/pty_linux.go"
           deny:
             - pkg: os/exec
               desc: "run commands through internal/execx (absolute path, argv, timeout); see 07-security.md §6"

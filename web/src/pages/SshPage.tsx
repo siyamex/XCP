@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import type { TerminalEnd } from "../components/WebTerminal";
+
+const WebTerminal = lazy(() => import("../components/WebTerminal"));
 
 /** SSH keys and connection details (USR-ADV-02). */
 export function SshPage() {
@@ -60,6 +63,7 @@ export function AccountSsh({ accountId }: { accountId: string }) {
         <pre className="overflow-x-auto rounded bg-slate-100 p-3 text-sm dark:bg-slate-800">{`ssh -p ${o.port} ${o.username}@${o.host}\nsftp -P ${o.port} ${o.username}@${o.host}`}</pre>
         <p className="mt-2 text-sm text-slate-500">{t("ssh.connectHelp", { shell: t(`ssh.shells.${o.shell}`) })}</p>
       </Card>
+      {o.shell !== "none" && <TerminalCard accountId={accountId} />}
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle>{t("ssh.keys")}</CardTitle></div>
         <table className="w-full text-left text-sm">
@@ -111,5 +115,29 @@ export function AccountSsh({ accountId }: { accountId: string }) {
         )}
       </Card>
     </div>
+  );
+}
+
+/** The web terminal (USR-ADV-03): the same shell as SSH, in the browser. */
+function TerminalCard({ accountId }: { accountId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [end, setEnd] = useState<TerminalEnd>();
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>{t("ssh.terminal")}</CardTitle>
+        <Button type="button" variant={open ? "ghost" : "primary"} onClick={() => { setEnd(undefined); setOpen(!open); }}>
+          {open ? t("ssh.terminalClose") : t("ssh.terminalOpen")}
+        </Button>
+      </div>
+      <p className="text-sm text-slate-500">{t("ssh.terminalHelp")}</p>
+      {end && <Alert kind={end === "exited" ? "info" : "error"}>{t(`ssh.terminalEnd.${end}`)}</Alert>}
+      {open && (
+        <Suspense fallback={<Spinner />}>
+          <WebTerminal accountId={accountId} onEnd={(why) => { setOpen(false); setEnd(why); }} />
+        </Suspense>
+      )}
+    </Card>
   );
 }

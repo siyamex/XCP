@@ -47,6 +47,7 @@
     "files": "Files",
     "ftp": "FTP",
     "cron": "Cron jobs",
+    "ssh": "SSH and terminal",
     "stats": "Usage and logs",
     "backups": "Backups",
     "jobs": "Task queue",
@@ -913,7 +914,18 @@
     "generateRun": "Make key pair",
     "privateOnce": "This is your private key. It is shown only now and the panel does not keep it.",
     "download": "Download",
-    "hide": "Hide"
+    "hide": "Hide",
+    "terminal": "Terminal",
+    "terminalHelp": "Your shell in the browser, the same one SSH gives you, in your home folder. It closes after 30 minutes without typing and when you sign out; programs it started stop a while after the last terminal closed (use cron jobs for long work). At most 3 terminals at once.",
+    "terminalOpen": "Open terminal",
+    "terminalClose": "Close terminal",
+    "terminalEnd": {
+      "exited": "The shell ended.",
+      "idle": "The terminal was closed after 30 minutes without typing.",
+      "signedOut": "The terminal was closed: your session ended or shell access was taken away.",
+      "failed": "The terminal stopped because of a server error. Open it again.",
+      "refused": "The terminal could not be opened. You may have 3 open already, or shell access is not ready yet; try again in a minute."
+    }
   },
   "cron": {
     "title": "Cron jobs",

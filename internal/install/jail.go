@@ -32,11 +32,11 @@ exec /usr/bin/bwrap \
   --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache --ro-bind-try /etc/ld.so.conf /etc/ld.so.conf --ro-bind-try /etc/ld.so.conf.d /etc/ld.so.conf.d \
   --ro-bind-try /etc/php /etc/php --ro-bind-try /etc/mysql /etc/mysql --ro-bind-try /etc/gitconfig /etc/gitconfig \
   --ro-bind-try /etc/vim /etc/vim --ro-bind-try /etc/nanorc /etc/nanorc \
-  --ro-bind-try /etc/mime.types /etc/mime.types --ro-bind-try /etc/protocols /etc/protocols --ro-bind-try /etc/services /etc/services \
+  --ro-bind-try /etc/mime.types /etc/mime.types --ro-bind-try /etc/protocols /etc/protocols --ro-bind-try /etc/services /etc/services   --ro-bind-try /etc/apt /etc/apt \
   --file 8 /etc/passwd --file 9 /etc/group \
   --dir /home --bind "$h" "$h" \
   --dev /dev --proc /proc --tmpfs /tmp --dir /var --tmpfs /var/tmp --tmpfs /run \
-  --ro-bind-try /run/mysqld /run/mysqld \
+  --ro-bind-try /run/mysqld /run/mysqld --ro-bind-try /var/lib/command-not-found /var/lib/command-not-found   --setenv MOTD_SHOWN xcp \
   --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try --die-with-parent \
   --hostname jail --chdir "$h" \
   --setenv HOME "$h" --setenv SHELL /bin/bash --setenv USER "$u" --setenv LOGNAME "$u" \

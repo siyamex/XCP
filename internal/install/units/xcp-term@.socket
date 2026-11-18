@@ -1,0 +1,14 @@
+[Unit]
+Description=XCP web terminal socket for %i
+Documentation=https://github.com/siyamex/XCP/blob/main/docs/adr/0042-web-terminal.md
+
+# Started by xcp-agent for one account (UserHelperStart with terminal). In
+# /run/xcp-userd like the file helper's socket: only root and the xcp group
+# (xcp-api) can enter it, so the account itself cannot connect.
+[Socket]
+ListenStream=/run/xcp-userd/%i.term
+SocketUser=%i
+SocketGroup=xcp
+SocketMode=0660
+Accept=no
+RemoveOnStop=yes

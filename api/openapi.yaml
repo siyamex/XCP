@@ -3774,6 +3774,32 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/terminal:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ssh]
+      summary: Open a web terminal (WebSocket)
+      description: |
+        Upgrades to a WebSocket running the account's login shell as the account's user (ADR-0042); a
+        jailed shell stays jailed. Signed-in browsers only (no API tokens), from the panel's own pages.
+        Binary messages carry the terminal's bytes both ways. Text messages are JSON: the browser sends
+        `{"type":"resize","cols":C,"rows":R}`; the panel sends `{"type":"exit","code":N}` when the shell
+        ends, then closes with 1000. Other closes: 4000 after 30 minutes without input, 4001 when the
+        session ended or access went away (checked every minute), 4002 when the helper failed, 1008 for a
+        message outside the protocol. At most 3 terminals per account at once.
+      operationId: openTerminal
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: cols, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: rows, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 300 } }
+      responses:
+        "101":
+          description: Switched to the WebSocket protocol.
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /ssh-keys/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

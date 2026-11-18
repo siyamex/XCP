@@ -1,0 +1,22 @@
+[Unit]
+Description=XCP web terminal for %i
+Documentation=https://github.com/siyamex/XCP/blob/main/docs/adr/0042-web-terminal.md
+Requires=xcp-term@%i.socket
+
+# The account's web terminals: its login shell from /etc/passwd on a pseudo
+# terminal, as the account's user, in its slice (its limits apply). The
+# shell is the one SSH gives: xcp-jailsh for a jailed shell (ADR-0041),
+# which needs user namespaces, so this unit has no namespace or /proc
+# restrictions of its own. Exits a while after the last terminal closed;
+# what the terminals left running stops with it.
+[Service]
+Type=simple
+User=%i
+Group=%i
+Slice=xcp-u-%i.slice
+ExecStart=/usr/sbin/xcp-userd --terminal --home /home/%i
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+KillMode=control-group

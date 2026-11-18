@@ -1,7 +1,9 @@
 // Command xcp-userd does file work for one account as the account's user
 // (ADR-0009). systemd starts it from xcp-userd@<user>.socket on the first
 // connection, passing the listening socket; it serves xcp-api there and
-// exits after a while without requests.
+// exits after a while without requests. With --terminal it serves the
+// account's web terminals instead (xcp-term@<user>.socket, ADR-0042) and
+// exits a while after the last one closed.
 package main
 
 import (
@@ -19,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/siyamex/XCP/internal/term"
 	"github.com/siyamex/XCP/internal/userfs"
 )
 
@@ -45,6 +48,7 @@ func listener() (net.Listener, error) {
 func run() error {
 	home := flag.String("home", "", "the account's home folder")
 	idle := flag.Duration("idle", 10*time.Minute, "exit after this long without requests")
+	terminal := flag.Bool("terminal", false, "serve web terminals (the account's login shell) instead of files")
 	flag.Parse()
 	if *home == "" {
 		return errors.New("--home is required")
@@ -57,6 +61,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if *terminal {
+		h := &term.Helper{Spawn: term.LoginShell(*home), Max: term.MaxSessions}
+		return serve(log, lis, h.Handler(), nil, func() bool {
+			return h.Open() == 0 && time.Since(h.IdleSince()) > *idle
+		})
+	}
 	fsys, err := userfs.Open(*home)
 	if err != nil {
 		return err
@@ -66,10 +76,18 @@ func run() error {
 	var last atomic.Int64
 	touch := func() { last.Store(time.Now().UnixNano()) }
 	touch()
+	return serve(log, lis, userfs.Handler(fsys, touch),
+		func(net.Conn, http.ConnState) { touch() }, // long uploads keep it alive
+		func() bool { return time.Since(time.Unix(0, last.Load())) > *idle })
+}
+
+// serve serves h on lis until SIGTERM or until idle says so (asked every
+// minute).
+func serve(log *slog.Logger, lis net.Listener, h http.Handler, state func(net.Conn, http.ConnState), idle func() bool) error {
 	srv := &http.Server{
-		Handler:           userfs.Handler(fsys, touch),
+		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
-		ConnState:         func(net.Conn, http.ConnState) { touch() }, // long uploads keep it alive
+		ConnState:         state,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -81,7 +99,7 @@ func run() error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if time.Since(time.Unix(0, last.Load())) > *idle {
+				if idle() {
 					log.Info("idle, exiting")
 					stop()
 					return

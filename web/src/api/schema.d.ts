@@ -2844,6 +2844,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Open a web terminal (WebSocket)
+         * @description Upgrades to a WebSocket running the account's login shell as the account's user (ADR-0042); a
+         *     jailed shell stays jailed. Signed-in browsers only (no API tokens), from the panel's own pages.
+         *     Binary messages carry the terminal's bytes both ways. Text messages are JSON: the browser sends
+         *     `{"type":"resize","cols":C,"rows":R}`; the panel sends `{"type":"exit","code":N}` when the shell
+         *     ends, then closes with 1000. Other closes: 4000 after 30 minutes without input, 4001 when the
+         *     session ended or access went away (checked every minute), 4002 when the helper failed, 1008 for a
+         *     message outside the protocol. At most 3 terminals per account at once.
+         */
+        get: operations["openTerminal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ssh-keys/{id}": {
         parameters: {
             query?: never;
@@ -9493,6 +9521,32 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    openTerminal: {
+        parameters: {
+            query: {
+                cols: number;
+                rows: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched to the WebSocket protocol. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];

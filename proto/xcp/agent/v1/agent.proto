@@ -852,6 +852,9 @@ message MailWebmailExpireResponse {}
 
 message UserHelperStartRequest {
   string username = 1;
+  // terminal starts the account's web terminal socket instead
+  // (xcp-term@<user>.socket, ADR-0042).
+  bool terminal = 2;
 }
 
 message UserHelperStartResponse {
