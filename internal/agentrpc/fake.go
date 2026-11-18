@@ -43,6 +43,7 @@ type Fake struct {
 	remote    fakeRemote
 	hostName  string
 	hostCert  string
+	sshKeys   map[string][]string
 }
 
 type fakeFile struct {

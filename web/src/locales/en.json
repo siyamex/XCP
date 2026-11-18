@@ -893,6 +893,28 @@
     "download": "Download the whole log",
     "noLines": "No lines."
   },
+  "ssh": {
+    "title": "SSH access",
+    "connect": "How to connect",
+    "connectHelp": "Sign in with one of the keys below; passwords may be switched off on this server. Your shell: {{shell}}.",
+    "shells": { "none": "none", "jailed": "restricted", "full": "full" },
+    "noShell": "Your hosting package has no shell access, so the keys below are kept but not used on the server. Ask your provider if you need SSH or SFTP.",
+    "keys": "Your keys",
+    "name": "Name",
+    "type": "Type",
+    "fingerprint": "Fingerprint",
+    "none": "No keys yet.",
+    "publicKey": "Public key (the line from your .pub file)",
+    "add": "Add key",
+    "confirmDelete": "Remove the key {{name}}? It can no longer sign in.",
+    "generate": "Make a new key pair",
+    "generateHelp": "The panel makes an Ed25519 key pair, adds the public key here and shows you the private key once. Keep it safe; a passphrase protects it if it gets lost.",
+    "passphrase": "Passphrase (optional, 8 characters or more)",
+    "generateRun": "Make key pair",
+    "privateOnce": "This is your private key. It is shown only now and the panel does not keep it.",
+    "download": "Download",
+    "hide": "Hide"
+  },
   "cron": {
     "title": "Cron jobs",
     "intro": "Cron jobs run a command on a schedule, as your account's user from your home folder. Times are the server's ({{zone}}).",

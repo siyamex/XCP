@@ -125,6 +125,10 @@ service AgentService {
   // whoever's it is. MariaDB's own and XCP's temporary ones are refused.
   rpc MySQLOrphanDrop(MySQLOrphanDropRequest) returns (MySQLOrphanDropResponse);
 
+  // SSHKeysApply writes the account's ~/.ssh/authorized_keys with exactly
+  // these keys (none: an empty file).
+  rpc SSHKeysApply(SSHKeysApplyRequest) returns (SSHKeysApplyResponse);
+
   // MySQLSignon creates a temporary user for phpMyAdmin with all privileges
   // on the given databases and a one-time ticket to sign in with it.
   rpc MySQLSignon(MySQLSignonRequest) returns (MySQLSignonResponse);
@@ -611,6 +615,15 @@ message MySQLTableResult {
 
 message MySQLDatabaseMaintainResponse {
   repeated MySQLTableResult tables = 1;
+}
+
+message SSHKeysApplyRequest {
+  string username = 1;
+  repeated string keys = 2;  // authorized_keys lines without options
+}
+
+message SSHKeysApplyResponse {
+  bool changed = 1;
 }
 
 message MySQLInventoryRequest {}

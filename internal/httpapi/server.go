@@ -31,6 +31,7 @@ import (
 	"github.com/siyamex/XCP/internal/resellers"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
+	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
@@ -48,6 +49,7 @@ type Deps struct {
 	Files      *files.Service
 	FTP        *ftp.Service
 	Cron       *cronjobs.Service
+	SSH        *sshkeys.Service
 	Stats      *stats.Service
 	Backups    *backups.Service
 	ServerInfo *serverinfo.Service
@@ -301,6 +303,10 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/logs/{kind}", access: authed, roles: adminOrUser, h: s.tailLog},
 		{method: "GET", path: "/api/v1/accounts/{id}/logs/{kind}/download", access: authed, roles: adminOrUser, h: s.downloadLog},
 		{method: "GET", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.cronOverview},
+		{method: "GET", path: "/api/v1/accounts/{id}/ssh-keys", access: authed, roles: adminOrUser, h: s.sshOverview},
+		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys", access: authed, roles: adminOrUser, h: s.addSSHKey},
+		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys/generate", access: authed, roles: adminOrUser, h: s.generateSSHKey},
+		{method: "DELETE", path: "/api/v1/ssh-keys/{id}", access: authed, roles: adminOrUser, h: s.deleteSSHKey},
 		{method: "POST", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.createCronJob},
 		{method: "PUT", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.updateCronJob},
 		{method: "DELETE", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.deleteCronJob},

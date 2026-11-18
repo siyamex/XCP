@@ -55,6 +55,7 @@ const (
 	AgentService_MySQLListen_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLListen"
 	AgentService_MySQLInventory_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLInventory"
 	AgentService_MySQLOrphanDrop_FullMethodName        = "/xcp.agent.v1.AgentService/MySQLOrphanDrop"
+	AgentService_SSHKeysApply_FullMethodName           = "/xcp.agent.v1.AgentService/SSHKeysApply"
 	AgentService_MySQLSignon_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLSignon"
 	AgentService_MySQLSignonExpire_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLSignonExpire"
 	AgentService_MySQLRootPassword_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLRootPassword"
@@ -183,6 +184,9 @@ type AgentServiceClient interface {
 	// MySQLOrphanDrop drops a database, or a user on all its hosts, by name,
 	// whoever's it is. MariaDB's own and XCP's temporary ones are refused.
 	MySQLOrphanDrop(ctx context.Context, in *MySQLOrphanDropRequest, opts ...grpc.CallOption) (*MySQLOrphanDropResponse, error)
+	// SSHKeysApply writes the account's ~/.ssh/authorized_keys with exactly
+	// these keys (none: an empty file).
+	SSHKeysApply(ctx context.Context, in *SSHKeysApplyRequest, opts ...grpc.CallOption) (*SSHKeysApplyResponse, error)
 	// MySQLSignon creates a temporary user for phpMyAdmin with all privileges
 	// on the given databases and a one-time ticket to sign in with it.
 	MySQLSignon(ctx context.Context, in *MySQLSignonRequest, opts ...grpc.CallOption) (*MySQLSignonResponse, error)
@@ -563,6 +567,16 @@ func (c *agentServiceClient) MySQLOrphanDrop(ctx context.Context, in *MySQLOrpha
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLOrphanDropResponse)
 	err := c.cc.Invoke(ctx, AgentService_MySQLOrphanDrop_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SSHKeysApply(ctx context.Context, in *SSHKeysApplyRequest, opts ...grpc.CallOption) (*SSHKeysApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SSHKeysApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_SSHKeysApply_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1073,6 +1087,9 @@ type AgentServiceServer interface {
 	// MySQLOrphanDrop drops a database, or a user on all its hosts, by name,
 	// whoever's it is. MariaDB's own and XCP's temporary ones are refused.
 	MySQLOrphanDrop(context.Context, *MySQLOrphanDropRequest) (*MySQLOrphanDropResponse, error)
+	// SSHKeysApply writes the account's ~/.ssh/authorized_keys with exactly
+	// these keys (none: an empty file).
+	SSHKeysApply(context.Context, *SSHKeysApplyRequest) (*SSHKeysApplyResponse, error)
 	// MySQLSignon creates a temporary user for phpMyAdmin with all privileges
 	// on the given databases and a one-time ticket to sign in with it.
 	MySQLSignon(context.Context, *MySQLSignonRequest) (*MySQLSignonResponse, error)
@@ -1269,6 +1286,9 @@ func (UnimplementedAgentServiceServer) MySQLInventory(context.Context, *MySQLInv
 }
 func (UnimplementedAgentServiceServer) MySQLOrphanDrop(context.Context, *MySQLOrphanDropRequest) (*MySQLOrphanDropResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLOrphanDrop not implemented")
+}
+func (UnimplementedAgentServiceServer) SSHKeysApply(context.Context, *SSHKeysApplyRequest) (*SSHKeysApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SSHKeysApply not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLSignon(context.Context, *MySQLSignonRequest) (*MySQLSignonResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLSignon not implemented")
@@ -1899,6 +1919,24 @@ func _AgentService_MySQLOrphanDrop_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MySQLOrphanDrop(ctx, req.(*MySQLOrphanDropRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SSHKeysApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SSHKeysApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SSHKeysApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SSHKeysApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SSHKeysApply(ctx, req.(*SSHKeysApplyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2773,6 +2811,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLOrphanDrop",
 			Handler:    _AgentService_MySQLOrphanDrop_Handler,
+		},
+		{
+			MethodName: "SSHKeysApply",
+			Handler:    _AgentService_SSHKeysApply_Handler,
 		},
 		{
 			MethodName: "MySQLSignon",

@@ -2,6 +2,7 @@ package agentrpc
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -44,6 +45,39 @@ func (s *Server) AccountSetSuspended(ctx context.Context, req *agentv1.AccountSe
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.AccountSetSuspendedResponse{}, nil
+}
+
+// SSHKeysApply implements agentv1.AgentServiceServer.
+func (s *Server) SSHKeysApply(ctx context.Context, req *agentv1.SSHKeysApplyRequest) (*agentv1.SSHKeysApplyResponse, error) {
+	changed, err := s.Accounts.ApplySSHKeys(ctx, req.GetUsername(), req.GetKeys())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.SSHKeysApplyResponse{Changed: changed}, nil
+}
+
+// SSHKeysApply implements Client.
+func (f *Fake) SSHKeysApply(_ context.Context, req *agentv1.SSHKeysApplyRequest, _ ...grpc.CallOption) (*agentv1.SSHKeysApplyResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("SSHKeysApply %s (%d keys)", req.GetUsername(), len(req.GetKeys()))
+	for _, k := range req.GetKeys() {
+		if _, _, err := agent.CleanSSHKey(k); err != nil {
+			return nil, fakeInvalid(err)
+		}
+	}
+	if f.sshKeys == nil {
+		f.sshKeys = map[string][]string{}
+	}
+	f.sshKeys[req.GetUsername()] = slices.Clone(req.GetKeys())
+	return &agentv1.SSHKeysApplyResponse{Changed: true}, nil
+}
+
+// SSHKeys returns the keys the fake agent wrote for an account, for tests.
+func (f *Fake) SSHKeys(username string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.sshKeys[username])
 }
 
 // AccountDelete implements agentv1.AgentServiceServer.

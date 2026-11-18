@@ -13,6 +13,7 @@ import { DatabasesPage } from "./pages/DatabasesPage";
 import { EmailPage } from "./pages/EmailPage";
 import { FilesPage } from "./pages/FilesPage";
 import { CronPage } from "./pages/CronPage";
+import { SshPage } from "./pages/SshPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { FtpPage } from "./pages/FtpPage";
 import { FirewallPage } from "./pages/FirewallPage";
@@ -47,6 +48,7 @@ const emailRoute = createRoute({ getParentRoute: () => appRoute, path: "/email",
 const filesRoute = createRoute({ getParentRoute: () => appRoute, path: "/files", component: FilesPage });
 const ftpRoute = createRoute({ getParentRoute: () => appRoute, path: "/ftp", component: FtpPage });
 const cronRoute = createRoute({ getParentRoute: () => appRoute, path: "/cron", component: CronPage });
+const sshRoute = createRoute({ getParentRoute: () => appRoute, path: "/ssh", component: SshPage });
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: "/stats", component: StatsPage });
 const backupsRoute = createRoute({ getParentRoute: () => appRoute, path: "/backups", component: BackupsPage });
 const servicesRoute = createRoute({ getParentRoute: () => appRoute, path: "/services", component: ServicesPage });
@@ -62,7 +64,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, settingsRoute,
   ]),
 ]);
 

@@ -3688,6 +3688,109 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/ssh-keys:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ssh]
+      summary: The account's SSH keys and how to connect
+      operationId: sshOverview
+      responses:
+        "200":
+          description: Keys, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keys, max, shell, host, port, username]
+                properties:
+                  keys: { type: array, items: { $ref: "#/components/schemas/SSHKey" } }
+                  max: { type: integer }
+                  shell: { type: string, enum: [none, jailed, full], description: "The package's; with none the keys are kept but not on the server" }
+                  host: { type: string }
+                  port: { type: integer }
+                  username: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [ssh]
+      summary: Add a public key
+      description: "Ed25519, ECDSA, security keys or RSA of 2048 bits or more, without options. 409 codes: `key_exists`, `limit_reached`."
+      operationId: addSSHKey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, public_key]
+              properties:
+                name: { type: string, maxLength: 64 }
+                public_key: { type: string }
+      responses:
+        "202":
+          description: Added; a job writes it to the server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SSHKey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/ssh-keys/generate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssh]
+      summary: Make an Ed25519 key pair and add its public key
+      description: The private key is in this answer only; the panel does not keep it. With a passphrase it is encrypted.
+      operationId: generateSSHKey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 64 }
+                passphrase: { type: string, format: password, description: "At least 8 characters, or empty" }
+      responses:
+        "202":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/SSHKey" }
+                  - { type: object, required: [private_key], properties: { private_key: { type: string } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /ssh-keys/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [ssh]
+      summary: Remove a key
+      operationId: deleteSSHKey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "202":
+          description: Removed; a job updates the server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobRef" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/cron:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5101,6 +5204,17 @@ components:
         found: { type: array, items: { type: string } }
         expected: { type: string }
         detail: { type: string }
+
+    SSHKey:
+      type: object
+      required: [id, name, type, fingerprint, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        fingerprint: { type: string }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
 
     DomainPHP:
       type: object

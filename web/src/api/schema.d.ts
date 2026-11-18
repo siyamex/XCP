@@ -2799,6 +2799,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/ssh-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** The account's SSH keys and how to connect */
+        get: operations["sshOverview"];
+        put?: never;
+        /**
+         * Add a public key
+         * @description Ed25519, ECDSA, security keys or RSA of 2048 bits or more, without options. 409 codes: `key_exists`, `limit_reached`.
+         */
+        post: operations["addSSHKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/ssh-keys/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an Ed25519 key pair and add its public key
+         * @description The private key is in this answer only; the panel does not keep it. With a passphrase it is encrypted.
+         */
+        post: operations["generateSSHKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ssh-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a key */
+        delete: operations["deleteSSHKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/cron": {
         parameters: {
             query?: never;
@@ -4027,6 +4091,15 @@ export interface components {
             found: string[];
             expected?: string;
             detail: string;
+        };
+        SSHKey: {
+            id: string;
+            name: string;
+            type: string;
+            fingerprint: string;
+            /** Format: date-time */
+            created_at: string;
+            job_id?: string;
         };
         DomainPHP: {
             /** @description "" = the account's */
@@ -9314,6 +9387,137 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    sshOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Keys, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keys: components["schemas"]["SSHKey"][];
+                        max: number;
+                        /**
+                         * @description The package's; with none the keys are kept but not on the server
+                         * @enum {string}
+                         */
+                        shell: "none" | "jailed" | "full";
+                        host: string;
+                        port: number;
+                        username: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    addSSHKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    public_key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added; a job writes it to the server. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSHKey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    generateSSHKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /**
+                     * Format: password
+                     * @description At least 8 characters, or empty
+                     */
+                    passphrase?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSHKey"] & {
+                        private_key: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteSSHKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; a job updates the server. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
