@@ -51,11 +51,19 @@ const (
 	ShellFull
 )
 
+// JailShellPath is the login shell of jailed accounts, which xcp-install
+// writes (ADR-0041). Without it, or without bubblewrap, a jailed account
+// gets no shell at all, never an unjailed one.
+const JailShellPath = "/usr/sbin/xcp-jailsh"
+
 func (s Shell) path() string {
-	if s == ShellNone {
+	switch s {
+	case ShellNone:
 		return "/usr/sbin/nologin"
+	case ShellJailed:
+		return JailShellPath
 	}
-	return "/bin/bash" // the jail for ShellJailed arrives in P3
+	return "/bin/bash"
 }
 
 // Limits are resource limits; nil means unlimited.

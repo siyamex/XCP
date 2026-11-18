@@ -211,7 +211,7 @@
     },
     "shell": {
       "none": "No shell",
-      "jailed": "Jailed shell",
+      "jailed": "Jailed shell (own home only, in a sandbox)",
       "full": "Full shell"
     },
     "columns": {

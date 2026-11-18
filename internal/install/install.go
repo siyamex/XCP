@@ -598,13 +598,17 @@ func apacheConf(hostname string) string {
 
 func (in *installer) base(ctx context.Context) error {
 	if in.o.DryRun {
-		in.logf("    would install dbus and nftables if missing")
+		in.logf("    would install dbus, nftables and bubblewrap if missing, and write %s", JailShell)
 		return nil
 	}
 	installed, err := in.o.Sys.InstallBase(ctx)
 	if installed {
-		in.changed("installed dbus and nftables")
+		in.changed("installed dbus, nftables and bubblewrap")
 	}
+	if err != nil {
+		return err
+	}
+	_, err = in.writeFile(JailShell, []byte(jailShell), 0o755, rootRoot, false)
 	return err
 }
 

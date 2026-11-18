@@ -344,6 +344,9 @@ func TestFirstInstall(t *testing.T) {
 	if !slices.Equal(e.sys.calls, want) {
 		t.Fatalf("calls =\n%q\nwant\n%q", e.sys.calls, want)
 	}
+	if js := string(e.read(t, JailShell)); !strings.Contains(js, "exec /usr/bin/bwrap") || !strings.Contains(js, `--bind "$h" "$h"`) || strings.Contains(js, "exec /bin/bash") {
+		t.Errorf("jail shell:\n%s", js)
+	}
 	if c := string(e.read(t, agent.FTPConfFile)); !strings.Contains(c, "ExtAuth "+agent.FTPAuthSocket) || !strings.Contains(c, `CertFileAndKey "`+CertFile+`"`) {
 		t.Errorf("Pure-FTPd configuration:\n%s", c)
 	}

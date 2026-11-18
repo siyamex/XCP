@@ -16,12 +16,12 @@ PW = "ssh test password 12345"
 def clean():
     st, existing = api("GET", "/accounts")
     for a in existing["items"]:
-        if a["username"] in ("ssh1", "ssh2"):
+        if a["username"] in ("ssh1", "ssh2", "ssh3"):
             st, t = api("POST", f"/accounts/{a['id']}/terminate", {"confirm": a["username"]})
             wait_job(t["job_id"])
     st, pk = api("GET", "/packages")
     for p in pk["items"]:
-        if p["name"] in ("SSH full", "SSH none"):
+        if p["name"] in ("SSH full", "SSH none", "SSH jailed"):
             api("DELETE", f"/packages/{p['id']}")
     st, fl = api("GET", "/feature-lists")
     for f in fl["items"]:
@@ -47,14 +47,14 @@ st, fls = api("GET", "/feature-lists")
 features = next(f for f in fls["items"] if f["id"] == base["feature_list_id"])["features"]
 st, fl = api("POST", "/feature-lists", {"name": "SSH e2e", "features": sorted(set(features) | {"ssh"})})
 pkgs = {}
-for shell in ("full", "none"):
+for shell in ("full", "none", "jailed"):
     limits = dict(base["limits"], shell=shell)
     st, p = api("POST", "/packages", {"name": f"SSH {shell}", "feature_list_id": fl["id"], "limits": limits})
     check(st in (200, 201), f"a package with shell {shell}", f"{st} {p}")
     pkgs[shell] = p["id"]
 
 accts = {}
-for user, shell in (("ssh1", "full"), ("ssh2", "none")):
+for user, shell in (("ssh1", "full"), ("ssh2", "none"), ("ssh3", "jailed")):
     st, a = api("POST", "/accounts", {"username": user, "domain": f"{user}.xcp.test", "package_id": pkgs[shell], "password": PW})
     wait_job(a["job_id"])
     accts[user] = a["id"]
@@ -123,6 +123,24 @@ j = wait_job(d["job_id"]) if st == 202 else {}
 after = open("/root/.ssh/authorized_keys").read() if os.path.exists("/root/.ssh/authorized_keys") else None
 check(j.get("status") == "failed" and before == after, "a link in place of ~/.ssh is refused and root's keys are untouched", f"{j.get('status')} {j.get('error')}")
 os.remove("/home/ssh1/.ssh")
+
+# The jailed shell (ADR-0041): its login shell starts bash in a bubblewrap sandbox.
+shells = {u: subprocess.run(["getent", "passwd", u], capture_output=True, text=True).stdout.strip().split(":")[-1] for u in ("ssh1", "ssh2", "ssh3")}
+check(shells == {"ssh1": "/bin/bash", "ssh2": "/usr/sbin/nologin", "ssh3": "/usr/sbin/xcp-jailsh"}, "each account gets its package's shell", str(shells))
+check(stat.S_IMODE(os.stat("/usr/sbin/xcp-jailsh").st_mode) == 0o755 and os.stat("/usr/sbin/xcp-jailsh").st_uid == 0, "the jail shell belongs to root")
+probe = subprocess.run(["runuser", "-u", "ssh3", "--", "/usr/bin/bwrap", "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"], capture_output=True, text=True)
+if probe.returncode != 0:
+    print("note: bubblewrap cannot make namespaces here (" + probe.stderr.strip()[:120] + "); the jail itself is not tried")
+else:
+    # As sshd runs a command: the user's login shell with -c.
+    script = 'echo "$(id -un)|$HOME|$(ls /home)|$(wc -l < /etc/passwd)|$(test -e /etc/shadow && echo shadow || echo no-shadow)"; touch /usr/x 2>/dev/null && echo usr-writable || echo usr-ro; ps ax | wc -l; touch ~/jailed.txt && echo home-ok; php -r "echo PHP_VERSION;"'
+    r = subprocess.run(["runuser", "-l", "ssh3", "-c", script], capture_output=True, text=True, timeout=60)
+    out = r.stdout.split(chr(10))
+    check(out[0] == "ssh3|/home/ssh3|ssh3|3|no-shadow", "in the jail it sees its own home only, a short passwd and no shadow", r.stdout + r.stderr)
+    check(out[1] == "usr-ro" and int(out[2].strip()) < 8 and out[3] == "home-ok" and out[4].startswith("8."), "the system is read-only, other processes are hidden, home and PHP work", r.stdout)
+    check(os.stat("/home/ssh3/jailed.txt").st_uid == pwd.getpwnam("ssh3").pw_uid, "files made in the jail belong to the account")
+    r = subprocess.run(["runuser", "-l", "ssh3", "-c", "cat /home/ssh1/.ssh/authorized_keys; ls /home/ssh1"], capture_output=True, text=True, timeout=30)
+    check(r.returncode != 0 and "ssh-ed25519" not in r.stdout, "another account's home is not there", r.stdout + r.stderr)
 
 st, r = user2.call("GET", f"/accounts/{accts['ssh1']}/ssh-keys")
 check(st == 404, "another account cannot see the keys", f"{st}")
