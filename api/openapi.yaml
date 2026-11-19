@@ -2020,6 +2020,120 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /auth/passkey/begin:
+    post:
+      tags: [auth]
+      summary: Start signing in with a passkey alone
+      description: >-
+        The browser offers the passkeys it has for this host (ADR-0048). The panel must be reached by its host name, not
+        an IP address (409 passkey_host). User verification (PIN, fingerprint) is required, so a passkey sign-in is two factors.
+      operationId: beginPasskeyLogin
+      security: []
+      responses:
+        "200": { description: Options for navigator.credentials.get., content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyOptions" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /auth/passkey/finish:
+    post:
+      tags: [auth]
+      summary: Finish signing in with a passkey
+      description: Sets the session cookie, like /auth/login with the second factor done.
+      operationId: finishPasskeyLogin
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyAnswer" } } } }
+      responses:
+        "200": { description: Signed in., content: { application/json: { schema: { $ref: "#/components/schemas/LoginResult" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /auth/2fa/passkey/begin:
+    post:
+      tags: [auth]
+      summary: Start the second factor with one of the login's passkeys
+      operationId: beginPasskeyMFA
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200": { description: Options for navigator.credentials.get., content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyOptions" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /auth/2fa/passkey/finish:
+    post:
+      tags: [auth]
+      summary: Finish the second factor with a passkey
+      operationId: finishPasskeyMFA
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyAnswer" } } } }
+      responses:
+        "204": { description: Signed in. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /me/passkeys:
+    get:
+      tags: [me]
+      summary: The caller's passkeys
+      operationId: listPasskeys
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The passkeys.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Passkey" } } } } } }
+
+  /me/passkeys/begin:
+    post:
+      tags: [me]
+      summary: Start adding a passkey
+      description: Needs the password confirmed (/me/reauth) in the last ten minutes. At most 10 passkeys.
+      operationId: beginPasskeyRegistration
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, maxLength: 64 } } } } }
+      responses:
+        "200": { description: Options for navigator.credentials.create., content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyOptions" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /me/passkeys/finish:
+    post:
+      tags: [me]
+      summary: Finish adding a passkey
+      description: A login that had neither an authenticator app nor recovery codes gets recovery codes, shown only here.
+      operationId: finishPasskeyRegistration
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PasskeyAnswer" } } } }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [passkey, recovery_codes]
+                properties:
+                  passkey: { $ref: "#/components/schemas/Passkey" }
+                  recovery_codes: { type: [array, "null"], items: { type: string } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /me/passkeys/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [me]
+      summary: Remove a passkey
+      description: Needs the password confirmed in the last ten minutes.
+      operationId: deletePasskey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /messages/preview:
     post:
       tags: [messages]
@@ -4712,6 +4826,28 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    PasskeyOptions:
+      type: object
+      required: [ceremony, publicKey]
+      properties:
+        ceremony: { type: string, description: Pass back with the answer; valid five minutes, once }
+        publicKey: { type: object, additionalProperties: true, description: "WebAuthn options, binary values base64url-encoded" }
+    PasskeyAnswer:
+      type: object
+      additionalProperties: false
+      required: [ceremony, credential]
+      properties:
+        ceremony: { type: string }
+        credential: { type: object, additionalProperties: true, description: "The PublicKeyCredential as JSON (PublicKeyCredential.toJSON())" }
+    Passkey:
+      type: object
+      required: [id, name, host, created_at, last_used_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string, description: The host name it works on }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time }
     MessageText:
       type: object
       additionalProperties: false
@@ -4837,9 +4973,10 @@ components:
         created_at: { type: string, format: date-time }
     LoginResult:
       type: object
-      required: [mfa_required, must_change_password, csrf_token]
+      required: [mfa_required, mfa_methods, must_change_password, csrf_token]
       properties:
         mfa_required: { type: boolean }
+        mfa_methods: { type: array, items: { type: string, enum: [totp, passkey, recovery_code] }, description: What the second factor can be }
         must_change_password: { type: boolean }
         csrf_token: { type: string }
 
@@ -4859,7 +4996,7 @@ components:
 
     Me:
       type: object
-      required: [id, username, role, email, locale, totp_enabled, must_change_password, mfa_enrollment_required, csrf_token]
+      required: [id, username, role, email, locale, totp_enabled, passkeys, must_change_password, mfa_enrollment_required, csrf_token]
       properties:
         id: { type: string, description: ULID }
         username: { type: string }
@@ -4867,6 +5004,7 @@ components:
         email: { type: string }
         locale: { type: string }
         totp_enabled: { type: boolean }
+        passkeys: { type: boolean, description: The login has at least one passkey }
         mfa_enrollment_required: { type: boolean, description: "The server requires two-factor sign-in for this login and it is not set up: only the pages to set it up work" }
         must_change_password: { type: boolean }
         impersonator_id: { type: string, description: Set while an admin or reseller is logged in as this user }

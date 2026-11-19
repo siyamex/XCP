@@ -99,6 +99,10 @@ func toProblem(err error, log *slog.Logger) (Problem, http.Header) {
 		return p(http.StatusForbidden, "login_disabled", err.Error()), h
 	case errors.Is(err, auth.ErrReauthRequired):
 		return p(http.StatusForbidden, "reauth_required", err.Error()), h
+	case errors.Is(err, auth.ErrPasskey):
+		return p(http.StatusUnauthorized, "passkey_failed", err.Error()), h
+	case errors.Is(err, auth.ErrPasskeyHost):
+		return p(http.StatusConflict, "passkey_host", err.Error()), h
 	case errors.Is(err, auth.ErrTOTPState):
 		return p(http.StatusConflict, "totp_state", err.Error()), h
 	case errors.Is(err, apperr.ErrForbidden):

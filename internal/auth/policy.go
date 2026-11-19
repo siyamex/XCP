@@ -1,6 +1,10 @@
 package auth
 
-import "github.com/siyamex/XCP/internal/store"
+import (
+	"context"
+
+	"github.com/siyamex/XCP/internal/store"
+)
 
 // Two-factor policies (ADM-SEC-08): who must have 2FA to use the panel.
 const (
@@ -27,13 +31,15 @@ func (s *Service) MFAEnrollmentRequired(l *store.Login) bool {
 	if l.TOTPEnabled() {
 		return false
 	}
+	var required bool
 	switch policy {
 	case MFAAdmins:
-		return l.Role == store.RoleAdmin
+		required = l.Role == store.RoleAdmin
 	case MFAResellers:
-		return l.Role == store.RoleAdmin || l.Role == store.RoleReseller
+		required = l.Role == store.RoleAdmin || l.Role == store.RoleReseller
 	case MFAAll:
-		return true
+		required = true
 	}
-	return false
+	// A passkey is a second factor too (ADR-0048).
+	return required && !s.HasPasskeys(context.Background(), l.ID)
 }

@@ -65,6 +65,7 @@ func TestExportAccountHasEveryTableAndOnlyTheAccountsRows(t *testing.T) {
 		"mail_holds":              true, // the server's current judgement, not the account's state
 		"server_ips":              true, // the server's addresses; a restore on another server has others
 		"announcement_dismissals": true, // what a login has read; the announcements are the server's
+		"passkeys":                true, // a login's authenticators; a restored account's owner adds them again
 	}
 	for rows.Next() {
 		var name, ddl string

@@ -19,9 +19,10 @@ type loginRequest struct {
 }
 
 type loginResponse struct {
-	MFARequired        bool   `json:"mfa_required"`
-	MustChangePassword bool   `json:"must_change_password"`
-	CSRFToken          string `json:"csrf_token"`
+	MFARequired        bool     `json:"mfa_required"`
+	MFAMethods         []string `json:"mfa_methods"`
+	MustChangePassword bool     `json:"must_change_password"`
+	CSRFToken          string   `json:"csrf_token"`
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
@@ -39,7 +40,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.setSessionCookie(w, res.Token)
 	writeJSON(w, http.StatusOK, loginResponse{
-		MFARequired: res.MFARequired, MustChangePassword: res.MustChangePassword, CSRFToken: auth.CSRFToken(res.Token),
+		MFARequired: res.MFARequired, MFAMethods: res.MFAMethods, MustChangePassword: res.MustChangePassword, CSRFToken: auth.CSRFToken(res.Token),
 	})
 	return nil
 }
@@ -76,6 +77,7 @@ type meResponse struct {
 	Email              string `json:"email"`
 	Locale             string `json:"locale"`
 	TOTPEnabled        bool   `json:"totp_enabled"`
+	Passkeys           bool   `json:"passkeys"` // the login has at least one
 	MustChangePassword bool   `json:"must_change_password"`
 	MFARequired        bool   `json:"mfa_enrollment_required"`
 	ImpersonatorID     string `json:"impersonator_id,omitempty"`
@@ -87,7 +89,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 	p := principal(r)
 	writeJSON(w, http.StatusOK, meResponse{
 		ID: p.Login.ID, Username: p.Login.Username, Role: p.Login.Role, Email: p.Login.Email,
-		Locale: p.Login.Locale, TOTPEnabled: p.Login.TOTPEnabled(), MustChangePassword: p.Login.MustChangePassword,
+		Locale: p.Login.Locale, TOTPEnabled: p.Login.TOTPEnabled(), Passkeys: s.Auth.HasPasskeys(r.Context(), p.Login.ID), MustChangePassword: p.Login.MustChangePassword,
 		MFARequired: s.Auth.MFAEnrollmentRequired(p.Login), ImpersonatorID: p.Session.ImpersonatorID, AccountID: p.Login.AccountID, CSRFToken: auth.CSRFToken(sessionToken(r)),
 	})
 	return nil

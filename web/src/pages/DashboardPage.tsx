@@ -15,7 +15,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("dashboard.welcome", { name: me.username })}</h1>
-      {!me.totp_enabled && (
+      {!me.totp_enabled && !me.passkeys && (
         <Alert kind="info">
           {t("dashboard.enable2fa")}{" "}
           <Link to="/account/security" className="font-medium underline">{t("dashboard.enable2faLink")}</Link>

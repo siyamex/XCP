@@ -89,8 +89,13 @@ func (s *Service) DisableTOTP(ctx context.Context, c Client, p *Principal, passw
 		if err := store.SetLoginTOTP(ctx, tx, p.Login.ID, nil, nil); err != nil {
 			return err
 		}
-		if err := store.ReplaceRecoveryCodes(ctx, tx, p.Login.ID, nil); err != nil {
+		// With passkeys left, the recovery codes still back them up.
+		if n, err := store.CountPasskeys(ctx, tx, p.Login.ID); err != nil {
 			return err
+		} else if n == 0 {
+			if err := store.ReplaceRecoveryCodes(ctx, tx, p.Login.ID, nil); err != nil {
+				return err
+			}
 		}
 		return s.audit.RecordTx(ctx, tx, s.event(c, p, "auth.2fa.disable", nil))
 	})

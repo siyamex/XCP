@@ -79,6 +79,7 @@ type Service struct {
 	opt         Options
 	now         func() time.Time
 	dummyHash   string
+	cer         ceremonies // passkey ceremonies in progress
 }
 
 // NewService returns an auth service.
@@ -110,8 +111,9 @@ func NewService(db *store.DB, rec *audit.Recorder, box *secretbox.Box, opt Optio
 
 // LoginResult is returned by a successful first factor.
 type LoginResult struct {
-	Token              string // session token for the cookie
-	MFARequired        bool   // call VerifyMFA before the session is usable
+	Token              string   // session token for the cookie
+	MFARequired        bool     // call VerifyMFA before the session is usable
+	MFAMethods         []string // what the second factor can be: totp, passkey, recovery_code
 	MustChangePassword bool
 }
 
@@ -164,7 +166,17 @@ func (s *Service) Login(ctx context.Context, c Client, username, password string
 	}
 
 	now := s.now()
-	mfa := l.TOTPEnabled()
+	methods := []string{}
+	if l.TOTPEnabled() {
+		methods = append(methods, "totp")
+	}
+	if s.HasPasskeys(ctx, l.ID) {
+		methods = append(methods, "passkey")
+	}
+	mfa := len(methods) > 0
+	if mfa {
+		methods = append(methods, "recovery_code")
+	}
 	token, idHash := newToken()
 	sess := &store.Session{
 		IDHash: idHash, LoginID: l.ID, MFAPassed: !mfa, IP: c.IP, UserAgent: truncate(c.UserAgent, 512),
@@ -184,7 +196,7 @@ func (s *Service) Login(ctx context.Context, c Client, username, password string
 		_ = s.db.TouchLastLogin(ctx, l.ID, now)
 		s.record(ctx, c, l, "auth.login", audit.ResultOK, map[string]any{"mfa": "none"})
 	}
-	return LoginResult{Token: token, MFARequired: mfa, MustChangePassword: l.MustChangePassword}, nil
+	return LoginResult{Token: token, MFARequired: mfa, MFAMethods: methods, MustChangePassword: l.MustChangePassword}, nil
 }
 
 func (s *Service) limiterFor(key string) *Limiter {
@@ -230,19 +242,21 @@ func (s *Service) VerifyMFA(ctx context.Context, c Client, token, code string) e
 	return nil
 }
 
-// checkSecondFactor accepts a current TOTP code or an unused recovery code.
+// checkSecondFactor accepts a current TOTP code or an unused recovery code
+// (logins with passkeys only have recovery codes too).
 func (s *Service) checkSecondFactor(ctx context.Context, l *store.Login, code string) (method string, ok bool, err error) {
-	if !l.TOTPEnabled() {
+	if l.TOTPEnabled() {
+		secret, err := s.box.Open(l.TOTPSecretEnc, totpAD(l.ID))
+		if err != nil {
+			return "", false, err
+		}
+		if step, ok := verifyTOTP(secret, code, s.now(), l.TOTPLastStep); ok {
+			// The conditional update makes the code single-use even under concurrent requests.
+			advanced, err := s.db.AdvanceTOTPStep(ctx, l.ID, step)
+			return "totp", advanced, err
+		}
+	} else if !s.HasPasskeys(ctx, l.ID) {
 		return "", false, ErrTOTPState
-	}
-	secret, err := s.box.Open(l.TOTPSecretEnc, totpAD(l.ID))
-	if err != nil {
-		return "", false, err
-	}
-	if step, ok := verifyTOTP(secret, code, s.now(), l.TOTPLastStep); ok {
-		// The conditional update makes the code single-use even under concurrent requests.
-		advanced, err := s.db.AdvanceTOTPStep(ctx, l.ID, step)
-		return "totp", advanced, err
 	}
 	if norm := normalizeRecoveryCode(code); len(norm) == recoveryCodeLen {
 		used, err := s.db.UseRecoveryCode(ctx, l.ID, hashRecoveryCode(norm))

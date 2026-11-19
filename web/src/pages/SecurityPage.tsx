@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../api/client";
 import { errorKey, useMe } from "../auth";
+import { PasskeysCard } from "./PasskeysCard";
 import { TokensCard } from "./TokensCard";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
 
@@ -202,6 +203,7 @@ export function SecurityPage() {
       {!me.must_change_password && (
         <>
           <TwoFactor enabled={me.totp_enabled} />
+          <PasskeysCard />
           {!me.mfa_enrollment_required && <Sessions />}
           {!me.mfa_enrollment_required && <TokensCard />}
         </>

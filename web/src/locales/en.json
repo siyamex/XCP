@@ -27,9 +27,11 @@
     "password": "Password",
     "submit": "Sign in",
     "mfaTitle": "Two-factor authentication",
-    "mfaHelp": "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
+    "mfaHelp": "Enter the 6-digit code from your authenticator app or one of your recovery codes, or use a passkey.",
     "code": "Code",
     "verify": "Verify",
+    "usePasskey": "Use a passkey instead",
+    "passkey": "Sign in with a passkey",
     "back": "Use another account"
   },
   "nav": {
@@ -147,6 +149,9 @@
   "errors": {
     "invalid_credentials": "Wrong username or password.",
     "invalid_code": "That code is wrong or was already used.",
+    "passkey_failed": "The passkey could not be verified. Try again, or sign in with your password.",
+    "passkey_host": "Passkeys need the panel's name in the address bar, not an IP address.",
+    "passkey_cancelled": "No passkey was used. Try again, or sign in with your password.",
     "rate_limited": "Too many attempts. Please wait and try again.",
     "login_disabled": "This login is suspended. Contact your provider.",
     "unauthenticated": "Your session has ended. Please sign in again.",
@@ -913,6 +918,22 @@
     "favicon": "Favicon",
     "faviconHelp": "PNG or JPEG, square, for example 64 x 64 pixels.",
     "remove": "Remove"
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "help": "Sign in with your fingerprint, face, device PIN or security key instead of typing a password and code. A passkey also counts as your second factor. It works on the address you add it on.",
+    "unsupported": "This browser cannot use passkeys.",
+    "name": "Name",
+    "namePlaceholder": "Laptop, phone, security key...",
+    "add": "Add a passkey",
+    "added": "added {{when}}",
+    "used": "last used {{when}}",
+    "confirmRemove": "Remove the passkey {{name}}? It can no longer sign in.",
+    "confirmPassword": "Confirm your password to continue",
+    "continue": "Continue",
+    "cancelled": "No passkey was made.",
+    "recoveryCodes": "Recovery codes: each signs you in once if you lose your passkeys. They are shown only now; keep them somewhere safe.",
+    "savedCodes": "I have saved them"
   },
   "announcements": {
     "title": "Announcements",

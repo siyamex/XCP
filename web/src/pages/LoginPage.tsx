@@ -6,6 +6,7 @@ import { api, setCsrfToken, unwrap } from "../api/client";
 import { errorKey, useMe } from "../auth";
 import { BrandFooter, BrandMark, useBranding } from "../branding";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
+import { getPasskey, isCancel, passkeysSupported } from "../lib/webauthn";
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -18,6 +19,7 @@ export function LoginPage() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [methods, setMethods] = useState<string[]>([]);
 
   if (me.data) return <Navigate to="/" />;
 
@@ -34,7 +36,7 @@ export function LoginPage() {
       const res = await unwrap(api.POST("/auth/login", { body: { username, password } }));
       setCsrfToken(res.csrf_token);
       setPassword("");
-      if (res.mfa_required) setStep("mfa");
+      if (res.mfa_required) { setMethods(res.mfa_methods ?? []); setStep("mfa"); }
       else await finish();
     } catch (err) {
       setError(errorKey(err));
@@ -53,6 +55,27 @@ export function LoginPage() {
     } catch (err) {
       setError(errorKey(err));
       setCode("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // A passkey: alone (passwordless) or as the second factor (ADR-0048).
+  async function onPasskey(mfa: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      const opts = mfa ? await unwrap(api.POST("/auth/2fa/passkey/begin")) : await unwrap(api.POST("/auth/passkey/begin"));
+      const credential = await getPasskey(opts.publicKey);
+      if (mfa) {
+        await unwrap(api.POST("/auth/2fa/passkey/finish", { body: { ceremony: opts.ceremony, credential } }));
+      } else {
+        const res = await unwrap(api.POST("/auth/passkey/finish", { body: { ceremony: opts.ceremony, credential } }));
+        setCsrfToken(res.csrf_token);
+      }
+      await finish();
+    } catch (err) {
+      setError(isCancel(err) ? "passkey_cancelled" : errorKey(err));
     } finally {
       setBusy(false);
     }
@@ -80,6 +103,9 @@ export function LoginPage() {
                 value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Button type="submit" className="w-full" disabled={busy}>{t("login.submit")}</Button>
+            {passkeysSupported() && (
+              <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(false)}>{t("login.passkey")}</Button>
+            )}
           </form>
         ) : (
           <form onSubmit={onCode} className="space-y-4">
@@ -90,6 +116,9 @@ export function LoginPage() {
                 value={code} onChange={(e) => setCode(e.target.value)} />
             </Field>
             <Button type="submit" className="w-full" disabled={busy}>{t("login.verify")}</Button>
+            {methods.includes("passkey") && passkeysSupported() && (
+              <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(true)}>{t("login.usePasskey")}</Button>
+            )}
             <Button type="button" variant="ghost" className="w-full"
               onClick={() => { setStep("password"); setError(""); }}>
               {t("login.back")}
