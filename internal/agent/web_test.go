@@ -171,6 +171,8 @@ php_admin_value[upload_tmp_dir] = /home/demo1/tmp
 php_admin_value[session.save_path] = /home/demo1/tmp
 php_admin_value[sys_temp_dir] = /home/demo1/tmp
 php_admin_flag[allow_url_include] = off
+request_slowlog_timeout = 5s
+slowlog = /var/log/apache2/xcp/demo1.php-slow.log
 php_admin_value[upload_max_filesize] = 64M
 php_admin_value[post_max_size] = 72M
 `
@@ -589,5 +591,16 @@ func TestIndexesAndHSTS(t *testing.T) {
 	}
 	if c, err := (WebOptions{HSTS: HSTS{Enabled: true}}).Clean(); err != nil || c.HSTS.MaxAgeDays != 180 {
 		t.Errorf("default days: %+v %v", c.HSTS, err)
+	}
+}
+
+func TestTailPHPMessages(t *testing.T) {
+	log := "[x] AH01071: Got error 'PHP message: PHP Warning:  a in /x.php'\n[y] AH00124: other\n[z] AH01071: Got error 'PHP message: PHP Fatal error:  b'\n"
+	got, err := tailLines(strings.NewReader(log), int64(len(log)), 10, phpMark)
+	if err != nil || len(got) != 2 || !strings.Contains(got[1], "Fatal") {
+		t.Fatalf("%q %v", got, err)
+	}
+	if got, _ := tailLines(strings.NewReader(log), int64(len(log)), 10, phpMark, "Fatal"); len(got) != 1 {
+		t.Errorf("both: %q", got)
 	}
 }

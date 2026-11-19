@@ -3360,7 +3360,7 @@ export interface paths {
             header?: never;
             path: {
                 id: string;
-                kind: "access" | "error";
+                kind: "access" | "error" | "php" | "slow";
             };
             cookie?: never;
         };
@@ -3380,7 +3380,7 @@ export interface paths {
             header?: never;
             path: {
                 id: string;
-                kind: "access" | "error";
+                kind: "access" | "error" | "php" | "slow";
             };
             cookie?: never;
         };
@@ -11103,7 +11103,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                kind: "access" | "error";
+                kind: "access" | "error" | "php" | "slow";
             };
             cookie?: never;
         };
@@ -11131,7 +11131,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                kind: "access" | "error";
+                kind: "access" | "error" | "php" | "slow";
             };
             cookie?: never;
         };

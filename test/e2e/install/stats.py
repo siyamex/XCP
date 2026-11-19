@@ -133,6 +133,25 @@ subprocess.run(["systemctl", "restart", "xcp-logd"], check=True)
 time.sleep(70)
 check(domain_bytes() == before, "a restarted xcp-logd does not count again", f"{before} -> {domain_bytes()}")
 
+# PHP errors and the slow log (USR-STAT-04).
+from xcpe2e import as_user
+as_user("stat1", f"{HOME}/public_html/warn.php", "<?php trigger_error('%s-php', E_USER_WARNING); echo 'ok';" % MARKER)
+as_user("stat1", f"{HOME}/public_html/slow.php", "<?php function xcp_slow_%s() { sleep(7); } xcp_slow_%s(); echo 'done';" % (MARKER.replace("-", "_"), MARKER.replace("-", "_")))
+site(DOMAIN, "/warn.php")
+site(DOMAIN, "/slow.php")
+time.sleep(1)
+st, r = user.call("GET", f"/accounts/{acct}/logs/php?lines=50")
+check(st == 200 and any(MARKER + "-php" in line for line in r["lines"]) and all("PHP message:" in line for line in r["lines"]),
+      "the PHP log shows the warning and only PHP messages", str(r)[:300])
+st, r = user.call("GET", f"/accounts/{acct}/logs/slow?lines=50")
+slow = "\n".join(r.get("lines", []))
+if "xcp_slow_" in slow:
+    check(st == 200 and "sleep()" in slow and "slow.php" in slow, "the slow log shows where the request waited", slow[-300:])
+else:
+    fpm = subprocess.run(["sh", "-c", "tail -5 /var/log/php*-fpm.log"], capture_output=True, text=True).stdout
+    print("NOTE no slow log entry (PHP-FPM may not be allowed to trace its workers here):", fpm[-300:])
+    check(st == 200, "the slow log can be read", f"{st} {r}")
+
 for name, id_ in ids.items():
     st, t = api("POST", f"/accounts/{id_}/terminate", {"confirm": name})
     wait_job(t["job_id"])

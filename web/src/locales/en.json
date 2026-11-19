@@ -910,6 +910,8 @@
     "logs": "Site logs",
     "accessLog": "Access log",
     "errorLog": "Error log",
+    "phpLog": "PHP errors",
+    "slowLog": "PHP slow log",
     "lines": "How many lines",
     "lastLines": "Last {{n}} lines",
     "search": "Only lines with…",

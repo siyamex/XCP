@@ -118,9 +118,25 @@ function DayChart({ b }: { b: Bandwidth }) {
   );
 }
 
+type LogKind = "access" | "error" | "php" | "slow";
+
+/** The PHP messages of error log lines (USR-STAT-04): Apache logs them as
+ * "[time] ... AH01071: Got error 'PHP message: A; PHP message: B'". */
+export function phpMessages(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const l of lines) {
+    const time = /^\[([^\]]+)\]/.exec(l)?.[1] ?? "";
+    const at = l.indexOf("PHP message: ");
+    if (at < 0) { out.push(l); continue; }
+    const body = l.slice(at).replace(/'$/, "");
+    for (const m of body.split(/;?\s*PHP message: /).filter(Boolean)) out.push(time ? `[${time}] ${m.trim()}` : m.trim());
+  }
+  return out;
+}
+
 export function LogsCard({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<"access" | "error">("access");
+  const [kind, setKind] = useState<LogKind>("access");
   const [lines, setLines] = useState(100);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -137,7 +153,7 @@ export function LogsCard({ accountId }: { accountId: string }) {
       </div>
       <form onSubmit={(e) => { e.preventDefault(); setSearch(filter); }} className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         <div className="flex rounded-md border border-slate-300 dark:border-slate-700" role="tablist">
-          {(["access", "error"] as const).map((k) => (
+          {(["access", "error", "php", "slow"] as const).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k}
               className={`px-3 py-1.5 ${kind === k ? "bg-slate-200 font-medium dark:bg-slate-800" : ""}`} onClick={() => setKind(k)}>{t(`stats.${k}Log`)}</button>
           ))}
@@ -152,7 +168,7 @@ export function LogsCard({ accountId }: { accountId: string }) {
       <ErrorAlert error={q.error} />
       {q.isPending ? <Spinner /> : (
         <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded bg-slate-50 p-3 font-mono text-xs dark:bg-slate-950">
-          {q.data?.lines.length ? q.data.lines.join("\n") : t("stats.noLines")}
+          {q.data?.lines.length ? (kind === "php" ? phpMessages(q.data.lines) : q.data.lines).join("\n") : t("stats.noLines")}
         </pre>
       )}
     </Card>

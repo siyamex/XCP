@@ -4218,7 +4218,7 @@ paths:
   /accounts/{id}/logs/{kind}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
-      - { name: kind, in: path, required: true, schema: { type: string, enum: [access, error] } }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [access, error, php, slow], description: "php: the error log's PHP messages; slow: PHP-FPM's slow log (requests over 5 s)" } }
     get:
       tags: [stats]
       summary: The last lines of the account's access or error log
@@ -4243,7 +4243,7 @@ paths:
   /accounts/{id}/logs/{kind}/download:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
-      - { name: kind, in: path, required: true, schema: { type: string, enum: [access, error] } }
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [access, error, php, slow], description: "php: the error log's PHP messages; slow: PHP-FPM's slow log (requests over 5 s)" } }
     get:
       tags: [stats]
       summary: Download the account's current access or error log

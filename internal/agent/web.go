@@ -26,6 +26,10 @@ import (
 	"github.com/siyamex/XCP/internal/validate"
 )
 
+// SlowlogTimeout is how long a PHP request runs before PHP-FPM writes its
+// stack to the account's slow log (USR-STAT-04).
+const SlowlogTimeout = "5s"
+
 // ApachectlPath is Apache's control program, used for "apachectl -t".
 const ApachectlPath = "/usr/sbin/apachectl"
 
@@ -376,6 +380,8 @@ php_admin_value[upload_tmp_dir] = {{$.Home}}/tmp
 php_admin_value[session.save_path] = {{$.Home}}/tmp
 php_admin_value[sys_temp_dir] = {{$.Home}}/tmp
 php_admin_flag[allow_url_include] = off
+request_slowlog_timeout = {{$.SlowlogTimeout}}
+slowlog = {{$.LogDir}}/{{$.Username}}.php-slow.log
 php_admin_value[upload_max_filesize] = {{$.UploadMB}}M
 php_admin_value[post_max_size] = {{$.PostMB}}M
 {{- range .Ini}}
@@ -389,6 +395,7 @@ type siteData struct {
 	Site
 	Home, Socket, SuspendedDir, LogDir, WebUser string
 	PostMB                                      uint32 // the upload limit plus room for the other fields
+	SlowlogTimeout                              string // PHP-FPM's request_slowlog_timeout
 	Vhosts                                      []vhostData
 	Pools                                       []phpPool // all pools, the site's first
 }
@@ -440,6 +447,7 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 		d.UploadMB = 64
 	}
 	d.PostMB = d.UploadMB + 8
+	d.SlowlogTimeout = SlowlogTimeout
 	d.Pools = []phpPool{{Name: "xcp-" + s.Username, Socket: d.Socket, Version: s.PHPVersion}}
 	for _, v := range s.Vhosts {
 		if p, own := w.poolOf(s, v); own && !slices.ContainsFunc(d.Pools, func(x phpPool) bool { return x.Name == p.Name }) {

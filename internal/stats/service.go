@@ -162,8 +162,8 @@ func (s *Service) Bandwidth(ctx context.Context, p *auth.Principal, accountID, m
 }
 
 func checkKind(kind string) error {
-	if kind != agent.LogAccess && kind != agent.LogError {
-		return &validate.Error{Field: "kind", Code: validate.CodeFormat, Message: "access or error"}
+	if !slices.Contains(agent.LogKinds, kind) {
+		return &validate.Error{Field: "kind", Code: validate.CodeFormat, Message: "access, error, php or slow"}
 	}
 	return nil
 }

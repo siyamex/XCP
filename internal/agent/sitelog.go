@@ -23,14 +23,34 @@ const (
 const (
 	LogAccess = "access"
 	LogError  = "error"
+	// LogPHP is the error log's PHP messages (USR-STAT-04): PHP-FPM's
+	// workers send them to Apache, which logs them as "PHP message: ...".
+	LogPHP = "php"
+	// LogSlow is PHP-FPM's slow log of the account's pools: the stack of
+	// requests that ran longer than SlowlogTimeout, written by the root
+	// FPM master into the log folder.
+	LogSlow = "slow"
 )
+
+// phpMark is how Apache's error log shows a PHP message.
+const phpMark = "PHP message:"
+
+// LogKinds are the logs of an account.
+var LogKinds = []string{LogAccess, LogError, LogPHP, LogSlow}
 
 func (w *Web) logFile(username, kind string) (*fsx.Root, string, error) {
 	if validate.Username(username) != nil {
 		return nil, "", invalid("%q is not an account name", username)
 	}
-	if kind != LogAccess && kind != LogError {
-		return nil, "", invalid("log %q: want access or error", kind)
+	file := kind
+	switch kind {
+	case LogAccess, LogError:
+	case LogPHP:
+		file = LogError
+	case LogSlow:
+		file = "php-slow"
+	default:
+		return nil, "", invalid("log %q: want access, error, php or slow", kind)
 	}
 	u, err := lookup(username)
 	if err != nil {
@@ -43,7 +63,7 @@ func (w *Web) logFile(username, kind string) (*fsx.Root, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return root, username + "." + kind + ".log", nil
+	return root, username + "." + file + ".log", nil
 }
 
 // TailLog returns the last lines of an account's access or error log, oldest
@@ -72,11 +92,23 @@ func (w *Web) TailLog(username, kind string, lines int, contains string) ([]stri
 	if err != nil {
 		return nil, err
 	}
+	if kind == LogPHP {
+		return tailLines(f, fi.Size(), lines, phpMark, contains)
+	}
 	return tailLines(f, fi.Size(), lines, contains)
 }
 
-// tailLines returns the last lines of r (size bytes) holding contains, oldest first.
-func tailLines(r io.ReaderAt, end int64, lines int, contains string) ([]string, error) {
+// tailLines returns the last lines of r (size bytes) holding every one of
+// contains, oldest first.
+func tailLines(r io.ReaderAt, end int64, lines int, contains ...string) ([]string, error) {
+	match := func(l []byte) bool {
+		for _, c := range contains {
+			if !bytes.Contains(l, []byte(c)) {
+				return false
+			}
+		}
+		return true
+	}
 	var found [][]byte // newest first
 	var carry []byte   // the start of a line that began in the block before
 	for pos := end; pos > 0 && end-pos < logScanMax && len(found) < lines; {
@@ -90,11 +122,11 @@ func tailLines(r io.ReaderAt, end int64, lines int, contains string) ([]string, 
 		parts := bytes.Split(buf, []byte("\n"))
 		carry = parts[0] // may continue further back
 		for i := len(parts) - 1; i >= 1 && len(found) < lines; i-- {
-			if len(parts[i]) > 0 && bytes.Contains(parts[i], []byte(contains)) {
+			if len(parts[i]) > 0 && match(parts[i]) {
 				found = append(found, parts[i])
 			}
 		}
-		if pos == 0 && len(carry) > 0 && len(found) < lines && bytes.Contains(carry, []byte(contains)) {
+		if pos == 0 && len(carry) > 0 && len(found) < lines && match(carry) {
 			found = append(found, carry)
 		}
 	}
