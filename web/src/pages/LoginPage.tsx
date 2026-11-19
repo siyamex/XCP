@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, setCsrfToken, unwrap } from "../api/client";
 import { errorKey, useMe } from "../auth";
+import { BrandFooter, BrandMark, useBranding } from "../branding";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
 
 export function LoginPage() {
@@ -58,10 +59,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <h1 className="text-2xl font-bold text-brand">{t("app.name")}</h1>
+        <h1 className="text-2xl"><BrandMark className="h-10 max-w-full object-contain" /></h1>
         <p className="mb-6 text-sm text-slate-500">{t("login.subtitle")}</p>
+        <LoginMessage />
         {error && (
           <div className="mb-4">
             <Alert>{t(`errors.${error}`, { defaultValue: t("errors.unknown") })}</Alert>
@@ -95,6 +97,14 @@ export function LoginPage() {
           </form>
         )}
       </Card>
+      <BrandFooter />
     </div>
   );
+}
+
+/** The admin's message on the login page (ADM-UI-01). */
+function LoginMessage() {
+  const b = useBranding().data;
+  if (!b?.login_message) return null;
+  return <p className="mb-6 whitespace-pre-line rounded-md bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{b.login_message}</p>;
 }

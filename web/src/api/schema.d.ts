@@ -1396,6 +1396,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The login page's branding (the admin's)
+         * @description No sign-in needed (ADR-0046). Values not set are empty; the page uses XCP's own then.
+         */
+        get: operations["publicBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The branding of the caller's pages
+         * @description The admin's, with the reseller's over it field by field for a reseller and its customers. No login message.
+         */
+        get: operations["myBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/assets/{owner}/{name}": {
+        parameters: {
+            query?: {
+                /** @description A version; with it the answer is cached for a year */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description admin, or a reseller's ID */
+                owner: string;
+                name: "logo" | "favicon" | "style.css";
+            };
+            cookie?: never;
+        };
+        /**
+         * A logo, favicon or stylesheet
+         * @description The stylesheet sets the brand colour as CSS variables, followed by the owner's custom CSS.
+         */
+        get: operations["brandingAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own branding (admin or reseller) */
+        get: operations["getBrandingSettings"];
+        /**
+         * Change the caller's branding texts, colour and CSS
+         * @description Empty values fall back to the admin's (for a reseller) or XCP's. Only the admin has a login message. CSS may not use @import.
+         */
+        put: operations["putBrandingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/settings/{image}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image: "logo" | "favicon";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload the logo or favicon
+         * @description A PNG or JPEG of at most 256 KiB and 2048 pixels a side, base64-encoded. SVG is not taken (it can carry script).
+         */
+        put: operations["putBrandingImage"];
+        post?: never;
+        /** Remove the logo or favicon */
+        delete: operations["deleteBrandingImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -3496,6 +3607,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BrandingView: {
+            product_name: string;
+            color: string;
+            footer: string;
+            login_message: string;
+            logo_url: string;
+            favicon_url: string;
+            css_urls: string[];
+        };
+        BrandingSettings: {
+            product_name: string;
+            /** @description #rrggbb or empty */
+            color: string;
+            footer: string;
+            login_message: string;
+            custom_css: string;
+            readonly has_logo?: boolean;
+            readonly has_favicon?: boolean;
+        };
         Announcement: {
             id: string;
             /** @enum {string} */
@@ -7441,6 +7571,179 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    publicBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingView"];
+                };
+            };
+        };
+    };
+    myBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingView"];
+                };
+            };
+        };
+    };
+    brandingAsset: {
+        parameters: {
+            query?: {
+                /** @description A version; with it the answer is cached for a year */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description admin, or a reseller's ID */
+                owner: string;
+                name: "logo" | "favicon" | "style.css";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "text/css": string;
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    getBrandingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putBrandingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    putBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image: "logo" | "favicon";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: byte */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image: "logo" | "favicon";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listAnnouncements: {

@@ -1,0 +1,200 @@
+package branding_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/png"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/branding"
+	"github.com/siyamex/XCP/internal/plans"
+	"github.com/siyamex/XCP/internal/secretbox"
+	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
+)
+
+var (
+	ctx    = context.Background()
+	client = auth.Client{IP: "192.0.2.1"}
+	pw     = "a long enough test password"
+)
+
+type env struct {
+	svc                    *branding.Service
+	admin, reseller        *auth.Principal
+	direct, resold, plain  *auth.Principal
+	resellerID, otherResID string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	rec := audit.NewRecorder(db)
+	au, err := auth.NewService(db, rec, box, auth.Options{SessionIdle: time.Hour, SessionMax: time.Hour, Argon: auth.Argon2Params{Memory: 8 * 1024, Time: 1, Threads: 1}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl := plans.NewService(db, rec)
+	if err := pl.EnsureDefaults(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pr := func(l *store.Login) *auth.Principal { return &auth.Principal{Login: l, Session: &store.Session{}} }
+	login := func(in auth.NewLogin) *store.Login {
+		in.Password = pw
+		l, err := au.CreateLogin(ctx, client, nil, in)
+		if err != nil {
+			t.Fatal(in.Username, err)
+		}
+		return l
+	}
+	admin := login(auth.NewLogin{Username: "root", Role: store.RoleAdmin})
+	res := login(auth.NewLogin{Username: "res1", Role: store.RoleReseller})
+	res2 := login(auth.NewLogin{Username: "res2", Role: store.RoleReseller})
+	pkgs, _ := pl.ListPackages(ctx, pr(admin))
+	account := func(name, owner string, uid int) *store.Login {
+		a := &store.Account{ID: "acc-" + name, Username: name, UID: uid, OwnerID: owner, PackageID: pkgs[0].ID, PrimaryDomain: name + ".example", Status: store.AccountActive}
+		if err := store.InsertAccount(ctx, db.W, a); err != nil {
+			t.Fatal(err)
+		}
+		return login(auth.NewLogin{Username: name, Role: store.RoleUser, AccountID: a.ID, OwnerID: owner})
+	}
+	return &env{
+		svc: branding.NewService(db, rec), admin: pr(admin), reseller: pr(res),
+		direct: pr(account("direct1", "", 10001)), resold: pr(account("resold1", res.ID, 10002)), plain: pr(account("plain1", res2.ID, 10003)),
+		resellerID: res.ID, otherResID: res2.ID,
+	}
+}
+
+func pngOf(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func field(err error) string {
+	var ve *validate.Error
+	if errors.As(err, &ve) {
+		return ve.Field
+	}
+	return ""
+}
+
+func TestEffective(t *testing.T) {
+	e := newEnv(t)
+	if v, err := e.svc.Public(ctx); err != nil || v.ProductName != "" || v.LogoURL != "" || len(v.CSSURLs) != 0 {
+		t.Fatalf("nothing set: %+v %v", v, err)
+	}
+	if _, err := e.svc.Save(ctx, client, e.admin, branding.Settings{ProductName: "HostCo", Color: "#E11D48", Footer: "© HostCo", LoginMessage: "Welcome\nback", CustomCSS: ".x{color:red}"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetImage(ctx, client, e.admin, branding.ImageLogo, pngOf(t, 120, 40)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{ProductName: "ResCo", Color: "#16a34a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	pub, _ := e.svc.Public(ctx)
+	if pub.ProductName != "HostCo" || pub.LoginMessage != "Welcome\nback" || !strings.HasPrefix(pub.LogoURL, "/api/v1/branding/assets/admin/logo?v=") || len(pub.CSSURLs) != 1 {
+		t.Errorf("public: %+v", pub)
+	}
+	for name, c := range map[string]struct {
+		p          *auth.Principal
+		name, col  string
+		css        int
+		footer     string
+		ownLogoFor string
+	}{
+		"admin":             {e.admin, "HostCo", "#e11d48", 1, "© HostCo", "admin"},
+		"admin's customer":  {e.direct, "HostCo", "#e11d48", 1, "© HostCo", "admin"},
+		"reseller":          {e.reseller, "ResCo", "#16a34a", 2, "© HostCo", "admin"},
+		"reseller customer": {e.resold, "ResCo", "#16a34a", 2, "© HostCo", "admin"},
+		"other reseller's":  {e.plain, "HostCo", "#e11d48", 1, "© HostCo", "admin"},
+	} {
+		v, err := e.svc.Effective(ctx, c.p)
+		if err != nil || v.ProductName != c.name || v.Color != c.col || len(v.CSSURLs) != c.css || v.Footer != c.footer ||
+			!strings.Contains(v.LogoURL, "/branding/assets/"+c.ownLogoFor+"/logo") || v.LoginMessage != "" {
+			t.Errorf("%s: %+v %v", name, v, err)
+		}
+	}
+	// The reseller's own logo wins for its customers.
+	if _, err := e.svc.SetImage(ctx, client, e.reseller, branding.ImageLogo, pngOf(t, 50, 50)); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); !strings.Contains(v.LogoURL, "/branding/assets/"+e.resellerID+"/logo") {
+		t.Errorf("reseller logo: %s", v.LogoURL)
+	}
+
+	// Assets.
+	a, err := e.svc.AssetOf(ctx, "admin", "logo")
+	if err != nil || a.Type != "image/png" {
+		t.Errorf("logo: %s %v", a.Type, err)
+	}
+	css, err := e.svc.AssetOf(ctx, e.resellerID, "style.css")
+	if err != nil || !strings.Contains(string(css.Data), "--color-blue-600: oklch(from #16a34a 54.6% calc(c * 1.000) h);") {
+		t.Errorf("css: %s %v", css.Data, err)
+	}
+	if _, err := e.svc.AssetOf(ctx, e.otherResID, "style.css"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("no branding: %v", err)
+	}
+	if _, err := e.svc.AssetOf(ctx, "admin", "favicon"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("no favicon: %v", err)
+	}
+	if _, err := e.svc.AssetOf(ctx, "", "logo"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("empty owner: %v", err)
+	}
+
+	// Removing the logo.
+	s, err := e.svc.SetImage(ctx, client, e.admin, branding.ImageLogo, nil)
+	if err != nil || s.HasLogo {
+		t.Errorf("remove: %+v %v", s, err)
+	}
+}
+
+func TestInput(t *testing.T) {
+	e := newEnv(t)
+	for name, in := range map[string]branding.Settings{
+		"product_name":  {ProductName: strings.Repeat("x", 41)},
+		"footer":        {Footer: "a\nb"},
+		"color":         {Color: "red"},
+		"custom_css":    {CustomCSS: "@import url(x.css);"},
+		"login_message": {LoginMessage: strings.Repeat("x", 501)},
+	} {
+		if _, err := e.svc.Save(ctx, client, e.admin, in); field(err) != name {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{LoginMessage: "hi"}); field(err) != "login_message" {
+		t.Errorf("reseller login message: %v", err)
+	}
+	if _, err := e.svc.Save(ctx, client, e.direct, branding.Settings{}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("customer: %v", err)
+	}
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
+	for name, data := range map[string][]byte{"svg": svg, "huge": pngOf(t, 3000, 10), "not an image": []byte("hello")} {
+		if _, err := e.svc.SetImage(ctx, client, e.admin, branding.ImageFavicon, data); field(err) != "data" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.svc.SetImage(ctx, client, e.admin, "banner", pngOf(t, 10, 10)); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown image: %v", err)
+	}
+}

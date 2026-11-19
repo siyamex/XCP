@@ -19,6 +19,7 @@ import (
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
+	"github.com/siyamex/XCP/internal/branding"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
 	"github.com/siyamex/XCP/internal/domains"
@@ -58,6 +59,7 @@ type Deps struct {
 	IPs           *ips.Service
 	Alerts        *alerts.Service
 	Announcements *announcements.Service
+	Branding      *branding.Service
 	Stats         *stats.Service
 	Backups       *backups.Service
 	ServerInfo    *serverinfo.Service
@@ -277,6 +279,13 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/mail/queue", access: authed, roles: adminOnly, h: s.mailQueueAction},
 		{method: "GET", path: "/api/v1/messages/welcome", access: authed, roles: adminOrReseller, h: s.getWelcome},
 		{method: "GET", path: "/api/v1/announcements", access: authed, roles: adminOrReseller, h: s.listAnnouncements},
+		{method: "GET", path: "/api/v1/branding", access: public, h: s.publicBranding},
+		{method: "GET", path: "/api/v1/branding/assets/{owner}/{name}", access: public, h: s.brandingAsset},
+		{method: "GET", path: "/api/v1/me/branding", access: authed, h: s.myBranding},
+		{method: "GET", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.getBrandingSettings},
+		{method: "PUT", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.putBrandingSettings},
+		{method: "PUT", path: "/api/v1/branding/settings/{image}", access: authed, roles: adminOrReseller, h: s.putBrandingImage},
+		{method: "DELETE", path: "/api/v1/branding/settings/{image}", access: authed, roles: adminOrReseller, h: s.deleteBrandingImage},
 		{method: "POST", path: "/api/v1/announcements", access: authed, roles: adminOrReseller, h: s.saveAnnouncement},
 		{method: "PUT", path: "/api/v1/announcements/{id}", access: authed, roles: adminOrReseller, h: s.saveAnnouncement},
 		{method: "DELETE", path: "/api/v1/announcements/{id}", access: authed, roles: adminOrReseller, h: s.deleteAnnouncement},

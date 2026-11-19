@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLogout, useMe } from "../auth";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import { cn } from "../lib/cn";
+import { BrandFooter, BrandMark } from "../branding";
 import { Button, Spinner } from "./ui";
 
 type NavItem = { key: string; to?: string };
@@ -13,12 +14,12 @@ const menus: Record<string, NavItem[]> = {
   admin: [
     { key: "dashboard", to: "/" },
     { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" }, { key: "featureLists", to: "/feature-lists" }, { key: "resellers", to: "/resellers" },
-    { key: "dns", to: "/dns" }, { key: "ssl", to: "/ssl" }, { key: "databaseServer", to: "/databases" }, { key: "mailServer", to: "/email" }, { key: "backups", to: "/backups" }, { key: "services", to: "/services" }, { key: "jobs", to: "/jobs" }, { key: "alerts", to: "/alerts" }, { key: "firewall", to: "/firewall" }, { key: "ips", to: "/ips" }, { key: "settings", to: "/settings" },
+    { key: "dns", to: "/dns" }, { key: "ssl", to: "/ssl" }, { key: "databaseServer", to: "/databases" }, { key: "mailServer", to: "/email" }, { key: "backups", to: "/backups" }, { key: "services", to: "/services" }, { key: "jobs", to: "/jobs" }, { key: "alerts", to: "/alerts" }, { key: "firewall", to: "/firewall" }, { key: "ips", to: "/ips" }, { key: "branding", to: "/branding" }, { key: "settings", to: "/settings" },
     { key: "sessions", to: "/sessions" }, { key: "security", to: "/account/security" },
   ],
   reseller: [
     { key: "dashboard", to: "/" },
-    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" },
+    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" }, { key: "branding", to: "/branding" },
     { key: "security", to: "/account/security" },
   ],
   user: [
@@ -48,7 +49,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4 md:block dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-6 px-2 text-lg font-bold text-brand">{t("app.name")}</div>
+        <div className="mb-6 px-2"><BrandMark /></div>
         <nav className="space-y-1">
           {items.map((item) =>
             item.to ? (
@@ -82,7 +83,7 @@ export function AppLayout() {
           </div>
         )}
         <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 dark:border-slate-800 dark:bg-slate-900">
-          <span className="mr-auto font-bold text-brand md:hidden">{t("app.name")}</span>
+          <span className="mr-auto md:hidden"><BrandMark /></span>
           <span className="hidden text-sm sm:inline">
             <span className="font-medium">{me.data.username}</span>{" "}
             <span className={cn("rounded px-1.5 py-0.5 text-xs", "bg-slate-100 dark:bg-slate-800")}>
@@ -120,6 +121,7 @@ export function AppLayout() {
         <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-6">
           <Outlet />
         </main>
+        <BrandFooter />
       </div>
     </div>
   );

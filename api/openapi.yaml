@@ -2020,6 +2020,94 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /branding:
+    get:
+      tags: [branding]
+      summary: The login page's branding (the admin's)
+      description: No sign-in needed (ADR-0046). Values not set are empty; the page uses XCP's own then.
+      operationId: publicBranding
+      security: []
+      responses:
+        "200": { description: The branding., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingView" } } } }
+
+  /me/branding:
+    get:
+      tags: [me]
+      summary: The branding of the caller's pages
+      description: The admin's, with the reseller's over it field by field for a reseller and its customers. No login message.
+      operationId: myBranding
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The branding., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingView" } } } }
+
+  /branding/assets/{owner}/{name}:
+    parameters:
+      - { name: owner, in: path, required: true, schema: { type: string }, description: "admin, or a reseller's ID" }
+      - { name: name, in: path, required: true, schema: { type: string, enum: [logo, favicon, style.css] } }
+      - { name: v, in: query, required: false, schema: { type: string }, description: A version; with it the answer is cached for a year }
+    get:
+      tags: [branding]
+      summary: A logo, favicon or stylesheet
+      description: The stylesheet sets the brand colour as CSS variables, followed by the owner's custom CSS.
+      operationId: brandingAsset
+      security: []
+      responses:
+        "200":
+          description: The file.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            text/css: { schema: { type: string } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /branding/settings:
+    get:
+      tags: [branding]
+      summary: The caller's own branding (admin or reseller)
+      operationId: getBrandingSettings
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [branding]
+      summary: Change the caller's branding texts, colour and CSS
+      description: Empty values fall back to the admin's (for a reseller) or XCP's. Only the admin has a login message. CSS may not use @import.
+      operationId: putBrandingSettings
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BrandingSettings" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /branding/settings/{image}:
+    parameters:
+      - { name: image, in: path, required: true, schema: { type: string, enum: [logo, favicon] } }
+    put:
+      tags: [branding]
+      summary: Upload the logo or favicon
+      description: A PNG or JPEG of at most 256 KiB and 2048 pixels a side, base64-encoded. SVG is not taken (it can carry script).
+      operationId: putBrandingImage
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [data], properties: { data: { type: string, format: byte } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [branding]
+      summary: Remove the logo or favicon
+      operationId: deleteBrandingImage
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200": { description: Removed., content: { application/json: { schema: { $ref: "#/components/schemas/BrandingSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /announcements:
     get:
       tags: [messages]
@@ -4597,6 +4685,29 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    BrandingView:
+      type: object
+      required: [product_name, color, footer, login_message, logo_url, favicon_url, css_urls]
+      properties:
+        product_name: { type: string }
+        color: { type: string }
+        footer: { type: string }
+        login_message: { type: string }
+        logo_url: { type: string }
+        favicon_url: { type: string }
+        css_urls: { type: array, items: { type: string } }
+    BrandingSettings:
+      type: object
+      additionalProperties: false
+      required: [product_name, color, footer, login_message, custom_css]
+      properties:
+        product_name: { type: string, maxLength: 40 }
+        color: { type: string, description: "#rrggbb or empty" }
+        footer: { type: string, maxLength: 200 }
+        login_message: { type: string, maxLength: 500 }
+        custom_css: { type: string, maxLength: 20000 }
+        has_logo: { type: boolean, readOnly: true }
+        has_favicon: { type: boolean, readOnly: true }
     Announcement:
       type: object
       required: [id, audience, level, title, body, starts_at, ends_at, state, dismissed, updated_at]

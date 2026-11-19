@@ -19,13 +19,15 @@ import { FtpPage } from "./pages/FtpPage";
 import { FirewallPage } from "./pages/FirewallPage";
 import { IpsPage } from "./pages/IpsPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { BrandingPage } from "./pages/BrandingPage";
+import { BrandingEffects } from "./branding";
 import { ResellersPage } from "./pages/ResellerPages";
 import { MessagesPage } from "./pages/MessagesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { JobsPage, ServicesPage, SessionsPage } from "./pages/ServerPages";
 import { StatsPage } from "./pages/StatsPage";
 
-const rootRoute = createRootRoute({ component: Outlet });
+const rootRoute = createRootRoute({ component: () => <><BrandingEffects /><Outlet /></> });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
 
@@ -59,6 +61,7 @@ const settingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sett
 const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: "/firewall", component: FirewallPage });
 const ipsRoute = createRoute({ getParentRoute: () => appRoute, path: "/ips", component: IpsPage });
 const alertsRoute = createRoute({ getParentRoute: () => appRoute, path: "/alerts", component: AlertsPage });
+const brandingRoute = createRoute({ getParentRoute: () => appRoute, path: "/branding", component: BrandingPage });
 const resellersRoute = createRoute({ getParentRoute: () => appRoute, path: "/resellers", component: ResellersPage });
 const messagesRoute = createRoute({ getParentRoute: () => appRoute, path: "/messages", component: MessagesPage });
 const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sessions", component: SessionsPage });
@@ -68,7 +71,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, settingsRoute,
   ]),
 ]);
 

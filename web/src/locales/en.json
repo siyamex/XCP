@@ -22,7 +22,7 @@
   },
   "login": {
     "title": "Sign in",
-    "subtitle": "XControl Panel",
+    "subtitle": "Control panel",
     "username": "Username",
     "password": "Password",
     "submit": "Sign in",
@@ -60,6 +60,7 @@
     "firewall": "Firewall",
     "ips": "IP addresses",
     "alerts": "Alerts",
+    "branding": "Branding",
     "messages": "Messages"
   },
   "role": {
@@ -895,6 +896,23 @@
     "refresh": "Refresh",
     "download": "Download the whole log",
     "noLines": "No lines."
+  },
+  "branding": {
+    "title": "Branding",
+    "helpAdmin": "Your product name, colour, logo and more, everywhere in the panel and on the login page. Resellers can set their own for their customers; what they leave empty comes from here.",
+    "helpReseller": "Your product name, colour, logo and more, for you and your customers. What you leave empty comes from the server's branding.",
+    "productName": "Product name",
+    "color": "Main colour",
+    "reset": "Default",
+    "footer": "Footer (one line, plain text)",
+    "loginMessage": "Message on the login page (plain text)",
+    "css": "Custom CSS",
+    "cssHelp": "Added after the panel's styles. No @import; pictures and fonts only from the panel itself.",
+    "logo": "Logo",
+    "logoHelp": "PNG or JPEG, at most 256 KiB; shown about 32 pixels high.",
+    "favicon": "Favicon",
+    "faviconHelp": "PNG or JPEG, square, for example 64 x 64 pixels.",
+    "remove": "Remove"
   },
   "announcements": {
     "title": "Announcements",
