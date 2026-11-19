@@ -4,7 +4,7 @@ XCP is installed: logins made in the panel, checked by xcp-ftpauth, locked
 into their folder by Pure-FTPd, files owned by the account's user."""
 import ftplib, io, os, pwd, re, ssl, subprocess, time
 
-from xcpe2e import Session, admin, check, finish
+from xcpe2e import API, Session, admin, check, finish
 
 admin_session = admin()
 api, wait_job = admin_session.call, admin_session.wait_job
@@ -125,6 +125,26 @@ check(isinstance(ftp("web@ftp1.xcp.test", FPW), str) and not isinstance(ftp("web
 st, r = user.call("DELETE", f"/ftp/{all_['id']}")
 wait_job(r["job_id"])
 check(isinstance(ftp("all@ftp1.xcp.test", FPW), str), "a deleted login is refused")
+
+# FTPS only (USR-FTP-03) and the FileZilla file.
+st, sec = user.call("POST", f"/accounts/{acct}/ftp", {"domain_id": dom, "name": "secure", "password": FPW, "folder": "", "quota_mb": 0, "require_tls": True})
+check(st == 202 and sec["require_tls"], "an FTPS-only login is made", f"{st} {sec}")
+wait_job(sec["job_id"])
+plain = ftp("secure@ftp1.xcp.test", FPW)
+check(isinstance(plain, str) and "530" in plain, "it is refused over plain FTP", str(plain))
+tls = ftp("secure@ftp1.xcp.test", FPW, tls=True)
+check(not isinstance(tls, str), "and works over FTPS", str(tls))
+if not isinstance(tls, str):
+    tls.quit()
+import urllib.request
+with user.opener.open(urllib.request.Request(API + f"/ftp/{sec['id']}/filezilla")) as r:
+    fz, disp = r.read().decode(), r.headers.get("Content-Disposition", "")
+check("<User>secure@ftp1.xcp.test</User>" in fz and "<Protocol>4</Protocol>" in fz and "secure_at_ftp1.xcp.test.xml" in disp,
+      "the FileZilla file downloads", disp)
+st, r = user.call("PUT", f"/ftp/{sec['id']}", {"folder": "", "quota_mb": 0, "require_tls": False})
+wait_job(r["job_id"])
+plain = ftp("secure@ftp1.xcp.test", FPW)
+check(not isinstance(plain, str), "turned off, plain FTP works again", str(plain))
 
 # Other accounts.
 other = Session()

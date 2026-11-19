@@ -15,16 +15,17 @@ type FTPAccount struct {
 	PasswordHash string
 	HomeRel      string // "." is the home
 	QuotaMB      int64
+	RequireTLS   bool // only over an encrypted connection
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
 
-const ftpColumns = `id, domain_id, name, password_hash, home_rel, quota_mb, created_at, updated_at`
+const ftpColumns = `id, domain_id, name, password_hash, home_rel, quota_mb, require_tls, created_at, updated_at`
 
 func scanFTPAccount(s scanner) (*FTPAccount, error) {
 	var f FTPAccount
 	var created, updated string
-	err := s.Scan(&f.ID, &f.DomainID, &f.Name, &f.PasswordHash, &f.HomeRel, &f.QuotaMB, &created, &updated)
+	err := s.Scan(&f.ID, &f.DomainID, &f.Name, &f.PasswordHash, &f.HomeRel, &f.QuotaMB, &f.RequireTLS, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -65,8 +66,8 @@ func (db *DB) FTPAccountByID(ctx context.Context, id string) (*FTPAccount, error
 func InsertFTPAccount(ctx context.Context, q querier, f *FTPAccount) error {
 	f.CreatedAt = time.Now().UTC()
 	f.UpdatedAt = f.CreatedAt
-	_, err := q.ExecContext(ctx, `INSERT INTO ftp_accounts (`+ftpColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		f.ID, f.DomainID, f.Name, f.PasswordHash, f.HomeRel, f.QuotaMB, FormatTime(f.CreatedAt), FormatTime(f.UpdatedAt))
+	_, err := q.ExecContext(ctx, `INSERT INTO ftp_accounts (`+ftpColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		f.ID, f.DomainID, f.Name, f.PasswordHash, f.HomeRel, f.QuotaMB, f.RequireTLS, FormatTime(f.CreatedAt), FormatTime(f.UpdatedAt))
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
@@ -76,8 +77,8 @@ func InsertFTPAccount(ctx context.Context, q querier, f *FTPAccount) error {
 // UpdateFTPAccount stores an FTP login's password hash, folder and quota.
 func UpdateFTPAccount(ctx context.Context, q querier, f *FTPAccount) error {
 	f.UpdatedAt = time.Now().UTC()
-	return execOne(ctx, q, `UPDATE ftp_accounts SET password_hash = ?, home_rel = ?, quota_mb = ?, updated_at = ? WHERE id = ?`,
-		f.PasswordHash, f.HomeRel, f.QuotaMB, FormatTime(f.UpdatedAt), f.ID)
+	return execOne(ctx, q, `UPDATE ftp_accounts SET password_hash = ?, home_rel = ?, quota_mb = ?, require_tls = ?, updated_at = ? WHERE id = ?`,
+		f.PasswordHash, f.HomeRel, f.QuotaMB, f.RequireTLS, FormatTime(f.UpdatedAt), f.ID)
 }
 
 // DeleteFTPAccount removes an FTP login.

@@ -882,6 +882,7 @@ message FTPLogin {
   string password_hash = 2;  // {ARGON2ID}...
   string dir = 3;            // relative to the home; "." is the home
   int64 quota_mb = 4;        // 0: none of its own
+  bool require_tls = 5;      // only over an encrypted connection
 }
 
 message FTPAccountApplyRequest {

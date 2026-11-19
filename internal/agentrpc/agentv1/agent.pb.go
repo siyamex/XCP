@@ -5897,6 +5897,7 @@ type FTPLogin struct {
 	PasswordHash  string                 `protobuf:"bytes,2,opt,name=password_hash,json=passwordHash,proto3" json:"password_hash,omitempty"` // {ARGON2ID}...
 	Dir           string                 `protobuf:"bytes,3,opt,name=dir,proto3" json:"dir,omitempty"`                                       // relative to the home; "." is the home
 	QuotaMb       int64                  `protobuf:"varint,4,opt,name=quota_mb,json=quotaMb,proto3" json:"quota_mb,omitempty"`               // 0: none of its own
+	RequireTls    bool                   `protobuf:"varint,5,opt,name=require_tls,json=requireTls,proto3" json:"require_tls,omitempty"`      // only over an encrypted connection
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5957,6 +5958,13 @@ func (x *FTPLogin) GetQuotaMb() int64 {
 		return x.QuotaMb
 	}
 	return 0
+}
+
+func (x *FTPLogin) GetRequireTls() bool {
+	if x != nil {
+		return x.RequireTls
+	}
+	return false
 }
 
 type FTPAccountApplyRequest struct {
@@ -10244,12 +10252,14 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bterminal\x18\x02 \x01(\bR\bterminal\"1\n" +
 	"\x17UserHelperStartResponse\x12\x16\n" +
-	"\x06socket\x18\x01 \x01(\tR\x06socket\"r\n" +
+	"\x06socket\x18\x01 \x01(\tR\x06socket\"\x93\x01\n" +
 	"\bFTPLogin\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12#\n" +
 	"\rpassword_hash\x18\x02 \x01(\tR\fpasswordHash\x12\x10\n" +
 	"\x03dir\x18\x03 \x01(\tR\x03dir\x12\x19\n" +
-	"\bquota_mb\x18\x04 \x01(\x03R\aquotaMb\"d\n" +
+	"\bquota_mb\x18\x04 \x01(\x03R\aquotaMb\x12\x1f\n" +
+	"\vrequire_tls\x18\x05 \x01(\bR\n" +
+	"requireTls\"d\n" +
 	"\x16FTPAccountApplyRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12.\n" +
 	"\x06logins\x18\x02 \x03(\v2\x16.xcp.agent.v1.FTPLoginR\x06logins\"O\n" +

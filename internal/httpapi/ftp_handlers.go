@@ -62,3 +62,14 @@ func (s *Server) deleteFTPAccount(w http.ResponseWriter, r *http.Request) error 
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": jobID})
 	return nil
 }
+
+func (s *Server) ftpFileZilla(w http.ResponseWriter, r *http.Request) error {
+	name, data, err := s.FTP.FileZilla(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/xml")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data) //nolint:gosec // G705: an attachment of a non-HTML type (and nosniff)
+	return nil
+}

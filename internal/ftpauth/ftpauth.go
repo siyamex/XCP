@@ -44,6 +44,7 @@ type login struct {
 	home     string
 	dir      string
 	quotaMB  int64
+	tls      bool // only over an encrypted connection
 }
 
 // Server checks logins against the fragments in Dir.
@@ -84,7 +85,7 @@ func (s *Server) load() map[string]login {
 	m := map[string]login{}
 	for _, a := range accounts {
 		for _, l := range a.Logins {
-			m[l.Login] = login{hash: l.PasswordHash, uid: a.UID, gid: a.GID, home: a.Home, dir: l.Dir, quotaMB: l.QuotaMB}
+			m[l.Login] = login{hash: l.PasswordHash, uid: a.UID, gid: a.GID, home: a.Home, dir: l.Dir, quotaMB: l.QuotaMB, tls: l.RequireTLS}
 		}
 	}
 	s.logins, s.loaded = m, time.Now()
@@ -147,6 +148,10 @@ func (s *Server) Check(ctx context.Context, req Request) string {
 	<-s.checks
 	if !ok || !good || len(req.Password) == 0 {
 		s.Log.Info("FTP login refused", "login", name, "peer", req.Peer, "known", ok)
+		return refuse
+	}
+	if l.tls && !req.Encrypted {
+		s.Log.Info("FTP login refused: it needs TLS", "login", name, "peer", req.Peer)
 		return refuse
 	}
 	dir, err := folder(l.home, l.dir)

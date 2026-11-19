@@ -1130,6 +1130,8 @@
     "confirmDelete": "Delete the cron job \"{{command}}\"?"
   },
   "ftp": {
+    "requireTLS": "FTPS only (refuse logins without encryption)",
+    "filezillaHint": "Download a FileZilla site file (File > Import); it asks for the password when connecting.",
     "title": "FTP",
     "intro": "FTP logins let you, or someone you give one to, upload files with an FTP program such as FileZilla. Each login sees only its folder of your home.",
     "connect": "Connecting",

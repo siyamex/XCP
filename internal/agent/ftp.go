@@ -65,6 +65,7 @@ type FTPLogin struct {
 	PasswordHash string // {ARGON2ID}$argon2id$...
 	Dir          string // folder relative to the home; "." is the home
 	QuotaMB      int64  // 0: no quota of its own
+	RequireTLS   bool   // refused unless the connection is encrypted (USR-FTP-03)
 }
 
 var ftpNameRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9])?$`)

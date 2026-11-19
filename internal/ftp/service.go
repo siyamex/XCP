@@ -6,6 +6,7 @@ package ftp
 import (
 	"context"
 	"database/sql"
+	"encoding/xml"
 	"errors"
 	"slices"
 	"strings"
@@ -36,13 +37,14 @@ type Domain struct {
 
 // Login is the API view of an FTP login.
 type Login struct {
-	ID        string    `json:"id"`
-	DomainID  string    `json:"domain_id"`
-	Login     string    `json:"login"`  // name@domain
-	Folder    string    `json:"folder"` // relative to the home; "." is the home
-	QuotaMB   int64     `json:"quota_mb"`
-	CreatedAt time.Time `json:"created_at"`
-	JobID     string    `json:"job_id,omitempty"`
+	ID         string    `json:"id"`
+	DomainID   string    `json:"domain_id"`
+	Login      string    `json:"login"`  // name@domain
+	Folder     string    `json:"folder"` // relative to the home; "." is the home
+	QuotaMB    int64     `json:"quota_mb"`
+	RequireTLS bool      `json:"require_tls"` // FTPS only (USR-FTP-03)
+	CreatedAt  time.Time `json:"created_at"`
+	JobID      string    `json:"job_id,omitempty"`
 }
 
 // Overview is everything the FTP page shows.
@@ -56,17 +58,19 @@ type Overview struct {
 
 // Input creates a login.
 type Input struct {
-	DomainID string `json:"domain_id"`
-	Name     string `json:"name"`
-	Password string `json:"password"`
-	Folder   string `json:"folder"` // empty: the home
-	QuotaMB  int64  `json:"quota_mb"`
+	DomainID   string `json:"domain_id"`
+	Name       string `json:"name"`
+	Password   string `json:"password"`
+	Folder     string `json:"folder"` // empty: the home
+	QuotaMB    int64  `json:"quota_mb"`
+	RequireTLS bool   `json:"require_tls"`
 }
 
 // Update changes a login's folder and quota.
 type Update struct {
-	Folder  string `json:"folder"`
-	QuotaMB int64  `json:"quota_mb"`
+	Folder     string `json:"folder"`
+	QuotaMB    int64  `json:"quota_mb"`
+	RequireTLS bool   `json:"require_tls"`
 }
 
 // HostnameSource tells the server's host name (package ssl).
@@ -182,7 +186,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 }
 
 func view(f store.FTPAccount, domain string) Login {
-	return Login{ID: f.ID, DomainID: f.DomainID, Login: f.Name + "@" + domain, Folder: f.HomeRel, QuotaMB: f.QuotaMB, CreatedAt: f.CreatedAt}
+	return Login{ID: f.ID, DomainID: f.DomainID, Login: f.Name + "@" + domain, Folder: f.HomeRel, QuotaMB: f.QuotaMB, RequireTLS: f.RequireTLS, CreatedAt: f.CreatedAt}
 }
 
 // folder checks a login's folder, relative to the home.
@@ -231,7 +235,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return Login{}, err
 	}
-	f := &store.FTPAccount{ID: ids.New(), DomainID: d.ID, Name: strings.ToLower(strings.TrimSpace(in.Name))}
+	f := &store.FTPAccount{ID: ids.New(), DomainID: d.ID, Name: strings.ToLower(strings.TrimSpace(in.Name)), RequireTLS: in.RequireTLS}
 	if agent.CheckFTPLogin(f.Name+"@"+d.Name) != nil {
 		return Login{}, badField("name", validate.CodeFormat, "1 to 32 lower-case letters, digits, dots, dashes or underscores, starting and ending with a letter or digit")
 	}
@@ -260,7 +264,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if jobID, err = s.EnqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "ftp.create", a.ID, f.ID, map[string]any{"login": login, "folder": f.HomeRel, "quota_mb": f.QuotaMB}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ftp.create", a.ID, f.ID, map[string]any{"login": login, "folder": f.HomeRel, "quota_mb": f.QuotaMB, "require_tls": f.RequireTLS}))
 	})
 	if err != nil {
 		return Login{}, err
@@ -313,7 +317,8 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if f.QuotaMB, err = quota(in.QuotaMB); err != nil {
 		return Login{}, err
 	}
-	jobID, err := s.change(ctx, c, p, a, f, "ftp.update", map[string]any{"login": f.Name + "@" + domain, "folder": f.HomeRel, "quota_mb": f.QuotaMB},
+	f.RequireTLS = in.RequireTLS
+	jobID, err := s.change(ctx, c, p, a, f, "ftp.update", map[string]any{"login": f.Name + "@" + domain, "folder": f.HomeRel, "quota_mb": f.QuotaMB, "require_tls": f.RequireTLS},
 		func(ctx context.Context, tx *sql.Tx) error { return store.UpdateFTPAccount(ctx, tx, f) })
 	if err != nil {
 		return Login{}, err
@@ -345,4 +350,39 @@ func (s *Service) Delete(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	return s.change(ctx, c, p, a, f, "ftp.delete", map[string]any{"login": f.Name + "@" + domain},
 		func(ctx context.Context, tx *sql.Tx) error { return store.DeleteFTPAccount(ctx, tx, f.ID) })
+}
+
+// FileZilla returns a FileZilla Site Manager file for a login (USR-FTP-03):
+// the server, "require explicit FTP over TLS", and the password asked for
+// when connecting. Import it under File > Import.
+func (s *Service) FileZilla(ctx context.Context, p *auth.Principal, id string) (name string, data []byte, err error) {
+	f, _, domain, err := s.own(ctx, p, id)
+	if err != nil {
+		return "", nil, err
+	}
+	login := f.Name + "@" + domain
+	var esc strings.Builder
+	_ = xml.EscapeText(&esc, []byte(login))
+	var host strings.Builder
+	_ = xml.EscapeText(&host, []byte(s.server(ctx)))
+	body := `<?xml version="1.0" encoding="UTF-8"?>
+<FileZilla3>
+  <Servers>
+    <Server>
+      <Host>` + host.String() + `</Host>
+      <Port>21</Port>
+      <Protocol>4</Protocol>
+      <Type>0</Type>
+      <User>` + esc.String() + `</User>
+      <Logontype>2</Logontype>
+      <EncodingType>UTF-8</EncodingType>
+      <BypassProxy>0</BypassProxy>
+      <Name>` + esc.String() + `</Name>
+      <SyncBrowsing>0</SyncBrowsing>
+      <DirectoryComparison>0</DirectoryComparison>
+    </Server>
+  </Servers>
+</FileZilla3>
+`
+	return strings.NewReplacer("@", "_at_").Replace(login) + ".xml", []byte(body), nil
 }

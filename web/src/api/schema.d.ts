@@ -3625,6 +3625,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ftp/{id}/filezilla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * FileZilla site file for an FTP login
+         * @description A Site Manager file (File > Import) with the server, explicit FTP over TLS required, and the password asked for when connecting.
+         */
+        get: operations["ftpFileZilla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ftp/{id}/password": {
         parameters: {
             query?: never;
@@ -4851,6 +4873,8 @@ export interface components {
             folder: string;
             /** @description 0 means no quota of its own */
             quota_mb: number;
+            /** @description FTPS only: a login over plain FTP is refused (USR-FTP-03) */
+            require_tls: boolean;
             /** Format: date-time */
             created_at: string;
             job_id?: string;
@@ -11506,6 +11530,8 @@ export interface operations {
                     folder?: string;
                     /** @description 0 means no quota of its own */
                     quota_mb?: number;
+                    /** @description FTPS only */
+                    require_tls?: boolean;
                 };
             };
         };
@@ -11589,6 +11615,8 @@ export interface operations {
                     /** @description Relative to the home; empty: the whole home */
                     folder: string;
                     quota_mb: number;
+                    /** @description FTPS only */
+                    require_tls?: boolean;
                 };
             };
         };
@@ -11629,6 +11657,29 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    ftpFileZilla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            404: components["responses"]["Problem"];
         };
     };
     setFTPPassword: {

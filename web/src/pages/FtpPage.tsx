@@ -95,7 +95,7 @@ function ConnectCard({ o }: { o: Overview }) {
 
 function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
-  const empty = { domain_id: o.domains[0]?.id ?? "", name: "", password: "", folder: "", quota_mb: 0 };
+  const empty = { domain_id: o.domains[0]?.id ?? "", name: "", password: "", folder: "", quota_mb: 0, require_tls: false };
   const [form, setForm] = useState(empty);
   const [shown, setShown] = useState<{ login: string; password: string }>();
   const create = useMutation({
@@ -132,6 +132,7 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
         <Field id="ftp-quota" label={t("ftp.quotaMB")}>
           <Input id="ftp-quota" type="number" min={0} value={form.quota_mb} onChange={(e) => setForm({ ...form, quota_mb: Number(e.target.value) })} />
         </Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.require_tls} onChange={(e) => setForm({ ...form, require_tls: e.target.checked })} />{t("ftp.requireTLS")}</label>
         <Button type="submit" disabled={create.isPending || o.domains.length === 0}>{t("ftp.createButton")}</Button>
       </form>
       <p className="mt-2 text-xs text-slate-500">{t("ftp.folderHint")}</p>
@@ -149,7 +150,7 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
 function LoginRow({ l, onStarted }: { l: Login; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ folder: l.folder === "." ? "" : l.folder, quota_mb: l.quota_mb });
+  const [form, setForm] = useState({ folder: l.folder === "." ? "" : l.folder, quota_mb: l.quota_mb, require_tls: l.require_tls });
   const [password, setPassword] = useState("");
   const path = { params: { path: { id: l.id } } };
   const update = useMutation({
@@ -164,10 +165,11 @@ function LoginRow({ l, onStarted }: { l: Login; onStarted: (r: { job_id?: string
   return (
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
-        <td className="px-4 py-3 font-medium">{l.login}</td>
+        <td className="px-4 py-3 font-medium">{l.login}{l.require_tls && <span className="ml-2 rounded bg-emerald-100 px-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">FTPS</span>}</td>
         <td className="px-4 py-3 font-mono text-xs">{folderLabel(l.folder, t)}</td>
         <td className="px-4 py-3">{l.quota_mb ? `${l.quota_mb} MB` : <span className="text-slate-500">{t("ftp.noQuota")}</span>}</td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
+          <a className="px-2 text-sm text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/ftp/${encodeURIComponent(l.id)}/filezilla`} title={t("ftp.filezillaHint")}>FileZilla</a>
           <Button variant="ghost" onClick={() => setOpen(!open)}>{open ? t("common.cancel") : t("databases.manage")}</Button>
           <Button variant="ghost" disabled={remove.isPending}
             onClick={() => window.confirm(t("ftp.confirmDelete", { login: l.login })) && remove.mutate()}>{t("common.delete")}</Button>
@@ -184,6 +186,7 @@ function LoginRow({ l, onStarted }: { l: Login; onStarted: (r: { job_id?: string
               <Field id={`quota-${l.id}`} label={t("ftp.quotaMB")}>
                 <Input id={`quota-${l.id}`} type="number" min={0} value={form.quota_mb} onChange={(e) => setForm({ ...form, quota_mb: Number(e.target.value) })} />
               </Field>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.require_tls} onChange={(e) => setForm({ ...form, require_tls: e.target.checked })} />{t("ftp.requireTLS")}</label>
               <Button type="submit" variant="secondary" disabled={update.isPending}>{t("common.save")}</Button>
             </form>
             <form onSubmit={(e) => { e.preventDefault(); setPw.mutate(); }} className="flex flex-wrap items-end gap-2">

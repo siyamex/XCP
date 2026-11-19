@@ -334,3 +334,31 @@ func TestFTPSessions(t *testing.T) {
 		t.Error("ended twice")
 	}
 }
+
+func TestFTPSOnlyAndFileZilla(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	_, bob := e.account(t, "bob")
+	o, _ := e.svc.Overview(ctx, user, a.ID)
+	l, err := e.svc.Create(ctx, client, user, a.ID, ftp.Input{DomainID: o.Domains[0].ID, Name: "secure", Password: pw, RequireTLS: true})
+	if err != nil || !l.RequireTLS {
+		t.Fatalf("%+v %v", l, err)
+	}
+	e.waitJob(t, l.JobID)
+	if got, _ := e.fake.FTPAccount("alice"); len(got.Logins) != 1 || !got.Logins[0].RequireTLS {
+		t.Errorf("agent: %+v", got)
+	}
+	u, err := e.svc.Update(ctx, client, user, l.ID, ftp.Update{Folder: "", QuotaMB: 0, RequireTLS: false})
+	if err != nil || u.RequireTLS {
+		t.Fatalf("update: %+v %v", u, err)
+	}
+	name, data, err := e.svc.FileZilla(ctx, user, l.ID)
+	body := string(data)
+	if err != nil || name != "secure_at_alice.example.xml" || !strings.Contains(body, "<User>secure@alice.example</User>") ||
+		!strings.Contains(body, "<Host>ftp.host.example</Host>") || !strings.Contains(body, "<Protocol>4</Protocol>") || !strings.Contains(body, "<Logontype>2</Logontype>") {
+		t.Errorf("filezilla %s %v\n%s", name, err, body)
+	}
+	if _, _, err := e.svc.FileZilla(ctx, bob, l.ID); err == nil {
+		t.Error("bob got alice's file")
+	}
+}

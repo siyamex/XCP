@@ -137,3 +137,17 @@ func TestServe(t *testing.T) {
 		t.Fatalf("%q %v", b, err)
 	}
 }
+
+func TestCheckRequiresTLS(t *testing.T) {
+	s, dir, home := setup(t)
+	writeFragment(t, dir, agent.FTPAccount{Username: "alice", UID: 10001, GID: 10001, Home: home, Logins: []agent.FTPLogin{
+		{Login: "secure@example.com", PasswordHash: hash, Dir: ".", RequireTLS: true},
+	}})
+	ctx := context.Background()
+	if got := s.Check(ctx, Request{Account: "secure@example.com", Password: "ftp password 1"}); got != "auth_ok:0\nend\n" {
+		t.Errorf("plain FTP: %q", got)
+	}
+	if got := s.Check(ctx, Request{Account: "secure@example.com", Password: "ftp password 1", Encrypted: true}); !strings.HasPrefix(got, "auth_ok:1\n") {
+		t.Errorf("over TLS: %q", got)
+	}
+}

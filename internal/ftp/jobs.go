@@ -58,7 +58,7 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	}
 	for _, f := range fs {
 		req.Logins = append(req.Logins, &agentv1.FTPLogin{
-			Login: f.Name + "@" + names[f.DomainID], PasswordHash: f.PasswordHash, Dir: f.HomeRel, QuotaMb: f.QuotaMB,
+			Login: f.Name + "@" + names[f.DomainID], PasswordHash: f.PasswordHash, Dir: f.HomeRel, QuotaMb: f.QuotaMB, RequireTls: f.RequireTLS,
 		})
 	}
 	return req, nil

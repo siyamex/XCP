@@ -365,6 +365,7 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/accounts/{id}/ftp/sessions/{pid}", access: authed, roles: adminOrUser, h: s.endFTPSession},
 		{method: "PUT", path: "/api/v1/ftp/{id}", access: authed, roles: adminOrUser, h: s.updateFTPAccount},
 		{method: "PUT", path: "/api/v1/ftp/{id}/password", access: authed, roles: adminOrUser, h: s.setFTPPassword},
+		{method: "GET", path: "/api/v1/ftp/{id}/filezilla", access: authed, roles: adminOrUser, h: s.ftpFileZilla},
 		{method: "DELETE", path: "/api/v1/ftp/{id}", access: authed, roles: adminOrUser, h: s.deleteFTPAccount},
 		{method: "GET", path: "/api/v1/accounts/{id}/files", access: authed, roles: adminOrUser, h: s.listFiles},
 		{method: "GET", path: "/api/v1/accounts/{id}/files/download", access: authed, roles: adminOrUser, h: s.downloadFile},
