@@ -78,6 +78,7 @@ const (
 	AgentService_CronStatus_FullMethodName             = "/xcp.agent.v1.AgentService/CronStatus"
 	AgentService_SiteLogTail_FullMethodName            = "/xcp.agent.v1.AgentService/SiteLogTail"
 	AgentService_SiteLogRead_FullMethodName            = "/xcp.agent.v1.AgentService/SiteLogRead"
+	AgentService_VisitorReport_FullMethodName          = "/xcp.agent.v1.AgentService/VisitorReport"
 	AgentService_BackupCreate_FullMethodName           = "/xcp.agent.v1.AgentService/BackupCreate"
 	AgentService_BackupRead_FullMethodName             = "/xcp.agent.v1.AgentService/BackupRead"
 	AgentService_BackupDelete_FullMethodName           = "/xcp.agent.v1.AgentService/BackupDelete"
@@ -244,6 +245,9 @@ type AgentServiceClient interface {
 	// SiteLogRead returns a part of an account's log and its size, for
 	// downloading it part by part.
 	SiteLogRead(ctx context.Context, in *SiteLogReadRequest, opts ...grpc.CallOption) (*SiteLogReadResponse, error)
+	// VisitorReport renders GoAccess's HTML report of an account's website
+	// visits (USR-STAT-02, ADR-0049) from its access logs.
+	VisitorReport(ctx context.Context, in *VisitorReportRequest, opts ...grpc.CallOption) (*VisitorReportResponse, error)
 	// BackupCreate makes a full backup of an account: the home read as the
 	// account's user, its databases dumped, and the panel's account.json.
 	BackupCreate(ctx context.Context, in *BackupCreateRequest, opts ...grpc.CallOption) (*BackupCreateResponse, error)
@@ -803,6 +807,16 @@ func (c *agentServiceClient) SiteLogRead(ctx context.Context, in *SiteLogReadReq
 	return out, nil
 }
 
+func (c *agentServiceClient) VisitorReport(ctx context.Context, in *VisitorReportRequest, opts ...grpc.CallOption) (*VisitorReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(VisitorReportResponse)
+	err := c.cc.Invoke(ctx, AgentService_VisitorReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) BackupCreate(ctx context.Context, in *BackupCreateRequest, opts ...grpc.CallOption) (*BackupCreateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BackupCreateResponse)
@@ -1147,6 +1161,9 @@ type AgentServiceServer interface {
 	// SiteLogRead returns a part of an account's log and its size, for
 	// downloading it part by part.
 	SiteLogRead(context.Context, *SiteLogReadRequest) (*SiteLogReadResponse, error)
+	// VisitorReport renders GoAccess's HTML report of an account's website
+	// visits (USR-STAT-02, ADR-0049) from its access logs.
+	VisitorReport(context.Context, *VisitorReportRequest) (*VisitorReportResponse, error)
 	// BackupCreate makes a full backup of an account: the home read as the
 	// account's user, its databases dumped, and the panel's account.json.
 	BackupCreate(context.Context, *BackupCreateRequest) (*BackupCreateResponse, error)
@@ -1355,6 +1372,9 @@ func (UnimplementedAgentServiceServer) SiteLogTail(context.Context, *SiteLogTail
 }
 func (UnimplementedAgentServiceServer) SiteLogRead(context.Context, *SiteLogReadRequest) (*SiteLogReadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SiteLogRead not implemented")
+}
+func (UnimplementedAgentServiceServer) VisitorReport(context.Context, *VisitorReportRequest) (*VisitorReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method VisitorReport not implemented")
 }
 func (UnimplementedAgentServiceServer) BackupCreate(context.Context, *BackupCreateRequest) (*BackupCreateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupCreate not implemented")
@@ -2337,6 +2357,24 @@ func _AgentService_SiteLogRead_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_VisitorReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VisitorReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).VisitorReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_VisitorReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).VisitorReport(ctx, req.(*VisitorReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_BackupCreate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BackupCreateRequest)
 	if err := dec(in); err != nil {
@@ -2903,6 +2941,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SiteLogRead",
 			Handler:    _AgentService_SiteLogRead_Handler,
+		},
+		{
+			MethodName: "VisitorReport",
+			Handler:    _AgentService_VisitorReport_Handler,
 		},
 		{
 			MethodName: "BackupCreate",

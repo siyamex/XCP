@@ -346,6 +346,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/backups/schedule", access: authed, roles: adminOnly, h: s.getBackupSchedule},
 		{method: "PUT", path: "/api/v1/server/backups/schedule", access: authed, roles: adminOnly, h: s.putBackupSchedule},
 		{method: "GET", path: "/api/v1/accounts/{id}/stats/bandwidth", access: authed, roles: adminOrUser, h: s.bandwidth},
+		{method: "GET", path: "/api/v1/accounts/{id}/stats/visitors", access: authed, roles: adminOrUser, h: s.visitorReport},
 		{method: "GET", path: "/api/v1/accounts/{id}/logs/{kind}", access: authed, roles: adminOrUser, h: s.tailLog},
 		{method: "GET", path: "/api/v1/accounts/{id}/logs/{kind}/download", access: authed, roles: adminOrUser, h: s.downloadLog},
 		{method: "GET", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.cronOverview},

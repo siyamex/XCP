@@ -211,6 +211,10 @@ service AgentService {
   // downloading it part by part.
   rpc SiteLogRead(SiteLogReadRequest) returns (SiteLogReadResponse);
 
+  // VisitorReport renders GoAccess's HTML report of an account's website
+  // visits (USR-STAT-02, ADR-0049) from its access logs.
+  rpc VisitorReport(VisitorReportRequest) returns (VisitorReportResponse);
+
   // Backups (ADR-0013). FAILED_PRECONDITION: not an XCP account.
 
   // BackupCreate makes a full backup of an account: the home read as the
@@ -967,6 +971,16 @@ message SiteLogTailRequest {
 
 message SiteLogTailResponse {
   repeated string lines = 1;
+}
+
+message VisitorReportRequest {
+  string username = 1;
+  string domain = 2;  // "" = all of the account's domains
+  int32 days = 3;     // 1 to 31
+}
+
+message VisitorReportResponse {
+  bytes html = 1;
 }
 
 message SiteLogReadRequest {

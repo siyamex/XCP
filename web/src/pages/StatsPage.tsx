@@ -36,7 +36,7 @@ export function StatsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("stats.title")}</h1>
-      {id ? <><BandwidthCard accountId={id} /><LogsCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {id ? <><BandwidthCard accountId={id} /><VisitorsCard accountId={id} /><LogsCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }
@@ -154,6 +154,40 @@ export function LogsCard({ accountId }: { accountId: string }) {
         <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded bg-slate-50 p-3 font-mono text-xs dark:bg-slate-950">
           {q.data?.lines.length ? q.data.lines.join("\n") : t("stats.noLines")}
         </pre>
+      )}
+    </Card>
+  );
+}
+
+/** Visitor statistics (USR-STAT-02): GoAccess's report in a sandboxed frame. */
+export function VisitorsCard({ accountId }: { accountId: string }) {
+  const { t } = useTranslation();
+  const domains = useQuery({ queryKey: ["domains", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/domains", { params: { path: { id: accountId } } })), retry: false });
+  const [domain, setDomain] = useState("");
+  const [days, setDays] = useState(7);
+  const [shown, setShown] = useState<string>();
+  const url = (fresh: boolean) => `/api/v1/accounts/${encodeURIComponent(accountId)}/stats/visitors?` +
+    new URLSearchParams({ domain, days: String(days), ...(fresh ? { fresh: "1", t: String(Date.now()) } : {}) }).toString();
+  const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("stats.visitors")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("stats.visitorsHelp")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <select aria-label={t("stats.domain")} value={domain} onChange={(e) => setDomain(e.target.value)} className={sel}>
+          <option value="">{t("stats.allDomains")}</option>
+          {(domains.data?.items ?? []).map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+        </select>
+        <select aria-label={t("stats.period")} value={days} onChange={(e) => setDays(Number(e.target.value))} className={sel}>
+          {[1, 7, 14, 31].map((n) => <option key={n} value={n}>{t("stats.lastDays", { count: n })}</option>)}
+        </select>
+        <Button onClick={() => setShown(url(false))}>{t("stats.showReport")}</Button>
+        {shown && <Button variant="ghost" onClick={() => setShown(url(true))}>{t("stats.refreshReport")}</Button>}
+        {shown && <a className="px-2 text-sm text-blue-600 hover:underline dark:text-blue-400" href={shown} target="_blank" rel="noopener noreferrer">{t("stats.openReport")}</a>}
+      </div>
+      {shown && (
+        <iframe key={shown} src={shown} title={t("stats.visitors")} sandbox="allow-scripts"
+          className="h-[80vh] w-full rounded border border-slate-200 bg-white dark:border-slate-700" />
       )}
     </Card>
   );

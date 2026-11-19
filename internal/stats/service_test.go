@@ -203,3 +203,44 @@ func TestLogs(t *testing.T) {
 		t.Errorf("bob reads alice's log: %v", err)
 	}
 }
+
+func TestVisitorReport(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	_, bob := e.account(t, "bob")
+	calls := func() int {
+		n := 0
+		for _, c := range e.fake.Calls() {
+			if strings.HasPrefix(c, "VisitorReport") {
+				n++
+			}
+		}
+		return n
+	}
+	html, at, err := e.svc.VisitorReport(ctx, user, a.ID, "alice.example", 7, false)
+	if err != nil || !strings.Contains(string(html), "alice alice.example 7") || at.IsZero() {
+		t.Fatalf("%s %v", html, err)
+	}
+	// Kept for a while; fresh makes a new one.
+	if _, _, err := e.svc.VisitorReport(ctx, user, a.ID, "alice.example", 7, false); err != nil || calls() != 1 {
+		t.Errorf("cached: %d calls %v", calls(), err)
+	}
+	if _, _, err := e.svc.VisitorReport(ctx, user, a.ID, "alice.example", 7, true); err != nil || calls() != 2 {
+		t.Errorf("fresh: %d calls %v", calls(), err)
+	}
+	if html, _, _ := e.svc.VisitorReport(ctx, user, a.ID, "", 14, false); !strings.Contains(string(html), "alice  14") {
+		t.Errorf("all domains: %s", html)
+	}
+	for name, c := range map[string]struct {
+		domain string
+		days   int
+		field  string
+	}{"another's domain": {"bob.example", 7, "domain"}, "no days": {"", 0, "days"}, "too many": {"", 32, "days"}} {
+		if _, _, err := e.svc.VisitorReport(ctx, user, a.ID, c.domain, c.days, false); !field(err, c.field) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, _, err := e.svc.VisitorReport(ctx, bob, a.ID, "", 7, false); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another customer: %v", err)
+	}
+}

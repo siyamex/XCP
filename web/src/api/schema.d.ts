@@ -3313,6 +3313,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/stats/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Visitor report (GoAccess HTML)
+         * @description GoAccess's report of the account's website visits from its access logs (ADR-0049): one domain or all, the last days (the logs keep about two weeks). Made at most every ten minutes unless fresh=1. The page runs scripts of its own, so it is served sandboxed (CSP sandbox allow-scripts, no network) and may only be framed by the panel.
+         */
+        get: operations["visitorReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/stats/bandwidth": {
         parameters: {
             query?: never;
@@ -3987,7 +4009,7 @@ export interface components {
             locale: string;
             totp_enabled: boolean;
             /** @description The login has at least one passkey */
-            passkeys?: boolean;
+            passkeys: boolean;
             /** @description The server requires two-factor sign-in for this login and it is not set up: only the pages to set it up work */
             mfa_enrollment_required: boolean;
             must_change_password: boolean;
@@ -11000,6 +11022,36 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    visitorReport: {
+        parameters: {
+            query?: {
+                /** @description One of the account's domains; empty: all */
+                domain?: string;
+                days?: number;
+                fresh?: "1";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getBandwidth: {

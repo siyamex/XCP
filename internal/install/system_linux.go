@@ -268,6 +268,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
 		pkgs = append(pkgs, "bubblewrap") // the jailed shell (ADR-0041)
 	}
+	if _, err := os.Stat("/usr/bin/goaccess"); err != nil {
+		pkgs = append(pkgs, "goaccess") // visitor reports (ADR-0049)
+	}
 	if len(pkgs) > 0 {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
 		lock := []string{"-o", "DPkg::Lock::Timeout=600"}

@@ -45,3 +45,26 @@ func (s *Server) downloadLog(w http.ResponseWriter, r *http.Request) error {
 	}
 	return s.Stats.Download(r.Context(), principal(r), r.PathValue("id"), kind, start, w)
 }
+
+// visitorReport serves GoAccess's HTML report (USR-STAT-02, ADR-0049). It
+// has scripts of its own and shows what visitors sent (URLs, agents), so it
+// is sandboxed: an opaque origin without the panel's cookies, no network,
+// and it may only be shown in the panel's own frame.
+func (s *Server) visitorReport(w http.ResponseWriter, r *http.Request) error {
+	days, err := strconv.Atoi(r.URL.Query().Get("days"))
+	if err != nil {
+		days = 7
+	}
+	html, at, err := s.Stats.VisitorReport(r.Context(), principal(r), r.PathValue("id"), r.URL.Query().Get("domain"), days, r.URL.Query().Get("fresh") == "1")
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
+	h.Set("X-Frame-Options", "SAMEORIGIN")
+	h.Set("Last-Modified", at.UTC().Format(http.TimeFormat))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(html) //nolint:gosec // G705: GoAccess's page, served sandboxed (see the CSP above)
+	return nil
+}

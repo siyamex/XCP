@@ -4174,6 +4174,28 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/stats/visitors:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [stats]
+      summary: Visitor report (GoAccess HTML)
+      description: >-
+        GoAccess's report of the account's website visits from its access logs (ADR-0049): one domain or all, the last
+        days (the logs keep about two weeks). Made at most every ten minutes unless fresh=1. The page runs scripts of its
+        own, so it is served sandboxed (CSP sandbox allow-scripts, no network) and may only be framed by the panel.
+      operationId: visitorReport
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: domain, in: query, required: false, schema: { type: string }, description: "One of the account's domains; empty: all" }
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 31, default: 7 } }
+        - { name: fresh, in: query, required: false, schema: { type: string, enum: ["1"] } }
+      responses:
+        "200": { description: The report., content: { text/html: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/stats/bandwidth:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

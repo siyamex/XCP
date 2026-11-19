@@ -2,11 +2,16 @@ package agentrpc
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 )
 
@@ -68,4 +73,22 @@ func (f *Fake) SiteLogRead(_ context.Context, req *agentv1.SiteLogReadRequest, _
 	off := min(int(req.GetOffset()), len(log))
 	end := min(off+int(req.GetLength()), len(log))
 	return &agentv1.SiteLogReadResponse{Data: []byte(log[off:end]), Size: int64(len(log))}, nil
+}
+
+// VisitorReport implements agentv1.AgentServiceServer.
+func (s *Server) VisitorReport(ctx context.Context, req *agentv1.VisitorReportRequest) (*agentv1.VisitorReportResponse, error) {
+	html, err := s.Web.VisitorReport(ctx, req.GetUsername(), req.GetDomain(), int(req.GetDays()), time.Now())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.VisitorReportResponse{Html: html}, nil
+}
+
+// VisitorReport implements Client: a small page naming what was asked.
+func (f *Fake) VisitorReport(_ context.Context, req *agentv1.VisitorReportRequest, _ ...grpc.CallOption) (*agentv1.VisitorReportResponse, error) {
+	f.recordf("VisitorReport %s %s %d", req.GetUsername(), req.GetDomain(), req.GetDays())
+	if req.GetDays() < 1 || req.GetDays() > agent.VisitorMaxDays {
+		return nil, status.Error(codes.InvalidArgument, "days: 1 to 31")
+	}
+	return &agentv1.VisitorReportResponse{Html: []byte(fmt.Sprintf("<html><title>%s %s %d</title><script>1</script></html>", req.GetUsername(), req.GetDomain(), req.GetDays()))}, nil
 }
