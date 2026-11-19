@@ -506,6 +506,9 @@ const ftpLogrotate = `# Managed by XCP (xcp-install; ADR-0012). Changes are over
 // unknown name never lands on a customer's site.
 const ApacheConf = "/etc/apache2/sites-available/xcp.conf"
 
+// MailAutoconfigAddr is where xcp-api answers mail apps (mail.AutoconfigAddr).
+const MailAutoconfigAddr = "127.0.0.1:2444"
+
 // ChallengeDir holds the ACME HTTP-01 answers xcp-api writes; Apache
 // serves it for every host name (ADR-0005).
 const ChallengeDir = "/var/www/xcp-acme"
@@ -526,6 +529,10 @@ func apacheConf(hostname string) string {
 	return "# Managed by XCP: per-account virtual hosts written by xcp-agent.\n" +
 		"# Certificates are validated over HTTP for every host name (ADR-0005).\n" +
 		"Alias /.well-known/acme-challenge/ " + ChallengeDir + "/\n" +
+		"# Mail apps find their settings on every site (USR-MAIL-12, ADR-0050).\n" +
+		"ProxyPass /.well-known/autoconfig/mail/config-v1.1.xml http://" + MailAutoconfigAddr + "/autoconfig\n" +
+		"ProxyPass /mail/config-v1.1.xml http://" + MailAutoconfigAddr + "/autoconfig\n" +
+		"ProxyPassMatch \"(?i)^/autodiscover/autodiscover\\.xml$\" http://" + MailAutoconfigAddr + "/autodiscover\n" +
 		"<Directory " + ChallengeDir + ">\n" +
 		"    Options None\n" +
 		"    AllowOverride None\n" +

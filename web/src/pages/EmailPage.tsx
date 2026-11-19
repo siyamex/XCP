@@ -239,6 +239,7 @@ function MailboxRow({ m, maxQuota, onStarted }: { m: Mailbox; maxQuota: number |
         </td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
           {m.login && <WebmailButton mailboxId={m.id} />}
+          {m.login && <a className="px-2 text-sm text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/mailboxes/${encodeURIComponent(m.id)}/profile`} title={t("email.profileHint")}>{t("email.profile")}</a>}
           <Button variant="ghost" onClick={() => setOpen(!open)}>{open ? t("common.cancel") : t("databases.manage")}</Button>
           <Button variant="ghost" disabled={remove.isPending}
             onClick={() => window.confirm(t("email.confirmDelete", { name: m.address })) && remove.mutate()}>{t("common.delete")}</Button>

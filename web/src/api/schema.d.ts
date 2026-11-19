@@ -2255,6 +2255,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mailboxes/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Apple configuration profile for the mailbox
+         * @description Sets up the mailbox on an iPhone, iPad or Mac (USR-MAIL-12, ADR-0050). It holds no password; the device asks for it. Thunderbird and Outlook find the settings themselves on the mail domain's website.
+         */
+        get: operations["mailboxProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailboxes/{id}/usage": {
         parameters: {
             query?: never;
@@ -9242,6 +9264,30 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    mailboxProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-apple-aspen-config": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     mailboxUsage: {

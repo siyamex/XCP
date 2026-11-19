@@ -319,6 +319,11 @@ func serve(args []string) error {
 	}
 
 	go purgeSessions(ctx, a)
+	go func() { // mail apps' settings, behind Apache (ADR-0050)
+		if err := mails.ServeAutoconfig(ctx); err != nil {
+			a.Log.Error("mail autoconfig listener", "err", err)
+		}
+	}()
 
 	errc := make(chan error, 1)
 	go func() {

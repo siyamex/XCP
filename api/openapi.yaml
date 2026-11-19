@@ -2941,6 +2941,20 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /mailboxes/{id}/profile:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: Apple configuration profile for the mailbox
+      description: Sets up the mailbox on an iPhone, iPad or Mac (USR-MAIL-12, ADR-0050). It holds no password; the device asks for it. Thunderbird and Outlook find the settings themselves on the mail domain's website.
+      operationId: mailboxProfile
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The profile., content: { application/x-apple-aspen-config: { schema: { type: string } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /mailboxes/{id}/usage:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

@@ -259,6 +259,7 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/mailboxes/{id}", access: authed, roles: adminOrUser, h: s.updateMailbox},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}/password", access: authed, roles: adminOrUser, h: s.setMailboxPassword},
 		{method: "GET", path: "/api/v1/mailboxes/{id}/usage", access: authed, roles: adminOrUser, h: s.mailboxUsage},
+		{method: "GET", path: "/api/v1/mailboxes/{id}/profile", access: authed, roles: adminOrUser, h: s.mailboxProfile},
 		{method: "POST", path: "/api/v1/mailboxes/{id}/cleanup", access: authed, roles: adminOrUser, h: s.mailboxCleanup},
 		{method: "DELETE", path: "/api/v1/mailboxes/{id}", access: authed, roles: adminOrUser, h: s.deleteMailbox},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}/autoresponder", access: authed, roles: adminOrUser, h: s.setAutoresponder},

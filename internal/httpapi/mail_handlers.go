@@ -300,3 +300,16 @@ func (s *Server) webmailSignon(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil
 }
+
+// mailboxProfile downloads an Apple configuration profile for a mailbox
+// (USR-MAIL-12).
+func (s *Server) mailboxProfile(w http.ResponseWriter, r *http.Request) error {
+	name, data, err := s.Mail.MobileConfig(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data) //nolint:gosec // G705: an attachment of a non-HTML type (and nosniff)
+	return nil
+}

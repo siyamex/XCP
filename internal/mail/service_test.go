@@ -8,6 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -833,5 +835,66 @@ func TestRepairAll(t *testing.T) {
 	}
 	if res, err = e.svc.RepairAll(ctx, client, e.admin); err != nil || res.Changed != 0 {
 		t.Errorf("again: %+v %v", res, err)
+	}
+}
+
+func TestMailClientSetup(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	_, bob := e.account(t, "bob")
+	o, _ := e.svc.Overview(ctx, user, a.ID)
+	domain := o.Domains[0].Name
+	m, err := e.svc.CreateMailbox(ctx, client, user, a.ID, mail.MailboxInput{DomainID: o.Domains[0].ID, Local: "info", Password: pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := e.svc.AutoconfigHandler()
+
+	// Thunderbird: by ?emailaddress= or by the site's host name.
+	for _, req := range []*http.Request{
+		httptest.NewRequest("GET", "/autoconfig?emailaddress=info%40"+domain, nil),
+		func() *http.Request {
+			r := httptest.NewRequest("GET", "/autoconfig", nil)
+			r.Header.Set("X-Forwarded-Host", "autoconfig."+domain+":443")
+			return r
+		}(),
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		body := w.Body.String()
+		if w.Code != 200 || !strings.Contains(body, "<domain>"+domain+"</domain>") || !strings.Contains(body, "<port>993</port>") ||
+			!strings.Contains(body, "<username>%EMAILADDRESS%</username>") || !strings.Contains(body, "<hostname>"+o.Server+"</hostname>") {
+			t.Errorf("thunderbird %s: %d %s", req.URL, w.Code, body)
+		}
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/autoconfig?emailaddress=x%40elsewhere.example", nil))
+	if w.Code != 404 {
+		t.Errorf("a domain of another server: %d", w.Code)
+	}
+
+	// Outlook.
+	post := func(email string) *httptest.ResponseRecorder {
+		body := `<?xml version="1.0"?><Autodiscover xmlns="http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006"><Request><EMailAddress>` + email + `</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>`
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/autodiscover", strings.NewReader(body)))
+		return w
+	}
+	if w := post("info@" + domain); w.Code != 200 || !strings.Contains(w.Body.String(), "<LoginName>info@"+domain+"</LoginName>") || !strings.Contains(w.Body.String(), "<Type>SMTP</Type>") {
+		t.Errorf("outlook: %d %s", w.Code, w.Body.String())
+	}
+	for _, bad := range []string{"x@elsewhere.example", "not an address", "<a>@" + domain} {
+		if w := post(bad); w.Code != 404 {
+			t.Errorf("outlook %q: %d", bad, w.Code)
+		}
+	}
+
+	// Apple profile: the mailbox's owner only, no password in it.
+	name, data, err := e.svc.MobileConfig(ctx, user, m.ID)
+	if err != nil || name != "info_at_"+domain+".mobileconfig" || !strings.Contains(string(data), "<string>info@"+domain+"</string>") || strings.Contains(string(data), "Password</key><string>") {
+		t.Errorf("profile: %s %v\n%s", name, err, data)
+	}
+	if _, _, err := e.svc.MobileConfig(ctx, bob, m.ID); err == nil {
+		t.Error("bob got alice's profile")
 	}
 }
