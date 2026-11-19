@@ -450,6 +450,15 @@ message WebOptions {
   bool compress = 7;
   repeated CacheRule cache_rules = 8;
   repeated ProtectedDir protected_dirs = 9;
+  repeated string indexes = 10;  // folders that list their files; "/" = the whole site
+  HSTS hsts = 11;
+}
+
+message HSTS {
+  bool enabled = 1;
+  uint32 max_age_days = 2;
+  bool subdomains = 3;
+  bool preload = 4;
 }
 
 message ProtectedDir {

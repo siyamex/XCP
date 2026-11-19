@@ -15,7 +15,7 @@ const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-
 
 const lines = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
-/** Per-domain web settings: error pages, hotlink protection, IP blocker, compression, caching (USR-WEB-04, 05, 08, 09). */
+/** Per-domain web settings: error pages, hotlink protection, IP blocker, compression, caching, file lists, HSTS (USR-WEB-04, 05, 06, 08, 09; USR-SSL-05). */
 export function WebSettingsCard({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const own = domains.filter((d) => d.kind !== "alias");
@@ -54,6 +54,8 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
   const [blocked, setBlocked] = useState(initial.blocked.join("\n"));
   const [compress, setCompress] = useState(initial.compress);
   const [cache, setCache] = useState(initial.cache_rules.map((r) => `${r.extensions.join(",")} ${r.days}`).join("\n"));
+  const [indexes, setIndexes] = useState((initial.indexes ?? []).join("\n"));
+  const [hsts, setHsts] = useState(initial.hsts ?? { enabled: false, max_age_days: 180, subdomains: false, preload: false });
   const save = useMutation({
     mutationFn: () => {
       const cache_rules = cache.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -64,7 +66,7 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
       return unwrap(api.PUT("/domains/{id}/web", {
         params: { path: { id: domainId } },
         body: {
-          error_pages, blocked: lines(blocked), compress, cache_rules, protected_dirs: [],
+          error_pages, blocked: lines(blocked), compress, cache_rules, protected_dirs: [], indexes: lines(indexes), hsts,
           hotlink: { enabled: hot, hosts: lines(hotHosts), extensions: lines(hotExts), allow_empty: hotEmpty },
         },
       }));
@@ -102,6 +104,23 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
         <Field id="ws-cache" label={t("domains.web.cache")}>
           <textarea id="ws-cache" rows={3} className={areaClass} placeholder="css,js 30&#10;jpg,png,gif 90" value={cache} onChange={(e) => setCache(e.target.value)} />
         </Field>
+      </fieldset>
+      <Field id="ws-indexes" label={t("domains.web.indexes")}>
+        <textarea id="ws-indexes" rows={2} className={areaClass} placeholder="/downloads" value={indexes} onChange={(e) => setIndexes(e.target.value)} />
+      </Field>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("domains.web.hsts")}</legend>
+        <p className="text-sm text-slate-500">{t("domains.web.hstsHint")}</p>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hsts.enabled} onChange={(e) => setHsts({ ...hsts, enabled: e.target.checked })} />{t("domains.web.hstsOn")}</label>
+        {hsts.enabled && (
+          <div className="flex flex-wrap items-end gap-4">
+            <Field id="ws-hsts-days" label={t("domains.web.hstsDays")}>
+              <Input id="ws-hsts-days" type="number" min={1} max={730} value={String(hsts.max_age_days || 180)} onChange={(e) => setHsts({ ...hsts, max_age_days: Number(e.target.value) })} />
+            </Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hsts.subdomains} onChange={(e) => setHsts({ ...hsts, subdomains: e.target.checked })} />{t("domains.web.hstsSub")}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hsts.preload} onChange={(e) => setHsts({ ...hsts, preload: e.target.checked })} />{t("domains.web.hstsPreload")}</label>
+          </div>
+        )}
       </fieldset>
       {save.isError && <ErrorAlert error={save.error} />}
       {save.isSuccess && <Alert kind="success">{t("domains.web.saved")}</Alert>}

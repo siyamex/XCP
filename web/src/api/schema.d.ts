@@ -4323,6 +4323,17 @@ export interface components {
                 extensions: string[];
                 days: number;
             }[];
+            /** @description Folders that list their files when they have no index page (USR-WEB-06); / is the whole site */
+            indexes?: string[];
+            /** @description Strict-Transport-Security over HTTPS (USR-SSL-05); only served where the domain has a certificate */
+            hsts?: {
+                enabled: boolean;
+                /** @description 0 with enabled: 180 */
+                max_age_days: number;
+                subdomains: boolean;
+                /** @description Needs subdomains and at least 365 days */
+                preload: boolean;
+            };
             job_id?: string;
         };
         ApiToken: {

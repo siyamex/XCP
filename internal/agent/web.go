@@ -292,6 +292,11 @@ var (
         Require all granted
 {{- end}}
     </Directory>
+{{- range .Listed}}
+    <Directory "{{.}}">
+        Options +Indexes
+    </Directory>
+{{- end}}
 {{- range .Protected}}
     <Directory "{{.Dir}}">
         AuthType Basic
@@ -343,6 +348,9 @@ var (
     SSLEngine on
     SSLCertificateFile {{.CertFile}}
     SSLCertificateKeyFile {{.KeyFile}}
+{{- with .HSTS}}
+    Header always set Strict-Transport-Security "{{.}}"
+{{- end}}
 {{- template "site" .}}
 </VirtualHost>
 {{- end}}
@@ -393,6 +401,8 @@ type vhostData struct {
 	Redirects                  []string // rendered directives
 	Options                    string   // rendered web options (ADR-0020)
 	Protected                  []protectedData
+	Listed                     []string // folders that list their files
+	HSTS                       string   // the Strict-Transport-Security value, "" = none
 	Blocked                    []string // addresses refused
 	CertFile, KeyFile          string   // set when also served over HTTPS
 	HTTPSOnly                  bool     // HTTP only redirects to HTTPS
@@ -492,6 +502,10 @@ func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
 		for _, pd := range o.ProtectedDirs {
 			d.Protected = append(d.Protected, protectedData{Dir: d.DocRoot + pd.Path, Realm: pd.Realm, File: path.Join(w.AuthFileDir, s.Username, htpasswdName(v.Name, pd.Path))})
 		}
+		for _, p := range o.Indexes {
+			d.Listed = append(d.Listed, strings.TrimSuffix(d.DocRoot+p, "/"))
+		}
+		d.HSTS = o.HSTS.header()
 	}
 	rs := slices.Clone(v.Redirects)
 	// Longest path first: Apache uses the first redirect that matches.

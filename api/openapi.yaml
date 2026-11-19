@@ -5355,6 +5355,16 @@ components:
             properties:
               extensions: { type: array, items: { type: string } }
               days: { type: integer, minimum: 1, maximum: 365 }
+        indexes: { type: array, items: { type: string }, description: "Folders that list their files when they have no index page (USR-WEB-06); / is the whole site" }
+        hsts:
+          type: object
+          description: "Strict-Transport-Security over HTTPS (USR-SSL-05); only served where the domain has a certificate"
+          required: [enabled, max_age_days, subdomains, preload]
+          properties:
+            enabled: { type: boolean }
+            max_age_days: { type: integer, minimum: 0, maximum: 730, description: "0 with enabled: 180" }
+            subdomains: { type: boolean }
+            preload: { type: boolean, description: Needs subdomains and at least 365 days }
         job_id: { type: string }
     ApiToken:
       type: object

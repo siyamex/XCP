@@ -149,6 +149,31 @@ st, hdr, body = get("/private/secret.html")
 check(st == 200, "removing the folder opens it again", f"{st}")
 check(not os.path.exists(pwdir) or os.listdir(pwdir) == [], "and its password file is gone")
 
+# File lists (USR-WEB-06) and HSTS (USR-SSL-05).
+subprocess.run(["runuser", "-u", "ws1", "--", "mkdir", "-p", f"{root}/files", f"{root}/other"], check=True)
+as_user("ws1", f"{root}/files/a.txt", "a")
+as_user("ws1", f"{root}/other/b.txt", "b")
+st, hdr, body = get("/files/")
+check(st == 403, "a folder without an index page lists nothing by default", f"{st}")
+st, r = user.call("PUT", f"/domains/{dom}/web", {**cfg, "indexes": ["/files"], "hsts": {"enabled": True, "max_age_days": 365, "subdomains": True, "preload": False}})
+check(st == 202, "file lists and HSTS are saved", f"{st} {r}")
+wait_job(r["job_id"])
+st, hdr, body = get("/files/")
+check(st == 200 and b"a.txt" in body, "the chosen folder lists its files", f"{st} {body[:200]}")
+st, hdr, body = get("/other/")
+check(st == 403, "other folders still list nothing", f"{st}")
+check("strict-transport-security" not in hdr, "no HSTS over plain HTTP", str(hdr))
+conf = open("/etc/apache2/xcp/vhosts/ws1.conf").read()
+if "*:443" in conf:
+    check('Strict-Transport-Security "max-age=31536000; includeSubDomains"' in conf, "HSTS in the HTTPS virtual host", conf[:400])
+else:
+    check("Strict-Transport-Security" not in conf, "no HSTS without a certificate")
+st, w = user.call("GET", f"/domains/{dom}/web")
+check(w["indexes"] == ["/files"] and w["hsts"]["max_age_days"] == 365, "the settings read back", str(w))
+for bad in ({"indexes": ["/../etc"]}, {"hsts": {"enabled": True, "max_age_days": 30, "subdomains": True, "preload": True}}):
+    st, r = user.call("PUT", f"/domains/{dom}/web", {**cfg, **bad})
+    check(st == 400, f"refused: {bad}", f"{st} {r}")
+
 # One account cannot change another's domain.
 st, pk = api("GET", "/packages")
 st, b = api("POST", "/accounts", {"username": "ws2", "domain": "ws2.xcp.test", "package_id": pkg, "password": PW})

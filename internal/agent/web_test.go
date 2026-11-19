@@ -557,3 +557,37 @@ func TestDedicatedAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexesAndHSTS(t *testing.T) {
+	web := WebOptions{Indexes: []string{"/downloads/", "/", "/downloads"}, HSTS: HSTS{Enabled: true, MaxAgeDays: 365, Subdomains: true, Preload: true}}
+	s := Site{Username: "demo1", UID: 10000, PHPVersion: "8.3", Vhosts: []Vhost{{Name: "shop.example", DocRoot: "public_html", TLS: testTLS(t, "shop.example"), Web: web}}}
+	if err := CheckSite(s); err != nil {
+		t.Fatal(err)
+	}
+	got := string(render(vhostTmpl, testWeb().data(s, false)))
+	for _, want := range []string{
+		"<Directory \"/home/demo1/public_html/downloads\">\n        Options +Indexes\n    </Directory>",
+		"<Directory \"/home/demo1/public_html\">\n        Options +Indexes\n    </Directory>",
+		"SSLCertificateKeyFile /etc/xcp/ssl/sites/demo1/shop.example.key\n    Header always set Strict-Transport-Security \"max-age=31536000; includeSubDomains; preload\"",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	if strings.Count(got, "Strict-Transport-Security") != 1 {
+		t.Errorf("HSTS is for HTTPS only:\n%s", got)
+	}
+	for name, bad := range map[string]WebOptions{
+		"a path":           {Indexes: []string{"../x"}},
+		"too many days":    {HSTS: HSTS{Enabled: true, MaxAgeDays: 800}},
+		"preload too soon": {HSTS: HSTS{Enabled: true, MaxAgeDays: 30, Subdomains: true, Preload: true}},
+		"preload alone":    {HSTS: HSTS{Enabled: true, MaxAgeDays: 400, Preload: true}},
+	} {
+		if _, err := bad.Clean(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if c, err := (WebOptions{HSTS: HSTS{Enabled: true}}).Clean(); err != nil || c.HSTS.MaxAgeDays != 180 {
+		t.Errorf("default days: %+v %v", c.HSTS, err)
+	}
+}

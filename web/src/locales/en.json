@@ -408,6 +408,13 @@
       "speed": "Speed",
       "compress": "Compress text responses (gzip)",
       "cache": "Browser caching: file types and days, one rule per line",
+      "indexes": "Folders that list their files when they have no index page (one per line; / for the whole site)",
+      "hsts": "HTTPS only (HSTS)",
+      "hstsHint": "Browsers that visited once will only use HTTPS for this domain for the time below, even if you remove the certificate. Only applies while the domain has a certificate.",
+      "hstsOn": "Send the HSTS header",
+      "hstsDays": "Days",
+      "hstsSub": "Include subdomains",
+      "hstsPreload": "Ready for browsers' preload lists (needs subdomains and 365 days)",
       "saved": "Saved. Applying the settings."
     },
     "protected": {

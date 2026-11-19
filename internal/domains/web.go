@@ -120,6 +120,10 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 	for _, r := range o.CacheRules {
 		w.CacheRules = append(w.CacheRules, &agentv1.CacheRule{Exts: r.Extensions, Days: uint32(r.Days)}) //nolint:gosec // G115: 1..365 by Clean
 	}
+	w.Indexes = o.Indexes
+	if o.HSTS.Enabled {
+		w.Hsts = &agentv1.HSTS{Enabled: true, MaxAgeDays: uint32(o.HSTS.MaxAgeDays), Subdomains: o.HSTS.Subdomains, Preload: o.HSTS.Preload} //nolint:gosec // G115: 1..730 by Clean
+	}
 	return w
 }
 

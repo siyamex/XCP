@@ -20,6 +20,31 @@ type WebOptions struct {
 	Compress      bool              `json:"compress"` // gzip text responses
 	CacheRules    []CacheRule       `json:"cache_rules"`
 	ProtectedDirs []ProtectedDir    `json:"protected_dirs"` // folders behind a password
+	Indexes       []string          `json:"indexes"`        // folders that list their files (USR-WEB-06); "/" = the whole site
+	HSTS          HSTS              `json:"hsts"`           // over HTTPS (USR-SSL-05)
+}
+
+// HSTS tells browsers to use only HTTPS for the site (Strict-Transport-Security).
+type HSTS struct {
+	Enabled    bool `json:"enabled"`
+	MaxAgeDays int  `json:"max_age_days"` // 1 to 730
+	Subdomains bool `json:"subdomains"`   // includeSubDomains
+	Preload    bool `json:"preload"`      // for the browsers' preload lists: needs subdomains and a year
+}
+
+// header is the Strict-Transport-Security value.
+func (h HSTS) header() string {
+	if !h.Enabled {
+		return ""
+	}
+	v := fmt.Sprintf("max-age=%d", h.MaxAgeDays*86400)
+	if h.Subdomains {
+		v += "; includeSubDomains"
+	}
+	if h.Preload {
+		v += "; preload"
+	}
+	return v
 }
 
 // Hotlink stops other sites from embedding this site's files.
@@ -70,6 +95,7 @@ const (
 	MaxHotlinkHosts = 50
 	MaxExtensions   = 30
 	MaxCacheRules   = 20
+	MaxIndexDirs    = 20
 )
 
 // ErrorCodes are the statuses that can have a page of their own.
@@ -221,6 +247,37 @@ func (o WebOptions) Clean() (WebOptions, error) {
 		out.ProtectedDirs = append(out.ProtectedDirs, ProtectedDir{Path: d.Path, Realm: d.Realm, Users: users})
 	}
 	slices.SortFunc(out.ProtectedDirs, func(a, b ProtectedDir) int { return strings.Compare(a.Path, b.Path) })
+	if len(o.Indexes) > MaxIndexDirs {
+		return out, fmt.Errorf("at most %d folders with file lists", MaxIndexDirs)
+	}
+	out.Indexes = []string{}
+	for _, p := range o.Indexes {
+		p = strings.TrimSpace(p)
+		if p != "/" {
+			if !errorPathRe.MatchString(p) || strings.Contains(p, "..") || strings.Contains(p, "//") {
+				return out, fmt.Errorf("file list folder %q is not a clean folder like /downloads", p)
+			}
+			p = strings.TrimSuffix(p, "/")
+		}
+		if !slices.Contains(out.Indexes, p) {
+			out.Indexes = append(out.Indexes, p)
+		}
+	}
+	slices.Sort(out.Indexes)
+	out.HSTS = HSTS{}
+	if o.HSTS.Enabled {
+		h := o.HSTS
+		if h.MaxAgeDays == 0 {
+			h.MaxAgeDays = 180
+		}
+		if h.MaxAgeDays < 1 || h.MaxAgeDays > 730 {
+			return out, fmt.Errorf("HSTS: the time is 1 to 730 days")
+		}
+		if h.Preload && (!h.Subdomains || h.MaxAgeDays < 365) {
+			return out, fmt.Errorf("HSTS: preloading needs subdomains included and at least 365 days")
+		}
+		out.HSTS = h
+	}
 	slices.Sort(out.Blocked)
 	slices.Sort(out.Hotlink.Hosts)
 	slices.Sort(out.Hotlink.Extensions)
