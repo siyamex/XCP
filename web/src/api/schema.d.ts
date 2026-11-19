@@ -1396,6 +1396,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A message with sample values filled in
+         * @description Fills {{variables}} with example values and the sender's brand (product name, footer), as its customers would get it (ADR-0047).
+         */
+        post: operations["previewMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a message, with sample values, to the sender itself
+         * @description Goes to the email address of the caller's login, with "[test]" before the subject.
+         */
+        post: operations["testMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/branding": {
         parameters: {
             query?: never;
@@ -3607,6 +3647,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MessageText: {
+            subject: string;
+            body: string;
+        };
         BrandingView: {
             product_name: string;
             color: string;
@@ -4159,7 +4203,7 @@ export interface components {
         };
         NoticeTemplate: {
             /** @enum {string} */
-            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full";
+            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring";
             subject: string;
             body: string;
             /** @description false: the built-in text, or the admin's for a reseller */
@@ -7573,6 +7617,61 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    previewMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageText"];
+            };
+        };
+        responses: {
+            /** @description The filled text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageText"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    testMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageText"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent_to: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     publicBranding: {
         parameters: {
             query?: never;
@@ -9447,7 +9546,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full";
+                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring";
             };
             cookie?: never;
         };

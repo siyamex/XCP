@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
@@ -167,5 +168,93 @@ func TestUsageNotices(t *testing.T) {
 	disk["alice"] = 9 * gib
 	if n := run(); n != 0 {
 		t.Errorf("90%% is below the 95%% the admin set: %d", n)
+	}
+}
+
+func TestSSLNotices(t *testing.T) {
+	e := newEnv(t)
+	e.svc.UsePlans(plans.NewService(e.db, audit.NewRecorder(e.db)))
+	e.svc.UseBranding(func(_ context.Context, owner string) (string, string) {
+		if owner != "" {
+			return "ResCo", "ResCo support"
+		}
+		return "HostCo", ""
+	})
+	r1 := e.reseller(t, "reseller1")
+	a := e.account(t, "alice", r1.Login.ID, "alice@customer.example")
+	d := &store.Domain{ID: ids.New(), AccountID: a.ID, Name: "alice.example", Kind: store.DomainPrimary, DocRoot: "public_html"}
+	shop := &store.Domain{ID: ids.New(), AccountID: a.ID, Name: "shop.example", Kind: store.DomainAddon, DocRoot: "shop"}
+	for _, x := range []*store.Domain{d, shop} {
+		if err := store.InsertDomain(ctx, e.db.W, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func() int {
+		t.Helper()
+		if _, err := e.svc.usageJob(ctx, &jobs.Job{}, nopReporter{}); err != nil {
+			t.Fatal(err)
+		}
+		return runNotices(t, e)
+	}
+	last := func() sent { return e.mail.out[len(e.mail.out)-1] }
+
+	if err := e.db.SetDomainSSLStatus(ctx, d.ID, "failed", "the domain points to 203.0.113.9"); err != nil {
+		t.Fatal(err)
+	}
+	if n := run(); n != 1 || last().subject != "No HTTPS certificate for alice.example" ||
+		!strings.Contains(last().body, "points to 203.0.113.9") || !strings.HasSuffix(last().body, "-- \nResCo\nResCo support\n") {
+		t.Fatalf("failed: %d %+v", n, e.mail.out)
+	}
+	if n := run(); n != 0 {
+		t.Errorf("sent twice: %d", n)
+	}
+	// Working again, then failing again: news again.
+	_ = e.db.SetDomainSSLStatus(ctx, d.ID, "ok", "")
+	run()
+	_ = e.db.SetDomainSSLStatus(ctx, d.ID, "failed", "again")
+	if n := run(); n != 1 {
+		t.Errorf("failed again: %d", n)
+	}
+	// Skipped (DNS elsewhere on purpose) is no news.
+	_ = e.db.SetDomainSSLStatus(ctx, shop.ID, "skipped", "elsewhere")
+	if n := run(); n != 0 {
+		t.Errorf("skipped: %d", n)
+	}
+
+	// An uploaded certificate ten days from expiry; an automatic one is renewed by itself.
+	now := e.now.UTC()
+	for _, c := range []store.Certificate{
+		{ID: ids.New(), DomainID: shop.ID, Source: "upload", Names: []string{"shop.example"}, Issuer: "CA", NotBefore: now.AddDate(0, -11, 0), NotAfter: now.AddDate(0, 0, 10), KeyEnc: []byte{0}, CreatedAt: now},
+		{ID: ids.New(), DomainID: d.ID, Source: "acme", Names: []string{"alice.example"}, Issuer: "LE", NotBefore: now, NotAfter: now.AddDate(0, 0, 5), KeyEnc: []byte{0}, CreatedAt: now},
+	} {
+		if err := store.PutCertificate(ctx, e.db.W, &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := run(); n != 1 || !strings.HasPrefix(last().subject, "The certificate for shop.example expires on ") {
+		t.Fatalf("expiring: %d %+v", n, last())
+	}
+	if n := run(); n != 0 {
+		t.Errorf("expiring twice: %d", n)
+	}
+}
+
+func TestPreviewAndTest(t *testing.T) {
+	e := newEnv(t)
+	e.svc.UseBranding(func(context.Context, string) (string, string) { return "HostCo", "Call 555" })
+	p, err := e.svc.PreviewText(ctx, e.admin, "Hi {{username}} on {{product_name}}", "Used {{used}}, see {{name}}\n{{footer}}")
+	if err != nil || p.Subject != "Hi example on HostCo" || p.Body != "Used 8.0 GiB, see shop.example.com\nCall 555" {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if _, err := e.svc.PreviewText(ctx, e.admin, "x", "{{password}}"); err == nil {
+		t.Error("an unknown variable")
+	}
+	if _, err := e.svc.SendTest(ctx, client, e.admin, "x", "y"); err == nil || !strings.Contains(err.Error(), "no email") {
+		t.Errorf("no address: %v", err)
+	}
+	e.admin.Login.Email = "root@host.example"
+	to, err := e.svc.SendTest(ctx, client, e.admin, "Hello {{domain}}", "Body {{product_name}}")
+	if err != nil || to != "root@host.example" || e.mail.out[0].subject != "[test] Hello example.com" || e.mail.out[0].body != "Body HostCo" {
+		t.Errorf("%s %v %+v", to, err, e.mail.out)
 	}
 }

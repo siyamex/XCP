@@ -53,9 +53,10 @@ function Welcome({ initial }: { initial: Template }) {
         <Variables list={initial.variables} />
         {save.isError && <ErrorAlert error={save.error} />}
         {save.isSuccess && <Alert kind="success">{t("messages.saved")}</Alert>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
           <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ subject: "", body: "" })}>{t("messages.reset")}</Button>
+          <TryIt subject={subject} body={body} />
         </div>
       </form>
     </Card>
@@ -84,7 +85,10 @@ function Broadcast({ variables }: { variables: string[] }) {
         <Variables list={variables} />
         {send.isError && <ErrorAlert error={send.error} />}
         {jobId && <JobNotice jobId={jobId} onDone={() => undefined} />}
-        <Button type="submit" disabled={send.isPending}>{t("messages.send")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={send.isPending}>{t("messages.send")}</Button>
+          <TryIt subject={subject} body={body} />
+        </div>
       </form>
     </Card>
   );
@@ -134,10 +138,35 @@ function NoticeEditor({ notice, variables }: { notice: Notice; variables: string
       <Variables list={variables} />
       {save.isError && <ErrorAlert error={save.error} />}
       {save.isSuccess && <Alert kind="success">{t("messages.saved")}</Alert>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
         <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ subject: "", body: "" })}>{t("messages.reset")}</Button>
+        <TryIt subject={subject} body={body} />
       </div>
     </form>
+  );
+}
+
+/** Preview a text with sample values and the sender's brand, or mail it to oneself (ADM-UI-05). */
+function TryIt({ subject, body }: { subject: string; body: string }) {
+  const { t } = useTranslation();
+  const preview = useMutation({ mutationFn: () => unwrap(api.POST("/messages/preview", { body: { subject, body } })) });
+  const test = useMutation({ mutationFn: () => unwrap(api.POST("/messages/test", { body: { subject, body } })) });
+  const empty = !subject.trim() || !body.trim();
+  return (
+    <>
+      <Button type="button" variant="secondary" disabled={empty || preview.isPending} onClick={() => { test.reset(); preview.mutate(); }}>{t("messages.preview")}</Button>
+      <Button type="button" variant="ghost" disabled={empty || test.isPending} onClick={() => { preview.reset(); test.mutate(); }}>{t("messages.sendTest")}</Button>
+      <div className="basis-full space-y-2">
+        <ErrorAlert error={preview.error ?? test.error} />
+        {test.isSuccess && <Alert kind="success">{t("messages.testSent", { to: test.data.sent_to })}</Alert>}
+        {preview.data && (
+          <div className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
+            <div className="mb-2 font-medium">{preview.data.subject}</div>
+            <pre className="whitespace-pre-wrap font-sans text-slate-700 dark:text-slate-300">{preview.data.body}</pre>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

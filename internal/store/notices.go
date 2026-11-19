@@ -43,6 +43,13 @@ func (db *DB) MarkNoticeSent(ctx context.Context, accountID, kind, period string
 	return err
 }
 
+// ClearNoticePeriod forgets one period of a notice (one domain's, one
+// certificate's), so it can be sent again.
+func (db *DB) ClearNoticePeriod(ctx context.Context, accountID, kind, period string) error {
+	_, err := db.W.ExecContext(ctx, `DELETE FROM notices_sent WHERE account_id = ? AND kind = ? AND period = ?`, accountID, kind, period)
+	return err
+}
+
 // ClearNoticeSent forgets a notice, so it can be sent again.
 func (db *DB) ClearNoticeSent(ctx context.Context, accountID, kind string) error {
 	_, err := db.W.ExecContext(ctx, `DELETE FROM notices_sent WHERE account_id = ? AND kind = ?`, accountID, kind)

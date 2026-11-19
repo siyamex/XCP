@@ -1560,15 +1560,20 @@
     "confirmBroadcast": "Send this message to all your customers?",
     "send": "Send to all",
     "notices": "Automatic notices",
-    "noticesHint": "Sent to customers with an email address when their account is suspended or reactivated, and when their disk space or monthly traffic is almost or all used up. They can be switched off in the server settings.",
+    "noticesHint": "Sent to customers with an email address when their account is suspended or reactivated, when their disk space or monthly traffic is almost or all used up, when the free certificate of a domain cannot be issued, and before an uploaded certificate expires. The product_name and footer variables come from your branding. They can be switched off in the server settings.",
     "notice": {
       "suspended": "Account suspended",
       "unsuspended": "Account reactivated",
       "disk_warning": "Disk space almost used up",
       "disk_full": "Disk space full",
       "traffic_warning": "Traffic almost used up",
-      "traffic_full": "Traffic used up"
+      "traffic_full": "Traffic used up",
+      "ssl_failed": "Free certificate could not be issued",
+      "ssl_expiring": "Uploaded certificate expires soon"
     },
+    "preview": "Preview",
+    "sendTest": "Send me a test",
+    "testSent": "A test went to {{to}}, with sample values.",
     "welcomeCustomShort": "(your own text)",
     "edit": "Edit",
     "close": "Close"

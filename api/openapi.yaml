@@ -2020,6 +2020,33 @@ paths:
                   remote: { type: boolean, description: MariaDB listens on every address }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /messages/preview:
+    post:
+      tags: [messages]
+      summary: A message with sample values filled in
+      description: Fills {{variables}} with example values and the sender's brand (product name, footer), as its customers would get it (ADR-0047).
+      operationId: previewMessage
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MessageText" } } } }
+      responses:
+        "200": { description: The filled text., content: { application/json: { schema: { $ref: "#/components/schemas/MessageText" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /messages/test:
+    post:
+      tags: [messages]
+      summary: Mail a message, with sample values, to the sender itself
+      description: Goes to the email address of the caller's login, with "[test]" before the subject.
+      operationId: testMessage
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MessageText" } } } }
+      responses:
+        "200": { description: Sent., content: { application/json: { schema: { type: object, required: [sent_to], properties: { sent_to: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /branding:
     get:
       tags: [branding]
@@ -3323,7 +3350,7 @@ paths:
       operationId: putNotice
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring] } }
       requestBody:
         required: true
         content:
@@ -4685,6 +4712,13 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    MessageText:
+      type: object
+      additionalProperties: false
+      required: [subject, body]
+      properties:
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 8000 }
     BrandingView:
       type: object
       required: [product_name, color, footer, login_message, logo_url, favicon_url, css_urls]
@@ -5241,7 +5275,7 @@ components:
       type: object
       required: [kind, subject, body, custom]
       properties:
-        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full] }
+        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring] }
         subject: { type: string }
         body: { type: string }
         custom: { type: boolean, description: "false: the built-in text, or the admin's for a reseller" }

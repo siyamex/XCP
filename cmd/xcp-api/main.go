@@ -149,6 +149,8 @@ func serve(args []string) error {
 	}, a.Log)
 	accts.OnActivated(msgs.OnActivated)
 	accts.OnStatus(msgs.AccountEvent)
+	brand := branding.NewService(a.DB, a.Audit)
+	msgs.UseBranding(brand.Mail)
 	msgs.UsePlans(a.Plans)
 	msgs.UseDisk(func(ctx context.Context) (map[string]int64, error) {
 		st, err := agent.ServerStatus(ctx, &agentv1.ServerStatusRequest{})
@@ -290,7 +292,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: branding.NewService(a.DB, a.Audit), Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

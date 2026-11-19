@@ -55,7 +55,7 @@ for method, path, body in (("GET", "/messages/notices", None), ("PUT", "/message
 # The texts: defaults first, then an own one, with validation.
 st, r = api("GET", "/messages/notices")
 kinds = [n["kind"] for n in r["items"]] if st == 200 else []
-check(kinds == ["suspended", "unsuspended", "disk_warning", "disk_full", "traffic_warning", "traffic_full"] and not any(n["custom"] for n in r["items"]), "the six notices with their default texts", f"{st} {kinds}")
+check(kinds == ["suspended", "unsuspended", "disk_warning", "disk_full", "traffic_warning", "traffic_full", "ssl_failed", "ssl_expiring"] and not any(n["custom"] for n in r["items"]), "the eight notices with their default texts", f"{st} {kinds}")
 st, _ = api("PUT", "/messages/notices/nope", {"subject": "x", "body": "y"})
 check(st == 404, "an unknown notice is refused", f"{st}")
 st, _ = api("PUT", "/messages/notices/suspended", {"subject": "x", "body": "{{password}}"})

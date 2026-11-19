@@ -295,6 +295,8 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/messages/notices", access: authed, roles: adminOrReseller, h: s.listNotices},
 		{method: "PUT", path: "/api/v1/messages/notices/{kind}", access: authed, roles: adminOrReseller, h: s.putNotice},
 		{method: "POST", path: "/api/v1/messages/broadcast", access: authed, roles: adminOrReseller, h: s.broadcast},
+		{method: "POST", path: "/api/v1/messages/preview", access: authed, roles: adminOrReseller, h: s.previewMessage},
+		{method: "POST", path: "/api/v1/messages/test", access: authed, roles: adminOrReseller, h: s.testMessage},
 		{method: "GET", path: "/api/v1/resellers", access: authed, roles: adminOnly, h: s.listResellers},
 		{method: "POST", path: "/api/v1/resellers", access: authed, roles: adminOnly, h: s.createReseller},
 		{method: "PUT", path: "/api/v1/resellers/{id}/limits", access: authed, roles: adminOnly, h: s.setResellerLimits},

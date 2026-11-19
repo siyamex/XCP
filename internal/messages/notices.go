@@ -26,10 +26,15 @@ const (
 	NoticeDiskFull       = "disk_full"
 	NoticeTrafficWarning = "traffic_warning"
 	NoticeTrafficFull    = "traffic_full"
+	NoticeSSLFailed      = "ssl_failed"   // AutoSSL could not get a certificate for a domain
+	NoticeSSLExpiring    = "ssl_expiring" // an uploaded certificate expires soon
 )
 
 // NoticeKinds lists them in display order.
-var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull}
+var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring}
+
+// SSLExpiryDays is how close to expiry an uploaded certificate's notice goes out.
+const SSLExpiryDays = 14
 
 // Job kinds and schedule of the notices.
 const (
@@ -48,6 +53,8 @@ var defaultNotices = map[string][2]string{
 	NoticeDiskFull:       {"Your disk space is full", "Hello,\n\nThe account {{username}} for {{domain}} has used all of its disk space ({{used}} of {{limit}}). New files cannot be saved and incoming mail may bounce.\n\nDelete files you do not need, or ask {{owner}} for a bigger package.\n"},
 	NoticeTrafficWarning: {"Your traffic this month is almost used up ({{percent}}%)", "Hello,\n\nThe account {{username}} for {{domain}} has used {{used}} of its {{limit}} monthly traffic ({{percent}}%).\n\nIf you need more, ask {{owner}} for a bigger package.\n"},
 	NoticeTrafficFull:    {"Your traffic this month is used up", "Hello,\n\nThe account {{username}} for {{domain}} has used all of its monthly traffic ({{used}} of {{limit}}). Contact {{owner}} if your website should stay reachable.\n"},
+	NoticeSSLFailed:      {"No HTTPS certificate for {{name}}", "Hello,\n\nThe free certificate for {{name}} could not be issued or renewed, so visitors may see a security warning.\n\nReason: {{reason}}\n\nThis usually means the domain does not point to this server. Check its DNS, or see SSL/TLS in {{product_name}}: {{panel_url}}\n"},
+	NoticeSSLExpiring:    {"The certificate for {{name}} expires on {{date}}", "Hello,\n\nThe certificate you uploaded for {{name}} expires on {{date}}. After that, visitors see a security warning.\n\nUpload a renewed certificate, or switch the domain to the free automatic certificate, under SSL/TLS in {{product_name}}: {{panel_url}}\n"},
 }
 
 // UsePlans and UseDisk give the service what the usage notices need: the
@@ -67,7 +74,7 @@ type NoticeTemplate struct {
 
 func (s *Service) noticeTemplate(ctx context.Context, owner, kind string) NoticeTemplate {
 	d := defaultNotices[kind]
-	t := NoticeTemplate{Kind: kind, Subject: d[0], Body: d[1]}
+	t := NoticeTemplate{Kind: kind, Subject: d[0], Body: d[1] + Signature}
 	for _, o := range []string{owner, ""} {
 		sub, body, found, err := s.db.NoticeTemplate(ctx, o, kind)
 		if err == nil && found {
@@ -296,5 +303,67 @@ func (s *Service) usageJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 			sent++
 		}
 	}
-	return map[string]int{"queued": sent}, nil
+	n, err := s.sslNotices(ctx, accts, now)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"queued": sent + n}, nil
+}
+
+// sslNotices tells customers about their certificates, once each: a domain
+// whose automatic certificate failed (again after it worked once more), and
+// an uploaded certificate close to expiry (again for a new one).
+func (s *Service) sslNotices(ctx context.Context, accts []store.Account, now time.Time) (int, error) {
+	sent := 0
+	queue := func(a *store.Account, kind, period string, extra map[string]string) error {
+		if done, err := s.db.NoticeSent(ctx, a.ID, kind, period); err != nil || done {
+			return err
+		}
+		if err := s.db.MarkNoticeSent(ctx, a.ID, kind, period, now); err != nil {
+			return err
+		}
+		sent++
+		_, err := s.jobs.Enqueue(ctx, JobNotice, noticePayload{AccountID: a.ID, Kind: kind, Extra: extra}, jobs.EnqueueOptions{AccountID: a.ID, MaxAttempts: 3})
+		return err
+	}
+	for i := range accts {
+		a := &accts[i]
+		if a.Status != store.AccountActive || a.Email == "" {
+			continue
+		}
+		ds, err := s.db.ListDomains(ctx, a.ID)
+		if err != nil {
+			return sent, err
+		}
+		for _, d := range ds {
+			period := "domain:" + d.ID
+			if d.SSLStatus != "failed" || !d.AutoSSL {
+				if d.SSLStatus == "ok" {
+					_ = s.db.ClearNoticePeriod(ctx, a.ID, NoticeSSLFailed, period)
+				}
+				continue
+			}
+			reason := d.SSLDetail
+			if reason == "" {
+				reason = "no reason was recorded"
+			}
+			if err := queue(a, NoticeSSLFailed, period, map[string]string{"name": d.Name, "reason": reason}); err != nil {
+				return sent, err
+			}
+		}
+		certs, err := s.db.AccountCertificates(ctx, a.ID)
+		if err != nil {
+			return sent, err
+		}
+		for _, c := range certs {
+			if c.Source != "upload" || c.NotAfter.Sub(now) > SSLExpiryDays*24*time.Hour || len(c.Names) == 0 {
+				continue
+			}
+			period := "cert:" + c.ID + ":" + c.NotAfter.Format(time.DateOnly)
+			if err := queue(a, NoticeSSLExpiring, period, map[string]string{"name": c.Names[0], "date": c.NotAfter.Format("2 January 2006")}); err != nil {
+				return sent, err
+			}
+		}
+	}
+	return sent, nil
 }

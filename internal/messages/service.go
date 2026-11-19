@@ -38,7 +38,7 @@ const (
 )
 
 // Variables a message may use, written {{name}}.
-var Variables = []string{"username", "domain", "panel_url", "owner", "reason", "used", "limit", "percent"}
+var Variables = []string{"username", "domain", "panel_url", "owner", "reason", "used", "limit", "percent", "name", "date", "product_name", "footer"}
 
 var varRe = regexp.MustCompile(`\{\{\s*([A-Za-z_]+)\s*\}\}`)
 
@@ -65,6 +65,23 @@ type Service struct {
 	Pause  time.Duration // between two messages of a broadcast
 	plans  *plans.Service
 	disk   func(ctx context.Context) (map[string]int64, error)
+	brand  func(ctx context.Context, ownerID string) (name, footer string)
+}
+
+// UseBranding sets where the product name and footer of a sender's
+// messages come from (ADR-0046): the reseller's over the admin's.
+func (s *Service) UseBranding(f func(ctx context.Context, ownerID string) (name, footer string)) {
+	s.brand = f
+}
+
+func (s *Service) branding(ctx context.Context, ownerID string) (name, footer string) {
+	if s.brand != nil {
+		name, footer = s.brand(ctx, ownerID)
+	}
+	if name == "" {
+		name = "XCP"
+	}
+	return name, footer
 }
 
 // NewService returns a messages service.
@@ -146,6 +163,63 @@ func checkText(subject, body string) (string, string, error) {
 	return subject, body, nil
 }
 
+// Signature ends the built-in texts: the sender's brand (ADR-0046). A
+// footer that is not set leaves an empty line.
+const Signature = "\n-- \n{{product_name}}\n{{footer}}\n"
+
+// Preview is a message with sample values filled in.
+type Preview struct {
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
+
+// sample are the values a preview or test uses, with the sender's brand.
+func (s *Service) sample(ctx context.Context, owner string, p *auth.Principal) map[string]string {
+	name, footer := s.branding(ctx, owner)
+	who := "your hosting provider"
+	if owner != "" {
+		who = p.Login.Username
+	}
+	return map[string]string{
+		"username": "example", "domain": "example.com", "panel_url": s.info.PanelURL(ctx), "owner": who,
+		"reason": "an example reason", "used": "8.0 GiB", "limit": "10.0 GiB", "percent": "80",
+		"name": "shop.example.com", "date": s.Now().AddDate(0, 0, 10).Format("2 January 2006"),
+		"product_name": name, "footer": footer,
+	}
+}
+
+// PreviewText fills a subject and body with sample values, as the
+// sender's customers would get them.
+func (s *Service) PreviewText(ctx context.Context, p *auth.Principal, subject, body string) (Preview, error) {
+	own, err := scopeOf(p)
+	if err != nil {
+		return Preview{}, err
+	}
+	if subject, body, err = checkText(subject, body); err != nil {
+		return Preview{}, err
+	}
+	v := s.sample(ctx, own, p)
+	return Preview{Subject: Render(subject, v), Body: Render(body, v)}, nil
+}
+
+// SendTest mails the sample-filled text to the sender's own address.
+func (s *Service) SendTest(ctx context.Context, c auth.Client, p *auth.Principal, subject, body string) (string, error) {
+	pv, err := s.PreviewText(ctx, p, subject, body)
+	if err != nil {
+		return "", err
+	}
+	if p.Login.Email == "" {
+		return "", apperr.NewConflict("no_email", "your login has no email address; add one under Security")
+	}
+	if err := s.mailer.Send(ctx, s.info.From(ctx), p.Login.Email, "[test] "+pv.Subject, pv.Body); err != nil {
+		return "", fmt.Errorf("sending failed: %w", err)
+	}
+	if err := s.audit.Record(ctx, event(c, p, "messages.test", p.Login.Email, nil)); err != nil {
+		return "", err
+	}
+	return p.Login.Email, nil
+}
+
 // Welcome returns the welcome message the sender's new customers get: its
 // own, else the admin's, else the built-in one.
 func (s *Service) Welcome(ctx context.Context, p *auth.Principal) (Template, error) {
@@ -157,7 +231,7 @@ func (s *Service) Welcome(ctx context.Context, p *auth.Principal) (Template, err
 }
 
 func (s *Service) template(ctx context.Context, owner string) Template {
-	t := Template{Subject: defaultSubject, Body: defaultBody, Variables: Variables}
+	t := Template{Subject: defaultSubject, Body: defaultBody + Signature, Variables: Variables}
 	for _, o := range []string{owner, ""} {
 		sub, body, found, err := s.db.MessageTemplate(ctx, o)
 		if err == nil && found {
@@ -201,7 +275,11 @@ func (s *Service) vars(ctx context.Context, a *store.Account) map[string]string 
 			owner = l.Username
 		}
 	}
-	return map[string]string{"username": a.Username, "domain": a.PrimaryDomain, "panel_url": s.info.PanelURL(ctx), "owner": owner}
+	name, footer := s.branding(ctx, a.OwnerID)
+	return map[string]string{
+		"username": a.Username, "domain": a.PrimaryDomain, "panel_url": s.info.PanelURL(ctx), "owner": owner,
+		"product_name": name, "footer": footer,
+	}
 }
 
 // Render fills the variables in. Values never contain template syntax.

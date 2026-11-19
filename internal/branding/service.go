@@ -328,6 +328,22 @@ func (s *Service) Effective(ctx context.Context, p *auth.Principal) (View, error
 	return view(admin, r), nil
 }
 
+// Mail returns the product name and footer of an owner's messages to its
+// customers ("" = the admin's): the reseller's over the admin's.
+func (s *Service) Mail(ctx context.Context, ownerID string) (name, footer string) {
+	admin, err := s.get(ctx, "")
+	if err != nil {
+		return "", ""
+	}
+	v := view(admin)
+	if ownerID != "" {
+		if r, err := s.get(ctx, ownerID); err == nil {
+			v = view(admin, r)
+		}
+	}
+	return v.ProductName, v.Footer
+}
+
 // Asset is a served image or stylesheet.
 type Asset struct {
 	Type string
