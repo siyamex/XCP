@@ -205,6 +205,55 @@ Status: `todo` · `doing` · `done`.
 | 64 | Visitor statistics (GoAccess) | USR-STAT-02 | doing | ADR-0049. **Unit-tested and verified on the VM (`visitors.py`; `stats.py` still passes; in Chrome the report renders in its sandboxed frame); CI pending.** xcp-install installs GoAccess. New agent call `VisitorReport`: the account's access log and its rotated (gzipped) copies, oldest first, lines of one domain (or all) and of the last 1 to 31 days, piped to GoAccess (2 GiB, 2 minutes, 24 MiB report at most). `GET /accounts/{id}/stats/visitors` (account's own domains only; kept ten minutes, `fresh=1` makes it again) serves it with its own CSP: `sandbox allow-scripts`, `default-src 'none'`, inline scripts and eval, framed only by the panel. Visitors card on the Usage and logs page. Not done: history beyond the logs' two weeks, real-time mode. |
 | 17 | Restore of a removed account + the P1 acceptance test | ADM-BAK-04 (whole accounts), USR-BAK-03 (admin); roadmap exit criteria | done | ADR-0015. Verified on the VM and in CI (`acceptance.py`, `backups.py`). Backups outlive their account (migration 0016; records keep the name); admins see them under "Backups of removed accounts" and restore one: the archive is read and checked against its manifest first (agent `BackupInspect`), then the settings go back in one transaction (names from the server's schema, never the archive's; fresh uid), the account is created by the normal apply, files are unpacked as the account's user (`BackupRestoreHome`), databases load through a temporary single-database user with DEFINER clauses stripped (`BackupRestoreDatabases`), zones are applied and the backups are linked back. `test/e2e/install/acceptance.py` walks the roadmap's exit criteria (account, domain, DNS, AutoSSL through Pebble, FTP upload of a site that uses a database, HTTPS, mailbox with DKIM, backup, terminate, restore, everything works again); it is in `run.sh` but has not run yet. |
 
+## P2 backlog
+
+What the feature lists tag P2 and no row above covers yet (triaged
+2026-11-19). Ticked when a row is added.
+
+Small:
+- [ ] USR-WEB-06 directory indexes per folder
+- [ ] USR-SSL-05 HSTS per domain
+- [ ] USR-STAT-04 PHP error log viewer, PHP slow log
+- [ ] USR-MAIL-12 mail client setup: autoconfig, autodiscover, Apple profile
+- [ ] USR-FTP-03 FTPS required; FileZilla site file
+- [ ] USR-DNS-07 DNS check tool (what the internet sees vs this server)
+- [ ] USR-SSL-04 private keys, CSRs, self-signed certificates
+- [ ] ADM-DEV-04 API explorer and audit log viewer
+- [ ] RSL-ACC-06 force password change, reset 2FA (resellers)
+- [ ] RSL-ACC-08 over-quota and over-bandwidth lists
+- [ ] ADM-ACC-08 change an account's owner (single and bulk)
+- [ ] ADM-ACC-15 skeleton directory for new accounts
+- [ ] ADM-WEB-05 global php.ini editor per version
+- [ ] ADM-WEB-10 `~user` URLs on/off
+- [ ] ADM-SRV-03 resolver configuration
+- [ ] ADM-SRV-04 NTP status (timezone is done)
+- [ ] ADM-SRV-07 root password and root SSH keys
+
+Medium:
+- [ ] USR-MAIL-07 mail filters (Sieve rules builder and raw Sieve)
+- [ ] USR-BAK-02 partial backups; USR-FILE-08 restore single files
+- [ ] ADM-BAK-05 system backup; ADM-BAK-06 backup reports
+- [ ] ADM-BAK-02 more destinations (FTP; Google Drive and Dropbox)
+- [ ] ADM-WEB-02 global web server settings; ADM-WEB-06 PHP-FPM pool defaults
+- [ ] ADM-WEB-07 server status page; ADM-WEB-08 log rotation settings
+- [ ] ADM-WEB-03 template overrides and include editor
+- [ ] ADM-SSL-03 admin installs certificates on any domain; ADM-SSL-04 TLS settings
+- [ ] ADM-DB-01 MariaDB settings (presets and custom values)
+- [ ] ADM-MAIL-06 ClamAV; ADM-MAIL-12 only the MTA sends on port 25
+- [ ] ADM-SEC-02 country blocking (GeoIP); ADM-SEC-09 fork-bomb and compiler limits
+- [ ] ADM-SVC-02 service monitor with auto-restart
+- [ ] ADM-PKG-03 IO and entry-process limits (CPU, memory and tasks are done)
+- [ ] ADM-RSL-04, RSL-IP-01 IP delegation to resellers
+- [ ] ADM-SRV-10 root web terminal (2FA re-check)
+- [ ] USR-APP-07 Composer and WP-CLI
+- [ ] USR-DASH-02 global search; USR-DASH-06 language and date format
+- [ ] USR-SSL-02 wildcard certificates via DNS-01
+
+Large:
+- [ ] USR-APP-06 Git deploy
+- [ ] ADM-WEB-01 Nginx and Nginx → Apache drivers
+- [ ] Debian and AlmaLinux drivers
+
 ## Features done
 
 ADM-PKG-01, ADM-PKG-02, ADM-ACC-01, ADM-ACC-02, ADM-ACC-03, ADM-ACC-04, ADM-ACC-05, ADM-ACC-06, ADM-ACC-09, ADM-ACC-11, ADM-WEB-01 (Apache), ADM-WEB-04 (installed versions), USR-WEB-01,
