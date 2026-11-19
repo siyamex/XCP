@@ -53,6 +53,8 @@ type Service struct {
 	jobs     *jobs.Queue
 	agent    agentrpc.Client
 	resolver HostResolver
+	// Exchange sends DNS questions for the DNS check; nil = over the network.
+	Exchange Exchanger
 	onMail   ChangeHook
 }
 

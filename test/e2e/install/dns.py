@@ -83,6 +83,18 @@ st, ref = api("DELETE", f"/dns/records/{api_rec}")
 wait_job(ref["job_id"])
 until("api.dns1.xcp.test", "A", lambda s, ans: s == "NXDOMAIN", "a removed record is gone")
 
+# Check from the internet (USR-DNS-07): this test zone is not delegated, so
+# the check must say so and still compare every server it could ask.
+import time as _t
+start = _t.time()
+st, c = api("GET", f"/dns/zones/{zid}/check")
+check(st == 200 and _t.time() - start < 40, "the DNS check answers within its time budget", f"{st} {_t.time() - start:.0f}s")
+if st == 200:
+    check(not c["delegation_ok"] and (c["delegation_error"] or c["delegated"] != c["ours"]), "an undelegated zone is reported as such", str(c)[:300])
+    apex = next((r for r in c["records"] if r["name"] == c["zone"] and r["type"] == "A"), None)
+    check(apex is not None and apex["ours"] and len(apex["answers"]) >= 2 and all("server" in x for x in apex["answers"]),
+          "the apex A record is compared with every server asked", str(apex)[:300])
+
 # Zone file: export, then import into the same zone.
 import urllib.request
 from xcpe2e import API

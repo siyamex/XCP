@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miekg/dns"
+
 	"github.com/siyamex/XCP/internal/accounts"
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
@@ -760,5 +762,68 @@ func TestOrphanZones(t *testing.T) {
 	}
 	if _, ok := e.fake.Zone("example.com"); !ok {
 		t.Error("the account's zone went too")
+	}
+}
+
+func TestDNSCheck(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice", "shop.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	zs, err := store.AccountZones(ctx, e.db.R, a.ID)
+	if err != nil || len(zs) != 1 {
+		t.Fatal(zs, err)
+	}
+	e.hosts["a.gtld.example"] = []string{"192.0.2.53"}
+	e.hosts["ns1.host.example"] = []string{"192.0.2.1"}
+	e.hosts["ns2.host.example"] = []string{"192.0.2.2"}
+	rr := func(s string) dns.RR {
+		r, err := dns.NewRR(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	e.svc.Exchange = func(_ context.Context, server, name string, qtype uint16, _ bool) (*dns.Msg, error) {
+		m := new(dns.Msg)
+		q := dns.TypeToString[qtype]
+		switch {
+		case name == "example" && q == "NS": // the parent zone
+			m.Answer = []dns.RR{rr("example. 3600 IN NS a.gtld.example.")}
+		case server == "192.0.2.53" && q == "NS": // the delegation, in the authority section
+			m.Ns = []dns.RR{rr("shop.example. 3600 IN NS ns1.host.example."), rr("shop.example. 3600 IN NS ns2.host.example.")}
+		case name == "shop.example" && q == "A" && server == "192.0.2.2": // a server with an old address
+			m.Answer = []dns.RR{rr("shop.example. 60 IN A 198.51.100.99")}
+		case name == "shop.example" && q == "A":
+			m.Answer = []dns.RR{rr("shop.example. 60 IN A 192.0.2.10")}
+		case name == "shop.example" && q == "MX" && server == "8.8.8.8":
+			return nil, errors.New("timeout")
+		case name == "shop.example" && q == "MX":
+			m.Answer = []dns.RR{rr("shop.example. 60 IN MX 10 mail.shop.example.")}
+		default:
+			m.Rcode = dns.RcodeNameError
+		}
+		return m, nil
+	}
+	c, err := e.svc.Check(ctx, user, zs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.DelegationOK || !slices.Equal(c.Delegated, []string{"ns1.host.example", "ns2.host.example"}) {
+		t.Errorf("delegation: %+v %s", c.Delegated, c.DelegationErr)
+	}
+	byKey := map[string]zones.RecordCheck{}
+	for _, r := range c.Records {
+		byKey[r.Name+" "+r.Type] = r
+	}
+	aRec := byKey["shop.example A"]
+	if aRec.OK || len(aRec.Answers) != 4 || !aRec.Answers[0].Match || aRec.Answers[1].Match || aRec.Answers[1].Values[0] != "198.51.100.99" || !aRec.Answers[2].Match {
+		t.Errorf("A: %+v", aRec)
+	}
+	mx := byKey["shop.example MX"]
+	if mx.OK || mx.Answers[3].Error == "" || !mx.Answers[0].Match {
+		t.Errorf("MX: %+v", mx)
+	}
+	if _, err := e.svc.Check(ctx, bob, zs[0].ID); err == nil {
+		t.Error("bob checked alice's zone")
 	}
 }

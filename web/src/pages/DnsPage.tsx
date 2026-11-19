@@ -100,6 +100,7 @@ export function ZonePage() {
       <JobNotice jobId={jobId} onDone={refresh} />
       {!z.serving && <Alert>{t("dns.notServing")}</Alert>}
       <Alert kind="info">{t("dns.nameserversHint", { names: (z.nameservers ?? []).join(", ") })}</Alert>
+      <DNSCheckCard zoneId={zoneId} />
       <ErrorAlert error={remove.error} />
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle>{t("dns.records")}</CardTitle></div>
@@ -495,5 +496,55 @@ export function DnsSettingsPage() {
       <BulkMailRouting />
       <Orphans />
     </form>
+  );
+}
+
+/** What the internet sees of the zone (USR-DNS-07). */
+function DNSCheckCard({ zoneId }: { zoneId: string }) {
+  const { t } = useTranslation();
+  const check = useMutation({ mutationFn: () => unwrap(api.GET("/dns/zones/{id}/check", { params: { path: { id: zoneId } } })) });
+  const c = check.data;
+  const mark = (ok: boolean) => <span className={ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{ok ? "✓" : "✗"}</span>;
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>{t("dns.check.title")}</CardTitle>
+        <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? t("dns.check.running") : t("dns.check.run")}</Button>
+      </div>
+      <p className="text-sm text-slate-500">{t("dns.check.help")}</p>
+      <ErrorAlert error={check.error} />
+      {c && (
+        <div className="space-y-3 text-sm">
+          <div>
+            {mark(c.delegation_ok)} <span className="font-medium">{t("dns.check.delegation")}</span>{" "}
+            {c.delegation_error ? <span className="text-red-600 dark:text-red-400">{c.delegation_error}</span>
+              : <span className="font-mono text-xs">{c.delegated.join(", ") || "—"}</span>}
+            {!c.delegation_ok && <p className="mt-1 text-slate-500">{t("dns.check.delegationFix", { names: c.ours.join(", ") })}</p>}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="text-slate-500"><tr><th className="py-1 pr-3">{t("dns.name")}</th><th className="py-1 pr-3">{t("dns.type")}</th><th className="py-1 pr-3">{t("dns.check.here")}</th><th className="py-1">{t("dns.check.seen")}</th></tr></thead>
+              <tbody>
+                {c.records.map((r) => (
+                  <tr key={r.name + r.type} className="border-t border-slate-100 align-top dark:border-slate-800">
+                    <td className="py-1 pr-3 font-mono">{mark(r.ok)} {r.name}</td>
+                    <td className="py-1 pr-3">{r.type}</td>
+                    <td className="max-w-xs break-all py-1 pr-3 font-mono">{r.ours.join(" | ")}</td>
+                    <td className="py-1">
+                      {r.answers.map((a) => (
+                        <div key={a.server} className="break-all">
+                          {mark(a.match)} <span className="text-slate-500">{a.server}:</span>{" "}
+                          <span className="font-mono">{a.error ? a.error : a.values.join(" | ") || t("dns.check.nothing")}</span>
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }

@@ -747,6 +747,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/zones/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What the internet sees of the zone
+         * @description The delegation (the name servers the parent zone points to, next to this server's), then the zone's A, AAAA, MX, TXT and CAA records (up to 20 names) as the delegated name servers (asked directly) and two public resolvers answer them, each compared with this server's records. Resolvers may show older answers until the TTL runs out. Takes up to 30 seconds.
+         */
+        get: operations["checkZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/zones/{id}/export": {
         parameters: {
             query?: never;
@@ -6712,6 +6734,52 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    checkZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        zone: string;
+                        delegated: string[];
+                        ours: string[];
+                        delegation_ok: boolean;
+                        delegation_error?: string;
+                        /** Format: date-time */
+                        checked_at: string;
+                        records: {
+                            name: string;
+                            type: string;
+                            ours: string[];
+                            ok: boolean;
+                            answers: {
+                                server: string;
+                                /** @enum {string} */
+                                kind: "nameserver" | "resolver";
+                                values: string[];
+                                error?: string;
+                                match: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

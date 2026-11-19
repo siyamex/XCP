@@ -496,6 +496,17 @@
     "managed": "auto",
     "managedHint": "Made for a domain and removed with it. You can still change it.",
     "nameserversHint": "This zone is served by {{names}}. Set these name servers at your domain's registrar.",
+    "check": {
+      "title": "Check from the internet",
+      "help": "Asks the name servers your domain is registered with, and two public resolvers, what they answer, and compares it with the records here. Public resolvers can show older answers until the time to live runs out.",
+      "run": "Check now",
+      "running": "Checking…",
+      "delegation": "Registered name servers:",
+      "delegationFix": "Set the name servers at your domain's registrar to: {{names}}",
+      "here": "Here",
+      "seen": "Answered",
+      "nothing": "no records"
+    },
     "notServing": "The DNS server does not have this zone yet. It is added automatically once the DNS server runs (checked every 5 minutes).",
     "confirmDelete": "Remove the {{type}} record of {{name}}?",
     "addRecord": "Add record",

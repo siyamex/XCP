@@ -194,6 +194,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/dns/zones/{id}", access: authed, roles: adminOrUser, h: s.getZone},
 		{method: "PUT", path: "/api/v1/dns/zones/{id}", access: authed, roles: adminOrUser, h: s.updateZone},
 		{method: "GET", path: "/api/v1/dns/zones/{id}/export", access: authed, roles: adminOrUser, h: s.exportZone},
+		{method: "GET", path: "/api/v1/dns/zones/{id}/check", access: authed, roles: adminOrUser, h: s.checkZone},
 		{method: "POST", path: "/api/v1/dns/zones/{id}/import", access: authed, roles: adminOrUser, h: s.importZone},
 		{method: "POST", path: "/api/v1/dns/zones/{id}/reset", access: authed, roles: adminOrUser, h: s.resetZone},
 		{method: "POST", path: "/api/v1/dns/zones/{id}/records", access: authed, roles: adminOrUser, h: s.addRecord},

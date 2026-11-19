@@ -1117,6 +1117,58 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /dns/zones/{id}/check:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [dns]
+      summary: What the internet sees of the zone
+      description: >-
+        The delegation (the name servers the parent zone points to, next to this server's), then the zone's A, AAAA,
+        MX, TXT and CAA records (up to 20 names) as the delegated name servers (asked directly) and two public
+        resolvers answer them, each compared with this server's records. Resolvers may show older answers until the
+        TTL runs out. Takes up to 30 seconds.
+      operationId: checkZone
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [zone, delegated, ours, delegation_ok, records, checked_at]
+                properties:
+                  zone: { type: string }
+                  delegated: { type: array, items: { type: string } }
+                  ours: { type: array, items: { type: string } }
+                  delegation_ok: { type: boolean }
+                  delegation_error: { type: string }
+                  checked_at: { type: string, format: date-time }
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, type, ours, answers, ok]
+                      properties:
+                        name: { type: string }
+                        type: { type: string }
+                        ours: { type: array, items: { type: string } }
+                        ok: { type: boolean }
+                        answers:
+                          type: array
+                          items:
+                            type: object
+                            required: [server, kind, values, match]
+                            properties:
+                              server: { type: string }
+                              kind: { type: string, enum: [nameserver, resolver] }
+                              values: { type: array, items: { type: string } }
+                              error: { type: string }
+                              match: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /dns/zones/{id}/export:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

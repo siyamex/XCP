@@ -203,3 +203,13 @@ func (s *Server) saveDNSSettings(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "zones_queued": queued})
 	return nil
 }
+
+// checkZone compares the zone with what the internet sees (USR-DNS-07).
+func (s *Server) checkZone(w http.ResponseWriter, r *http.Request) error {
+	c, err := s.Zones.Check(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, c)
+	return nil
+}
