@@ -1032,6 +1032,24 @@
     "confirmDelete": "Remove the announcement \"{{title}}\"?",
     "dismiss": "Hide"
   },
+  "rootAccess": {
+    "title": "Root access",
+    "help": "Root's SSH keys and password on this server. Keys added elsewhere (for example by the cloud image) are listed and kept. Every change asks for your own panel password.",
+    "yourPassword": "Your panel password",
+    "keys": "Root's SSH keys",
+    "options": "with options",
+    "noKeys": "Root has no SSH keys.",
+    "remove": "Remove",
+    "removeConfirm": "Remove this key from root's authorized_keys? Whoever uses it can no longer sign in as root with it.",
+    "newKey": "A public key",
+    "addKey": "Add key",
+    "password": "Root's password",
+    "newPassword": "New root password (12 or more)",
+    "repeat": "Repeat it",
+    "mismatch": "The two do not match.",
+    "setPassword": "Set root's password",
+    "passwordSet": "Root's password was changed. It is not kept in the panel."
+  },
   "hostnet": {
     "title": "Time and DNS resolvers",
     "noNtp": "no network time service is installed",

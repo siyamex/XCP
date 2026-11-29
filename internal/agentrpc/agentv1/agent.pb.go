@@ -9566,6 +9566,410 @@ func (*TimezoneSetResponse) Descriptor() ([]byte, []int) {
 	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{167}
 }
 
+type RootKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Comment       string                 `protobuf:"bytes,2,opt,name=comment,proto3" json:"comment,omitempty"`
+	Fingerprint   string                 `protobuf:"bytes,3,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"` // SHA256:...
+	Options       bool                   `protobuf:"varint,4,opt,name=options,proto3" json:"options,omitempty"`        // the line has options (command=, from=, ...)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKey) Reset() {
+	*x = RootKey{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[168]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKey) ProtoMessage() {}
+
+func (x *RootKey) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[168]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKey.ProtoReflect.Descriptor instead.
+func (*RootKey) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{168}
+}
+
+func (x *RootKey) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *RootKey) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+func (x *RootKey) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *RootKey) GetOptions() bool {
+	if x != nil {
+		return x.Options
+	}
+	return false
+}
+
+type RootKeysListRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeysListRequest) Reset() {
+	*x = RootKeysListRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[169]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeysListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeysListRequest) ProtoMessage() {}
+
+func (x *RootKeysListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[169]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeysListRequest.ProtoReflect.Descriptor instead.
+func (*RootKeysListRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{169}
+}
+
+type RootKeysListResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          []*RootKey             `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeysListResponse) Reset() {
+	*x = RootKeysListResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[170]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeysListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeysListResponse) ProtoMessage() {}
+
+func (x *RootKeysListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[170]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeysListResponse.ProtoReflect.Descriptor instead.
+func (*RootKeysListResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{170}
+}
+
+func (x *RootKeysListResponse) GetKeys() []*RootKey {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+type RootKeyAddRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"` // one public key, no options
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeyAddRequest) Reset() {
+	*x = RootKeyAddRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeyAddRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeyAddRequest) ProtoMessage() {}
+
+func (x *RootKeyAddRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeyAddRequest.ProtoReflect.Descriptor instead.
+func (*RootKeyAddRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *RootKeyAddRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+type RootKeyAddResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fingerprint   string                 `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	Added         bool                   `protobuf:"varint,2,opt,name=added,proto3" json:"added,omitempty"` // false: it was there already
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeyAddResponse) Reset() {
+	*x = RootKeyAddResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeyAddResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeyAddResponse) ProtoMessage() {}
+
+func (x *RootKeyAddResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeyAddResponse.ProtoReflect.Descriptor instead.
+func (*RootKeyAddResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *RootKeyAddResponse) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *RootKeyAddResponse) GetAdded() bool {
+	if x != nil {
+		return x.Added
+	}
+	return false
+}
+
+type RootKeyRemoveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fingerprint   string                 `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeyRemoveRequest) Reset() {
+	*x = RootKeyRemoveRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[173]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeyRemoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeyRemoveRequest) ProtoMessage() {}
+
+func (x *RootKeyRemoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[173]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeyRemoveRequest.ProtoReflect.Descriptor instead.
+func (*RootKeyRemoveRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{173}
+}
+
+func (x *RootKeyRemoveRequest) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+type RootKeyRemoveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootKeyRemoveResponse) Reset() {
+	*x = RootKeyRemoveResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootKeyRemoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootKeyRemoveResponse) ProtoMessage() {}
+
+func (x *RootKeyRemoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootKeyRemoveResponse.ProtoReflect.Descriptor instead.
+func (*RootKeyRemoveResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{174}
+}
+
+type RootPasswordSetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Password      string                 `protobuf:"bytes,1,opt,name=password,proto3" json:"password,omitempty"` // 12 to 128 characters, no colon or new line
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootPasswordSetRequest) Reset() {
+	*x = RootPasswordSetRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootPasswordSetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootPasswordSetRequest) ProtoMessage() {}
+
+func (x *RootPasswordSetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootPasswordSetRequest.ProtoReflect.Descriptor instead.
+func (*RootPasswordSetRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{175}
+}
+
+func (x *RootPasswordSetRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type RootPasswordSetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RootPasswordSetResponse) Reset() {
+	*x = RootPasswordSetResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[176]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RootPasswordSetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RootPasswordSetResponse) ProtoMessage() {}
+
+func (x *RootPasswordSetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[176]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RootPasswordSetResponse.ProtoReflect.Descriptor instead.
+func (*RootPasswordSetResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{176}
+}
+
 type ResolversGetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -9574,7 +9978,7 @@ type ResolversGetRequest struct {
 
 func (x *ResolversGetRequest) Reset() {
 	*x = ResolversGetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[168]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9586,7 +9990,7 @@ func (x *ResolversGetRequest) String() string {
 func (*ResolversGetRequest) ProtoMessage() {}
 
 func (x *ResolversGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[168]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9599,7 +10003,7 @@ func (x *ResolversGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversGetRequest.ProtoReflect.Descriptor instead.
 func (*ResolversGetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{168}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{177}
 }
 
 type ResolversGetResponse struct {
@@ -9612,7 +10016,7 @@ type ResolversGetResponse struct {
 
 func (x *ResolversGetResponse) Reset() {
 	*x = ResolversGetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[169]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9624,7 +10028,7 @@ func (x *ResolversGetResponse) String() string {
 func (*ResolversGetResponse) ProtoMessage() {}
 
 func (x *ResolversGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[169]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9637,7 +10041,7 @@ func (x *ResolversGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversGetResponse.ProtoReflect.Descriptor instead.
 func (*ResolversGetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{169}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *ResolversGetResponse) GetConfigured() []string {
@@ -9663,7 +10067,7 @@ type ResolversSetRequest struct {
 
 func (x *ResolversSetRequest) Reset() {
 	*x = ResolversSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[170]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9675,7 +10079,7 @@ func (x *ResolversSetRequest) String() string {
 func (*ResolversSetRequest) ProtoMessage() {}
 
 func (x *ResolversSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[170]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9688,7 +10092,7 @@ func (x *ResolversSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversSetRequest.ProtoReflect.Descriptor instead.
 func (*ResolversSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{170}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *ResolversSetRequest) GetServers() []string {
@@ -9707,7 +10111,7 @@ type ResolversSetResponse struct {
 
 func (x *ResolversSetResponse) Reset() {
 	*x = ResolversSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[171]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9719,7 +10123,7 @@ func (x *ResolversSetResponse) String() string {
 func (*ResolversSetResponse) ProtoMessage() {}
 
 func (x *ResolversSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[171]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9732,7 +10136,7 @@ func (x *ResolversSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversSetResponse.ProtoReflect.Descriptor instead.
 func (*ResolversSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{171}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *ResolversSetResponse) GetChanged() bool {
@@ -9750,7 +10154,7 @@ type TimeSyncGetRequest struct {
 
 func (x *TimeSyncGetRequest) Reset() {
 	*x = TimeSyncGetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[172]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9762,7 +10166,7 @@ func (x *TimeSyncGetRequest) String() string {
 func (*TimeSyncGetRequest) ProtoMessage() {}
 
 func (x *TimeSyncGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[172]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9775,7 +10179,7 @@ func (x *TimeSyncGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncGetRequest.ProtoReflect.Descriptor instead.
 func (*TimeSyncGetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{172}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{181}
 }
 
 type TimeSyncGetResponse struct {
@@ -9795,7 +10199,7 @@ type TimeSyncGetResponse struct {
 
 func (x *TimeSyncGetResponse) Reset() {
 	*x = TimeSyncGetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[173]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9807,7 +10211,7 @@ func (x *TimeSyncGetResponse) String() string {
 func (*TimeSyncGetResponse) ProtoMessage() {}
 
 func (x *TimeSyncGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[173]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9820,7 +10224,7 @@ func (x *TimeSyncGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncGetResponse.ProtoReflect.Descriptor instead.
 func (*TimeSyncGetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{173}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *TimeSyncGetResponse) GetEnabled() bool {
@@ -9896,7 +10300,7 @@ type TimeSyncSetRequest struct {
 
 func (x *TimeSyncSetRequest) Reset() {
 	*x = TimeSyncSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[174]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9908,7 +10312,7 @@ func (x *TimeSyncSetRequest) String() string {
 func (*TimeSyncSetRequest) ProtoMessage() {}
 
 func (x *TimeSyncSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[174]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9921,7 +10325,7 @@ func (x *TimeSyncSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncSetRequest.ProtoReflect.Descriptor instead.
 func (*TimeSyncSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{174}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *TimeSyncSetRequest) GetEnabled() bool {
@@ -9947,7 +10351,7 @@ type TimeSyncSetResponse struct {
 
 func (x *TimeSyncSetResponse) Reset() {
 	*x = TimeSyncSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[175]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9959,7 +10363,7 @@ func (x *TimeSyncSetResponse) String() string {
 func (*TimeSyncSetResponse) ProtoMessage() {}
 
 func (x *TimeSyncSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[175]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9972,7 +10376,7 @@ func (x *TimeSyncSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncSetResponse.ProtoReflect.Descriptor instead.
 func (*TimeSyncSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{175}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *TimeSyncSetResponse) GetChanged() bool {
@@ -9991,7 +10395,7 @@ type OSUpdatesSetRequest struct {
 
 func (x *OSUpdatesSetRequest) Reset() {
 	*x = OSUpdatesSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[176]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10003,7 +10407,7 @@ func (x *OSUpdatesSetRequest) String() string {
 func (*OSUpdatesSetRequest) ProtoMessage() {}
 
 func (x *OSUpdatesSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[176]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10016,7 +10420,7 @@ func (x *OSUpdatesSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSUpdatesSetRequest.ProtoReflect.Descriptor instead.
 func (*OSUpdatesSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{176}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *OSUpdatesSetRequest) GetEnabled() bool {
@@ -10035,7 +10439,7 @@ type OSUpdatesSetResponse struct {
 
 func (x *OSUpdatesSetResponse) Reset() {
 	*x = OSUpdatesSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[177]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10047,7 +10451,7 @@ func (x *OSUpdatesSetResponse) String() string {
 func (*OSUpdatesSetResponse) ProtoMessage() {}
 
 func (x *OSUpdatesSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[177]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10060,7 +10464,7 @@ func (x *OSUpdatesSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSUpdatesSetResponse.ProtoReflect.Descriptor instead.
 func (*OSUpdatesSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{177}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *OSUpdatesSetResponse) GetChanged() bool {
@@ -10080,7 +10484,7 @@ type SSHSettingsSetRequest struct {
 
 func (x *SSHSettingsSetRequest) Reset() {
 	*x = SSHSettingsSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[178]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10092,7 +10496,7 @@ func (x *SSHSettingsSetRequest) String() string {
 func (*SSHSettingsSetRequest) ProtoMessage() {}
 
 func (x *SSHSettingsSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[178]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10105,7 +10509,7 @@ func (x *SSHSettingsSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSettingsSetRequest.ProtoReflect.Descriptor instead.
 func (*SSHSettingsSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{178}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *SSHSettingsSetRequest) GetPasswordAuth() bool {
@@ -10131,7 +10535,7 @@ type SSHSettingsSetResponse struct {
 
 func (x *SSHSettingsSetResponse) Reset() {
 	*x = SSHSettingsSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[179]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10143,7 +10547,7 @@ func (x *SSHSettingsSetResponse) String() string {
 func (*SSHSettingsSetResponse) ProtoMessage() {}
 
 func (x *SSHSettingsSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[179]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10156,7 +10560,7 @@ func (x *SSHSettingsSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSettingsSetResponse.ProtoReflect.Descriptor instead.
 func (*SSHSettingsSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{179}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *SSHSettingsSetResponse) GetChanged() bool {
@@ -10175,7 +10579,7 @@ type ServerRebootRequest struct {
 
 func (x *ServerRebootRequest) Reset() {
 	*x = ServerRebootRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[180]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10187,7 +10591,7 @@ func (x *ServerRebootRequest) String() string {
 func (*ServerRebootRequest) ProtoMessage() {}
 
 func (x *ServerRebootRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[180]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10200,7 +10604,7 @@ func (x *ServerRebootRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerRebootRequest.ProtoReflect.Descriptor instead.
 func (*ServerRebootRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{180}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *ServerRebootRequest) GetForce() bool {
@@ -10218,7 +10622,7 @@ type ServerRebootResponse struct {
 
 func (x *ServerRebootResponse) Reset() {
 	*x = ServerRebootResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[181]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10230,7 +10634,7 @@ func (x *ServerRebootResponse) String() string {
 func (*ServerRebootResponse) ProtoMessage() {}
 
 func (x *ServerRebootResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[181]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10243,7 +10647,7 @@ func (x *ServerRebootResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerRebootResponse.ProtoReflect.Descriptor instead.
 func (*ServerRebootResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{181}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{190}
 }
 
 type FirewallPort struct {
@@ -10256,7 +10660,7 @@ type FirewallPort struct {
 
 func (x *FirewallPort) Reset() {
 	*x = FirewallPort{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[182]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10268,7 +10672,7 @@ func (x *FirewallPort) String() string {
 func (*FirewallPort) ProtoMessage() {}
 
 func (x *FirewallPort) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[182]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10281,7 +10685,7 @@ func (x *FirewallPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallPort.ProtoReflect.Descriptor instead.
 func (*FirewallPort) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{182}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *FirewallPort) GetPort() string {
@@ -10308,7 +10712,7 @@ type FirewallBan struct {
 
 func (x *FirewallBan) Reset() {
 	*x = FirewallBan{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[183]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10320,7 +10724,7 @@ func (x *FirewallBan) String() string {
 func (*FirewallBan) ProtoMessage() {}
 
 func (x *FirewallBan) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[183]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10333,7 +10737,7 @@ func (x *FirewallBan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallBan.ProtoReflect.Descriptor instead.
 func (*FirewallBan) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{183}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *FirewallBan) GetIp() string {
@@ -10361,7 +10765,7 @@ type FirewallRestriction struct {
 
 func (x *FirewallRestriction) Reset() {
 	*x = FirewallRestriction{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[184]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10373,7 +10777,7 @@ func (x *FirewallRestriction) String() string {
 func (*FirewallRestriction) ProtoMessage() {}
 
 func (x *FirewallRestriction) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[184]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10386,7 +10790,7 @@ func (x *FirewallRestriction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallRestriction.ProtoReflect.Descriptor instead.
 func (*FirewallRestriction) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{184}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *FirewallRestriction) GetName() string {
@@ -10428,7 +10832,7 @@ type FirewallApplyRequest struct {
 
 func (x *FirewallApplyRequest) Reset() {
 	*x = FirewallApplyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[185]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10440,7 +10844,7 @@ func (x *FirewallApplyRequest) String() string {
 func (*FirewallApplyRequest) ProtoMessage() {}
 
 func (x *FirewallApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[185]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10453,7 +10857,7 @@ func (x *FirewallApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallApplyRequest.ProtoReflect.Descriptor instead.
 func (*FirewallApplyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{185}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *FirewallApplyRequest) GetEnabled() bool {
@@ -10535,7 +10939,7 @@ type FirewallApplyResponse struct {
 
 func (x *FirewallApplyResponse) Reset() {
 	*x = FirewallApplyResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[186]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10547,7 +10951,7 @@ func (x *FirewallApplyResponse) String() string {
 func (*FirewallApplyResponse) ProtoMessage() {}
 
 func (x *FirewallApplyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[186]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10560,7 +10964,7 @@ func (x *FirewallApplyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallApplyResponse.ProtoReflect.Descriptor instead.
 func (*FirewallApplyResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{186}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *FirewallApplyResponse) GetChanged() bool {
@@ -11228,7 +11632,26 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x13HostnameSetResponse\"0\n" +
 	"\x12TimezoneSetRequest\x12\x1a\n" +
 	"\btimezone\x18\x01 \x01(\tR\btimezone\"\x15\n" +
-	"\x13TimezoneSetResponse\"\x15\n" +
+	"\x13TimezoneSetResponse\"s\n" +
+	"\aRootKey\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x18\n" +
+	"\acomment\x18\x02 \x01(\tR\acomment\x12 \n" +
+	"\vfingerprint\x18\x03 \x01(\tR\vfingerprint\x12\x18\n" +
+	"\aoptions\x18\x04 \x01(\bR\aoptions\"\x15\n" +
+	"\x13RootKeysListRequest\"A\n" +
+	"\x14RootKeysListResponse\x12)\n" +
+	"\x04keys\x18\x01 \x03(\v2\x15.xcp.agent.v1.RootKeyR\x04keys\"%\n" +
+	"\x11RootKeyAddRequest\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\"L\n" +
+	"\x12RootKeyAddResponse\x12 \n" +
+	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x14\n" +
+	"\x05added\x18\x02 \x01(\bR\x05added\"8\n" +
+	"\x14RootKeyRemoveRequest\x12 \n" +
+	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\"\x17\n" +
+	"\x15RootKeyRemoveResponse\"4\n" +
+	"\x16RootPasswordSetRequest\x12\x1a\n" +
+	"\bpassword\x18\x01 \x01(\tR\bpassword\"\x19\n" +
+	"\x17RootPasswordSetResponse\"\x15\n" +
 	"\x13ResolversGetRequest\"M\n" +
 	"\x14ResolversGetResponse\x12\x1e\n" +
 	"\n" +
@@ -11318,7 +11741,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\tCanonical\x12\x19\n" +
 	"\x15CANONICAL_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCANONICAL_WWW\x10\x01\x12\x12\n" +
-	"\x0eCANONICAL_BARE\x10\x022\x859\n" +
+	"\x0eCANONICAL_BARE\x10\x022\xe7;\n" +
 	"\fAgentService\x12=\n" +
 	"\x04Ping\x12\x19.xcp.agent.v1.PingRequest\x1a\x1a.xcp.agent.v1.PingResponse\x12X\n" +
 	"\rServiceStatus\x12\".xcp.agent.v1.ServiceStatusRequest\x1a#.xcp.agent.v1.ServiceStatusResponse\x12X\n" +
@@ -11395,6 +11818,11 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x16BackupRestoreDatabases\x12\".xcp.agent.v1.BackupRestoreRequest\x1a,.xcp.agent.v1.BackupRestoreDatabasesResponse\x12R\n" +
 	"\vHostnameSet\x12 .xcp.agent.v1.HostnameSetRequest\x1a!.xcp.agent.v1.HostnameSetResponse\x12R\n" +
 	"\vTimezoneSet\x12 .xcp.agent.v1.TimezoneSetRequest\x1a!.xcp.agent.v1.TimezoneSetResponse\x12U\n" +
+	"\fRootKeysList\x12!.xcp.agent.v1.RootKeysListRequest\x1a\".xcp.agent.v1.RootKeysListResponse\x12O\n" +
+	"\n" +
+	"RootKeyAdd\x12\x1f.xcp.agent.v1.RootKeyAddRequest\x1a .xcp.agent.v1.RootKeyAddResponse\x12X\n" +
+	"\rRootKeyRemove\x12\".xcp.agent.v1.RootKeyRemoveRequest\x1a#.xcp.agent.v1.RootKeyRemoveResponse\x12^\n" +
+	"\x0fRootPasswordSet\x12$.xcp.agent.v1.RootPasswordSetRequest\x1a%.xcp.agent.v1.RootPasswordSetResponse\x12U\n" +
 	"\fResolversGet\x12!.xcp.agent.v1.ResolversGetRequest\x1a\".xcp.agent.v1.ResolversGetResponse\x12U\n" +
 	"\fResolversSet\x12!.xcp.agent.v1.ResolversSetRequest\x1a\".xcp.agent.v1.ResolversSetResponse\x12R\n" +
 	"\vTimeSyncGet\x12 .xcp.agent.v1.TimeSyncGetRequest\x1a!.xcp.agent.v1.TimeSyncGetResponse\x12R\n" +
@@ -11417,7 +11845,7 @@ func file_xcp_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_xcp_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 194)
+var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 203)
 var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(ServiceActionKind)(0),                 // 0: xcp.agent.v1.ServiceActionKind
 	(Validator)(0),                         // 1: xcp.agent.v1.Validator
@@ -11591,32 +12019,41 @@ var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(*HostnameSetResponse)(nil),            // 169: xcp.agent.v1.HostnameSetResponse
 	(*TimezoneSetRequest)(nil),             // 170: xcp.agent.v1.TimezoneSetRequest
 	(*TimezoneSetResponse)(nil),            // 171: xcp.agent.v1.TimezoneSetResponse
-	(*ResolversGetRequest)(nil),            // 172: xcp.agent.v1.ResolversGetRequest
-	(*ResolversGetResponse)(nil),           // 173: xcp.agent.v1.ResolversGetResponse
-	(*ResolversSetRequest)(nil),            // 174: xcp.agent.v1.ResolversSetRequest
-	(*ResolversSetResponse)(nil),           // 175: xcp.agent.v1.ResolversSetResponse
-	(*TimeSyncGetRequest)(nil),             // 176: xcp.agent.v1.TimeSyncGetRequest
-	(*TimeSyncGetResponse)(nil),            // 177: xcp.agent.v1.TimeSyncGetResponse
-	(*TimeSyncSetRequest)(nil),             // 178: xcp.agent.v1.TimeSyncSetRequest
-	(*TimeSyncSetResponse)(nil),            // 179: xcp.agent.v1.TimeSyncSetResponse
-	(*OSUpdatesSetRequest)(nil),            // 180: xcp.agent.v1.OSUpdatesSetRequest
-	(*OSUpdatesSetResponse)(nil),           // 181: xcp.agent.v1.OSUpdatesSetResponse
-	(*SSHSettingsSetRequest)(nil),          // 182: xcp.agent.v1.SSHSettingsSetRequest
-	(*SSHSettingsSetResponse)(nil),         // 183: xcp.agent.v1.SSHSettingsSetResponse
-	(*ServerRebootRequest)(nil),            // 184: xcp.agent.v1.ServerRebootRequest
-	(*ServerRebootResponse)(nil),           // 185: xcp.agent.v1.ServerRebootResponse
-	(*FirewallPort)(nil),                   // 186: xcp.agent.v1.FirewallPort
-	(*FirewallBan)(nil),                    // 187: xcp.agent.v1.FirewallBan
-	(*FirewallRestriction)(nil),            // 188: xcp.agent.v1.FirewallRestriction
-	(*FirewallApplyRequest)(nil),           // 189: xcp.agent.v1.FirewallApplyRequest
-	(*FirewallApplyResponse)(nil),          // 190: xcp.agent.v1.FirewallApplyResponse
-	nil,                                    // 191: xcp.agent.v1.VirtualHost.PhpIniEntry
-	nil,                                    // 192: xcp.agent.v1.WebOptions.ErrorPagesEntry
-	nil,                                    // 193: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	nil,                                    // 194: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
-	nil,                                    // 195: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
-	nil,                                    // 196: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
-	nil,                                    // 197: xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	(*RootKey)(nil),                        // 172: xcp.agent.v1.RootKey
+	(*RootKeysListRequest)(nil),            // 173: xcp.agent.v1.RootKeysListRequest
+	(*RootKeysListResponse)(nil),           // 174: xcp.agent.v1.RootKeysListResponse
+	(*RootKeyAddRequest)(nil),              // 175: xcp.agent.v1.RootKeyAddRequest
+	(*RootKeyAddResponse)(nil),             // 176: xcp.agent.v1.RootKeyAddResponse
+	(*RootKeyRemoveRequest)(nil),           // 177: xcp.agent.v1.RootKeyRemoveRequest
+	(*RootKeyRemoveResponse)(nil),          // 178: xcp.agent.v1.RootKeyRemoveResponse
+	(*RootPasswordSetRequest)(nil),         // 179: xcp.agent.v1.RootPasswordSetRequest
+	(*RootPasswordSetResponse)(nil),        // 180: xcp.agent.v1.RootPasswordSetResponse
+	(*ResolversGetRequest)(nil),            // 181: xcp.agent.v1.ResolversGetRequest
+	(*ResolversGetResponse)(nil),           // 182: xcp.agent.v1.ResolversGetResponse
+	(*ResolversSetRequest)(nil),            // 183: xcp.agent.v1.ResolversSetRequest
+	(*ResolversSetResponse)(nil),           // 184: xcp.agent.v1.ResolversSetResponse
+	(*TimeSyncGetRequest)(nil),             // 185: xcp.agent.v1.TimeSyncGetRequest
+	(*TimeSyncGetResponse)(nil),            // 186: xcp.agent.v1.TimeSyncGetResponse
+	(*TimeSyncSetRequest)(nil),             // 187: xcp.agent.v1.TimeSyncSetRequest
+	(*TimeSyncSetResponse)(nil),            // 188: xcp.agent.v1.TimeSyncSetResponse
+	(*OSUpdatesSetRequest)(nil),            // 189: xcp.agent.v1.OSUpdatesSetRequest
+	(*OSUpdatesSetResponse)(nil),           // 190: xcp.agent.v1.OSUpdatesSetResponse
+	(*SSHSettingsSetRequest)(nil),          // 191: xcp.agent.v1.SSHSettingsSetRequest
+	(*SSHSettingsSetResponse)(nil),         // 192: xcp.agent.v1.SSHSettingsSetResponse
+	(*ServerRebootRequest)(nil),            // 193: xcp.agent.v1.ServerRebootRequest
+	(*ServerRebootResponse)(nil),           // 194: xcp.agent.v1.ServerRebootResponse
+	(*FirewallPort)(nil),                   // 195: xcp.agent.v1.FirewallPort
+	(*FirewallBan)(nil),                    // 196: xcp.agent.v1.FirewallBan
+	(*FirewallRestriction)(nil),            // 197: xcp.agent.v1.FirewallRestriction
+	(*FirewallApplyRequest)(nil),           // 198: xcp.agent.v1.FirewallApplyRequest
+	(*FirewallApplyResponse)(nil),          // 199: xcp.agent.v1.FirewallApplyResponse
+	nil,                                    // 200: xcp.agent.v1.VirtualHost.PhpIniEntry
+	nil,                                    // 201: xcp.agent.v1.WebOptions.ErrorPagesEntry
+	nil,                                    // 202: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	nil,                                    // 203: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	nil,                                    // 204: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	nil,                                    // 205: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	nil,                                    // 206: xcp.agent.v1.ServerStatusResponse.VersionsEntry
 }
 var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: xcp.agent.v1.ServiceActionRequest.action:type_name -> xcp.agent.v1.ServiceActionKind
@@ -11630,21 +12067,21 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	29,  // 8: xcp.agent.v1.VirtualHost.redirects:type_name -> xcp.agent.v1.Redirect
 	28,  // 9: xcp.agent.v1.VirtualHost.tls:type_name -> xcp.agent.v1.TLS
 	23,  // 10: xcp.agent.v1.VirtualHost.web:type_name -> xcp.agent.v1.WebOptions
-	191, // 11: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
-	192, // 12: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
+	200, // 11: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
+	201, // 12: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
 	27,  // 13: xcp.agent.v1.WebOptions.cache_rules:type_name -> xcp.agent.v1.CacheRule
 	25,  // 14: xcp.agent.v1.WebOptions.protected_dirs:type_name -> xcp.agent.v1.ProtectedDir
 	24,  // 15: xcp.agent.v1.WebOptions.hsts:type_name -> xcp.agent.v1.HSTS
 	26,  // 16: xcp.agent.v1.ProtectedDir.users:type_name -> xcp.agent.v1.HtUser
-	193, // 17: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	194, // 18: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	202, // 17: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	203, // 18: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
 	42,  // 19: xcp.agent.v1.DNSZoneApplyRequest.records:type_name -> xcp.agent.v1.DNSRecord
 	28,  // 20: xcp.agent.v1.HostCertificateInstallRequest.tls:type_name -> xcp.agent.v1.TLS
 	53,  // 21: xcp.agent.v1.MySQLAccountApplyRequest.users:type_name -> xcp.agent.v1.MySQLUser
 	54,  // 22: xcp.agent.v1.MySQLUser.grants:type_name -> xcp.agent.v1.MySQLGrant
-	195, // 23: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	204, // 23: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
 	63,  // 24: xcp.agent.v1.MySQLDatabaseMaintainResponse.tables:type_name -> xcp.agent.v1.MySQLTableResult
-	196, // 25: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	205, // 25: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
 	68,  // 26: xcp.agent.v1.MySQLInventoryResponse.users:type_name -> xcp.agent.v1.MySQLInventoryUser
 	87,  // 27: xcp.agent.v1.MailAccountApplyRequest.domains:type_name -> xcp.agent.v1.MailDomain
 	88,  // 28: xcp.agent.v1.MailDomain.mailboxes:type_name -> xcp.agent.v1.Mailbox
@@ -11662,177 +12099,186 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	148, // 40: xcp.agent.v1.ServerStatusResponse.net:type_name -> xcp.agent.v1.HostNet
 	149, // 41: xcp.agent.v1.ServerStatusResponse.procs:type_name -> xcp.agent.v1.HostProc
 	150, // 42: xcp.agent.v1.ServerStatusResponse.accounts:type_name -> xcp.agent.v1.HostAccount
-	197, // 43: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	206, // 43: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
 	154, // 44: xcp.agent.v1.BackupRemoteTestRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
 	154, // 45: xcp.agent.v1.BackupRemoteFileRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
 	154, // 46: xcp.agent.v1.BackupRemoteListRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
 	160, // 47: xcp.agent.v1.BackupRemoteListResponse.objects:type_name -> xcp.agent.v1.RemoteObject
-	186, // 48: xcp.agent.v1.FirewallRestriction.ports:type_name -> xcp.agent.v1.FirewallPort
-	186, // 49: xcp.agent.v1.FirewallApplyRequest.open_ports:type_name -> xcp.agent.v1.FirewallPort
-	187, // 50: xcp.agent.v1.FirewallApplyRequest.bans:type_name -> xcp.agent.v1.FirewallBan
-	188, // 51: xcp.agent.v1.FirewallApplyRequest.restrictions:type_name -> xcp.agent.v1.FirewallRestriction
-	186, // 52: xcp.agent.v1.FirewallApplyRequest.rate_ports:type_name -> xcp.agent.v1.FirewallPort
-	4,   // 53: xcp.agent.v1.AgentService.Ping:input_type -> xcp.agent.v1.PingRequest
-	6,   // 54: xcp.agent.v1.AgentService.ServiceStatus:input_type -> xcp.agent.v1.ServiceStatusRequest
-	8,   // 55: xcp.agent.v1.AgentService.ServiceAction:input_type -> xcp.agent.v1.ServiceActionRequest
-	10,  // 56: xcp.agent.v1.AgentService.FileWriteManaged:input_type -> xcp.agent.v1.FileWriteManagedRequest
-	12,  // 57: xcp.agent.v1.AgentService.FileRemoveManaged:input_type -> xcp.agent.v1.FileRemoveManagedRequest
-	15,  // 58: xcp.agent.v1.AgentService.AccountEnsure:input_type -> xcp.agent.v1.AccountEnsureRequest
-	17,  // 59: xcp.agent.v1.AgentService.AccountSetSuspended:input_type -> xcp.agent.v1.AccountSetSuspendedRequest
-	19,  // 60: xcp.agent.v1.AgentService.AccountDelete:input_type -> xcp.agent.v1.AccountDeleteRequest
-	21,  // 61: xcp.agent.v1.AgentService.SiteApply:input_type -> xcp.agent.v1.SiteApplyRequest
-	31,  // 62: xcp.agent.v1.AgentService.SiteRemove:input_type -> xcp.agent.v1.SiteRemoveRequest
-	35,  // 63: xcp.agent.v1.AgentService.UserDirSet:input_type -> xcp.agent.v1.UserDirSetRequest
-	33,  // 64: xcp.agent.v1.AgentService.PHPVersions:input_type -> xcp.agent.v1.PHPVersionsRequest
-	37,  // 65: xcp.agent.v1.AgentService.PHPGlobalIniGet:input_type -> xcp.agent.v1.PHPGlobalIniGetRequest
-	39,  // 66: xcp.agent.v1.AgentService.PHPGlobalIniSet:input_type -> xcp.agent.v1.PHPGlobalIniSetRequest
-	41,  // 67: xcp.agent.v1.AgentService.DNSZoneApply:input_type -> xcp.agent.v1.DNSZoneApplyRequest
-	44,  // 68: xcp.agent.v1.AgentService.DNSZoneDelete:input_type -> xcp.agent.v1.DNSZoneDeleteRequest
-	46,  // 69: xcp.agent.v1.AgentService.DNSZoneList:input_type -> xcp.agent.v1.DNSZoneListRequest
-	48,  // 70: xcp.agent.v1.AgentService.HostCertificateInstall:input_type -> xcp.agent.v1.HostCertificateInstallRequest
-	50,  // 71: xcp.agent.v1.AgentService.MySQLStatus:input_type -> xcp.agent.v1.MySQLStatusRequest
-	52,  // 72: xcp.agent.v1.AgentService.MySQLAccountApply:input_type -> xcp.agent.v1.MySQLAccountApplyRequest
-	56,  // 73: xcp.agent.v1.AgentService.MySQLAccountRemove:input_type -> xcp.agent.v1.MySQLAccountRemoveRequest
-	58,  // 74: xcp.agent.v1.AgentService.MySQLDatabaseSizes:input_type -> xcp.agent.v1.MySQLDatabaseSizesRequest
-	60,  // 75: xcp.agent.v1.AgentService.MySQLDatabaseDrop:input_type -> xcp.agent.v1.MySQLDatabaseDropRequest
-	78,  // 76: xcp.agent.v1.AgentService.MySQLDatabaseRename:input_type -> xcp.agent.v1.MySQLDatabaseRenameRequest
-	62,  // 77: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:input_type -> xcp.agent.v1.MySQLDatabaseMaintainRequest
-	74,  // 78: xcp.agent.v1.AgentService.MySQLDatabaseExport:input_type -> xcp.agent.v1.MySQLDatabaseExportRequest
-	76,  // 79: xcp.agent.v1.AgentService.MySQLDatabaseImport:input_type -> xcp.agent.v1.MySQLDatabaseImportRequest
-	72,  // 80: xcp.agent.v1.AgentService.MySQLListen:input_type -> xcp.agent.v1.MySQLListenRequest
-	67,  // 81: xcp.agent.v1.AgentService.MySQLInventory:input_type -> xcp.agent.v1.MySQLInventoryRequest
-	70,  // 82: xcp.agent.v1.AgentService.MySQLOrphanDrop:input_type -> xcp.agent.v1.MySQLOrphanDropRequest
-	65,  // 83: xcp.agent.v1.AgentService.SSHKeysApply:input_type -> xcp.agent.v1.SSHKeysApplyRequest
-	80,  // 84: xcp.agent.v1.AgentService.MySQLSignon:input_type -> xcp.agent.v1.MySQLSignonRequest
-	82,  // 85: xcp.agent.v1.AgentService.MySQLSignonExpire:input_type -> xcp.agent.v1.MySQLSignonExpireRequest
-	84,  // 86: xcp.agent.v1.AgentService.MySQLRootPassword:input_type -> xcp.agent.v1.MySQLRootPasswordRequest
-	86,  // 87: xcp.agent.v1.AgentService.MailAccountApply:input_type -> xcp.agent.v1.MailAccountApplyRequest
-	93,  // 88: xcp.agent.v1.AgentService.MailAccountRemove:input_type -> xcp.agent.v1.MailAccountRemoveRequest
-	106, // 89: xcp.agent.v1.AgentService.MailSettingsApply:input_type -> xcp.agent.v1.MailSettingsApplyRequest
-	100, // 90: xcp.agent.v1.AgentService.MailQueueList:input_type -> xcp.agent.v1.MailQueueListRequest
-	95,  // 91: xcp.agent.v1.AgentService.MailboxUsage:input_type -> xcp.agent.v1.MailboxUsageRequest
-	98,  // 92: xcp.agent.v1.AgentService.MailboxCleanup:input_type -> xcp.agent.v1.MailboxCleanupRequest
-	104, // 93: xcp.agent.v1.AgentService.MailQueueAction:input_type -> xcp.agent.v1.MailQueueActionRequest
-	108, // 94: xcp.agent.v1.AgentService.MailWebmailSignon:input_type -> xcp.agent.v1.MailWebmailSignonRequest
-	110, // 95: xcp.agent.v1.AgentService.MailWebmailExpire:input_type -> xcp.agent.v1.MailWebmailExpireRequest
-	112, // 96: xcp.agent.v1.AgentService.UserHelperStart:input_type -> xcp.agent.v1.UserHelperStartRequest
-	115, // 97: xcp.agent.v1.AgentService.FTPAccountApply:input_type -> xcp.agent.v1.FTPAccountApplyRequest
-	122, // 98: xcp.agent.v1.AgentService.FTPAccountRemove:input_type -> xcp.agent.v1.FTPAccountRemoveRequest
-	117, // 99: xcp.agent.v1.AgentService.FTPSessions:input_type -> xcp.agent.v1.FTPSessionsRequest
-	120, // 100: xcp.agent.v1.AgentService.FTPSessionKill:input_type -> xcp.agent.v1.FTPSessionKillRequest
-	125, // 101: xcp.agent.v1.AgentService.CronAccountApply:input_type -> xcp.agent.v1.CronAccountApplyRequest
-	127, // 102: xcp.agent.v1.AgentService.CronAccountRemove:input_type -> xcp.agent.v1.CronAccountRemoveRequest
-	129, // 103: xcp.agent.v1.AgentService.CronStatus:input_type -> xcp.agent.v1.CronStatusRequest
-	132, // 104: xcp.agent.v1.AgentService.SiteLogTail:input_type -> xcp.agent.v1.SiteLogTailRequest
-	136, // 105: xcp.agent.v1.AgentService.SiteLogRead:input_type -> xcp.agent.v1.SiteLogReadRequest
-	134, // 106: xcp.agent.v1.AgentService.VisitorReport:input_type -> xcp.agent.v1.VisitorReportRequest
-	138, // 107: xcp.agent.v1.AgentService.BackupCreate:input_type -> xcp.agent.v1.BackupCreateRequest
-	140, // 108: xcp.agent.v1.AgentService.BackupRead:input_type -> xcp.agent.v1.BackupReadRequest
-	142, // 109: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
-	144, // 110: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
-	146, // 111: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
-	152, // 112: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
-	163, // 113: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
-	155, // 114: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
-	157, // 115: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	159, // 116: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
-	157, // 117: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	157, // 118: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	165, // 119: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
-	165, // 120: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
-	168, // 121: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
-	170, // 122: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
-	172, // 123: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
-	174, // 124: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
-	176, // 125: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
-	178, // 126: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
-	180, // 127: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
-	182, // 128: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
-	184, // 129: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
-	189, // 130: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
-	5,   // 131: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
-	7,   // 132: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
-	9,   // 133: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
-	11,  // 134: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
-	13,  // 135: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
-	16,  // 136: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
-	18,  // 137: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
-	20,  // 138: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
-	30,  // 139: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
-	32,  // 140: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
-	36,  // 141: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
-	34,  // 142: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
-	38,  // 143: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
-	40,  // 144: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
-	43,  // 145: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
-	45,  // 146: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
-	47,  // 147: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
-	49,  // 148: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
-	51,  // 149: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
-	55,  // 150: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
-	57,  // 151: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
-	59,  // 152: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
-	61,  // 153: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
-	79,  // 154: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
-	64,  // 155: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
-	75,  // 156: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
-	77,  // 157: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
-	73,  // 158: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
-	69,  // 159: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
-	71,  // 160: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
-	66,  // 161: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
-	81,  // 162: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
-	83,  // 163: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
-	85,  // 164: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
-	92,  // 165: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
-	94,  // 166: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
-	107, // 167: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
-	103, // 168: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
-	97,  // 169: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
-	99,  // 170: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
-	105, // 171: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
-	109, // 172: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
-	111, // 173: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
-	113, // 174: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
-	116, // 175: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
-	123, // 176: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
-	119, // 177: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
-	121, // 178: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
-	126, // 179: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
-	128, // 180: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
-	131, // 181: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
-	133, // 182: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
-	137, // 183: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
-	135, // 184: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
-	139, // 185: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
-	141, // 186: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
-	143, // 187: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
-	145, // 188: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
-	151, // 189: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
-	153, // 190: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
-	164, // 191: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
-	156, // 192: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
-	158, // 193: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	161, // 194: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
-	162, // 195: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
-	158, // 196: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	166, // 197: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
-	167, // 198: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
-	169, // 199: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
-	171, // 200: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
-	173, // 201: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
-	175, // 202: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
-	177, // 203: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
-	179, // 204: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
-	181, // 205: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
-	183, // 206: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
-	185, // 207: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
-	190, // 208: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
-	131, // [131:209] is the sub-list for method output_type
-	53,  // [53:131] is the sub-list for method input_type
-	53,  // [53:53] is the sub-list for extension type_name
-	53,  // [53:53] is the sub-list for extension extendee
-	0,   // [0:53] is the sub-list for field type_name
+	172, // 48: xcp.agent.v1.RootKeysListResponse.keys:type_name -> xcp.agent.v1.RootKey
+	195, // 49: xcp.agent.v1.FirewallRestriction.ports:type_name -> xcp.agent.v1.FirewallPort
+	195, // 50: xcp.agent.v1.FirewallApplyRequest.open_ports:type_name -> xcp.agent.v1.FirewallPort
+	196, // 51: xcp.agent.v1.FirewallApplyRequest.bans:type_name -> xcp.agent.v1.FirewallBan
+	197, // 52: xcp.agent.v1.FirewallApplyRequest.restrictions:type_name -> xcp.agent.v1.FirewallRestriction
+	195, // 53: xcp.agent.v1.FirewallApplyRequest.rate_ports:type_name -> xcp.agent.v1.FirewallPort
+	4,   // 54: xcp.agent.v1.AgentService.Ping:input_type -> xcp.agent.v1.PingRequest
+	6,   // 55: xcp.agent.v1.AgentService.ServiceStatus:input_type -> xcp.agent.v1.ServiceStatusRequest
+	8,   // 56: xcp.agent.v1.AgentService.ServiceAction:input_type -> xcp.agent.v1.ServiceActionRequest
+	10,  // 57: xcp.agent.v1.AgentService.FileWriteManaged:input_type -> xcp.agent.v1.FileWriteManagedRequest
+	12,  // 58: xcp.agent.v1.AgentService.FileRemoveManaged:input_type -> xcp.agent.v1.FileRemoveManagedRequest
+	15,  // 59: xcp.agent.v1.AgentService.AccountEnsure:input_type -> xcp.agent.v1.AccountEnsureRequest
+	17,  // 60: xcp.agent.v1.AgentService.AccountSetSuspended:input_type -> xcp.agent.v1.AccountSetSuspendedRequest
+	19,  // 61: xcp.agent.v1.AgentService.AccountDelete:input_type -> xcp.agent.v1.AccountDeleteRequest
+	21,  // 62: xcp.agent.v1.AgentService.SiteApply:input_type -> xcp.agent.v1.SiteApplyRequest
+	31,  // 63: xcp.agent.v1.AgentService.SiteRemove:input_type -> xcp.agent.v1.SiteRemoveRequest
+	35,  // 64: xcp.agent.v1.AgentService.UserDirSet:input_type -> xcp.agent.v1.UserDirSetRequest
+	33,  // 65: xcp.agent.v1.AgentService.PHPVersions:input_type -> xcp.agent.v1.PHPVersionsRequest
+	37,  // 66: xcp.agent.v1.AgentService.PHPGlobalIniGet:input_type -> xcp.agent.v1.PHPGlobalIniGetRequest
+	39,  // 67: xcp.agent.v1.AgentService.PHPGlobalIniSet:input_type -> xcp.agent.v1.PHPGlobalIniSetRequest
+	41,  // 68: xcp.agent.v1.AgentService.DNSZoneApply:input_type -> xcp.agent.v1.DNSZoneApplyRequest
+	44,  // 69: xcp.agent.v1.AgentService.DNSZoneDelete:input_type -> xcp.agent.v1.DNSZoneDeleteRequest
+	46,  // 70: xcp.agent.v1.AgentService.DNSZoneList:input_type -> xcp.agent.v1.DNSZoneListRequest
+	48,  // 71: xcp.agent.v1.AgentService.HostCertificateInstall:input_type -> xcp.agent.v1.HostCertificateInstallRequest
+	50,  // 72: xcp.agent.v1.AgentService.MySQLStatus:input_type -> xcp.agent.v1.MySQLStatusRequest
+	52,  // 73: xcp.agent.v1.AgentService.MySQLAccountApply:input_type -> xcp.agent.v1.MySQLAccountApplyRequest
+	56,  // 74: xcp.agent.v1.AgentService.MySQLAccountRemove:input_type -> xcp.agent.v1.MySQLAccountRemoveRequest
+	58,  // 75: xcp.agent.v1.AgentService.MySQLDatabaseSizes:input_type -> xcp.agent.v1.MySQLDatabaseSizesRequest
+	60,  // 76: xcp.agent.v1.AgentService.MySQLDatabaseDrop:input_type -> xcp.agent.v1.MySQLDatabaseDropRequest
+	78,  // 77: xcp.agent.v1.AgentService.MySQLDatabaseRename:input_type -> xcp.agent.v1.MySQLDatabaseRenameRequest
+	62,  // 78: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:input_type -> xcp.agent.v1.MySQLDatabaseMaintainRequest
+	74,  // 79: xcp.agent.v1.AgentService.MySQLDatabaseExport:input_type -> xcp.agent.v1.MySQLDatabaseExportRequest
+	76,  // 80: xcp.agent.v1.AgentService.MySQLDatabaseImport:input_type -> xcp.agent.v1.MySQLDatabaseImportRequest
+	72,  // 81: xcp.agent.v1.AgentService.MySQLListen:input_type -> xcp.agent.v1.MySQLListenRequest
+	67,  // 82: xcp.agent.v1.AgentService.MySQLInventory:input_type -> xcp.agent.v1.MySQLInventoryRequest
+	70,  // 83: xcp.agent.v1.AgentService.MySQLOrphanDrop:input_type -> xcp.agent.v1.MySQLOrphanDropRequest
+	65,  // 84: xcp.agent.v1.AgentService.SSHKeysApply:input_type -> xcp.agent.v1.SSHKeysApplyRequest
+	80,  // 85: xcp.agent.v1.AgentService.MySQLSignon:input_type -> xcp.agent.v1.MySQLSignonRequest
+	82,  // 86: xcp.agent.v1.AgentService.MySQLSignonExpire:input_type -> xcp.agent.v1.MySQLSignonExpireRequest
+	84,  // 87: xcp.agent.v1.AgentService.MySQLRootPassword:input_type -> xcp.agent.v1.MySQLRootPasswordRequest
+	86,  // 88: xcp.agent.v1.AgentService.MailAccountApply:input_type -> xcp.agent.v1.MailAccountApplyRequest
+	93,  // 89: xcp.agent.v1.AgentService.MailAccountRemove:input_type -> xcp.agent.v1.MailAccountRemoveRequest
+	106, // 90: xcp.agent.v1.AgentService.MailSettingsApply:input_type -> xcp.agent.v1.MailSettingsApplyRequest
+	100, // 91: xcp.agent.v1.AgentService.MailQueueList:input_type -> xcp.agent.v1.MailQueueListRequest
+	95,  // 92: xcp.agent.v1.AgentService.MailboxUsage:input_type -> xcp.agent.v1.MailboxUsageRequest
+	98,  // 93: xcp.agent.v1.AgentService.MailboxCleanup:input_type -> xcp.agent.v1.MailboxCleanupRequest
+	104, // 94: xcp.agent.v1.AgentService.MailQueueAction:input_type -> xcp.agent.v1.MailQueueActionRequest
+	108, // 95: xcp.agent.v1.AgentService.MailWebmailSignon:input_type -> xcp.agent.v1.MailWebmailSignonRequest
+	110, // 96: xcp.agent.v1.AgentService.MailWebmailExpire:input_type -> xcp.agent.v1.MailWebmailExpireRequest
+	112, // 97: xcp.agent.v1.AgentService.UserHelperStart:input_type -> xcp.agent.v1.UserHelperStartRequest
+	115, // 98: xcp.agent.v1.AgentService.FTPAccountApply:input_type -> xcp.agent.v1.FTPAccountApplyRequest
+	122, // 99: xcp.agent.v1.AgentService.FTPAccountRemove:input_type -> xcp.agent.v1.FTPAccountRemoveRequest
+	117, // 100: xcp.agent.v1.AgentService.FTPSessions:input_type -> xcp.agent.v1.FTPSessionsRequest
+	120, // 101: xcp.agent.v1.AgentService.FTPSessionKill:input_type -> xcp.agent.v1.FTPSessionKillRequest
+	125, // 102: xcp.agent.v1.AgentService.CronAccountApply:input_type -> xcp.agent.v1.CronAccountApplyRequest
+	127, // 103: xcp.agent.v1.AgentService.CronAccountRemove:input_type -> xcp.agent.v1.CronAccountRemoveRequest
+	129, // 104: xcp.agent.v1.AgentService.CronStatus:input_type -> xcp.agent.v1.CronStatusRequest
+	132, // 105: xcp.agent.v1.AgentService.SiteLogTail:input_type -> xcp.agent.v1.SiteLogTailRequest
+	136, // 106: xcp.agent.v1.AgentService.SiteLogRead:input_type -> xcp.agent.v1.SiteLogReadRequest
+	134, // 107: xcp.agent.v1.AgentService.VisitorReport:input_type -> xcp.agent.v1.VisitorReportRequest
+	138, // 108: xcp.agent.v1.AgentService.BackupCreate:input_type -> xcp.agent.v1.BackupCreateRequest
+	140, // 109: xcp.agent.v1.AgentService.BackupRead:input_type -> xcp.agent.v1.BackupReadRequest
+	142, // 110: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
+	144, // 111: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
+	146, // 112: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
+	152, // 113: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
+	163, // 114: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
+	155, // 115: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
+	157, // 116: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	159, // 117: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
+	157, // 118: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	157, // 119: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	165, // 120: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
+	165, // 121: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
+	168, // 122: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
+	170, // 123: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
+	173, // 124: xcp.agent.v1.AgentService.RootKeysList:input_type -> xcp.agent.v1.RootKeysListRequest
+	175, // 125: xcp.agent.v1.AgentService.RootKeyAdd:input_type -> xcp.agent.v1.RootKeyAddRequest
+	177, // 126: xcp.agent.v1.AgentService.RootKeyRemove:input_type -> xcp.agent.v1.RootKeyRemoveRequest
+	179, // 127: xcp.agent.v1.AgentService.RootPasswordSet:input_type -> xcp.agent.v1.RootPasswordSetRequest
+	181, // 128: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
+	183, // 129: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
+	185, // 130: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
+	187, // 131: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
+	189, // 132: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
+	191, // 133: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
+	193, // 134: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
+	198, // 135: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
+	5,   // 136: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
+	7,   // 137: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
+	9,   // 138: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
+	11,  // 139: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
+	13,  // 140: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
+	16,  // 141: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
+	18,  // 142: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
+	20,  // 143: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
+	30,  // 144: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
+	32,  // 145: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
+	36,  // 146: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
+	34,  // 147: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
+	38,  // 148: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
+	40,  // 149: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
+	43,  // 150: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
+	45,  // 151: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
+	47,  // 152: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
+	49,  // 153: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
+	51,  // 154: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
+	55,  // 155: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
+	57,  // 156: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
+	59,  // 157: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
+	61,  // 158: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
+	79,  // 159: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
+	64,  // 160: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
+	75,  // 161: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
+	77,  // 162: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
+	73,  // 163: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
+	69,  // 164: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
+	71,  // 165: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
+	66,  // 166: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
+	81,  // 167: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
+	83,  // 168: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
+	85,  // 169: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
+	92,  // 170: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
+	94,  // 171: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
+	107, // 172: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
+	103, // 173: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
+	97,  // 174: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
+	99,  // 175: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
+	105, // 176: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
+	109, // 177: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
+	111, // 178: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
+	113, // 179: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
+	116, // 180: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
+	123, // 181: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
+	119, // 182: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
+	121, // 183: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
+	126, // 184: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
+	128, // 185: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
+	131, // 186: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
+	133, // 187: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
+	137, // 188: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
+	135, // 189: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
+	139, // 190: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
+	141, // 191: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
+	143, // 192: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
+	145, // 193: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
+	151, // 194: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
+	153, // 195: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
+	164, // 196: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
+	156, // 197: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
+	158, // 198: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	161, // 199: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
+	162, // 200: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
+	158, // 201: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	166, // 202: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
+	167, // 203: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
+	169, // 204: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
+	171, // 205: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
+	174, // 206: xcp.agent.v1.AgentService.RootKeysList:output_type -> xcp.agent.v1.RootKeysListResponse
+	176, // 207: xcp.agent.v1.AgentService.RootKeyAdd:output_type -> xcp.agent.v1.RootKeyAddResponse
+	178, // 208: xcp.agent.v1.AgentService.RootKeyRemove:output_type -> xcp.agent.v1.RootKeyRemoveResponse
+	180, // 209: xcp.agent.v1.AgentService.RootPasswordSet:output_type -> xcp.agent.v1.RootPasswordSetResponse
+	182, // 210: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
+	184, // 211: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
+	186, // 212: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
+	188, // 213: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
+	190, // 214: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
+	192, // 215: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
+	194, // 216: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
+	199, // 217: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
+	136, // [136:218] is the sub-list for method output_type
+	54,  // [54:136] is the sub-list for method input_type
+	54,  // [54:54] is the sub-list for extension type_name
+	54,  // [54:54] is the sub-list for extension extendee
+	0,   // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_xcp_agent_v1_agent_proto_init() }
@@ -11847,7 +12293,7 @@ func file_xcp_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_xcp_agent_v1_agent_proto_rawDesc), len(file_xcp_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   194,
+			NumMessages:   203,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

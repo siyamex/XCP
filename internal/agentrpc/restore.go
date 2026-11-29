@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
@@ -46,6 +49,44 @@ func (s *Server) HostnameSet(ctx context.Context, req *agentv1.HostnameSetReques
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.HostnameSetResponse{}, nil
+}
+
+// RootKeysList implements agentv1.AgentServiceServer.
+func (s *Server) RootKeysList(context.Context, *agentv1.RootKeysListRequest) (*agentv1.RootKeysListResponse, error) {
+	ks, err := s.HostConfig.RootKeys()
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	out := &agentv1.RootKeysListResponse{}
+	for _, k := range ks {
+		out.Keys = append(out.Keys, &agentv1.RootKey{Type: k.Type, Comment: k.Comment, Fingerprint: k.Fingerprint, Options: k.Options})
+	}
+	return out, nil
+}
+
+// RootKeyAdd implements agentv1.AgentServiceServer.
+func (s *Server) RootKeyAdd(_ context.Context, req *agentv1.RootKeyAddRequest) (*agentv1.RootKeyAddResponse, error) {
+	fp, added, err := s.HostConfig.AddRootKey(req.GetKey())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.RootKeyAddResponse{Fingerprint: fp, Added: added}, nil
+}
+
+// RootKeyRemove implements agentv1.AgentServiceServer.
+func (s *Server) RootKeyRemove(_ context.Context, req *agentv1.RootKeyRemoveRequest) (*agentv1.RootKeyRemoveResponse, error) {
+	if err := s.HostConfig.RemoveRootKey(req.GetFingerprint()); err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.RootKeyRemoveResponse{}, nil
+}
+
+// RootPasswordSet implements agentv1.AgentServiceServer.
+func (s *Server) RootPasswordSet(ctx context.Context, req *agentv1.RootPasswordSetRequest) (*agentv1.RootPasswordSetResponse, error) {
+	if err := s.HostConfig.SetRootPassword(ctx, req.GetPassword()); err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.RootPasswordSetResponse{}, nil
 }
 
 // ResolversGet implements agentv1.AgentServiceServer.
@@ -128,6 +169,7 @@ type fakeHost struct {
 
 	resolvers, ntpServers []string
 	ntpOff                bool
+	rootKeys              [][2]string // fingerprint, comment
 }
 
 // Host returns the host settings the fake agent was given, for tests.
@@ -180,6 +222,62 @@ func (f *Fake) TimezoneSet(_ context.Context, req *agentv1.TimezoneSetRequest, _
 	defer f.host.mu.Unlock()
 	f.host.timezone = req.GetTimezone()
 	return &agentv1.TimezoneSetResponse{}, nil
+}
+
+// RootKeysList implements Client.
+func (f *Fake) RootKeysList(context.Context, *agentv1.RootKeysListRequest, ...grpc.CallOption) (*agentv1.RootKeysListResponse, error) {
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	out := &agentv1.RootKeysListResponse{}
+	for _, k := range f.host.rootKeys {
+		out.Keys = append(out.Keys, &agentv1.RootKey{Type: "ssh-ed25519", Comment: k[1], Fingerprint: k[0]})
+	}
+	return out, nil
+}
+
+// RootKeyAdd implements Client.
+func (f *Fake) RootKeyAdd(_ context.Context, req *agentv1.RootKeyAddRequest, _ ...grpc.CallOption) (*agentv1.RootKeyAddResponse, error) {
+	key, fp, err := agent.CleanSSHKey(req.GetKey())
+	if err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.recordf("RootKeyAdd %s", fp)
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	for _, k := range f.host.rootKeys {
+		if k[0] == fp {
+			return &agentv1.RootKeyAddResponse{Fingerprint: fp}, nil
+		}
+	}
+	comment := ""
+	if parts := strings.SplitN(key, " ", 3); len(parts) == 3 {
+		comment = parts[2]
+	}
+	f.host.rootKeys = append(f.host.rootKeys, [2]string{fp, comment})
+	return &agentv1.RootKeyAddResponse{Fingerprint: fp, Added: true}, nil
+}
+
+// RootKeyRemove implements Client.
+func (f *Fake) RootKeyRemove(_ context.Context, req *agentv1.RootKeyRemoveRequest, _ ...grpc.CallOption) (*agentv1.RootKeyRemoveResponse, error) {
+	f.recordf("RootKeyRemove %s", req.GetFingerprint())
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	for i, k := range f.host.rootKeys {
+		if k[0] == req.GetFingerprint() {
+			f.host.rootKeys = slices.Delete(f.host.rootKeys, i, i+1)
+			return &agentv1.RootKeyRemoveResponse{}, nil
+		}
+	}
+	return nil, status.Error(codes.InvalidArgument, "root has no key "+req.GetFingerprint())
+}
+
+// RootPasswordSet implements Client. The password is never recorded.
+func (f *Fake) RootPasswordSet(_ context.Context, req *agentv1.RootPasswordSetRequest, _ ...grpc.CallOption) (*agentv1.RootPasswordSetResponse, error) {
+	if err := agent.CheckRootPassword(req.GetPassword()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.recordf("RootPasswordSet")
+	return &agentv1.RootPasswordSetResponse{}, nil
 }
 
 // ResolversGet implements Client.

@@ -1295,6 +1295,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/root/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Root's SSH keys
+         * @description Admins only (ADM-SRV-07). The keys in root's authorized_keys as it is, also those XCP did not add (options: the line has command=, from= or others).
+         */
+        get: operations["listRootKeys"];
+        put?: never;
+        /**
+         * Add a public key to root's authorized_keys
+         * @description Needs a password confirmation (/me/reauth) in the last five minutes; API tokens cannot. Other lines of the file are kept.
+         */
+        post: operations["addRootKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/root/keys/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove one of root's keys
+         * @description By its SHA256 fingerprint. Needs a recent password confirmation. Root's last key stays while SSH password logins are off.
+         */
+        post: operations["removeRootKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/root/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set root's password
+         * @description 12 to 128 characters, no colon or new line; set with chpasswd, never stored or logged. Needs a recent password confirmation.
+         */
+        put: operations["setRootPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/resolvers": {
         parameters: {
             query?: never;
@@ -4481,6 +4545,14 @@ export interface components {
             name: string;
             feature_list_id: string;
             limits: components["schemas"]["Limits"];
+        };
+        RootKeys: {
+            items: {
+                type: string;
+                comment: string;
+                fingerprint: string;
+                options: boolean;
+            }[];
         };
         Resolvers: {
             configured: string[];
@@ -8026,6 +8098,109 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    listRootKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootKeys"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addRootKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootKeys"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    removeRootKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootKeys"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setRootPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };

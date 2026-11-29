@@ -42,10 +42,14 @@ class Session:
         return {"status": "timeout"}
 
 
+ADMIN_USER = os.environ.get("XCP_E2E_USER", "e2etest")
+ADMIN_PASSWORD = os.environ.get("XCP_E2E_PASSWORD", "e2e test password 42")
+
+
 def admin():
     """The admin session (XCP_E2E_USER / XCP_E2E_PASSWORD)."""
     s = Session()
-    s.login(os.environ.get("XCP_E2E_USER", "e2etest"), os.environ.get("XCP_E2E_PASSWORD", "e2e test password 42"))
+    s.login(ADMIN_USER, ADMIN_PASSWORD)
     return s
 
 

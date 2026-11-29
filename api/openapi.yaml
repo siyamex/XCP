@@ -1878,6 +1878,66 @@ paths:
                     items: { type: string, examples: ["8.3"] }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/root/keys:
+    get:
+      tags: [system]
+      summary: Root's SSH keys
+      description: "Admins only (ADM-SRV-07). The keys in root's authorized_keys as it is, also those XCP did not add (options: the line has command=, from= or others)."
+      operationId: listRootKeys
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The keys., content: { application/json: { schema: { $ref: "#/components/schemas/RootKeys" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Add a public key to root's authorized_keys
+      description: Needs a password confirmation (/me/reauth) in the last five minutes; API tokens cannot. Other lines of the file are kept.
+      operationId: addRootKey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [key], properties: { key: { type: string } } }
+      responses:
+        "200": { description: The keys., content: { application/json: { schema: { $ref: "#/components/schemas/RootKeys" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/root/keys/remove:
+    post:
+      tags: [system]
+      summary: Remove one of root's keys
+      description: By its SHA256 fingerprint. Needs a recent password confirmation. Root's last key stays while SSH password logins are off.
+      operationId: removeRootKey
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [fingerprint], properties: { fingerprint: { type: string } } }
+      responses:
+        "200": { description: The keys., content: { application/json: { schema: { $ref: "#/components/schemas/RootKeys" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/root/password:
+    put:
+      tags: [system]
+      summary: Set root's password
+      description: 12 to 128 characters, no colon or new line; set with chpasswd, never stored or logged. Needs a recent password confirmation.
+      operationId: setRootPassword
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [password], properties: { password: { type: string, minLength: 12, maxLength: 128 } } }
+      responses:
+        "204": { description: Set. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/resolvers:
     get:
       tags: [system]
@@ -5608,6 +5668,21 @@ components:
         name: { type: string, maxLength: 64 }
         feature_list_id: { type: string }
         limits: { $ref: "#/components/schemas/Limits" }
+
+    RootKeys:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [type, comment, fingerprint, options]
+            properties:
+              type: { type: string }
+              comment: { type: string }
+              fingerprint: { type: string }
+              options: { type: boolean }
 
     Resolvers:
       type: object

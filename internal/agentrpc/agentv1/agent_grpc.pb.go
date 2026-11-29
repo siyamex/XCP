@@ -98,6 +98,10 @@ const (
 	AgentService_BackupRestoreDatabases_FullMethodName = "/xcp.agent.v1.AgentService/BackupRestoreDatabases"
 	AgentService_HostnameSet_FullMethodName            = "/xcp.agent.v1.AgentService/HostnameSet"
 	AgentService_TimezoneSet_FullMethodName            = "/xcp.agent.v1.AgentService/TimezoneSet"
+	AgentService_RootKeysList_FullMethodName           = "/xcp.agent.v1.AgentService/RootKeysList"
+	AgentService_RootKeyAdd_FullMethodName             = "/xcp.agent.v1.AgentService/RootKeyAdd"
+	AgentService_RootKeyRemove_FullMethodName          = "/xcp.agent.v1.AgentService/RootKeyRemove"
+	AgentService_RootPasswordSet_FullMethodName        = "/xcp.agent.v1.AgentService/RootPasswordSet"
 	AgentService_ResolversGet_FullMethodName           = "/xcp.agent.v1.AgentService/ResolversGet"
 	AgentService_ResolversSet_FullMethodName           = "/xcp.agent.v1.AgentService/ResolversSet"
 	AgentService_TimeSyncGet_FullMethodName            = "/xcp.agent.v1.AgentService/TimeSyncGet"
@@ -305,6 +309,12 @@ type AgentServiceClient interface {
 	TimezoneSet(ctx context.Context, in *TimezoneSetRequest, opts ...grpc.CallOption) (*TimezoneSetResponse, error)
 	// ResolversGet/Set: the DNS resolvers the server itself uses, through a
 	// systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+	// Root's access (ADM-SRV-07): its SSH keys, line by line in its
+	// authorized_keys (other lines are kept), and its password (chpasswd).
+	RootKeysList(ctx context.Context, in *RootKeysListRequest, opts ...grpc.CallOption) (*RootKeysListResponse, error)
+	RootKeyAdd(ctx context.Context, in *RootKeyAddRequest, opts ...grpc.CallOption) (*RootKeyAddResponse, error)
+	RootKeyRemove(ctx context.Context, in *RootKeyRemoveRequest, opts ...grpc.CallOption) (*RootKeyRemoveResponse, error)
+	RootPasswordSet(ctx context.Context, in *RootPasswordSetRequest, opts ...grpc.CallOption) (*RootPasswordSetResponse, error)
 	ResolversGet(ctx context.Context, in *ResolversGetRequest, opts ...grpc.CallOption) (*ResolversGetResponse, error)
 	ResolversSet(ctx context.Context, in *ResolversSetRequest, opts ...grpc.CallOption) (*ResolversSetResponse, error)
 	// TimeSyncGet/Set: the clock's network time through systemd-timesyncd
@@ -1030,6 +1040,46 @@ func (c *agentServiceClient) TimezoneSet(ctx context.Context, in *TimezoneSetReq
 	return out, nil
 }
 
+func (c *agentServiceClient) RootKeysList(ctx context.Context, in *RootKeysListRequest, opts ...grpc.CallOption) (*RootKeysListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RootKeysListResponse)
+	err := c.cc.Invoke(ctx, AgentService_RootKeysList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RootKeyAdd(ctx context.Context, in *RootKeyAddRequest, opts ...grpc.CallOption) (*RootKeyAddResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RootKeyAddResponse)
+	err := c.cc.Invoke(ctx, AgentService_RootKeyAdd_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RootKeyRemove(ctx context.Context, in *RootKeyRemoveRequest, opts ...grpc.CallOption) (*RootKeyRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RootKeyRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_RootKeyRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RootPasswordSet(ctx context.Context, in *RootPasswordSetRequest, opts ...grpc.CallOption) (*RootPasswordSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RootPasswordSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_RootPasswordSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) ResolversGet(ctx context.Context, in *ResolversGetRequest, opts ...grpc.CallOption) (*ResolversGetResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResolversGetResponse)
@@ -1307,6 +1357,12 @@ type AgentServiceServer interface {
 	TimezoneSet(context.Context, *TimezoneSetRequest) (*TimezoneSetResponse, error)
 	// ResolversGet/Set: the DNS resolvers the server itself uses, through a
 	// systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+	// Root's access (ADM-SRV-07): its SSH keys, line by line in its
+	// authorized_keys (other lines are kept), and its password (chpasswd).
+	RootKeysList(context.Context, *RootKeysListRequest) (*RootKeysListResponse, error)
+	RootKeyAdd(context.Context, *RootKeyAddRequest) (*RootKeyAddResponse, error)
+	RootKeyRemove(context.Context, *RootKeyRemoveRequest) (*RootKeyRemoveResponse, error)
+	RootPasswordSet(context.Context, *RootPasswordSetRequest) (*RootPasswordSetResponse, error)
 	ResolversGet(context.Context, *ResolversGetRequest) (*ResolversGetResponse, error)
 	ResolversSet(context.Context, *ResolversSetRequest) (*ResolversSetResponse, error)
 	// TimeSyncGet/Set: the clock's network time through systemd-timesyncd
@@ -1541,6 +1597,18 @@ func (UnimplementedAgentServiceServer) HostnameSet(context.Context, *HostnameSet
 }
 func (UnimplementedAgentServiceServer) TimezoneSet(context.Context, *TimezoneSetRequest) (*TimezoneSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TimezoneSet not implemented")
+}
+func (UnimplementedAgentServiceServer) RootKeysList(context.Context, *RootKeysListRequest) (*RootKeysListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RootKeysList not implemented")
+}
+func (UnimplementedAgentServiceServer) RootKeyAdd(context.Context, *RootKeyAddRequest) (*RootKeyAddResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RootKeyAdd not implemented")
+}
+func (UnimplementedAgentServiceServer) RootKeyRemove(context.Context, *RootKeyRemoveRequest) (*RootKeyRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RootKeyRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) RootPasswordSet(context.Context, *RootPasswordSetRequest) (*RootPasswordSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RootPasswordSet not implemented")
 }
 func (UnimplementedAgentServiceServer) ResolversGet(context.Context, *ResolversGetRequest) (*ResolversGetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolversGet not implemented")
@@ -2847,6 +2915,78 @@ func _AgentService_TimezoneSet_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_RootKeysList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RootKeysListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RootKeysList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RootKeysList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RootKeysList(ctx, req.(*RootKeysListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RootKeyAdd_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RootKeyAddRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RootKeyAdd(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RootKeyAdd_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RootKeyAdd(ctx, req.(*RootKeyAddRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RootKeyRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RootKeyRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RootKeyRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RootKeyRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RootKeyRemove(ctx, req.(*RootKeyRemoveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RootPasswordSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RootPasswordSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RootPasswordSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RootPasswordSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RootPasswordSet(ctx, req.(*RootPasswordSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_ResolversGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ResolversGetRequest)
 	if err := dec(in); err != nil {
@@ -3277,6 +3417,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TimezoneSet",
 			Handler:    _AgentService_TimezoneSet_Handler,
+		},
+		{
+			MethodName: "RootKeysList",
+			Handler:    _AgentService_RootKeysList_Handler,
+		},
+		{
+			MethodName: "RootKeyAdd",
+			Handler:    _AgentService_RootKeyAdd_Handler,
+		},
+		{
+			MethodName: "RootKeyRemove",
+			Handler:    _AgentService_RootKeyRemove_Handler,
+		},
+		{
+			MethodName: "RootPasswordSet",
+			Handler:    _AgentService_RootPasswordSet_Handler,
 		},
 		{
 			MethodName: "ResolversGet",

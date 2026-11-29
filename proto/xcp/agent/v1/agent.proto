@@ -287,6 +287,13 @@ service AgentService {
 
   // ResolversGet/Set: the DNS resolvers the server itself uses, through a
   // systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+  // Root's access (ADM-SRV-07): its SSH keys, line by line in its
+  // authorized_keys (other lines are kept), and its password (chpasswd).
+  rpc RootKeysList(RootKeysListRequest) returns (RootKeysListResponse);
+  rpc RootKeyAdd(RootKeyAddRequest) returns (RootKeyAddResponse);
+  rpc RootKeyRemove(RootKeyRemoveRequest) returns (RootKeyRemoveResponse);
+  rpc RootPasswordSet(RootPasswordSetRequest) returns (RootPasswordSetResponse);
+
   rpc ResolversGet(ResolversGetRequest) returns (ResolversGetResponse);
   rpc ResolversSet(ResolversSetRequest) returns (ResolversSetResponse);
 
@@ -1257,6 +1264,40 @@ message TimezoneSetRequest {
 }
 
 message TimezoneSetResponse {}
+
+message RootKey {
+  string type = 1;
+  string comment = 2;
+  string fingerprint = 3;  // SHA256:...
+  bool options = 4;        // the line has options (command=, from=, ...)
+}
+
+message RootKeysListRequest {}
+
+message RootKeysListResponse {
+  repeated RootKey keys = 1;
+}
+
+message RootKeyAddRequest {
+  string key = 1;  // one public key, no options
+}
+
+message RootKeyAddResponse {
+  string fingerprint = 1;
+  bool added = 2;  // false: it was there already
+}
+
+message RootKeyRemoveRequest {
+  string fingerprint = 1;
+}
+
+message RootKeyRemoveResponse {}
+
+message RootPasswordSetRequest {
+  string password = 1;  // 12 to 128 characters, no colon or new line
+}
+
+message RootPasswordSetResponse {}
 
 message ResolversGetRequest {}
 

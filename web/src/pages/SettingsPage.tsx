@@ -21,6 +21,7 @@ export function SettingsPage() {
       <SetupCard />
       <GlobalSettings />
       <HostNetCard />
+      <RootAccessCard />
       <PHPIniCard />
       <UpdatesCard />
       <PowerCard />
@@ -129,6 +130,61 @@ function SettingsForm({ items }: { items: SettingItem[] }) {
 }
 
 const list = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+
+/** Root's SSH keys and password (ADM-SRV-07); every change confirms the admin's own password first. */
+function RootAccessCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const keys = useQuery({ queryKey: ["root-keys"], queryFn: () => unwrap(api.GET("/server/root/keys")) });
+  const [mine, setMine] = useState("");
+  const [key, setKey] = useState("");
+  const [pw, setPw] = useState({ a: "", b: "" });
+  const confirmed = async <T,>(f: () => Promise<T>) => {
+    await unwrap(api.POST("/me/reauth", { body: { password: mine } }));
+    return f();
+  };
+  const done = (d: { items: unknown[] }) => qc.setQueryData(["root-keys"], d);
+  const add = useMutation({ mutationFn: () => confirmed(() => unwrap(api.POST("/server/root/keys", { body: { key } }))), onSuccess: (d) => { done(d); setKey(""); } });
+  const remove = useMutation({ mutationFn: (fingerprint: string) => confirmed(() => unwrap(api.POST("/server/root/keys/remove", { body: { fingerprint } }))), onSuccess: done });
+  const setPassword = useMutation({ mutationFn: () => confirmed(() => unwrap(api.PUT("/server/root/password", { body: { password: pw.a } }))), onSuccess: () => setPw({ a: "", b: "" }) });
+  return (
+    <Card className="space-y-4">
+      <CardTitle>{t("rootAccess.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("rootAccess.help")}</p>
+      <Field id="root-mine" label={t("rootAccess.yourPassword")}>
+        <Input id="root-mine" type="password" autoComplete="current-password" className="max-w-xs" value={mine} onChange={(e) => setMine(e.target.value)} />
+      </Field>
+      <ErrorAlert error={keys.error ?? add.error ?? remove.error} />
+      <div>
+        <h3 className="mb-1 text-sm font-medium">{t("rootAccess.keys")}</h3>
+        <ul className="divide-y divide-slate-100 rounded border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+          {keys.data?.items.map((k) => (
+            <li key={k.fingerprint} className="flex items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0"><span className="font-mono text-xs">{k.type} {k.fingerprint}</span> <span className="text-slate-500">{k.comment}</span>{k.options && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">({t("rootAccess.options")})</span>}</span>
+              <Button variant="ghost" disabled={!mine || remove.isPending} onClick={() => { if (window.confirm(t("rootAccess.removeConfirm"))) remove.mutate(k.fingerprint); }}>{t("rootAccess.remove")}</Button>
+            </li>
+          ))}
+          {keys.data?.items.length === 0 && <li className="px-3 py-2 text-slate-500">{t("rootAccess.noKeys")}</li>}
+        </ul>
+        <form onSubmit={(e) => { e.preventDefault(); add.mutate(); }} className="mt-2 flex flex-wrap items-end gap-2">
+          <Input aria-label={t("rootAccess.newKey")} placeholder="ssh-ed25519 AAAA... you@laptop" className="flex-1 font-mono text-xs" value={key} onChange={(e) => setKey(e.target.value)} />
+          <Button type="submit" variant="secondary" disabled={!mine || !key || add.isPending}>{t("rootAccess.addKey")}</Button>
+        </form>
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); setPassword.mutate(); }} className="space-y-2">
+        <h3 className="text-sm font-medium">{t("rootAccess.password")}</h3>
+        <div className="flex flex-wrap items-end gap-2">
+          <Input type="password" autoComplete="new-password" aria-label={t("rootAccess.newPassword")} placeholder={t("rootAccess.newPassword")} className="max-w-xs" minLength={12} value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} />
+          <Input type="password" autoComplete="new-password" aria-label={t("rootAccess.repeat")} placeholder={t("rootAccess.repeat")} className="max-w-xs" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} />
+          <Button type="submit" variant="secondary" disabled={!mine || pw.a.length < 12 || pw.a !== pw.b || setPassword.isPending}>{t("rootAccess.setPassword")}</Button>
+        </div>
+        {pw.b && pw.a !== pw.b && <p className="text-xs text-red-600">{t("rootAccess.mismatch")}</p>}
+        <ErrorAlert error={setPassword.error} />
+        {setPassword.isSuccess && <Alert kind="success">{t("rootAccess.passwordSet")}</Alert>}
+      </form>
+    </Card>
+  );
+}
 
 /** The clock's network time and the server's own DNS resolvers (ADM-SRV-03, ADM-SRV-04). */
 function HostNetCard() {
