@@ -794,7 +794,8 @@
       "security_password_min_length": "Minimum password length",
       "security_password_classes": "Character types a password must mix",
       "notices_enabled": "Email customers about their account",
-      "notices_percent": "Warn customers at (% of a limit)"
+      "notices_percent": "Warn customers at (% of a limit)",
+      "web_userdir": "~user URLs"
     },
     "hints": {
       "php_default_version": "Used by accounts that did not choose a PHP version. Empty: the newest installed.",
@@ -810,7 +811,8 @@
       "security_password_min_length": "For every password made or changed in the panel (logins, mailboxes, FTP, databases). Not below 10.",
       "security_password_classes": "0 to 4 of: lower case, upper case, digits, other characters. Existing passwords stay until changed.",
       "notices_enabled": "Suspension and reactivation notices, and warnings when disk space or monthly traffic runs low. Off sends none of them.",
-      "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached."
+      "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached.",
+      "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains."
     },
     "groups": {
       "php": "PHP",
@@ -818,7 +820,8 @@
       "updates": "Updates",
       "ssh": "SSH",
       "security": "Security",
-      "notices": "Customer notices"
+      "notices": "Customer notices",
+      "web": "Websites"
     },
     "updates": "Updates",
     "updatesHint": "Looks for a newer XCP release on GitHub, in the channel set above. Installing updates from the panel is not available yet.",

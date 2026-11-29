@@ -96,6 +96,7 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 	req := &agentv1.SiteApplyRequest{
 		Username: a.Username, Uid: uint32(a.UID), PhpVersion: phpVersion, //nolint:gosec // G115: UID is 10000..59999 by schema
 		Suspended: a.Status == store.AccountSuspended, MaxChildren: lim.PHPWorkers(), UploadMaxMb: uint32(max(uploadMB, 0)), //nolint:gosec // G115: 1..2048
+		Userdir: s.userDir != nil && s.userDir(ctx),
 	}
 	for _, d := range ds {
 		root := d.DocRoot

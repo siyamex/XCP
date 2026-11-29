@@ -51,6 +51,10 @@ service AgentService {
   // SiteRemove deletes an account's virtual host and PHP-FPM pools.
   rpc SiteRemove(SiteRemoveRequest) returns (SiteRemoveResponse);
 
+  // UserDirSet turns ~user URLs on or off for the server (ADM-WEB-10); the
+  // panel then applies every site again.
+  rpc UserDirSet(UserDirSetRequest) returns (UserDirSetResponse);
+
   // PHPVersions lists the installed PHP-FPM versions, oldest first.
   rpc PHPVersions(PHPVersionsRequest) returns (PHPVersionsResponse);
 
@@ -431,6 +435,10 @@ message SiteApplyRequest {
   // The account's dedicated addresses (ADR-0043), on this server's
   // interfaces: its sites also answer there, and are the default site there.
   repeated string addresses = 9;
+  // ~user URLs are on for the server (ADM-WEB-10, ADR-0051): the account's
+  // virtual hosts turn them off for themselves, and the account gets
+  // http(s)://<server name>/~user/ when nothing in public_html is protected.
+  bool userdir = 10;
 }
 
 // VirtualHost is the website of one domain.
@@ -523,6 +531,14 @@ message PHPVersionsRequest {}
 
 message PHPVersionsResponse {
   repeated string versions = 1;
+}
+
+message UserDirSetRequest {
+  bool enabled = 1;
+}
+
+message UserDirSetResponse {
+  bool changed = 1;
 }
 
 message PHPGlobalIniGetRequest {

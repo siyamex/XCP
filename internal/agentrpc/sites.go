@@ -23,7 +23,7 @@ var canonicals = map[agentv1.Canonical]string{
 func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 	s := agent.Site{
 		Username: req.GetUsername(), UID: req.GetUid(),
-		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
+		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), UserDir: req.GetUserdir(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
 		Addresses: req.GetAddresses(),
 	}
 	for _, v := range req.GetVhosts() {
@@ -86,6 +86,15 @@ func (s *Server) SiteRemove(ctx context.Context, req *agentv1.SiteRemoveRequest)
 // PHPVersions implements agentv1.AgentServiceServer.
 func (s *Server) PHPVersions(context.Context, *agentv1.PHPVersionsRequest) (*agentv1.PHPVersionsResponse, error) {
 	return &agentv1.PHPVersionsResponse{Versions: s.Web.PHPVersions()}, nil
+}
+
+// UserDirSet implements agentv1.AgentServiceServer.
+func (s *Server) UserDirSet(ctx context.Context, req *agentv1.UserDirSetRequest) (*agentv1.UserDirSetResponse, error) {
+	changed, err := s.Web.SetUserDir(ctx, req.GetEnabled())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.UserDirSetResponse{Changed: changed}, nil
 }
 
 // PHPGlobalIniGet implements agentv1.AgentServiceServer.
@@ -161,6 +170,14 @@ func (f *Fake) SiteRemove(_ context.Context, req *agentv1.SiteRemoveRequest, _ .
 	_, ok := f.sites.sites[req.GetUsername()]
 	delete(f.sites.sites, req.GetUsername())
 	return &agentv1.SiteRemoveResponse{Changed: ok}, nil
+}
+
+// UserDirSet implements Client.
+func (f *Fake) UserDirSet(_ context.Context, req *agentv1.UserDirSetRequest, _ ...grpc.CallOption) (*agentv1.UserDirSetResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("UserDirSet %v", req.GetEnabled())
+	return &agentv1.UserDirSetResponse{Changed: true}, nil
 }
 
 // PHPGlobalIniGet implements Client.

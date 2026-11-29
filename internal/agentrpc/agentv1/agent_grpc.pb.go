@@ -38,6 +38,7 @@ const (
 	AgentService_AccountDelete_FullMethodName          = "/xcp.agent.v1.AgentService/AccountDelete"
 	AgentService_SiteApply_FullMethodName              = "/xcp.agent.v1.AgentService/SiteApply"
 	AgentService_SiteRemove_FullMethodName             = "/xcp.agent.v1.AgentService/SiteRemove"
+	AgentService_UserDirSet_FullMethodName             = "/xcp.agent.v1.AgentService/UserDirSet"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
 	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
 	AgentService_PHPGlobalIniSet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniSet"
@@ -135,6 +136,9 @@ type AgentServiceClient interface {
 	SiteApply(ctx context.Context, in *SiteApplyRequest, opts ...grpc.CallOption) (*SiteApplyResponse, error)
 	// SiteRemove deletes an account's virtual host and PHP-FPM pools.
 	SiteRemove(ctx context.Context, in *SiteRemoveRequest, opts ...grpc.CallOption) (*SiteRemoveResponse, error)
+	// UserDirSet turns ~user URLs on or off for the server (ADM-WEB-10); the
+	// panel then applies every site again.
+	UserDirSet(ctx context.Context, in *UserDirSetRequest, opts ...grpc.CallOption) (*UserDirSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(ctx context.Context, in *PHPVersionsRequest, opts ...grpc.CallOption) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -408,6 +412,16 @@ func (c *agentServiceClient) SiteRemove(ctx context.Context, in *SiteRemoveReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SiteRemoveResponse)
 	err := c.cc.Invoke(ctx, AgentService_SiteRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) UserDirSet(ctx context.Context, in *UserDirSetRequest, opts ...grpc.CallOption) (*UserDirSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserDirSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_UserDirSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1076,6 +1090,9 @@ type AgentServiceServer interface {
 	SiteApply(context.Context, *SiteApplyRequest) (*SiteApplyResponse, error)
 	// SiteRemove deletes an account's virtual host and PHP-FPM pools.
 	SiteRemove(context.Context, *SiteRemoveRequest) (*SiteRemoveResponse, error)
+	// UserDirSet turns ~user URLs on or off for the server (ADM-WEB-10); the
+	// panel then applies every site again.
+	UserDirSet(context.Context, *UserDirSetRequest) (*UserDirSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -1284,6 +1301,9 @@ func (UnimplementedAgentServiceServer) SiteApply(context.Context, *SiteApplyRequ
 }
 func (UnimplementedAgentServiceServer) SiteRemove(context.Context, *SiteRemoveRequest) (*SiteRemoveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SiteRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) UserDirSet(context.Context, *UserDirSetRequest) (*UserDirSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UserDirSet not implemented")
 }
 func (UnimplementedAgentServiceServer) PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPVersions not implemented")
@@ -1671,6 +1691,24 @@ func _AgentService_SiteRemove_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).SiteRemove(ctx, req.(*SiteRemoveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_UserDirSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UserDirSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).UserDirSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_UserDirSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).UserDirSet(ctx, req.(*UserDirSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2855,6 +2893,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SiteRemove",
 			Handler:    _AgentService_SiteRemove_Handler,
+		},
+		{
+			MethodName: "UserDirSet",
+			Handler:    _AgentService_UserDirSet_Handler,
 		},
 		{
 			MethodName: "PHPVersions",

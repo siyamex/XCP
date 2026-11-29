@@ -198,6 +198,7 @@ func serve(args []string) error {
 	setts.SetHooks(accts.ApplyAll, a.Auth.SetSessionLimits, a.Auth.SetMFAPolicy)
 	setts.Start(ctx)
 	doms.SetDefaults(setts.PHPDefaults)
+	doms.SetUserDir(setts.UserDir)
 	bks.SetRestoreDeps(accts, zs)
 	svi.SetHooks(a.Auth.Reauth, func(ctx context.Context, by string) (map[string]int, error) {
 		res := map[string]int{}

@@ -90,6 +90,7 @@ var phpVersionRe = regexp.MustCompile(`^[5-9]\.[0-9]$`)
 var defs = []def{
 	{Key: "php.default_version", Group: "php", Type: "string", Default: ""},
 	{Key: "php.upload_max_mb", Group: "php", Type: "int", Default: 64, Min: 1, Max: 2048},
+	{Key: "web.userdir", Group: "web", Type: "bool", Default: false},
 	{Key: "auth.session_idle_minutes", Group: "panel", Type: "int", Default: 30, Min: 5, Max: 1440},
 	{Key: "auth.session_max_hours", Group: "panel", Type: "int", Default: 12, Min: 1, Max: 720},
 	{Key: "auth.require_2fa", Group: "panel", Type: "enum", Default: "none", Options: []string{"none", "admins", "resellers", "all"}},
@@ -165,6 +166,13 @@ func (s *Service) PHPDefaults(ctx context.Context) (version string, uploadMB int
 	d, _ := find("php.default_version")
 	version, _ = s.value(ctx, d).(string)
 	return version, s.Int(ctx, "php.upload_max_mb")
+}
+
+// UserDir reports whether ~user URLs are on (ADM-WEB-10).
+func (s *Service) UserDir(ctx context.Context) bool {
+	d, _ := find("web.userdir")
+	v, _ := s.value(ctx, d).(bool)
+	return v
 }
 
 // Items returns every setting.
@@ -254,6 +262,12 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		return nil, err
 	}
 	php, authChanged := false, false
+	if v, ok := changed["web.userdir"].(bool); ok {
+		if _, err := s.agent.UserDirSet(ctx, &agentv1.UserDirSetRequest{Enabled: v}); err != nil {
+			return nil, fmt.Errorf("~user URLs: %w", err)
+		}
+		php = true // every site is applied again
+	}
 	for k := range changed {
 		php = php || strings.HasPrefix(k, "php.")
 		authChanged = authChanged || strings.HasPrefix(k, "auth.") || strings.HasPrefix(k, "security.")

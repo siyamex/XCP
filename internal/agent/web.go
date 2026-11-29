@@ -73,6 +73,8 @@ type Site struct {
 	// hosts listen there as well as on all addresses (*), so they are the
 	// sites of those IPs and still reachable by name on the shared ones.
 	Addresses []string
+	// UserDir: ~user URLs are on for the server (ADM-WEB-10, ADR-0051).
+	UserDir bool
 }
 
 // MaxSiteAddresses bounds a site's dedicated addresses (one per family).
@@ -272,6 +274,14 @@ func (w *Web) PHPVersions() []string {
 
 var (
 	vhostTmpl = template.Must(template.New("vhost").Parse(`
+{{- define "nouserdir"}}
+{{- if .S.UserDir}}
+    # ~user URLs are for the server's own name only (ADR-0051).
+    <IfModule mod_userdir.c>
+        UserDir disabled
+    </IfModule>
+{{- end}}
+{{- end}}
 {{- define "site"}}
 {{- if .S.Suspended}}
     # Account suspended: every request gets the notice page.
@@ -335,10 +345,16 @@ var (
     CustomLog {{.S.LogDir}}/{{.S.Username}}.access.log vhost_combined
 {{- end -}}
 # Managed by XCP. Do not edit: changes are overwritten.
+{{- with .UserDirUser}}
+<IfModule mod_userdir.c>
+    UserDir enabled {{.}}
+</IfModule>
+{{- end}}
 {{- range .Vhosts}}
 <VirtualHost {{.S.Bind 80}}>
     ServerName {{.ServerName}}
     ServerAlias {{.Alias}}
+{{- template "nouserdir" .}}
 {{- if .HTTPSOnly}}
     # HTTPS only; certificates are still validated over HTTP.
     RewriteEngine On
@@ -354,6 +370,7 @@ var (
 <VirtualHost {{.S.Bind 443}}>
     ServerName {{.ServerName}}
     ServerAlias {{.Alias}}
+{{- template "nouserdir" .}}
     SSLEngine on
     SSLCertificateFile {{.CertFile}}
     SSLCertificateKeyFile {{.KeyFile}}
@@ -403,6 +420,7 @@ type siteData struct {
 	SlowlogTimeout                              string // PHP-FPM's request_slowlog_timeout
 	Vhosts                                      []vhostData
 	Pools                                       []phpPool // all pools, the site's first
+	UserDirUser                                 string    // "": no ~user URL for this account
 }
 
 type vhostData struct {
@@ -464,7 +482,39 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 			d.Vhosts = append(d.Vhosts, w.vhostOf(d, v))
 		}
 	}
+	if !wildcards && w.userDirAllowed(d) {
+		d.UserDirUser = s.Username
+	}
 	return *d
+}
+
+// userDirAllowed reports whether the account gets a ~user URL: the server
+// has them on, the account is not suspended, and nothing in public_html is
+// protected by a vhost rule (a password-protected folder or blocked
+// addresses), since the server's own host does not have those rules.
+func (w *Web) userDirAllowed(d *siteData) bool {
+	if !d.UserDir || d.Suspended {
+		return false
+	}
+	pub := d.Home + "/public_html"
+	all := append([]vhostData{}, d.Vhosts...)
+	for _, v := range d.Site.Vhosts {
+		if strings.HasPrefix(v.Name, "*.") {
+			all = append(all, w.vhostOf(d, v))
+		}
+	}
+	for _, v := range all {
+		inPub := v.DocRoot == pub || strings.HasPrefix(v.DocRoot, pub+"/") || strings.HasPrefix(pub, v.DocRoot+"/")
+		if inPub && len(v.Blocked) > 0 {
+			return false
+		}
+		for _, p := range v.Protected {
+			if p.Dir == pub || strings.HasPrefix(p.Dir, pub+"/") || strings.HasPrefix(pub, strings.TrimSuffix(p.Dir, "/")+"/") {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // certBase names the certificate files of a vhost.

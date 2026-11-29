@@ -127,6 +127,7 @@ type Service struct {
 	key      []byte // signs verification tokens
 	onMail   zones.ChangeHook
 	defaults func(ctx context.Context) (phpVersion string, uploadMB int)
+	userDir  func(ctx context.Context) bool
 }
 
 // SetMailHook connects the mail service: it hears when a domain is added
@@ -136,6 +137,9 @@ func (s *Service) SetMailHook(h zones.ChangeHook) { s.onMail = h }
 // SetDefaults connects the admin's PHP settings: the version an account
 // without a choice gets, and the upload limit.
 func (s *Service) SetDefaults(f func(ctx context.Context) (string, int)) { s.defaults = f }
+
+// SetUserDir connects the server setting for ~user URLs (ADM-WEB-10).
+func (s *Service) SetUserDir(f func(ctx context.Context) bool) { s.userDir = f }
 
 func (s *Service) mailChanged(ctx context.Context, tx *sql.Tx, p *auth.Principal, accountID string) error {
 	if s.onMail == nil {

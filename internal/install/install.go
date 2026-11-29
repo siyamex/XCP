@@ -533,6 +533,8 @@ func apacheConf(hostname string) string {
 		"ProxyPass /.well-known/autoconfig/mail/config-v1.1.xml http://" + MailAutoconfigAddr + "/autoconfig\n" +
 		"ProxyPass /mail/config-v1.1.xml http://" + MailAutoconfigAddr + "/autoconfig\n" +
 		"ProxyPassMatch \"(?i)^/autodiscover/autodiscover\\.xml$\" http://" + MailAutoconfigAddr + "/autodiscover\n" +
+		"# ~user URLs, when the admin turns them on (ADM-WEB-10, ADR-0051).\n" +
+		"IncludeOptional /etc/apache2/xcp/userdir.conf\n" +
 		"<Directory " + ChallengeDir + ">\n" +
 		"    Options None\n" +
 		"    AllowOverride None\n" +
@@ -570,6 +572,7 @@ func apacheConf(hostname string) string {
 		"    <Location />\n" +
 		"        Require all denied\n" +
 		"    </Location>\n" +
+		"    IncludeOptional /etc/apache2/xcp/userdir-host.conf\n" +
 		"    <IfFile " + PMADir + "/index.php>\n" +
 		"        Alias /phpmyadmin " + PMADir + "\n" +
 		"        <Location /phpmyadmin>\n" +

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
@@ -46,5 +47,32 @@ func TestPHPIni(t *testing.T) {
 	}
 	if _, err := s.SetPHPIni(ctx, auth.Client{}, admin, "4.4", map[string]string{"memory_limit": "256M"}); !errors.As(err, &ve) {
 		t.Errorf("a version not installed: %v", err)
+	}
+}
+
+func TestUserDirSetting(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	fake := agentrpc.NewFake()
+	s := NewService(db, audit.NewRecorder(db), fake, nil, nil, nil, "dev")
+	applied := 0
+	s.SetHooks(func(context.Context, string) (int, error) { applied++; return 0, nil }, nil, nil)
+	admin := &auth.Principal{Login: &store.Login{ID: "a1", Role: store.RoleAdmin}, Session: &store.Session{}}
+	if s.UserDir(ctx) {
+		t.Fatal("on by default")
+	}
+	if _, err := s.Update(ctx, auth.Client{}, admin, map[string]any{"web.userdir": true}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.UserDir(ctx) || applied != 1 || !slices.Contains(fake.Calls(), "UserDirSet true") {
+		t.Errorf("on: %v applied %d calls %v", s.UserDir(ctx), applied, fake.Calls())
+	}
+	// The same value again changes nothing.
+	if _, err := s.Update(ctx, auth.Client{}, admin, map[string]any{"web.userdir": true}); err != nil || applied != 1 {
+		t.Errorf("again: %d %v", applied, err)
 	}
 }
