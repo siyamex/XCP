@@ -90,6 +90,9 @@ type Service struct {
 	jobs  *jobs.Queue
 	agent agentrpc.Client
 	Now   func() time.Time
+	// SnapshotPath is where the panel's database is copied for a system
+	// backup; empty: agent.SystemSnapshot (tests set it).
+	SnapshotPath string
 
 	applier Applier
 	zones   ZoneQueuer
@@ -292,8 +295,14 @@ func (s *Service) Download(ctx context.Context, c auth.Client, p *auth.Principal
 	if err := s.audit.Record(ctx, event(c, p, "backup.download", b.AccountID, b.ID, map[string]any{"file": b.File})); err != nil {
 		return err
 	}
-	for off := int64(0); off < b.Size; {
-		res, err := s.agent.BackupRead(ctx, &agentv1.BackupReadRequest{Username: b.Username, File: b.File, Offset: off, Length: agent.BackupMaxRead})
+	return s.stream(ctx, b.Username, b.File, b.Size, start, w)
+}
+
+// stream copies a backup file from the agent to w, calling start before
+// the first byte.
+func (s *Service) stream(ctx context.Context, username, file string, size int64, start func(name string, size int64), w io.Writer) error {
+	for off := int64(0); off < size; {
+		res, err := s.agent.BackupRead(ctx, &agentv1.BackupReadRequest{Username: username, File: file, Offset: off, Length: agent.BackupMaxRead})
 		if err != nil {
 			if off == 0 {
 				return err
@@ -301,7 +310,7 @@ func (s *Service) Download(ctx context.Context, c auth.Client, p *auth.Principal
 			return nil // headers are out: end the body early
 		}
 		if off == 0 {
-			start(b.File, res.GetSize())
+			start(file, res.GetSize())
 		}
 		if len(res.GetData()) == 0 {
 			break

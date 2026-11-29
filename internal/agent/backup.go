@@ -375,7 +375,7 @@ func (b *Backups) dump(ctx context.Context, ht *hashingTar, dir *fsx.Root, db st
 
 // Delete removes one backup of an account.
 func (b *Backups) Delete(username, file string) (bool, error) {
-	if validate.Username(username) != nil {
+	if backupOwner(username) != nil {
 		return false, invalid("%q is not an account name", username)
 	}
 	if err := CheckBackupFile(username, file); err != nil {
@@ -398,7 +398,7 @@ func (b *Backups) Delete(username, file string) (bool, error) {
 
 // Read returns up to length bytes of a backup from offset, and its size.
 func (b *Backups) Read(username, file string, offset, length int64) ([]byte, int64, error) {
-	if validate.Username(username) != nil {
+	if backupOwner(username) != nil {
 		return nil, 0, invalid("%q is not an account name", username)
 	}
 	if err := CheckBackupFile(username, file); err != nil {

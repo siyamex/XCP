@@ -150,10 +150,13 @@ func TestSendAndRetainRemote(t *testing.T) {
 					}
 				}
 			}
-			return len(e.fake.RemoteFiles(spec)) <= 2 && len(o.Backups) > 0 && len(o.Backups[0].Remote) == 1
+			return len(aliceFiles(e.fake.RemoteFiles(spec))) <= 2 && len(o.Backups) > 0 && len(o.Backups[0].Remote) == 1
 		})
 	}
-	files := e.fake.RemoteFiles(spec)
+	if sys := len(e.fake.RemoteFiles(spec)) - len(aliceFiles(e.fake.RemoteFiles(spec))); sys != 2 {
+		t.Errorf("system copies at the destination: %d, want the newest 2", sys)
+	}
+	files := aliceFiles(e.fake.RemoteFiles(spec))
 	if len(files) != 2 {
 		t.Fatalf("remote copies: %d, want the newest 2: %v", len(files), files)
 	}
@@ -241,4 +244,15 @@ func TestFetchFromDestination(t *testing.T) {
 
 func specOfFolder(path string) *agentv1.RemoteSpec {
 	return &agentv1.RemoteSpec{Kind: "folder", Path: path}
+}
+
+// aliceFiles keeps the copies of alice's backups (not the system's).
+func aliceFiles(all map[string][]byte) map[string][]byte {
+	out := map[string][]byte{}
+	for k, v := range all {
+		if strings.HasPrefix(k, "alice/") {
+			out[k] = v
+		}
+	}
+	return out
 }

@@ -4560,6 +4560,91 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/backups/system:
+    get:
+      tags: [backups]
+      summary: The system backups, newest first
+      description: "Admins only (ADM-BAK-05). A system backup holds the panel's database (a VACUUM INTO copy) and the configuration XCP writes (/etc/xcp with its keys and certificates, the web, mail, DNS, FTP, database and PHP files, PowerDNS's zones and DNSSEC keys, webmail's database). Scheduled ones run with the account backups, are kept as many as the schedule keeps and copied to its destination."
+      operationId: listSystemBackups
+      responses:
+        "200": { description: The backups., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/SystemBackup" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [backups]
+      summary: Make a system backup now
+      operationId: createSystemBackup
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "202": { description: Started., content: { application/json: { schema: { $ref: "#/components/schemas/SystemBackup" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/backups/system/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [backups]
+      summary: Remove a system backup
+      operationId: deleteSystemBackup
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/backups/system/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [backups]
+      summary: Download a system backup
+      description: It holds the panel's secrets (the master key, certificates' keys) - a password confirmation (/me/reauth) in the last five minutes is needed, which API tokens cannot give.
+      operationId: downloadSystemBackup
+      responses:
+        "200": { description: The archive (tar.zst)., content: { application/zstd: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/backups/report:
+    get:
+      tags: [backups]
+      summary: How every account's backups stand
+      description: "Admins only (ADM-BAK-06). Per account: the newest good backup, the newest failure, failures in 7 days, the newest copy off the server, and stale when the schedule is on and no good backup is newer than its period and a day. Problems first. Failures and stale accounts also raise the backup alert."
+      operationId: backupReport
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [schedule, stale_after, accounts, system, ok, problems, total_size]
+                properties:
+                  schedule: { $ref: "#/components/schemas/BackupSchedule" }
+                  stale_after: { type: string }
+                  ok: { type: integer }
+                  problems: { type: integer }
+                  total_size: { type: integer }
+                  system: { oneOf: [{ $ref: "#/components/schemas/SystemBackup" }, { type: "null" }] }
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, username, status, last_ok, last_ok_size, last_failed, failed_detail, failures_7d, remote_status, stale]
+                      properties:
+                        account_id: { type: string }
+                        username: { type: string }
+                        status: { type: string }
+                        last_ok: { type: [string, "null"], format: date-time }
+                        last_ok_size: { type: integer }
+                        last_failed: { type: [string, "null"], format: date-time }
+                        failed_detail: { type: string }
+                        failures_7d: { type: integer }
+                        remote_status: { type: string }
+                        stale: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /backups/{id}/browse:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5835,6 +5920,23 @@ components:
               folder: { type: string, description: For move and copy; made when missing }
               stop: { type: boolean }
         raw: { type: string }
+        job_id: { type: string }
+
+    SystemBackup:
+      type: object
+      required: [id, kind, status, file, size, files, detail, remote_status, remote_detail, created_at, finished_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [manual, scheduled] }
+        status: { type: string, enum: [running, ok, failed] }
+        file: { type: string }
+        size: { type: integer }
+        files: { type: integer }
+        detail: { type: string }
+        remote_status: { type: string, description: "The copy to the schedule's destination: empty, running, ok or failed" }
+        remote_detail: { type: string, description: The destination's name, or why the copy failed }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
         job_id: { type: string }
 
     PHPIni:

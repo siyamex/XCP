@@ -26,6 +26,15 @@ func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequ
 	return &agentv1.BackupCreateResponse{File: res.File, Size: res.Size, Sha256: res.SHA256, Skipped: res.Skipped}, nil
 }
 
+// BackupCreateSystem implements agentv1.AgentServiceServer.
+func (s *Server) BackupCreateSystem(ctx context.Context, _ *agentv1.BackupCreateSystemRequest) (*agentv1.BackupCreateSystemResponse, error) {
+	res, err := s.Backups.CreateSystem(ctx, "", nil)
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.BackupCreateSystemResponse{File: res.File, Size: res.Size, Sha256: res.SHA256, Files: int32(res.Files), Skipped: res.Skipped}, nil //nolint:gosec // G115: files counted, far below 2^31
+}
+
 // BackupRead implements agentv1.AgentServiceServer.
 func (s *Server) BackupRead(_ context.Context, req *agentv1.BackupReadRequest) (*agentv1.BackupReadResponse, error) {
 	data, size, err := s.Backups.Read(req.GetUsername(), req.GetFile(), req.GetOffset(), req.GetLength())
@@ -104,6 +113,26 @@ func (f *Fake) BackupCreate(_ context.Context, req *agentv1.BackupCreateRequest,
 	content := append([]byte(strings.Repeat("#", 10)), req.GetAccountJson()...)
 	f.backups.files[req.GetUsername()][name] = content
 	return &agentv1.BackupCreateResponse{File: name, Size: int64(len(content)), Sha256: "fake"}, nil
+}
+
+// BackupCreateSystem implements Client: a small file under "xcp".
+func (f *Fake) BackupCreateSystem(context.Context, *agentv1.BackupCreateSystemRequest, ...grpc.CallOption) (*agentv1.BackupCreateSystemResponse, error) {
+	f.recordf("BackupCreateSystem")
+	f.backups.mu.Lock()
+	defer f.backups.mu.Unlock()
+	if f.backups.fail != "" {
+		return nil, fmt.Errorf("%s", f.backups.fail)
+	}
+	if f.backups.files == nil {
+		f.backups.files = map[string]map[string][]byte{}
+	}
+	if f.backups.files[agent.SystemBackupUser] == nil {
+		f.backups.files[agent.SystemBackupUser] = map[string][]byte{}
+	}
+	f.backups.n++
+	name := agent.SystemBackupUser + "-" + time.Date(2026, 1, 1, 0, 0, f.backups.n, 0, time.UTC).Format("20060102T150405Z") + ".tar.zst"
+	f.backups.files[agent.SystemBackupUser][name] = []byte("system backup")
+	return &agentv1.BackupCreateSystemResponse{File: name, Size: 13, Sha256: "fake", Files: 2}, nil
 }
 
 // BackupRead implements Client.

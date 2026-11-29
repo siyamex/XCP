@@ -211,7 +211,7 @@ func (r *Remote) open(ctx context.Context, s RemoteSpec) (remoteStore, error) {
 }
 
 func checkAccountFile(account, file string) error {
-	if validate.Username(account) != nil {
+	if backupOwner(account) != nil {
 		return invalid("%q is not an account name", account)
 	}
 	return CheckBackupFile(account, file)
@@ -275,7 +275,7 @@ func (r *Remote) Upload(ctx context.Context, s RemoteSpec, account, file string)
 
 // List returns the backups at the destination.
 func (r *Remote) List(ctx context.Context, s RemoteSpec, account string) ([]RemoteObject, error) {
-	if account != "" && validate.Username(account) != nil {
+	if account != "" && backupOwner(account) != nil {
 		return nil, invalid("%q is not an account name", account)
 	}
 	st, err := r.open(ctx, s)

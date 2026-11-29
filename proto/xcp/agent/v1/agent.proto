@@ -235,6 +235,11 @@ service AgentService {
   // account's user, its databases dumped, and the panel's account.json.
   rpc BackupCreate(BackupCreateRequest) returns (BackupCreateResponse);
 
+  // BackupCreateSystem packs the panel database's snapshot (which xcp-api
+  // left at /var/lib/xcp/backup-snapshot.db) and the configuration XCP
+  // writes into a backup kept under the name "xcp" (ADM-BAK-05).
+  rpc BackupCreateSystem(BackupCreateSystemRequest) returns (BackupCreateSystemResponse);
+
   // BackupRead returns a part of a backup and its size, for downloading it.
   rpc BackupRead(BackupReadRequest) returns (BackupReadResponse);
 
@@ -1110,6 +1115,16 @@ message BackupCreateRequest {
   // mail/), its mail (mail/), or both.
   bool skip_files = 4;
   bool skip_mail = 5;
+}
+
+message BackupCreateSystemRequest {}
+
+message BackupCreateSystemResponse {
+  string file = 1;
+  int64 size = 2;
+  string sha256 = 3;
+  int32 files = 4;
+  repeated string skipped = 5;
 }
 
 message BackupCreateResponse {

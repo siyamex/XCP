@@ -84,6 +84,7 @@ const (
 	AgentService_SiteLogRead_FullMethodName            = "/xcp.agent.v1.AgentService/SiteLogRead"
 	AgentService_VisitorReport_FullMethodName          = "/xcp.agent.v1.AgentService/VisitorReport"
 	AgentService_BackupCreate_FullMethodName           = "/xcp.agent.v1.AgentService/BackupCreate"
+	AgentService_BackupCreateSystem_FullMethodName     = "/xcp.agent.v1.AgentService/BackupCreateSystem"
 	AgentService_BackupRead_FullMethodName             = "/xcp.agent.v1.AgentService/BackupRead"
 	AgentService_BackupDelete_FullMethodName           = "/xcp.agent.v1.AgentService/BackupDelete"
 	AgentService_BackupRemoveAccount_FullMethodName    = "/xcp.agent.v1.AgentService/BackupRemoveAccount"
@@ -275,6 +276,10 @@ type AgentServiceClient interface {
 	// BackupCreate makes a full backup of an account: the home read as the
 	// account's user, its databases dumped, and the panel's account.json.
 	BackupCreate(ctx context.Context, in *BackupCreateRequest, opts ...grpc.CallOption) (*BackupCreateResponse, error)
+	// BackupCreateSystem packs the panel database's snapshot (which xcp-api
+	// left at /var/lib/xcp/backup-snapshot.db) and the configuration XCP
+	// writes into a backup kept under the name "xcp" (ADM-BAK-05).
+	BackupCreateSystem(ctx context.Context, in *BackupCreateSystemRequest, opts ...grpc.CallOption) (*BackupCreateSystemResponse, error)
 	// BackupRead returns a part of a backup and its size, for downloading it.
 	BackupRead(ctx context.Context, in *BackupReadRequest, opts ...grpc.CallOption) (*BackupReadResponse, error)
 	// BackupDelete removes one backup of an account.
@@ -908,6 +913,16 @@ func (c *agentServiceClient) BackupCreate(ctx context.Context, in *BackupCreateR
 	return out, nil
 }
 
+func (c *agentServiceClient) BackupCreateSystem(ctx context.Context, in *BackupCreateSystemRequest, opts ...grpc.CallOption) (*BackupCreateSystemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupCreateSystemResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupCreateSystem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) BackupRead(ctx context.Context, in *BackupReadRequest, opts ...grpc.CallOption) (*BackupReadResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BackupReadResponse)
@@ -1349,6 +1364,10 @@ type AgentServiceServer interface {
 	// BackupCreate makes a full backup of an account: the home read as the
 	// account's user, its databases dumped, and the panel's account.json.
 	BackupCreate(context.Context, *BackupCreateRequest) (*BackupCreateResponse, error)
+	// BackupCreateSystem packs the panel database's snapshot (which xcp-api
+	// left at /var/lib/xcp/backup-snapshot.db) and the configuration XCP
+	// writes into a backup kept under the name "xcp" (ADM-BAK-05).
+	BackupCreateSystem(context.Context, *BackupCreateSystemRequest) (*BackupCreateSystemResponse, error)
 	// BackupRead returns a part of a backup and its size, for downloading it.
 	BackupRead(context.Context, *BackupReadRequest) (*BackupReadResponse, error)
 	// BackupDelete removes one backup of an account.
@@ -1589,6 +1608,9 @@ func (UnimplementedAgentServiceServer) VisitorReport(context.Context, *VisitorRe
 }
 func (UnimplementedAgentServiceServer) BackupCreate(context.Context, *BackupCreateRequest) (*BackupCreateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupCreate not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupCreateSystem(context.Context, *BackupCreateSystemRequest) (*BackupCreateSystemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupCreateSystem not implemented")
 }
 func (UnimplementedAgentServiceServer) BackupRead(context.Context, *BackupReadRequest) (*BackupReadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupRead not implemented")
@@ -2703,6 +2725,24 @@ func _AgentService_BackupCreate_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BackupCreateSystem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupCreateSystemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupCreateSystem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupCreateSystem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupCreateSystem(ctx, req.(*BackupCreateSystemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_BackupRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BackupReadRequest)
 	if err := dec(in); err != nil {
@@ -3437,6 +3477,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BackupCreate",
 			Handler:    _AgentService_BackupCreate_Handler,
+		},
+		{
+			MethodName: "BackupCreateSystem",
+			Handler:    _AgentService_BackupCreateSystem_Handler,
 		},
 		{
 			MethodName: "BackupRead",

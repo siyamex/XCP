@@ -3609,6 +3609,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/backups/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system backups, newest first
+         * @description Admins only (ADM-BAK-05). A system backup holds the panel's database (a VACUUM INTO copy) and the configuration XCP writes (/etc/xcp with its keys and certificates, the web, mail, DNS, FTP, database and PHP files, PowerDNS's zones and DNSSEC keys, webmail's database). Scheduled ones run with the account backups, are kept as many as the schedule keeps and copied to its destination.
+         */
+        get: operations["listSystemBackups"];
+        put?: never;
+        /** Make a system backup now */
+        post: operations["createSystemBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/backups/system/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a system backup */
+        delete: operations["deleteSystemBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/backups/system/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a system backup
+         * @description It holds the panel's secrets (the master key, certificates' keys) - a password confirmation (/me/reauth) in the last five minutes is needed, which API tokens cannot give.
+         */
+        get: operations["downloadSystemBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/backups/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every account's backups stand
+         * @description Admins only (ADM-BAK-06). Per account: the newest good backup, the newest failure, failures in 7 days, the newest copy off the server, and stale when the schedule is on and no good backup is newer than its period and a day. Problems first. Failures and stale accounts also raise the backup alert.
+         */
+        get: operations["backupReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups/{id}/browse": {
         parameters: {
             query?: never;
@@ -4665,6 +4747,26 @@ export interface components {
                 stop: boolean;
             }[];
             raw: string;
+            job_id?: string;
+        };
+        SystemBackup: {
+            id: string;
+            /** @enum {string} */
+            kind: "manual" | "scheduled";
+            /** @enum {string} */
+            status: "running" | "ok" | "failed";
+            file: string;
+            size: number;
+            files: number;
+            detail: string;
+            /** @description The copy to the schedule's destination: empty, running, ok or failed */
+            remote_status: string;
+            /** @description The destination's name */
+            remote_detail: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
             job_id?: string;
         };
         PHPIni: {
@@ -12113,6 +12215,140 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listSystemBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The backups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SystemBackup"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemBackup"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    downloadSystemBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archive (tar.zst). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zstd": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    backupReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        schedule: components["schemas"]["BackupSchedule"];
+                        stale_after: string;
+                        ok: number;
+                        problems: number;
+                        total_size: number;
+                        system: components["schemas"]["SystemBackup"] | null;
+                        accounts: {
+                            account_id: string;
+                            username: string;
+                            status: string;
+                            /** Format: date-time */
+                            last_ok: string | null;
+                            last_ok_size: number;
+                            /** Format: date-time */
+                            last_failed: string | null;
+                            failed_detail: string;
+                            failures_7d: number;
+                            remote_status: string;
+                            stale: boolean;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     browseBackup: {

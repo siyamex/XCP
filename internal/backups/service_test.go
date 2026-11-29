@@ -81,6 +81,7 @@ func newEnv(t *testing.T) *env {
 	accts := accounts.NewService(db, rec, au, pl, q, fake, doms, zs)
 	svc := backups.NewService(db, rec, pl, q, fake)
 	svc.Now = func() time.Time { return time.Date(2026, 11, 2, 2, 5, 0, 0, time.UTC) }
+	svc.SnapshotPath = filepath.Join(t.TempDir(), "snapshot.db")
 	accts.Attach("backups", svc)
 	w := jobs.NewWorker(q, "test", log)
 	w.Poll = 10 * time.Millisecond

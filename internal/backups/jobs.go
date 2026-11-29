@@ -42,6 +42,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobSchedule, 1, s.scheduleJob)
 	w.Register(JobRestore, 1, s.restoreJob)
 	w.Register(JobRestoreFiles, 1, s.restoreFilesJob)
+	w.Register(JobSystem, 1, s.systemJob)
 	w.Register(JobUpload, 2, s.uploadJob)
 	w.Register(JobFetch, 1, s.fetchJob)
 }
@@ -194,6 +195,10 @@ func (s *Service) scheduleJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 				return err
 			}
 			n++
+		}
+		// The server's own backup, with the accounts' (ADM-BAK-05).
+		if _, err := s.startSystem(ctx, tx, "schedule", store.BackupScheduled); err != nil {
+			return err
 		}
 		return store.PutSetting(ctx, tx, lastRunKey, slot)
 	})

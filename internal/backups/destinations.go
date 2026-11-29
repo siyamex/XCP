@@ -445,7 +445,7 @@ func (s *Service) FetchFromDestination(ctx context.Context, c auth.Client, p *au
 	if err != nil {
 		return "", err
 	}
-	if err := agent.CheckBackupFile(username, file); err != nil {
+	if err := agent.CheckBackupFile(username, file); err != nil || username == agent.SystemBackupUser {
 		return "", badField("file", "format", "not the name of an account backup")
 	}
 	if _, err := s.db.BackupByFile(ctx, username, file); err == nil {

@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/backups"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -230,7 +231,11 @@ func (s *Service) checkBackups(ctx context.Context, _ *cycle, _ Settings) ([]Fin
 		SELECT DISTINCT b.username || ' (copy to ' || d.name || ')' FROM backup_remote r
 			JOIN backups b ON b.id = r.backup_id JOIN backup_destinations d ON d.id = r.destination_id
 			WHERE r.status = 'failed' AND r.at >= ?
-		ORDER BY 1`, since, since)
+		UNION
+		SELECT 'the system backup' FROM system_backups WHERE status = 'failed' AND COALESCE(finished_at, created_at) >= ?
+		UNION
+		SELECT 'the system backup (copy off the server)' FROM system_backups WHERE remote_status = 'failed' AND COALESCE(finished_at, created_at) >= ?
+		ORDER BY 1`, since, since, since, since)
 	if err != nil {
 		return nil, err
 	}
@@ -246,13 +251,56 @@ func (s *Service) checkBackups(ctx context.Context, _ *cycle, _ Settings) ([]Fin
 		}
 		failed = append(failed, u)
 	}
-	if err := rows.Err(); err != nil || len(failed) == 0 {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return []Finding{{
-		KindBackup, "backups", Critical, fmt.Sprintf("%d backups failed in the last day", len(failed)),
-		"Backups that failed since yesterday: " + list(failed, 20) + ". The backups page and the task queue say why.",
-	}}, nil
+	var out []Finding
+	if len(failed) > 0 {
+		out = append(out, Finding{
+			KindBackup, "backups", Critical, fmt.Sprintf("%d backups failed in the last day", len(failed)),
+			"Backups that failed since yesterday: " + list(failed, 20) + ". The backups page and the task queue say why.",
+		})
+	}
+	stale, err := s.staleBackups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(stale) > 0 {
+		out = append(out, Finding{
+			KindBackup, "backups-stale", Warning, fmt.Sprintf("%d accounts have no recent backup", len(stale)),
+			"The backup schedule is on, but these accounts have no good backup from its last run: " + list(stale, 20) + ". The backup report on the backups page shows each account's.",
+		})
+	}
+	return out, nil
+}
+
+// staleBackups lists the active accounts whose newest good backup is older
+// than the schedule's period and a day (while the schedule is on).
+func (s *Service) staleBackups(ctx context.Context) ([]string, error) {
+	var sched struct {
+		Enabled   bool   `json:"enabled"`
+		Frequency string `json:"frequency"`
+	}
+	if err := s.db.GetSetting(ctx, "backups.schedule", &sched); err != nil || !sched.Enabled {
+		return nil, nil //nolint:nilerr // no schedule saved: nothing is expected
+	}
+	cutoff := store.FormatTime(s.Now().UTC().Add(-backups.StaleAfter(backups.Schedule{Frequency: sched.Frequency})))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT a.username FROM accounts a WHERE a.status = 'active' AND a.created_at < ?
+		AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.status = 'ok' AND b.finished_at >= ?)
+		ORDER BY a.username`, cutoff, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 func (s *Service) checkBans(ctx context.Context, _ *cycle, set Settings) ([]Finding, error) {

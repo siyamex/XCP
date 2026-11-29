@@ -9,6 +9,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
+import { BackupReportCard, SystemBackupsCard } from "./SystemBackups";
 
 type Backup = components["schemas"]["Backup"];
 type Schedule = components["schemas"]["BackupSchedule"];
@@ -23,7 +24,7 @@ export function BackupsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("backups.title")}</h1>
-      {me.data?.role === "admin" ? <><ScheduleCard /><DestinationsCard /><RemovedAccounts /></>
+      {me.data?.role === "admin" ? <><BackupReportCard /><ScheduleCard /><SystemBackupsCard /><DestinationsCard /><RemovedAccounts /></>
         : me.data?.account_id ? <AccountBackups accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
