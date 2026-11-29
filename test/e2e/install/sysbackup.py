@@ -50,7 +50,7 @@ st, _ = user.call("GET", f"/server/backups/system/{b['id']}/download")
 check(st == 401, "signed out, nothing", f"{st}")
 
 st, rep = api("GET", "/server/backups/report")
-check(st == 200 and rep["system"] and rep["system"]["id"] == b["id"] and isinstance(rep["accounts"], list) and rep["ok"] + rep["problems"] == len(rep["accounts"]),
+check(st == 200 and rep["system"] and rep["system"]["id"] == b["id"] and isinstance(rep["accounts"], list) and rep["ok"] + rep["never"] + rep["problems"] == len(rep["accounts"]),
       "the report shows the system backup and every account", str(rep)[:300])
 
 st, _ = api("DELETE", f"/server/backups/system/{b['id']}")

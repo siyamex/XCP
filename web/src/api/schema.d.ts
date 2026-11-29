@@ -12328,6 +12328,8 @@ export interface operations {
                         schedule: components["schemas"]["BackupSchedule"];
                         stale_after: string;
                         ok: number;
+                        /** @description Accounts without any backup yet */
+                        never: number;
                         problems: number;
                         total_size: number;
                         system: components["schemas"]["SystemBackup"] | null;

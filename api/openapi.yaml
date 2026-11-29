@@ -4619,11 +4619,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [schedule, stale_after, accounts, system, ok, problems, total_size]
+                required: [schedule, stale_after, accounts, system, ok, never, problems, total_size]
                 properties:
                   schedule: { $ref: "#/components/schemas/BackupSchedule" }
                   stale_after: { type: string }
                   ok: { type: integer }
+                  never: { type: integer, description: Accounts without any backup yet }
                   problems: { type: integer }
                   total_size: { type: integer }
                   system: { oneOf: [{ $ref: "#/components/schemas/SystemBackup" }, { type: "null" }] }

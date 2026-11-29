@@ -82,6 +82,7 @@ export function BackupReportCard() {
         <>
           <div className="flex flex-wrap gap-4 text-sm">
             <span className="text-green-700 dark:text-green-400">{t("backupReport.ok", { count: r.ok })}</span>
+            {r.never > 0 && <span className="text-amber-700 dark:text-amber-400">{t("backupReport.never_count", { count: r.never })}</span>}
             <span className={r.problems ? "font-medium text-red-700 dark:text-red-400" : "text-slate-500"}>{t("backupReport.problems", { count: r.problems })}</span>
             <span className="text-slate-500">{t("backupReport.total", { size: formatBytes(r.total_size) })}</span>
             <span className="text-slate-500">{r.schedule.enabled ? t("backupReport.staleAfter", { age: r.stale_after }) : t("backupReport.noSchedule")}</span>

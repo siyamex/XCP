@@ -31,7 +31,8 @@ type Report struct {
 	StaleAge string          `json:"stale_after"` // how old a last good backup may be, e.g. "2 days"
 	Accounts []AccountReport `json:"accounts"`
 	System   *SystemBackup   `json:"system"` // the newest system backup
-	OK       int             `json:"ok"`     // accounts with a recent good backup
+	OK       int             `json:"ok"`    // accounts with a good backup and no problem
+	Never    int             `json:"never"` // no backup yet (and no schedule that expects one)
 	Problems int             `json:"problems"`
 	TotalOK  int64           `json:"total_size"` // bytes of the newest good backup of each account
 }
@@ -102,9 +103,12 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal) (Report, error)
 			r.Stale = now.Sub(since) > maxAge
 		}
 		out.TotalOK += r.LastOKSize
-		if r.problem() {
+		switch {
+		case r.problem():
 			out.Problems++
-		} else {
+		case r.LastOK == nil:
+			out.Never++
+		default:
 			out.OK++
 		}
 		out.Accounts = append(out.Accounts, r)

@@ -1087,7 +1087,7 @@
   },
   "systemBackups": {
     "title": "System backups",
-    "help": "The panel's database and the configuration XCP writes: settings, keys and certificates, web, mail, DNS (with DNSSEC keys), FTP and PHP files, and webmail's address books. Scheduled ones run with the account backups and go to the same destination. It holds the panel's secrets: keep it as safe as the server.",
+    "help": "The panel's database and the configuration XCP writes: settings, keys and certificates, web, mail, DNS, FTP and PHP files, and webmail's address books. Scheduled ones run with the account backups and go to the same destination. It holds the panel's secrets: keep it as safe as the server.",
     "create": "Make a system backup now",
     "password": "Your password, to download",
     "unlock": "Allow downloads",
@@ -1104,6 +1104,8 @@
     "title": "Backup report",
     "ok_one": "{{count}} account backed up",
     "ok_other": "{{count}} accounts backed up",
+    "never_count_one": "{{count}} without any backup",
+    "never_count_other": "{{count}} without any backup",
     "problems_one": "{{count}} needs a look",
     "problems_other": "{{count}} need a look",
     "total": "{{size}} in the newest backups",
