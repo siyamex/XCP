@@ -89,3 +89,32 @@ func (s *Server) deleteCertificate(w http.ResponseWriter, r *http.Request) error
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": id})
 	return nil
 }
+
+func (s *Server) makeCSR(w http.ResponseWriter, r *http.Request) error {
+	var in ssl.CSRInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.SSL.MakeCSR(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) selfSigned(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Days int `json:"days"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.SSL.SelfSigned(r.Context(), client(r), principal(r), r.PathValue("id"), in.Days)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, v)
+	return nil
+}

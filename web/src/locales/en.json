@@ -587,6 +587,20 @@
     "autossl": "Get certificates automatically (AutoSSL)",
     "forceHttps": "Force HTTPS (visitors over HTTP are sent to HTTPS)",
     "upload": "Install your own certificate",
+    "csr": {
+      "title": "Key and certificate request",
+      "help": "Make a private key and a certificate request (CSR) to give a certificate authority. The key is kept here, so when the authority sends the certificate you only paste the certificate above, without a key.",
+      "keyType": "Key type",
+      "organization": "Organisation",
+      "country": "Country (2 letters)",
+      "state": "State or region",
+      "city": "City",
+      "make": "Make key and request",
+      "request": "Certificate request (give this to the authority)",
+      "key": "Private key (keep it private; it is also kept here)",
+      "self": "Install a self-signed certificate",
+      "selfConfirm": "Install a self-signed certificate for one year? Browsers will warn visitors about it."
+    },
     "fields": {
       "certificate": "Certificate (PEM)",
       "chain": "CA bundle (optional)",

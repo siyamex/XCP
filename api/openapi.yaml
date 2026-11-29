@@ -1616,13 +1616,77 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/certificate/csr:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssl]
+      summary: Make a private key and a certificate request for a domain (USR-SSL-04)
+      description: For the domain and its www name. The key is kept (encrypted) for the certificate the authority sends back; a new request replaces it.
+      operationId: makeCSR
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                key_type: { type: string, enum: [ecdsa, rsa], description: "ECDSA P-256 (default) or RSA 2048" }
+                organization: { type: string, maxLength: 64 }
+                country: { type: string, description: Two letters }
+                state: { type: string, maxLength: 64 }
+                city: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: The request and its key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csr, key, names]
+                properties:
+                  csr: { type: string }
+                  key: { type: string }
+                  names: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /domains/{id}/certificate/self-signed:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssl]
+      summary: Install a self-signed certificate on a domain (USR-SSL-04)
+      description: For the domain and its www name; browsers warn about it.
+      operationId: selfSigned
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { days: { type: integer, minimum: 1, maximum: 825, description: "0: 365" } } }
+      responses:
+        "202":
+          description: Installed; the site is applied by the job in job_id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DomainSSL" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/certificate:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
     put:
       tags: [ssl]
       summary: Upload a certificate for a domain (USR-SSL-03)
-      description: The key must match, and the certificate must cover the domain and be valid now.
+      description: >-
+        The key must match, and the certificate must cover the domain and be valid now. Without a key, the key kept from
+        the domain's last certificate request (POST .../certificate/csr) is used.
       operationId: uploadCertificate
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -1632,7 +1696,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [certificate, key]
+              required: [certificate]
               properties:
                 certificate: { type: string, description: "PEM; may include the chain" }
                 chain: { type: string, description: PEM intermediate certificates }

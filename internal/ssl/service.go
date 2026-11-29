@@ -268,7 +268,15 @@ func (s *Service) Upload(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return DomainSSL{}, err
 	}
-	pair, err := tlsx.Parse(in.Certificate, in.Chain, in.Key)
+	key, pending := in.Key, false
+	if strings.TrimSpace(key) == "" {
+		// The certificate for the domain's last request (USR-SSL-04).
+		if key, err = s.pendingKey(ctx, d.ID); err != nil {
+			return DomainSSL{}, err
+		}
+		pending = key != ""
+	}
+	pair, err := tlsx.Parse(in.Certificate, in.Chain, key)
 	if err != nil {
 		return DomainSSL{}, badField("certificate", err.Error())
 	}
@@ -283,6 +291,11 @@ func (s *Service) Upload(ctx context.Context, c auth.Client, p *auth.Principal, 
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutCertificate(ctx, tx, cert); err != nil {
 			return err
+		}
+		if pending {
+			if err := store.DeletePendingKey(ctx, tx, d.ID); err != nil {
+				return err
+			}
 		}
 		if jobID, err = s.domains.EnqueueSite(ctx, tx, p.Login.ID, a.ID); err != nil {
 			return err

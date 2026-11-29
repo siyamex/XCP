@@ -1105,6 +1105,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/certificate/csr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a private key and a certificate request for a domain (USR-SSL-04)
+         * @description For the domain and its www name. The key is kept (encrypted) for the certificate the authority sends back; a new request replaces it.
+         */
+        post: operations["makeCSR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{id}/certificate/self-signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a self-signed certificate on a domain (USR-SSL-04)
+         * @description For the domain and its www name; browsers warn about it.
+         */
+        post: operations["selfSigned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/certificate": {
         parameters: {
             query?: never;
@@ -1117,7 +1161,7 @@ export interface paths {
         get?: never;
         /**
          * Upload a certificate for a domain (USR-SSL-03)
-         * @description The key must match, and the certificate must cover the domain and be valid now.
+         * @description The key must match, and the certificate must cover the domain and be valid now. Without a key, the key kept from the domain's last certificate request (POST .../certificate/csr) is used.
          */
         put: operations["uploadCertificate"];
         post?: never;
@@ -7368,6 +7412,82 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    makeCSR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description ECDSA P-256 (default) or RSA 2048
+                     * @enum {string}
+                     */
+                    key_type?: "ecdsa" | "rsa";
+                    organization?: string;
+                    /** @description Two letters */
+                    country?: string;
+                    state?: string;
+                    city?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request and its key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csr: string;
+                        key: string;
+                        names: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    selfSigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 0: 365 */
+                    days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Installed; the site is applied by the job in job_id. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSSL"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     uploadCertificate: {
         parameters: {
             query?: never;
@@ -7385,7 +7505,7 @@ export interface operations {
                     /** @description PEM intermediate certificates */
                     chain?: string;
                     /** @description PEM private key without a passphrase */
-                    key: string;
+                    key?: string;
                 };
             };
         };

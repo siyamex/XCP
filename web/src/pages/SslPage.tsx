@@ -129,6 +129,7 @@ function DomainRow({ d, open, onToggle, onStarted }: { d: DomainSSL; open: boole
               </label>
             </div>
             <UploadForm domainId={d.domain_id} onStarted={onStarted} />
+            <KeyTools domainId={d.domain_id} onStarted={onStarted} />
             {d.certificate && <Button variant="danger" disabled={remove.isPending} onClick={() => window.confirm(t("ssl.confirmRemove", { name: d.display_name })) && remove.mutate()}>{t("ssl.remove")}</Button>}
           </td>
         </tr>
@@ -153,7 +154,7 @@ function UploadForm({ domainId, onStarted }: { domainId: string; onStarted: (r: 
       <div className="grid gap-3 md:grid-cols-3">
         {(["certificate", "chain", "key"] as const).map((k) => (
           <Field key={k} id={`up-${domainId}-${k}`} label={t(`ssl.fields.${k}`)}>
-            <textarea id={`up-${domainId}-${k}`} rows={5} className={textareaClass} required={k !== "chain"} value={form[k]}
+            <textarea id={`up-${domainId}-${k}`} rows={5} className={textareaClass} required={k === "certificate"} value={form[k]}
               placeholder={k === "key" ? "-----BEGIN PRIVATE KEY-----" : "-----BEGIN CERTIFICATE-----"}
               onChange={(e) => setForm({ ...form, [k]: e.target.value })} spellCheck={false} autoComplete="off" />
           </Field>
@@ -257,5 +258,40 @@ function SettingsCard() {
         <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
       </form>
     </Card>
+  );
+}
+
+/** A key and certificate request for a CA, or a self-signed certificate (USR-SSL-04). */
+function KeyTools({ domainId, onStarted }: { domainId: string; onStarted: (r: { job_id?: string }) => void }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ key_type: "ecdsa" as "ecdsa" | "rsa", organization: "", country: "", state: "", city: "" });
+  const path = { params: { path: { id: domainId } } };
+  const csr = useMutation({ mutationFn: () => unwrap(api.POST("/domains/{id}/certificate/csr", { ...path, body: form })) });
+  const self = useMutation({ mutationFn: () => unwrap(api.POST("/domains/{id}/certificate/self-signed", { ...path, body: { days: 365 } })), onSuccess: onStarted });
+  return (
+    <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <p className="text-sm font-medium">{t("ssl.csr.title")}</p>
+      <p className="text-xs text-slate-500">{t("ssl.csr.help")}</p>
+      <form onSubmit={(e) => { e.preventDefault(); csr.mutate(); }} className="flex flex-wrap items-end gap-2">
+        <select aria-label={t("ssl.csr.keyType")} value={form.key_type} onChange={(e) => setForm({ ...form, key_type: e.target.value as "ecdsa" | "rsa" })}
+          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+          <option value="ecdsa">ECDSA P-256</option><option value="rsa">RSA 2048</option>
+        </select>
+        {(["organization", "country", "state", "city"] as const).map((k) => (
+          <Field key={k} id={`csr-${domainId}-${k}`} label={t(`ssl.csr.${k}`)}>
+            <Input id={`csr-${domainId}-${k}`} maxLength={k === "country" ? 2 : 64} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          </Field>
+        ))}
+        <Button type="submit" variant="secondary" disabled={csr.isPending}>{t("ssl.csr.make")}</Button>
+        <Button type="button" variant="ghost" disabled={self.isPending} onClick={() => window.confirm(t("ssl.csr.selfConfirm")) && self.mutate()}>{t("ssl.csr.self")}</Button>
+      </form>
+      <ErrorAlert error={csr.error ?? self.error} />
+      {csr.data && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field id={`csr-out-${domainId}`} label={t("ssl.csr.request")}><textarea id={`csr-out-${domainId}`} readOnly rows={8} className={textareaClass} value={csr.data.csr} /></Field>
+          <Field id={`key-out-${domainId}`} label={t("ssl.csr.key")}><textarea id={`key-out-${domainId}`} readOnly rows={8} className={textareaClass} value={csr.data.key} /></Field>
+        </div>
+      )}
+    </div>
   );
 }

@@ -420,3 +420,58 @@ func TestSettingsAndReservedHostname(t *testing.T) {
 		}
 	}
 }
+
+func TestCSRAndSelfSigned(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "example.com")
+	_, bob := e.account(t, "bob", "bob.example")
+	d := e.ssl(t, alice, a.ID)["example.com"]
+	var ve *validate.Error
+	for name, in := range map[string]CSRInput{"country": {Country: "Germany"}, "key_type": {KeyType: "dsa"}, "city": {City: "<script>"}} {
+		if _, err := e.svc.MakeCSR(ctx, client, alice, d.DomainID, in); !errors.As(err, &ve) || ve.Field != name {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	csr, err := e.svc.MakeCSR(ctx, client, alice, d.DomainID, CSRInput{Organization: "Example Ltd", Country: "de", City: "Berlin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blk, _ := pem.Decode([]byte(csr.CSR))
+	req, err := x509.ParseCertificateRequest(blk.Bytes)
+	if err != nil || req.CheckSignature() != nil || req.Subject.CommonName != "example.com" || len(req.DNSNames) != 2 || req.Subject.Country[0] != "DE" {
+		t.Fatalf("csr: %+v %v", req, err)
+	}
+	if _, err := e.svc.MakeCSR(ctx, client, bob, d.DomainID, CSRInput{}); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("bob: %v", err)
+	}
+	// The CA signs it; the upload needs only the certificate.
+	cert, err := e.ca.sign(req.DNSNames, req.PublicKey, time.Now().Add(90*24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err := e.svc.Upload(ctx, client, alice, d.DomainID, UploadInput{Certificate: cert})
+	if err != nil {
+		t.Fatalf("upload with the kept key: %v", err)
+	}
+	e.waitJob(t, up.JobID)
+	if _, err := store.PendingKey(ctx, e.db.R, d.DomainID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("the kept key stays: %v", err)
+	}
+	if _, err := e.svc.Upload(ctx, client, alice, d.DomainID, UploadInput{Certificate: cert}); err == nil {
+		t.Error("a second upload without a key")
+	}
+
+	// Self-signed.
+	if _, err := e.svc.SelfSigned(ctx, client, alice, d.DomainID, 900); !errors.As(err, &ve) || ve.Field != "days" {
+		t.Errorf("900 days: %v", err)
+	}
+	ss, err := e.svc.SelfSigned(ctx, client, alice, d.DomainID, 30)
+	if err != nil || ss.JobID == "" {
+		t.Fatalf("self-signed: %+v %v", ss, err)
+	}
+	e.waitJob(t, ss.JobID)
+	got := e.ssl(t, alice, a.ID)["example.com"]
+	if c := got.Certificate; c == nil || c.Source != store.CertUpload || c.Issuer != "example.com" || time.Until(c.NotAfter) > 31*24*time.Hour {
+		t.Errorf("installed: %+v", got)
+	}
+}

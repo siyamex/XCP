@@ -154,3 +154,26 @@ func (db *DB) ListCertificates(ctx context.Context, accountID string) ([]CertSum
 	}
 	return out, rows.Err()
 }
+
+// PutPendingKey keeps the key of a domain's certificate request.
+func PutPendingKey(ctx context.Context, q querier, domainID string, keyEnc []byte, at time.Time) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO ssl_pending_keys (domain_id, key_enc, created_at) VALUES (?, ?, ?)
+		ON CONFLICT (domain_id) DO UPDATE SET key_enc = excluded.key_enc, created_at = excluded.created_at`, domainID, keyEnc, FormatTime(at))
+	return err
+}
+
+// PendingKey returns the kept key of a domain's request.
+func PendingKey(ctx context.Context, q querier, domainID string) ([]byte, error) {
+	var b []byte
+	err := q.QueryRowContext(ctx, `SELECT key_enc FROM ssl_pending_keys WHERE domain_id = ?`, domainID).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return b, err
+}
+
+// DeletePendingKey forgets a domain's kept key.
+func DeletePendingKey(ctx context.Context, q querier, domainID string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM ssl_pending_keys WHERE domain_id = ?`, domainID)
+	return err
+}

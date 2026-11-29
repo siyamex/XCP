@@ -230,6 +230,8 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/domains/{id}/ssl", access: authed, roles: adminOrUser, h: s.setDomainSSL},
 		{method: "PUT", path: "/api/v1/domains/{id}/certificate", access: authed, roles: adminOrUser, h: s.uploadCertificate},
 		{method: "DELETE", path: "/api/v1/domains/{id}/certificate", access: authed, roles: adminOrUser, h: s.deleteCertificate},
+		{method: "POST", path: "/api/v1/domains/{id}/certificate/csr", access: authed, roles: adminOrUser, h: s.makeCSR},
+		{method: "POST", path: "/api/v1/domains/{id}/certificate/self-signed", access: authed, roles: adminOrUser, h: s.selfSigned},
 		{method: "GET", path: "/api/v1/accounts/{id}/databases", access: authed, roles: adminOrUser, h: s.databasesOverview},
 		{method: "POST", path: "/api/v1/accounts/{id}/databases", access: authed, roles: adminOrUser, h: s.createDatabase},
 		{method: "GET", path: "/api/v1/accounts/{id}/database-remote", access: authed, roles: adminOrUser, h: s.getDBRemote},

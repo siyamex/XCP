@@ -95,6 +95,33 @@ wait_job(ref["job_id"])
 status, _ = https("ssl1.xcp.test")
 check(" 403 " in status and raw("ssl1.xcp.test")[0] == 200, "without its certificate the site is HTTP only again (force HTTPS off)", status)
 
+# A key and request for a CA, signed by openssl as the CA; the upload needs no key (USR-SSL-04).
+st, csr = api("POST", f"/domains/{dom['domain_id']}/certificate/csr", {"key_type": "rsa", "organization": "E2E Ltd", "country": "DE"})
+check(st == 200 and "BEGIN CERTIFICATE REQUEST" in csr["csr"] and csr["names"] == ["ssl1.xcp.test", "www.ssl1.xcp.test"], "a key and certificate request are made", f"{st} {str(csr)[:200]}")
+csrfile, cacrt, cakey, signed = (os.path.join(tmp, n) for n in ("req.csr", "ca.crt", "ca.key", "signed.crt"))
+open(csrfile, "w").write(csr["csr"])
+subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", cakey, "-out", cacrt,
+                "-days", "30", "-subj", "/CN=E2E CA"], check=True, capture_output=True)
+ext = os.path.join(tmp, "san.ext")
+open(ext, "w").write("subjectAltName=DNS:ssl1.xcp.test,DNS:www.ssl1.xcp.test\n")
+subprocess.run(["openssl", "x509", "-req", "-in", csrfile, "-CA", cacrt, "-CAkey", cakey, "-CAcreateserial", "-out", signed, "-days", "30", "-extfile", ext],
+               check=True, capture_output=True)
+st, up = api("PUT", f"/domains/{dom['domain_id']}/certificate", {"certificate": open(signed).read()})
+check(st == 202, "the authority's certificate installs without pasting the key", f"{st} {up}")
+wait_job(up["job_id"])
+status, _ = https("ssl1.xcp.test", cafile=cacrt)
+check(status.endswith("200 OK"), "and is served, verified against that authority", status)
+st, ss = api("POST", f"/domains/{dom['domain_id']}/certificate/self-signed", {"days": 30})
+check(st == 202 and ss["certificate"]["issuer"] == "ssl1.xcp.test", "a self-signed certificate installs", f"{st} {ss}")
+wait_job(ss["job_id"])
+ctx = ssl._create_unverified_context()
+with socket.create_connection(("127.0.0.1", 443), timeout=10) as sock:
+    with ctx.wrap_socket(sock, server_hostname="ssl1.xcp.test") as tls:
+        der = tls.getpeercert(binary_form=True)
+pem = ssl.DER_cert_to_PEM_cert(der)
+out = subprocess.run(["openssl", "x509", "-noout", "-issuer", "-subject"], input=pem, capture_output=True, text=True).stdout
+check("issuer=CN = ssl1.xcp.test" in out or "issuer=CN=ssl1.xcp.test" in out, "Apache serves the self-signed certificate", out)
+
 st, t = api("POST", f"/accounts/{a['id']}/terminate", {"confirm": "ssl1"})
 wait_job(t["job_id"])
 check(not os.path.exists("/etc/xcp/ssl/sites/ssl1"), "termination removes the account's certificate files")
