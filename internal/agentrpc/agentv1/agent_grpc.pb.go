@@ -96,6 +96,7 @@ const (
 	AgentService_BackupRemoteDelete_FullMethodName     = "/xcp.agent.v1.AgentService/BackupRemoteDelete"
 	AgentService_BackupRemoteFetch_FullMethodName      = "/xcp.agent.v1.AgentService/BackupRemoteFetch"
 	AgentService_BackupRestoreHome_FullMethodName      = "/xcp.agent.v1.AgentService/BackupRestoreHome"
+	AgentService_BackupList_FullMethodName             = "/xcp.agent.v1.AgentService/BackupList"
 	AgentService_BackupRestoreDatabases_FullMethodName = "/xcp.agent.v1.AgentService/BackupRestoreDatabases"
 	AgentService_HostnameSet_FullMethodName            = "/xcp.agent.v1.AgentService/HostnameSet"
 	AgentService_TimezoneSet_FullMethodName            = "/xcp.agent.v1.AgentService/TimezoneSet"
@@ -304,6 +305,9 @@ type AgentServiceClient interface {
 	// BackupRestoreHome unpacks the backup's home folder into the account's
 	// home, as the account's user.
 	BackupRestoreHome(ctx context.Context, in *BackupRestoreRequest, opts ...grpc.CallOption) (*BackupRestoreHomeResponse, error)
+	// BackupList lists one folder of a backup's home, and its databases
+	// (USR-FILE-08).
+	BackupList(ctx context.Context, in *BackupListRequest, opts ...grpc.CallOption) (*BackupListResponse, error)
 	// BackupRestoreDatabases loads the backup's database dumps into the
 	// account's databases, through a temporary user of each database.
 	BackupRestoreDatabases(ctx context.Context, in *BackupRestoreRequest, opts ...grpc.CallOption) (*BackupRestoreDatabasesResponse, error)
@@ -1024,6 +1028,16 @@ func (c *agentServiceClient) BackupRestoreHome(ctx context.Context, in *BackupRe
 	return out, nil
 }
 
+func (c *agentServiceClient) BackupList(ctx context.Context, in *BackupListRequest, opts ...grpc.CallOption) (*BackupListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupListResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) BackupRestoreDatabases(ctx context.Context, in *BackupRestoreRequest, opts ...grpc.CallOption) (*BackupRestoreDatabasesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BackupRestoreDatabasesResponse)
@@ -1365,6 +1379,9 @@ type AgentServiceServer interface {
 	// BackupRestoreHome unpacks the backup's home folder into the account's
 	// home, as the account's user.
 	BackupRestoreHome(context.Context, *BackupRestoreRequest) (*BackupRestoreHomeResponse, error)
+	// BackupList lists one folder of a backup's home, and its databases
+	// (USR-FILE-08).
+	BackupList(context.Context, *BackupListRequest) (*BackupListResponse, error)
 	// BackupRestoreDatabases loads the backup's database dumps into the
 	// account's databases, through a temporary user of each database.
 	BackupRestoreDatabases(context.Context, *BackupRestoreRequest) (*BackupRestoreDatabasesResponse, error)
@@ -1608,6 +1625,9 @@ func (UnimplementedAgentServiceServer) BackupRemoteFetch(context.Context, *Backu
 }
 func (UnimplementedAgentServiceServer) BackupRestoreHome(context.Context, *BackupRestoreRequest) (*BackupRestoreHomeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupRestoreHome not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupList(context.Context, *BackupListRequest) (*BackupListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupList not implemented")
 }
 func (UnimplementedAgentServiceServer) BackupRestoreDatabases(context.Context, *BackupRestoreRequest) (*BackupRestoreDatabasesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupRestoreDatabases not implemented")
@@ -2899,6 +2919,24 @@ func _AgentService_BackupRestoreHome_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BackupList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupList(ctx, req.(*BackupListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_BackupRestoreDatabases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BackupRestoreRequest)
 	if err := dec(in); err != nil {
@@ -3447,6 +3485,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BackupRestoreHome",
 			Handler:    _AgentService_BackupRestoreHome_Handler,
+		},
+		{
+			MethodName: "BackupList",
+			Handler:    _AgentService_BackupList_Handler,
 		},
 		{
 			MethodName: "BackupRestoreDatabases",

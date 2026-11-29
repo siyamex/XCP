@@ -41,8 +41,9 @@ export function AccountBackups({ accountId }: { accountId: string }) {
     refetchInterval: (query) => (query.state.data?.backups.some((b) => b.status === "running") ? 3000 : false),
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: key });
+  const [parts, setParts] = useState<Part[]>([...ALL_PARTS]);
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/backups", { params: { path: { id: accountId } } })),
+    mutationFn: () => unwrap(api.POST("/accounts/{id}/backups", { params: { path: { id: accountId } }, body: { parts } })),
     onSuccess: refresh,
   });
   if (q.isPending) return <Spinner />;
@@ -53,7 +54,15 @@ export function AccountBackups({ accountId }: { accountId: string }) {
       <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("backups.intro", { max: o.max_manual })}</p>
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={create.isPending || o.backups.some((b) => b.status === "running")} onClick={() => create.mutate()}>{t("backups.create")}</Button>
+          <Button disabled={create.isPending || parts.length === 0 || o.backups.some((b) => b.status === "running")} onClick={() => create.mutate()}>
+            {parts.length === ALL_PARTS.length ? t("backups.create") : t("backups.createPartial")}
+          </Button>
+          {ALL_PARTS.map((p) => (
+            <label key={p} className="flex items-center gap-1 text-sm">
+              <input type="checkbox" checked={parts.includes(p)} onChange={(e) => setParts(e.target.checked ? [...parts, p] : parts.filter((x) => x !== p))} />
+              {t(`backups.parts.${p}`)}
+            </label>
+          ))}
           {o.schedule.enabled && <span className="text-sm text-slate-500">{t("backups.scheduledNote", { hour: o.schedule.hour, keep: o.schedule.keep })}</span>}
         </div>
         <div className="mt-3"><ErrorAlert error={create.error} /></div>
@@ -75,15 +84,23 @@ export function AccountBackups({ accountId }: { accountId: string }) {
   );
 }
 
+type Part = "files" | "mail" | "databases";
+const ALL_PARTS: Part[] = ["files", "mail", "databases"];
+
 function Row({ b, onChanged }: { b: Backup; onChanged: () => void }) {
   const { t } = useTranslation();
+  const [browsing, setBrowsing] = useState(false);
+  const partial = b.parts && b.parts.length < ALL_PARTS.length;
   const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/backups/{id}", { params: { path: { id: b.id } } })), onSuccess: onChanged });
   const ok = b.status === "ok";
   return (
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="whitespace-nowrap px-4 py-3">{new Date(b.created_at).toLocaleString()}</td>
-        <td className="px-4 py-3">{t(`backups.${b.kind}`)}</td>
+        <td className="px-4 py-3">
+          {t(`backups.${b.kind}`)}
+          {partial && <div className="text-xs text-slate-500">{b.parts!.map((p) => t(`backups.parts.${p}`)).join(", ")}</div>}
+        </td>
         <td className="px-4 py-3">{ok ? formatBytes(b.size) : "-"}</td>
         <td className="px-4 py-3">
           <span className={b.status === "failed" ? "text-red-700 dark:text-red-400" : ok ? "text-green-700 dark:text-green-400" : "text-slate-500"}>{t(`backups.${b.status}`)}</span>
@@ -91,13 +108,88 @@ function Row({ b, onChanged }: { b: Backup; onChanged: () => void }) {
           <RemoteBadges copies={b.remote} backupId={ok ? b.id : undefined} onChanged={onChanged} />
         </td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
+          {ok && <Button variant="ghost" onClick={() => setBrowsing(!browsing)}>{t("backups.restoreFiles")}</Button>}
           {ok && <a className="mr-3 text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/backups/${b.id}/download`}>{t("backups.download")}</a>}
           <Button variant="ghost" disabled={remove.isPending || b.status === "running"}
             onClick={() => window.confirm(t("backups.confirmDelete")) && remove.mutate()}>{t("common.delete")}</Button>
         </td>
       </tr>
       {remove.error && <tr><td colSpan={5} className="px-4 pb-3"><ErrorAlert error={remove.error} /></td></tr>}
+      {browsing && <tr><td colSpan={5} className="px-4 pb-4"><RestoreFiles backupId={b.id} /></td></tr>}
     </>
+  );
+}
+
+/** Browse a backup and put chosen files, folders and databases back (USR-FILE-08). */
+function RestoreFiles({ backupId }: { backupId: string }) {
+  const { t } = useTranslation();
+  const [path, setPath] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [dbs, setDbs] = useState<string[]>([]);
+  const [overwrite, setOverwrite] = useState(false);
+  const [jobId, setJobId] = useState<string>();
+  const q = useQuery({
+    queryKey: ["backup-browse", backupId, path],
+    queryFn: () => unwrap(api.GET("/backups/{id}/browse", { params: { path: { id: backupId }, query: { path } } })),
+  });
+  const restore = useMutation({
+    mutationFn: () => unwrap(api.POST("/backups/{id}/restore-files", { params: { path: { id: backupId } }, body: { paths: picked, databases: dbs, overwrite } })),
+    onSuccess: (r) => { setJobId(r.job_id); setPicked([]); setDbs([]); },
+  });
+  const toggle = <T,>(list: T[], v: T, on: boolean) => (on ? [...list, v] : list.filter((x) => x !== v));
+  const crumbs = path ? path.split("/") : [];
+  const l = q.data;
+  return (
+    <div className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+      <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("backups.folder")}>
+        <button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => setPath("")}>{t("backups.home")}</button>
+        {crumbs.map((c, i) => (
+          <span key={i}>/ <button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => setPath(crumbs.slice(0, i + 1).join("/"))}>{c}</button></span>
+        ))}
+      </nav>
+      <ErrorAlert error={q.error} />
+      {q.isPending && <Spinner />}
+      {l && (
+        <>
+          <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+            {l.entries.map((e) => {
+              const full = (path ? path + "/" : "") + e.name;
+              return (
+                <li key={e.name} className="flex items-center gap-2 px-2 py-1">
+                  <input type="checkbox" aria-label={full} checked={picked.includes(full)} onChange={(ev) => setPicked(toggle(picked, full, ev.target.checked))} />
+                  {e.dir
+                    ? <button type="button" className="font-medium text-blue-700 hover:underline dark:text-blue-400" onClick={() => setPath(full)}>{e.name}/</button>
+                    : <span>{e.name}{e.link && <span className="text-slate-500"> → {e.link}</span>}</span>}
+                  <span className="ml-auto whitespace-nowrap text-xs text-slate-500">{!e.dir && formatBytes(e.size)} {new Date(e.modified).toLocaleDateString()}</span>
+                </li>
+              );
+            })}
+            {l.entries.length === 0 && <li className="px-2 py-2 text-slate-500">{t("backups.emptyFolder")}</li>}
+          </ul>
+          {l.truncated && <p className="text-xs text-amber-700 dark:text-amber-400">{t("backups.truncated")}</p>}
+          {l.databases.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-medium">{t("backups.databases")}</span>
+              {l.databases.map((d) => (
+                <label key={d} className="flex items-center gap-1 font-mono text-xs">
+                  <input type="checkbox" checked={dbs.includes(d)} onChange={(e) => setDbs(toggle(dbs, d, e.target.checked))} />{d}
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {picked.length > 0 && <p className="text-xs text-slate-500">{t("backups.picked", { list: picked.join(", ") })}</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />{t("backups.overwrite")}</label>
+        <Button disabled={restore.isPending || (picked.length === 0 && dbs.length === 0)}
+          onClick={() => (dbs.length === 0 || window.confirm(t("backups.confirmDatabases", { list: dbs.join(", ") }))) && restore.mutate()}>
+          {t("backups.restoreChosen")}
+        </Button>
+      </div>
+      <ErrorAlert error={restore.error} />
+      <JobNotice jobId={jobId} onDone={() => void q.refetch()} />
+    </div>
   );
 }
 

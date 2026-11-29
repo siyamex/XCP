@@ -3579,7 +3579,10 @@ export interface paths {
         /** An account's backups, newest first */
         get: operations["getBackups"];
         put?: never;
-        /** Make a full backup now */
+        /**
+         * Make a backup now
+         * @description Without a body or parts, a full backup. parts makes a partial one (USR-BAK-02): files (the home without mail/), mail (mail/), databases.
+         */
         post: operations["createBackup"];
         delete?: never;
         options?: never;
@@ -3601,6 +3604,50 @@ export interface paths {
         post?: never;
         /** Delete a backup */
         delete: operations["deleteBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{id}/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One folder of a backup, and the databases it holds
+         * @description USR-FILE-08. The backup of an existing account. path is relative to the home folder; empty: the home itself. At most 2000 entries (truncated).
+         */
+        get: operations["browseBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{id}/restore-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put chosen files, folders and databases of a backup back
+         * @description USR-FILE-08. Files are unpacked as the account's user; without overwrite, files that exist stay as they are. Databases must still be the account's; they are loaded from the backup (their tables replaced).
+         */
+        post: operations["restoreBackupFiles"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5253,6 +5300,8 @@ export interface components {
             /** Format: date-time */
             finished_at: string | null;
             job_id?: string;
+            /** @description What it holds */
+            parts?: ("files" | "mail" | "databases")[];
             /** @description Copies at destinations (admins only) */
             remote?: components["schemas"]["RemoteCopy"][];
         };
@@ -12022,7 +12071,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    parts?: ("files" | "mail" | "databases")[];
+                };
+            };
+        };
         responses: {
             /** @description Started; the job in `job_id` makes it. */
             202: {
@@ -12056,6 +12111,81 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    browseBackup: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                        truncated: boolean;
+                        databases: string[];
+                        parts: string[];
+                        entries: {
+                            name: string;
+                            dir: boolean;
+                            size: number;
+                            /** Format: date-time */
+                            modified: string;
+                            link?: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    restoreBackupFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    paths?: string[];
+                    overwrite?: boolean;
+                    databases?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };

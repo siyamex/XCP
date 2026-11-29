@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,9 @@ type BackupRequest struct {
 	Username    string
 	AccountJSON []byte   // the panel's view of the account
 	Databases   []string // full names; each must start with "<user>_"
+	// A partial backup (USR-BAK-02) leaves out the files of the home
+	// (everything but mail/), its mail (mail/), or both.
+	SkipFiles, SkipMail bool
 }
 
 // BackupResult describes a finished backup.
@@ -68,8 +72,16 @@ type BackupManifest struct {
 	Panel    string            `json:"panel_version"`
 	Username string            `json:"username"`
 	Created  time.Time         `json:"created"`
-	Entries  map[string]string `json:"sha256"` // entry name -> SHA-256 of its content (files only)
+	Entries  map[string]string `json:"sha256"`          // entry name -> SHA-256 of its content (files only)
+	Parts    []string          `json:"parts,omitempty"` // what a partial backup holds: files, mail, databases; none: everything
 }
+
+// Parts of a backup.
+const (
+	PartFiles     = "files"
+	PartMail      = "mail"
+	PartDatabases = "databases"
+)
 
 var backupFileRe = regexp.MustCompile(`^([a-z][a-z0-9]{0,15})-[0-9]{8}T[0-9]{6}Z\.tar\.zst$`)
 
@@ -191,16 +203,31 @@ func (b *Backups) write(ctx context.Context, f *os.File, dir *fsx.Root, req Back
 	if err := ht.file("account.json", 0o600, now, int64(len(req.AccountJSON)), strings.NewReader(string(req.AccountJSON))); err != nil {
 		return BackupResult{}, err
 	}
-	skipped, err := b.home(ctx, ht, req.Username, uid, gid, home)
-	if err != nil {
-		return BackupResult{}, fmt.Errorf("back up the home folder: %w", err)
+	var skipped []string
+	if !req.SkipFiles || !req.SkipMail {
+		var err error
+		if skipped, err = b.home(ctx, ht, req, uid, gid, home); err != nil {
+			return BackupResult{}, fmt.Errorf("back up the home folder: %w", err)
+		}
 	}
 	for _, db := range req.Databases {
 		if err := b.dump(ctx, ht, dir, db, now); err != nil {
 			return BackupResult{}, fmt.Errorf("dump database %s: %w", db, err)
 		}
 	}
-	m, err := json.MarshalIndent(BackupManifest{Format: BackupFormat, Panel: b.Version, Username: req.Username, Created: now, Entries: ht.sums}, "", "  ")
+	manifest := BackupManifest{Format: BackupFormat, Panel: b.Version, Username: req.Username, Created: now, Entries: ht.sums}
+	if req.SkipFiles || req.SkipMail {
+		for part, skip := range map[string]bool{PartFiles: req.SkipFiles, PartMail: req.SkipMail} {
+			if !skip {
+				manifest.Parts = append(manifest.Parts, part)
+			}
+		}
+		if len(req.Databases) > 0 {
+			manifest.Parts = append(manifest.Parts, PartDatabases)
+		}
+		slices.Sort(manifest.Parts)
+	}
+	m, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return BackupResult{}, err
 	}
@@ -232,7 +259,18 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 
 // home streams the home folder from tar run as the account's user and
 // re-packs every entry under homedir/.
-func (b *Backups) home(ctx context.Context, ht *hashingTar, username string, uid, gid int, home string) ([]string, error) {
+func (b *Backups) home(ctx context.Context, ht *hashingTar, req BackupRequest, uid, gid int, home string) ([]string, error) {
+	username := req.Username
+	what := []string{"."}
+	switch {
+	case req.SkipMail:
+		what = []string{"--exclude=./mail", "."}
+	case req.SkipFiles:
+		if _, err := os.Lstat(filepath.Join(home, "mail")); errors.Is(err, fs.ErrNotExist) {
+			return nil, nil // no mail yet: nothing to pack
+		}
+		what = []string{"./mail"}
+	}
 	pr, pw := io.Pipe()
 	type result struct {
 		res execx.Result
@@ -242,14 +280,14 @@ func (b *Backups) home(ctx context.Context, ht *hashingTar, username string, uid
 	go func() {
 		res, err := b.Run.Run(ctx, execx.Cmd{
 			Path: SystemdRunPath, Timeout: backupMaxRuntime, Stdout: pw, MaxOutput: 256 << 10,
-			Args: []string{
+			Args: append([]string{
 				"--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
 				"--unit=xcp-backup-" + username + ".service", "--slice=" + SliceName(username),
 				"--uid=" + strconv.Itoa(uid), "--gid=" + strconv.Itoa(gid), "--working-directory=" + home,
 				"--property=RuntimeMaxSec=" + strconv.Itoa(int(backupMaxRuntime.Seconds())),
 				"--", "/usr/bin/tar", "--create", "--file=-", "--format=pax", "--one-file-system",
-				"--ignore-failed-read", "--warning=no-file-changed", "--warning=no-file-removed", ".",
-			},
+				"--ignore-failed-read", "--warning=no-file-changed", "--warning=no-file-removed",
+			}, what...),
 		})
 		pw.CloseWithError(err) // nil: EOF for the reader
 		done <- result{res, err}

@@ -17,7 +17,9 @@ import (
 
 // BackupCreate implements agentv1.AgentServiceServer.
 func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequest) (*agentv1.BackupCreateResponse, error) {
-	res, err := s.Backups.Create(ctx, agent.BackupRequest{Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases()})
+	res, err := s.Backups.Create(ctx, agent.BackupRequest{
+		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(),
+	})
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -79,7 +81,7 @@ func (f *Fake) FailBackups(msg string) {
 
 // BackupCreate implements Client.
 func (f *Fake) BackupCreate(_ context.Context, req *agentv1.BackupCreateRequest, _ ...grpc.CallOption) (*agentv1.BackupCreateResponse, error) {
-	f.recordf("BackupCreate %s (%d databases)", req.GetUsername(), len(req.GetDatabases()))
+	f.recordf("BackupCreate %s (%d databases, files %v, mail %v)", req.GetUsername(), len(req.GetDatabases()), !req.GetSkipFiles(), !req.GetSkipMail())
 	for _, db := range req.GetDatabases() {
 		if err := agent.CheckMySQLName(req.GetUsername(), db, agent.MaxDatabaseName); err != nil {
 			return nil, fakeInvalid(err)

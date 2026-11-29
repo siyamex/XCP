@@ -18,7 +18,15 @@ func (s *Server) backupsOverview(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) createBackup(w http.ResponseWriter, r *http.Request) error {
-	b, err := s.Backups.Create(r.Context(), client(r), principal(r), r.PathValue("id"))
+	var in struct {
+		Parts []string `json:"parts"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeJSON(w, r, &in); err != nil {
+			return err
+		}
+	}
+	b, err := s.Backups.CreatePartial(r.Context(), client(r), principal(r), r.PathValue("id"), in.Parts)
 	if err != nil {
 		return err
 	}
@@ -66,5 +74,29 @@ func (s *Server) putBackupSchedule(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	writeJSON(w, http.StatusOK, sched)
+	return nil
+}
+
+// browseBackup lists one folder of a backup (USR-FILE-08).
+func (s *Server) browseBackup(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Backups.Browse(r.Context(), principal(r), r.PathValue("id"), r.URL.Query().Get("path"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, l)
+	return nil
+}
+
+// restoreBackupFiles puts chosen files and databases of a backup back.
+func (s *Server) restoreBackupFiles(w http.ResponseWriter, r *http.Request) error {
+	var in backups.RestoreFilesInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	jobID, err := s.Backups.RestoreFiles(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": jobID})
 	return nil
 }

@@ -27,16 +27,35 @@ func (s *Server) BackupInspect(_ context.Context, req *agentv1.BackupInspectRequ
 
 // BackupRestoreHome implements agentv1.AgentServiceServer.
 func (s *Server) BackupRestoreHome(ctx context.Context, req *agentv1.BackupRestoreRequest) (*agentv1.BackupRestoreHomeResponse, error) {
-	n, err := s.Backups.RestoreHome(ctx, req.GetUsername(), req.GetFile())
+	var n int64
+	var err error
+	if len(req.GetPaths()) > 0 {
+		n, err = s.Backups.RestorePaths(ctx, req.GetUsername(), req.GetFile(), req.GetPaths(), req.GetOverwrite())
+	} else {
+		n, err = s.Backups.RestoreHome(ctx, req.GetUsername(), req.GetFile())
+	}
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.BackupRestoreHomeResponse{Entries: n}, nil
 }
 
+// BackupList implements agentv1.AgentServiceServer.
+func (s *Server) BackupList(_ context.Context, req *agentv1.BackupListRequest) (*agentv1.BackupListResponse, error) {
+	l, err := s.Backups.List(req.GetUsername(), req.GetFile(), req.GetDir())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	out := &agentv1.BackupListResponse{Truncated: l.Truncated, Databases: l.Databases, Parts: l.Parts}
+	for _, e := range l.Entries {
+		out.Entries = append(out.Entries, &agentv1.BackupListEntry{Name: e.Name, Dir: e.Dir, Size: e.Size, ModifiedUnix: e.Modified.Unix(), Link: e.Link})
+	}
+	return out, nil
+}
+
 // BackupRestoreDatabases implements agentv1.AgentServiceServer.
 func (s *Server) BackupRestoreDatabases(ctx context.Context, req *agentv1.BackupRestoreRequest) (*agentv1.BackupRestoreDatabasesResponse, error) {
-	dbs, err := s.Backups.RestoreDatabases(ctx, req.GetUsername(), req.GetFile(), s.MySQL)
+	dbs, err := s.Backups.RestoreDatabases(ctx, req.GetUsername(), req.GetFile(), s.MySQL, req.GetDatabases())
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -196,14 +215,36 @@ func (f *Fake) BackupInspect(_ context.Context, req *agentv1.BackupInspectReques
 
 // BackupRestoreHome implements Client.
 func (f *Fake) BackupRestoreHome(_ context.Context, req *agentv1.BackupRestoreRequest, _ ...grpc.CallOption) (*agentv1.BackupRestoreHomeResponse, error) {
+	if len(req.GetPaths()) > 0 {
+		if _, err := agent.CleanRestorePaths(req.GetPaths()); err != nil {
+			return nil, fakeInvalid(err)
+		}
+		f.recordf("BackupRestoreHome %s %s paths=%s overwrite=%v", req.GetUsername(), req.GetFile(), strings.Join(req.GetPaths(), ","), req.GetOverwrite())
+		return &agentv1.BackupRestoreHomeResponse{Entries: int64(len(req.GetPaths()))}, nil
+	}
 	f.recordf("BackupRestoreHome %s %s", req.GetUsername(), req.GetFile())
 	return &agentv1.BackupRestoreHomeResponse{Entries: 1}, nil
 }
 
 // BackupRestoreDatabases implements Client.
 func (f *Fake) BackupRestoreDatabases(_ context.Context, req *agentv1.BackupRestoreRequest, _ ...grpc.CallOption) (*agentv1.BackupRestoreDatabasesResponse, error) {
-	f.recordf("BackupRestoreDatabases %s %s", req.GetUsername(), req.GetFile())
-	return &agentv1.BackupRestoreDatabasesResponse{}, nil
+	f.recordf("BackupRestoreDatabases %s %s %s", req.GetUsername(), req.GetFile(), strings.Join(req.GetDatabases(), ","))
+	return &agentv1.BackupRestoreDatabasesResponse{Databases: req.GetDatabases()}, nil
+}
+
+// BackupList implements Client: a fixed tree, for tests.
+func (f *Fake) BackupList(_ context.Context, req *agentv1.BackupListRequest, _ ...grpc.CallOption) (*agentv1.BackupListResponse, error) {
+	if err := agent.CheckBackupFile(req.GetUsername(), req.GetFile()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	out := &agentv1.BackupListResponse{Databases: []string{req.GetUsername() + "_shop"}}
+	switch strings.Trim(req.GetDir(), "/") {
+	case "":
+		out.Entries = []*agentv1.BackupListEntry{{Name: "mail", Dir: true}, {Name: "public_html", Dir: true}, {Name: ".bashrc", Size: 10}}
+	case "public_html":
+		out.Entries = []*agentv1.BackupListEntry{{Name: "index.html", Size: 42}}
+	}
+	return out, nil
 }
 
 // HostnameSet implements Client.

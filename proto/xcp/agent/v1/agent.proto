@@ -277,6 +277,10 @@ service AgentService {
   // home, as the account's user.
   rpc BackupRestoreHome(BackupRestoreRequest) returns (BackupRestoreHomeResponse);
 
+  // BackupList lists one folder of a backup's home, and its databases
+  // (USR-FILE-08).
+  rpc BackupList(BackupListRequest) returns (BackupListResponse);
+
   // BackupRestoreDatabases loads the backup's database dumps into the
   // account's databases, through a temporary user of each database.
   rpc BackupRestoreDatabases(BackupRestoreRequest) returns (BackupRestoreDatabasesResponse);
@@ -1102,6 +1106,10 @@ message BackupCreateRequest {
   string username = 1;
   bytes account_json = 2;
   repeated string databases = 3;  // full names, "<username>_..."
+  // A partial backup (USR-BAK-02): leave out the home's files (all but
+  // mail/), its mail (mail/), or both.
+  bool skip_files = 4;
+  bool skip_mail = 5;
 }
 
 message BackupCreateResponse {
@@ -1278,6 +1286,32 @@ message BackupInspectResponse {
 message BackupRestoreRequest {
   string username = 1;
   string file = 2;
+  // Home: only these files and folders (USR-FILE-08); empty: the whole home.
+  repeated string paths = 3;
+  bool overwrite = 4;  // with paths: replace files that exist
+  // Databases: only these; empty: every dump in the backup.
+  repeated string databases = 5;
+}
+
+message BackupListRequest {
+  string username = 1;
+  string file = 2;
+  string dir = 3;  // relative to the home; "" for the home itself
+}
+
+message BackupListEntry {
+  string name = 1;
+  bool dir = 2;
+  int64 size = 3;
+  int64 modified_unix = 4;
+  string link = 5;
+}
+
+message BackupListResponse {
+  repeated BackupListEntry entries = 1;
+  bool truncated = 2;
+  repeated string databases = 3;
+  repeated string parts = 4;
 }
 
 message BackupRestoreHomeResponse {

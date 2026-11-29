@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -177,8 +178,9 @@ func safeRel(name, prefix string) (string, bool) {
 
 // homeEntries copies the safe entries of homedir/ into w as a tar stream
 // of names relative to the home: files, folders, symlinks and hard links
-// inside it; no setuid or setgid bits, no owners, nothing else.
-func homeEntries(tr *tar.Reader, w io.Writer) (int64, error) {
+// inside it; no setuid or setgid bits, no owners, nothing else. keep, when
+// set, chooses the entries (a hard link needs its target chosen too).
+func homeEntries(tr *tar.Reader, w io.Writer, keep func(rel string) bool) (int64, error) {
 	tw := tar.NewWriter(w)
 	var n int64
 	for entries := 0; ; entries++ {
@@ -193,8 +195,8 @@ func homeEntries(tr *tar.Reader, w io.Writer) (int64, error) {
 			return n, err
 		}
 		rel, ok := safeRel(hdr.Name, "homedir/")
-		if !ok {
-			continue // account.json, mysql/, the folder itself, anything unsafe
+		if !ok || keep != nil && !keep(rel) {
+			continue // account.json, mysql/, the folder itself, anything unsafe or not chosen
 		}
 		out := &tar.Header{Name: rel, Mode: hdr.Mode &^ 0o6000, ModTime: hdr.ModTime, Typeflag: hdr.Typeflag, Format: tar.FormatPAX}
 		switch hdr.Typeflag {
@@ -206,7 +208,7 @@ func homeEntries(tr *tar.Reader, w io.Writer) (int64, error) {
 			out.Linkname = hdr.Linkname
 		case tar.TypeLink:
 			target, ok := safeRel(hdr.Linkname, "homedir/")
-			if !ok {
+			if !ok || keep != nil && !keep(target) {
 				continue
 			}
 			out.Linkname = target
@@ -229,6 +231,53 @@ func homeEntries(tr *tar.Reader, w io.Writer) (int64, error) {
 // The files are unpacked by tar running as the account's user in its slice,
 // so nothing can be written that the user could not write.
 func (b *Backups) RestoreHome(ctx context.Context, username, file string) (int64, error) {
+	return b.unpack(ctx, username, file, nil, true)
+}
+
+// MaxRestorePaths bounds the files and folders one restore chooses.
+const MaxRestorePaths = 100
+
+// CleanRestorePaths checks paths chosen in a backup: relative to the home,
+// clean, without "..".
+func CleanRestorePaths(paths []string) ([]string, error) {
+	if len(paths) == 0 || len(paths) > MaxRestorePaths {
+		return nil, invalid("choose 1 to %d files or folders", MaxRestorePaths)
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		rel, ok := safeRel("homedir/"+strings.Trim(p, "/"), "homedir/")
+		if !ok {
+			return nil, invalid("%q is not a path inside the home folder", p)
+		}
+		out = append(out, rel)
+	}
+	return out, nil
+}
+
+// RestorePaths puts chosen files and folders of a backup back into the
+// account's home (USR-FILE-08), as the account's user. Without overwrite,
+// files that exist are left as they are.
+func (b *Backups) RestorePaths(ctx context.Context, username, file string, paths []string, overwrite bool) (int64, error) {
+	clean, err := CleanRestorePaths(paths)
+	if err != nil {
+		return 0, err
+	}
+	keep := func(rel string) bool {
+		for _, p := range clean {
+			if rel == p || strings.HasPrefix(rel, p+"/") || strings.HasPrefix(p, rel+"/") {
+				return true // the path, what is in it, and the folders on the way
+			}
+		}
+		return false
+	}
+	return b.unpack(ctx, username, file, keep, overwrite)
+}
+
+// unpack extracts a backup's home entries (all, or those keep chooses)
+// with tar running as the account's user in its slice. A full restore
+// replaces placeholder pages and overwrites; a chosen one may keep
+// existing files.
+func (b *Backups) unpack(ctx context.Context, username, file string, keep func(string) bool, overwrite bool) (int64, error) {
 	uid, gid, home, err := b.account(username)
 	if err != nil {
 		return 0, err
@@ -238,7 +287,9 @@ func (b *Backups) RestoreHome(ctx context.Context, username, file string) (int64
 		return 0, err
 	}
 	defer closeArchive()
-	removePlaceholders(home)
+	if keep == nil {
+		removePlaceholders(home)
+	}
 	pr, pw := io.Pipe()
 	type filtered struct {
 		n   int64
@@ -246,20 +297,27 @@ func (b *Backups) RestoreHome(ctx context.Context, username, file string) (int64
 	}
 	done := make(chan filtered, 1)
 	go func() {
-		n, err := homeEntries(tr, pw)
+		n, err := homeEntries(tr, pw, keep)
 		pw.CloseWithError(err)
 		done <- filtered{n, err}
 	}()
+	args := []string{
+		"--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
+		"--unit=xcp-restore-" + username + ".service", "--slice=" + SliceName(username),
+		"--uid=" + strconv.Itoa(uid), "--gid=" + strconv.Itoa(gid), "--working-directory=" + home,
+		"--property=RuntimeMaxSec=" + strconv.Itoa(int(backupMaxRuntime.Seconds())),
+		"--", "/usr/bin/tar", "--extract", "--file=-", "--directory=" + home,
+		"--no-same-owner", "--same-permissions", "--delay-directory-restore",
+	}
+	// Existing folders keep their mode either way; without overwrite,
+	// existing files too (tar takes one of the two options only).
+	if overwrite {
+		args = append(args, "--no-overwrite-dir")
+	} else {
+		args = append(args, "--skip-old-files")
+	}
 	res, runErr := b.Run.Run(ctx, execx.Cmd{
-		Path: SystemdRunPath, Stdin: pr, Timeout: backupMaxRuntime, MaxOutput: 256 << 10,
-		Args: []string{
-			"--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
-			"--unit=xcp-restore-" + username + ".service", "--slice=" + SliceName(username),
-			"--uid=" + strconv.Itoa(uid), "--gid=" + strconv.Itoa(gid), "--working-directory=" + home,
-			"--property=RuntimeMaxSec=" + strconv.Itoa(int(backupMaxRuntime.Seconds())),
-			"--", "/usr/bin/tar", "--extract", "--file=-", "--directory=" + home,
-			"--no-same-owner", "--same-permissions", "--no-overwrite-dir", "--delay-directory-restore",
-		},
+		Path: SystemdRunPath, Stdin: pr, Timeout: backupMaxRuntime, MaxOutput: 256 << 10, Args: args,
 	})
 	pr.Close() // stops the filter if tar quit early
 	f := <-done
@@ -272,10 +330,10 @@ func (b *Backups) RestoreHome(ctx context.Context, username, file string) (int64
 	return f.n, nil
 }
 
-// RestoreDatabases loads the backup's database dumps. MariaDB runs them as
-// a temporary user that may use that one database only, so a dump cannot
-// reach anything else.
-func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m *MySQL) ([]string, error) {
+// RestoreDatabases loads the backup's database dumps (those in only, when
+// set). MariaDB runs them as a temporary user that may use that one
+// database only, so a dump cannot reach anything else.
+func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m *MySQL, only []string) ([]string, error) {
 	if _, _, _, err := b.account(username); err != nil {
 		return nil, err
 	}
@@ -302,6 +360,9 @@ func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m
 		db := strings.TrimSuffix(strings.TrimPrefix(hdr.Name, "mysql/"), ".sql")
 		if err := CheckMySQLName(username, db, MaxDatabaseName); err != nil {
 			return done, err
+		}
+		if len(only) > 0 && !slices.Contains(only, db) {
+			continue
 		}
 		if err := m.RestoreDump(ctx, b.Run, db, tr); err != nil {
 			return done, fmt.Errorf("restore database %s: %w", db, err)

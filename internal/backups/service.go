@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"io"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/siyamex/XCP/internal/agent"
@@ -21,6 +22,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
 )
 
 // FeatureBackups switches backups on in a feature list.
@@ -40,7 +42,37 @@ type Backup struct {
 	CreatedAt  time.Time    `json:"created_at"`
 	FinishedAt *time.Time   `json:"finished_at"`
 	JobID      string       `json:"job_id,omitempty"`
+	Parts      []string     `json:"parts"`            // what it holds: files, mail, databases
 	Remote     []RemoteCopy `json:"remote,omitempty"` // copies at destinations (admins)
+}
+
+// AllParts are the parts of a full backup.
+var AllParts = []string{agent.PartDatabases, agent.PartFiles, agent.PartMail}
+
+// cleanParts checks the parts of a backup and returns them as stored:
+// sorted, comma-separated, "" for all of them.
+func cleanParts(parts []string) (string, error) {
+	var out []string
+	for _, p := range parts {
+		if !slices.Contains(AllParts, p) {
+			return "", &validate.Error{Field: "parts", Code: validate.CodeFormat, Message: "parts are files, mail and databases"}
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 || len(out) == len(AllParts) {
+		return "", nil
+	}
+	slices.Sort(out)
+	return strings.Join(out, ","), nil
+}
+
+func partsOf(stored string) []string {
+	if stored == "" {
+		return slices.Clone(AllParts)
+	}
+	return strings.Split(stored, ",")
 }
 
 // Overview is everything the backups page shows.
@@ -115,7 +147,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 func view(b store.Backup) Backup {
 	return Backup{
 		ID: b.ID, Kind: b.Kind, Status: b.Status, File: b.File, Size: b.Size, Detail: b.Detail,
-		CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, JobID: b.JobID,
+		CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, JobID: b.JobID, Parts: partsOf(b.Parts),
 	}
 }
 
@@ -142,8 +174,11 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 }
 
 // start records a backup and queues its job, inside tx.
-func (s *Service) start(ctx context.Context, tx *sql.Tx, createdBy string, a *store.Account, kind string) (*store.Backup, error) {
+func (s *Service) start(ctx context.Context, tx *sql.Tx, createdBy string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
 	b := &store.Backup{ID: ids.New(), AccountID: a.ID, Username: a.Username, Kind: kind, Status: store.BackupRunning}
+	if len(parts) == 1 {
+		b.Parts = parts[0]
+	}
 	jobID, err := s.jobs.EnqueueTx(ctx, tx, JobCreate, createPayload{BackupID: b.ID}, jobs.EnqueueOptions{
 		AccountID: a.ID, LockKey: "account:" + a.ID, MaxAttempts: 1, CreatedBy: createdBy,
 	})
@@ -154,8 +189,18 @@ func (s *Service) start(ctx context.Context, tx *sql.Tx, createdBy string, a *st
 	return b, store.InsertBackup(ctx, tx, b)
 }
 
-// Create starts a backup the account makes itself.
+// Create starts a full backup the account makes itself.
 func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (Backup, error) {
+	return s.CreatePartial(ctx, c, p, accountID, nil)
+}
+
+// CreatePartial starts a backup the account makes itself, of some of its
+// parts (USR-BAK-02): files, mail, databases; none or all is a full one.
+func (s *Service) CreatePartial(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, parts []string) (Backup, error) {
+	stored, err := cleanParts(parts)
+	if err != nil {
+		return Backup{}, err
+	}
 	a, err := s.access(ctx, p, accountID)
 	if err != nil {
 		return Backup{}, err
@@ -181,10 +226,10 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if manual >= MaxManual {
 			return apperr.NewConflict("limit_reached", "delete a backup first: you can keep 3 of your own")
 		}
-		if b, err = s.start(ctx, tx, p.Login.ID, a, store.BackupManual); err != nil {
+		if b, err = s.start(ctx, tx, p.Login.ID, a, store.BackupManual, stored); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "backup.create", a.ID, b.ID, nil))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "backup.create", a.ID, b.ID, map[string]any{"parts": partsOf(stored)}))
 	})
 	if err != nil {
 		return Backup{}, err

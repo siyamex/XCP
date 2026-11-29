@@ -4524,9 +4524,19 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
     post:
       tags: [backups]
-      summary: Make a full backup now
+      summary: Make a backup now
+      description: "Without a body or parts, a full backup. parts makes a partial one (USR-BAK-02): files (the home without mail/), mail (mail/), databases."
       operationId: createBackup
       security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                parts: { type: array, items: { type: string, enum: [files, mail, databases] } }
       responses:
         "202":
           description: Started; the job in `job_id` makes it.
@@ -4547,6 +4557,70 @@ paths:
       security: [{ sessionCookie: [], csrfHeader: [] }]
       responses:
         "204": { description: Deleted. }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /backups/{id}/browse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [backups]
+      summary: One folder of a backup, and the databases it holds
+      description: "USR-FILE-08. The backup of an existing account. path is relative to the home folder; empty: the home itself. At most 2000 entries (truncated)."
+      operationId: browseBackup
+      parameters:
+        - { name: path, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: The folder.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, entries, truncated, databases, parts]
+                properties:
+                  path: { type: string }
+                  truncated: { type: boolean }
+                  databases: { type: array, items: { type: string } }
+                  parts: { type: array, items: { type: string } }
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, dir, size, modified]
+                      properties:
+                        name: { type: string }
+                        dir: { type: boolean }
+                        size: { type: integer }
+                        modified: { type: string, format: date-time }
+                        link: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /backups/{id}/restore-files:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [backups]
+      summary: Put chosen files, folders and databases of a backup back
+      description: "USR-FILE-08. Files are unpacked as the account's user; without overwrite, files that exist stay as they are. Databases must still be the account's; they are loaded from the backup (their tables replaced)."
+      operationId: restoreBackupFiles
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                paths: { type: array, maxItems: 100, items: { type: string } }
+                overwrite: { type: boolean }
+                databases: { type: array, items: { type: string } }
+      responses:
+        "202": { description: Started., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
@@ -6426,6 +6500,7 @@ components:
         created_at: { type: string, format: date-time }
         finished_at: { type: [string, "null"], format: date-time }
         job_id: { type: string }
+        parts: { type: array, items: { type: string, enum: [files, mail, databases] }, description: What it holds }
         remote: { type: array, items: { $ref: "#/components/schemas/RemoteCopy" }, description: Copies at destinations (admins only) }
 
     BackupSchedule:

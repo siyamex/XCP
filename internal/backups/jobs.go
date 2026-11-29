@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
@@ -39,6 +41,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobCreate, 1, s.createJob)
 	w.Register(JobSchedule, 1, s.scheduleJob)
 	w.Register(JobRestore, 1, s.restoreJob)
+	w.Register(JobRestoreFiles, 1, s.restoreFilesJob)
 	w.Register(JobUpload, 2, s.uploadJob)
 	w.Register(JobFetch, 1, s.fetchJob)
 }
@@ -77,7 +80,7 @@ func (s *Service) createJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.make(ctx, a)
+	res, err := s.make(ctx, a, b.Parts)
 	if err != nil {
 		b.Status, b.Detail = store.BackupFailed, err.Error()
 		if ferr := store.FinishBackup(context.WithoutCancel(ctx), s.db.W, b); ferr != nil {
@@ -107,7 +110,8 @@ func (s *Service) createJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	return map[string]any{"file": b.File, "size": b.Size, "skipped": len(res.GetSkipped())}, nil
 }
 
-func (s *Service) make(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error) {
+func (s *Service) make(ctx context.Context, a *store.Account, stored string) (*agentv1.BackupCreateResponse, error) {
+	parts := partsOf(stored)
 	af, err := s.accountFile(ctx, a)
 	if err != nil {
 		return nil, err
@@ -116,9 +120,14 @@ func (s *Service) make(ctx context.Context, a *store.Account) (*agentv1.BackupCr
 	if err != nil {
 		return nil, err
 	}
-	req := &agentv1.BackupCreateRequest{Username: a.Username, AccountJson: af}
-	for _, d := range dbs {
-		req.Databases = append(req.Databases, d.Name)
+	req := &agentv1.BackupCreateRequest{
+		Username: a.Username, AccountJson: af,
+		SkipFiles: !slices.Contains(parts, agent.PartFiles), SkipMail: !slices.Contains(parts, agent.PartMail),
+	}
+	if slices.Contains(parts, agent.PartDatabases) {
+		for _, d := range dbs {
+			req.Databases = append(req.Databases, d.Name)
+		}
 	}
 	return s.agent.BackupCreate(ctx, req)
 }

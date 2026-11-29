@@ -356,6 +356,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/backups", access: authed, roles: adminOrUser, h: s.createBackup},
 		{method: "DELETE", path: "/api/v1/backups/{id}", access: authed, roles: adminOrUser, h: s.deleteBackup},
 		{method: "GET", path: "/api/v1/backups/{id}/download", access: authed, roles: adminOrUser, h: s.downloadBackup},
+		{method: "GET", path: "/api/v1/backups/{id}/browse", access: authed, roles: adminOrUser, h: s.browseBackup},
+		{method: "POST", path: "/api/v1/backups/{id}/restore-files", access: authed, roles: adminOrUser, h: s.restoreBackupFiles},
 		{method: "GET", path: "/api/v1/server/backup-destinations", access: authed, roles: adminOnly, h: s.listDestinations},
 		{method: "POST", path: "/api/v1/server/backup-destinations", access: authed, roles: adminOnly, h: s.createDestination},
 		{method: "PUT", path: "/api/v1/server/backup-destinations/{id}", access: authed, roles: adminOnly, h: s.updateDestination},
