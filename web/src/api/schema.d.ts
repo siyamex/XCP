@@ -401,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give accounts to another owner (a reseller or the admins)
+         * @description Admins only (ADM-ACC-08). Packages belong to one owner, so every account gets package_id, one of the new owner's. A reseller's limits are checked account by account; an account that does not fit stays and the others still move. Each moved account is applied again with its new package.
+         */
+        post: operations["moveAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/usage": {
         parameters: {
             query?: never;
@@ -6045,7 +6065,10 @@ export interface operations {
     };
     listPackages: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Admins only: a reseller's login ID lists that reseller's packages (for moving accounts) */
+                owner?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6277,6 +6300,44 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    moveAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    account_ids: string[];
+                    /** @description A reseller's login ID; "" for the admins */
+                    owner_id: string;
+                    package_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What happened to each account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            username?: string;
+                            job_id?: string;
+                            error?: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     accountUsage: {

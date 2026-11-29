@@ -308,6 +308,18 @@
     "resetPassword": "Reset password",
     "newPassword": "New password",
     "mustChange": "Require a new password at next login",
+    "move": {
+      "all": "Pick all",
+      "picked_one": "{{count}} account picked.",
+      "picked_other": "{{count}} accounts picked.",
+      "to": "Move to",
+      "admins": "The admins",
+      "go": "Move",
+      "noPackages": "This owner has no packages yet; it needs one first.",
+      "done_one": "Moved. The account is set up again with its new package.",
+      "done_other": "Moved {{count}} accounts. They are set up again with their new package.",
+      "someFailed": "These stayed where they were:"
+    },
     "signIn": "Sign-in security",
     "mfaApp": "Authenticator app",
     "on": "On",

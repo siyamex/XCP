@@ -457,6 +457,8 @@ paths:
       tags: [plans]
       summary: List packages (admins)
       operationId: listPackages
+      parameters:
+        - { name: owner, in: query, required: false, schema: { type: string }, description: "Admins only: a reseller's login ID lists that reseller's packages (for moving accounts)" }
       responses:
         "200":
           description: Packages, by name.
@@ -616,6 +618,47 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/move:
+    post:
+      tags: [accounts]
+      summary: Give accounts to another owner (a reseller or the admins)
+      description: Admins only (ADM-ACC-08). Packages belong to one owner, so every account gets package_id, one of the new owner's. A reseller's limits are checked account by account; an account that does not fit stays and the others still move. Each moved account is applied again with its new package.
+      operationId: moveAccounts
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account_ids, owner_id, package_id]
+              properties:
+                account_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+                owner_id: { type: string, description: 'A reseller''s login ID; "" for the admins' }
+                package_id: { type: string }
+      responses:
+        "200":
+          description: What happened to each account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id]
+                      properties:
+                        id: { type: string }
+                        username: { type: string }
+                        job_id: { type: string }
+                        error: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   /accounts/usage:
     get:

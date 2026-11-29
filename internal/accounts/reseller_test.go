@@ -139,6 +139,61 @@ func TestResellerQuota(t *testing.T) {
 	}
 }
 
+func TestMoveAccounts(t *testing.T) {
+	e := newEnv(t)
+	r1 := e.reseller(t, "reseller1", store.ResellerLimits{MaxAccounts: i64(1)})
+	r2 := e.reseller(t, "reseller2", store.ResellerLimits{})
+	pk1 := e.resellerPackage(t, r1, "Small", i64(100))
+	var ids []string
+	for _, n := range []string{"cust1", "cust2"} {
+		a, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: n, Domain: n + ".example", PackageID: e.pkgID, Password: pw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.waitStatus(t, a.ID, store.AccountActive)
+		ids = append(ids, a.ID)
+	}
+	// Only admins move; the package must be the new owner's.
+	if _, err := e.svc.Move(ctx, client, r1, ids, r1.Login.ID, pk1); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller moved accounts: %v", err)
+	}
+	if _, err := e.svc.Move(ctx, client, e.admin, ids, r1.Login.ID, e.pkgID); err == nil {
+		t.Error("moved with the admin's package")
+	}
+	if _, err := e.svc.Move(ctx, client, e.admin, ids, e.admin.Login.ID, e.pkgID); err == nil {
+		t.Error("moved to a login that is not a reseller")
+	}
+	// reseller1 may have one account: the first moves, the second stays.
+	res, err := e.svc.Move(ctx, client, e.admin, append(ids, "nope"), r1.Login.ID, pk1)
+	if err != nil || len(res) != 3 || res[0].Error != "" || res[0].JobID == "" || res[1].Error == "" || res[2].Error != "no such account" {
+		t.Fatalf("move: %+v %v", res, err)
+	}
+	e.waitJob(t, res[0].JobID)
+	if l, _ := e.svc.List(ctx, r1, "", ""); len(l) != 1 || l[0].ID != ids[0] || l[0].PackageID != pk1 {
+		t.Errorf("reseller1 after the move: %+v", l)
+	}
+	if a, _ := e.svc.Get(ctx, e.admin, ids[1]); a.OwnerID != "" {
+		t.Errorf("the second account moved: %+v", a)
+	}
+	// From one reseller to another, then back to the admins.
+	pk2 := e.resellerPackage(t, r2, "Other", nil)
+	if res, err := e.svc.Move(ctx, client, e.admin, ids[:1], r2.Login.ID, pk2); err != nil || res[0].Error != "" {
+		t.Fatalf("to reseller2: %+v %v", res, err)
+	}
+	if _, err := e.svc.Get(ctx, r1, ids[0]); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("reseller1 still sees it: %v", err)
+	}
+	if _, err := e.svc.Get(ctx, r2, ids[0]); err != nil {
+		t.Errorf("reseller2 does not see it: %v", err)
+	}
+	if res, err := e.svc.Move(ctx, client, e.admin, ids[:1], "", e.pkgID); err != nil || res[0].Error != "" {
+		t.Fatalf("back to the admins: %+v %v", res, err)
+	}
+	if l, _ := e.svc.List(ctx, r2, "", ""); len(l) != 0 {
+		t.Errorf("reseller2 after the move back: %+v", l)
+	}
+}
+
 func TestResellerPrivileges(t *testing.T) {
 	e := newEnv(t)
 	r := e.reseller(t, "reseller1", store.ResellerLimits{Privileges: []string{store.PrivCreate, store.PrivSuspend}})

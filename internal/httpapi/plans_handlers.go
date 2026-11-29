@@ -59,7 +59,13 @@ func (s *Server) deleteFeatureList(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Server) listPackages(w http.ResponseWriter, r *http.Request) error {
-	items, err := s.Plans.ListPackages(r.Context(), principal(r))
+	var items []plans.Package
+	var err error
+	if o := r.URL.Query().Get("owner"); o != "" {
+		items, err = s.Plans.ListPackagesOf(r.Context(), principal(r), o)
+	} else {
+		items, err = s.Plans.ListPackages(r.Context(), principal(r))
+	}
 	if err != nil {
 		return err
 	}

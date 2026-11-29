@@ -144,6 +144,19 @@ func UpdateAccount(ctx context.Context, q querier, a *Account) error {
 		updated_at = ? WHERE id = ?`, a.PackageID, a.Email, a.PHPVersion, a.Status, a.StatusDetail, FormatTime(a.UpdatedAt), a.ID)
 }
 
+// MoveAccount gives an account to another owner ("" = the admins) with one
+// of that owner's packages; loginOwner becomes the owner of its login.
+func MoveAccount(ctx context.Context, q querier, id, ownerID, packageID, loginOwner string) error {
+	now := FormatTime(time.Now())
+	if err := execOne(ctx, q, `UPDATE accounts SET owner_id = ?, package_id = ?, updated_at = ? WHERE id = ?`,
+		nullIfEmpty(ownerID), packageID, now, id); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `UPDATE logins SET owner_id = ?, updated_at = ? WHERE account_id = ? AND role = ?`,
+		nullIfEmpty(loginOwner), now, id, RoleUser)
+	return err
+}
+
 // SetAccountStatus changes only the status fields.
 func (db *DB) SetAccountStatus(ctx context.Context, id, status, detail string) error {
 	return execOne(ctx, db.W, `UPDATE accounts SET status = ?, status_detail = ?, updated_at = ? WHERE id = ?`,

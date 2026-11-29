@@ -36,6 +36,9 @@ export function AccountsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [tag, setTag] = useState("");
+  const isAdmin = useMe().data?.role === "admin";
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const list = useQuery({
     queryKey: ["accounts", search, status, tag],
     queryFn: () => unwrap(api.GET("/accounts", { params: { query: { search: search || undefined, status: (status || undefined) as Status | undefined, tag: tag || undefined } } })),
@@ -58,16 +61,22 @@ export function AccountsPage() {
         {tag && <Button type="button" variant="secondary" onClick={() => setTag("")}>{t("accounts.note.tagFilter", { tag })} ×</Button>}
       </div>
       <ErrorAlert error={list.error} />
+      {isAdmin && picked.size > 0 && <MoveBar ids={[...picked]} onDone={() => setPicked(new Set())} />}
       {list.isPending ? <Spinner /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-              <tr>{["accounts.username", "accounts.domain", "accounts.package", "accounts.status", "accounts.created"].map((k) => (
+              <tr>{isAdmin && (
+                <th className="w-8 px-4 py-3">
+                  <input type="checkbox" aria-label={t("accounts.move.all")} checked={!!list.data?.items.length && list.data.items.every((a) => picked.has(a.id))}
+                    onChange={(e) => setPicked(e.target.checked ? new Set(list.data?.items.map((a) => a.id)) : new Set())} />
+                </th>)}{["accounts.username", "accounts.domain", "accounts.package", "accounts.status", "accounts.created"].map((k) => (
                 <th key={k} className="px-4 py-3 font-medium">{t(k)}</th>))}</tr>
             </thead>
             <tbody>
               {list.data?.items.map((a) => (
                 <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
+                  {isAdmin && <td className="px-4 py-3"><input type="checkbox" aria-label={a.username} checked={picked.has(a.id)} onChange={() => toggle(a.id)} /></td>}
                   <td className="px-4 py-3">
                     <Link to="/accounts/$accountId" params={{ accountId: a.id }} className="font-medium text-brand hover:underline">{a.username}</Link>
                     {a.tags?.map((g) => (
@@ -82,13 +91,58 @@ export function AccountsPage() {
                 </tr>
               ))}
               {list.data?.items.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("accounts.empty")}</td></tr>
+                <tr><td colSpan={isAdmin ? 6 : 5} className="px-4 py-6 text-center text-slate-500">{t("accounts.empty")}</td></tr>
               )}
             </tbody>
           </table>
         </Card>
       )}
     </div>
+  );
+}
+
+/** Gives the picked accounts to a reseller or the admins (ADM-ACC-08). */
+function MoveBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [owner, setOwner] = useState("");
+  const [pkg, setPkg] = useState("");
+  const resellers = useQuery({ queryKey: ["resellers"], queryFn: () => unwrap(api.GET("/resellers")) });
+  const pkgs = useQuery({
+    queryKey: ["packages", "of", owner],
+    queryFn: () => unwrap(api.GET("/packages", { params: { query: { owner: owner || undefined } } })),
+  });
+  useEffect(() => { setPkg(pkgs.data?.items[0]?.id ?? ""); }, [pkgs.data]);
+  const move = useMutation({
+    mutationFn: () => unwrap(api.POST("/accounts/move", { body: { account_ids: ids, owner_id: owner, package_id: pkg } })),
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ["accounts"] }); if (r.items.every((x) => !x.error)) onDone(); },
+  });
+  const failed = move.data?.items.filter((x) => x.error) ?? [];
+  const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+  return (
+    <Card className="space-y-3">
+      <form onSubmit={(e) => { e.preventDefault(); move.mutate(); }} className="flex flex-wrap items-end gap-2">
+        <span className="py-2 text-sm font-medium">{t("accounts.move.picked", { count: ids.length })}</span>
+        <label className="text-sm">{t("accounts.move.to")}{" "}
+          <select className={sel} value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="">{t("accounts.move.admins")}</option>
+            {resellers.data?.items.map((r) => <option key={r.id} value={r.id}>{r.username}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">{t("accounts.package")}{" "}
+          <select className={sel} value={pkg} onChange={(e) => setPkg(e.target.value)} required>
+            {pkgs.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <Button type="submit" disabled={move.isPending || !pkg}>{t("accounts.move.go")}</Button>
+        <Button type="button" variant="ghost" onClick={onDone}>{t("common.cancel")}</Button>
+      </form>
+      {pkgs.data && pkgs.data.items.length === 0 && <p className="text-sm text-amber-700 dark:text-amber-400">{t("accounts.move.noPackages")}</p>}
+      <ErrorAlert error={move.error ?? resellers.error ?? pkgs.error} />
+      {move.data && (failed.length === 0
+        ? <Alert kind="success">{t("accounts.move.done", { count: move.data.items.length })}</Alert>
+        : <Alert>{t("accounts.move.someFailed")}<ul className="mt-1 list-disc pl-5">{failed.map((x) => <li key={x.id}>{x.username || x.id}: {x.error}</li>)}</ul></Alert>)}
+    </Card>
   );
 }
 

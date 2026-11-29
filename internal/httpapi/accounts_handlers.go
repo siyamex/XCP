@@ -121,6 +121,24 @@ func (s *Server) setAccountPassword(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// moveAccounts gives accounts to another owner (ADM-ACC-08).
+func (s *Server) moveAccounts(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		AccountIDs []string `json:"account_ids"`
+		OwnerID    string   `json:"owner_id"`
+		PackageID  string   `json:"package_id"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	items, err := s.Accounts.Move(r.Context(), client(r), principal(r), in.AccountIDs, in.OwnerID, in.PackageID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return nil
+}
+
 // accountUsage lists the caller's accounts by disk and traffic (RSL-ACC-08).
 func (s *Server) accountUsage(w http.ResponseWriter, r *http.Request) error {
 	minPct, _ := strconv.ParseInt(r.URL.Query().Get("min"), 10, 64)

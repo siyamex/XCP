@@ -267,6 +267,27 @@ func (s *Service) ListPackages(ctx context.Context, p *auth.Principal) ([]Packag
 	return out, nil
 }
 
+// ListPackagesOf lists another owner's packages; admins only, for moving
+// accounts to a reseller (ADM-ACC-08).
+func (s *Service) ListPackagesOf(ctx context.Context, p *auth.Principal, ownerID string) ([]Package, error) {
+	if p == nil || p.Login.Role != store.RoleAdmin {
+		return nil, apperr.ErrForbidden
+	}
+	list, err := s.db.Packages(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Package, 0, len(list))
+	for i := range list {
+		v, err := toPackage(&list[i])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
 func (s *Service) pkg(ctx context.Context, p *auth.Principal, id string) (*store.Package, error) {
 	own, err := owner(p)
 	if err != nil {
