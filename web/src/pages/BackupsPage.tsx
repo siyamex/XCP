@@ -211,7 +211,7 @@ function ScheduleForm({ initial }: { initial: Schedule }) {
   const num = (k: "hour" | "day" | "keep") => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: Number(e.target.value) });
   return (
     <Card>
-      <CardTitle>{t("backups.schedule")}</CardTitle>
+      <CardTitle id="schedule" className="scroll-mt-24">{t("backups.schedule")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("backups.scheduleHint")}</p>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} /> {t("backups.enabled")}</label>
@@ -263,7 +263,7 @@ function RemovedAccounts() {
   if (!q.data) return <ErrorAlert error={q.error} />;
   return (
     <Card className="overflow-x-auto p-0">
-      <div className="px-4 pt-4"><CardTitle>{t("backups.removed")}</CardTitle></div>
+      <div className="px-4 pt-4"><CardTitle id="removed" className="scroll-mt-24">{t("backups.removed")}</CardTitle></div>
       <p className="px-4 pb-2 text-sm text-slate-500">{t("backups.removedHint")}</p>
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">

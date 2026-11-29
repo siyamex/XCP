@@ -32,7 +32,7 @@ export function DomainPHPCard({ domains, onStarted }: { domains: Domain[]; onSta
   if (!domain) return null;
   return (
     <Card>
-      <CardTitle>{t("domains.php.title")}</CardTitle>
+      <CardTitle id="php" className="scroll-mt-24">{t("domains.php.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("domains.php.help")}</p>
       <Field id="php-domain" label={t("domains.web.domain")}>
         <select id="php-domain" className={selectClass} value={domain.id} onChange={(e) => setDomainId(e.target.value)}>

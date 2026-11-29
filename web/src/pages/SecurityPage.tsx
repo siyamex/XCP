@@ -41,7 +41,7 @@ function ChangePassword({ forced }: { forced: boolean }) {
 
   return (
     <Card>
-      <CardTitle>{t("security.password.title")}</CardTitle>
+      <CardTitle id="password" className="scroll-mt-24">{t("security.password.title")}</CardTitle>
       {forced && <div className="mb-4"><Alert kind="info">{t("security.forcedPassword")}</Alert></div>}
       <form onSubmit={submit} className="max-w-md space-y-4">
         <Field id="current" label={t("security.password.current")}>
@@ -108,7 +108,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
 
   return (
     <Card>
-      <CardTitle>{t("security.twofa.title")}</CardTitle>
+      <CardTitle id="twofa" className="scroll-mt-24">{t("security.twofa.title")}</CardTitle>
       {enabled ? (
         <form onSubmit={(e) => { e.preventDefault(); disable.mutate(); }} className="max-w-md space-y-4">
           <Alert kind="success">{t("security.twofa.enabled")}</Alert>
@@ -155,7 +155,7 @@ function Sessions() {
 
   return (
     <Card>
-      <CardTitle>{t("security.sessions.title")}</CardTitle>
+      <CardTitle id="sessions" className="scroll-mt-24">{t("security.sessions.title")}</CardTitle>
       <ErrorAlert error={sessions.error ?? revoke.error} />
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

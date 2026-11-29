@@ -1,80 +1,83 @@
-import { Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { ChevronDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLogout, useMe } from "../auth";
-import { getTheme, setTheme, type Theme } from "../lib/theme";
-import { cn } from "../lib/cn";
 import { BrandFooter, BrandMark } from "../branding";
+import { cn } from "../lib/cn";
+import { getTheme, setTheme, type Theme } from "../lib/theme";
+import { allTools, matches, toolGroups } from "../nav/tools";
+import { ToolIcon } from "./ToolIcon";
 import { Button, Spinner } from "./ui";
 
-type NavItem = { key: string; to?: string };
-
-// Items without "to" are planned features (P1+), shown so the layout is complete.
-const menus: Record<string, NavItem[]> = {
-  admin: [
-    { key: "dashboard", to: "/" },
-    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" }, { key: "featureLists", to: "/feature-lists" }, { key: "resellers", to: "/resellers" }, { key: "usage", to: "/usage" },
-    { key: "dns", to: "/dns" }, { key: "ssl", to: "/ssl" }, { key: "databaseServer", to: "/databases" }, { key: "mailServer", to: "/email" }, { key: "backups", to: "/backups" }, { key: "services", to: "/services" }, { key: "jobs", to: "/jobs" }, { key: "alerts", to: "/alerts" }, { key: "firewall", to: "/firewall" }, { key: "ips", to: "/ips" }, { key: "branding", to: "/branding" }, { key: "audit", to: "/audit" }, { key: "apiDocs", to: "/api-docs" }, { key: "settings", to: "/settings" },
-    { key: "sessions", to: "/sessions" }, { key: "security", to: "/account/security" },
-  ],
-  reseller: [
-    { key: "dashboard", to: "/" },
-    { key: "accounts", to: "/accounts" }, { key: "packages", to: "/packages" }, { key: "messages", to: "/messages" }, { key: "usage", to: "/usage" }, { key: "branding", to: "/branding" },
-    { key: "security", to: "/account/security" },
-  ],
-  user: [
-    { key: "dashboard", to: "/" },
-    { key: "domains", to: "/domains" }, { key: "dns", to: "/dns" }, { key: "email", to: "/email" }, { key: "databases", to: "/databases" }, { key: "files", to: "/files" }, { key: "ftp", to: "/ftp" }, { key: "cron", to: "/cron" }, { key: "ssh", to: "/ssh" }, { key: "stats", to: "/stats" },
-    { key: "ssl", to: "/ssl" }, { key: "backups", to: "/backups" },
-    { key: "security", to: "/account/security" },
-  ],
-};
+/** After navigating to page#card, scroll to the card once it is on the page and mark it briefly. */
+function useScrollToHash(path: string, hash: string) {
+  useEffect(() => {
+    if (!hash) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const el = document.getElementById(hash);
+      if (!el && ++tries < 30) return;
+      window.clearInterval(timer);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const box = el.closest("section, .rounded-lg, .rounded-xl") ?? el;
+      box.classList.add("ring-2", "ring-sky-400", "ring-offset-2", "ring-offset-transparent");
+      window.setTimeout(() => box.classList.remove("ring-2", "ring-sky-400", "ring-offset-2", "ring-offset-transparent"), 1800);
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [path, hash]);
+}
 
 export function AppLayout() {
   const { t } = useTranslation();
   const me = useMe();
   const logout = useLogout();
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { path, hash } = useRouterState({ select: (s) => ({ path: s.location.pathname, hash: s.location.hash }) });
   const [theme, setThemeState] = useState<Theme>(getTheme());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  useScrollToHash(path, hash);
+  useEffect(() => setMenuOpen(false), [path, hash]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (me.isPending) return <Spinner />;
   if (!me.data) return <Navigate to="/login" />;
   if ((me.data.must_change_password || me.data.mfa_enrollment_required) && path !== "/account/security") {
     return <Navigate to="/account/security" />;
   }
-
-  const items = menus[me.data.role] ?? menus.user!;
   const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
+  const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4 md:block dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-6 px-2"><BrandMark /></div>
-        <nav className="space-y-1">
-          {items.map((item) =>
-            item.to ? (
-              <Link
-                key={item.key}
-                to={item.to}
-                className="block rounded-md px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
-                activeProps={{ className: "bg-slate-100 font-medium dark:bg-slate-800" }}
-                activeOptions={{ exact: true }}
-              >
-                {t(`nav.${item.key}`)}
-              </Link>
-            ) : (
-              <span
-                key={item.key}
-                aria-disabled="true"
-                className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-slate-400 dark:text-slate-600"
-              >
-                {t(`nav.${item.key}`)}
-                <span className="rounded bg-slate-100 px-1.5 text-xs dark:bg-slate-800">{t("common.comingSoon")}</span>
-              </span>
-            ),
-          )}
-        </nav>
+      {/* Sidebar: fixed on wide screens, a drawer on small ones. */}
+      <div className={cn("fixed inset-0 z-30 bg-black/40 md:hidden", menuOpen ? "block" : "hidden")} onClick={() => setMenuOpen(false)} aria-hidden="true" />
+      <aside className={cn(
+        "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-slate-950 text-slate-300 transition-transform md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0",
+        menuOpen ? "translate-x-0" : "-translate-x-full",
+      )}>
+        <div className="flex items-center justify-between px-5 py-5 text-white">
+          <BrandMark />
+          <button type="button" className="rounded p-1 hover:bg-white/10 md:hidden" onClick={() => setMenuOpen(false)} aria-label={t("tools.closeMenu")}><X className="h-5 w-5" /></button>
+        </div>
+        <button type="button" onClick={() => setPalette(true)}
+          className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-left text-sm text-slate-400 ring-1 ring-white/10 hover:bg-white/10">
+          <Search className="h-4 w-4" /><span className="flex-1">{t("tools.searchPages")}</span>
+          <kbd className="rounded bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
+        </button>
+        <SideNav role={me.data.role} path={path} hash={hash} />
       </aside>
+
       <div className="flex min-w-0 flex-1 flex-col">
         {me.data.impersonator_id && (
           <div className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
@@ -82,46 +85,132 @@ export function AppLayout() {
             <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>{t("topbar.endImpersonation")}</Button>
           </div>
         )}
-        <header className="flex items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 dark:border-slate-800 dark:bg-slate-900">
-          <span className="mr-auto md:hidden"><BrandMark /></span>
-          <span className="hidden text-sm sm:inline">
-            <span className="font-medium">{me.data.username}</span>{" "}
-            <span className={cn("rounded px-1.5 py-0.5 text-xs", "bg-slate-100 dark:bg-slate-800")}>
-              {t(`role.${me.data.role}`)}
-            </span>
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur md:px-6 dark:border-slate-800 dark:bg-slate-900/90">
+          <button type="button" className="rounded-md p-1.5 hover:bg-slate-100 md:hidden dark:hover:bg-slate-800" onClick={() => setMenuOpen(true)} aria-label={t("tools.openMenu")}>
+            <Menu className="h-5 w-5" />
+          </button>
+          <button type="button" onClick={() => setPalette(true)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-500 hover:bg-slate-100 sm:max-w-md dark:border-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+            <Search className="h-4 w-4 shrink-0" /><span className="flex-1 truncate">{t("tools.searchPages")}</span>
+            <kbd className="hidden rounded border border-slate-300 px-1.5 text-[11px] sm:inline dark:border-slate-600">Ctrl K</kbd>
+          </button>
+          <span className="ml-auto hidden items-center gap-2 text-sm sm:flex">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-sky-400 to-blue-600 text-sm font-semibold uppercase text-white">{me.data.username.slice(0, 1)}</span>
+            <span className="font-medium">{me.data.username}</span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">{t(`role.${me.data.role}`)}</span>
           </span>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              const n = nextTheme[theme];
-              setTheme(n);
-              setThemeState(n);
-            }}
-          >
-            {t(`topbar.theme.${theme}`)}
-          </Button>
-          <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>
-            {t("topbar.logout")}
+          <button type="button" title={t(`topbar.theme.${theme}`)} aria-label={t(`topbar.theme.${theme}`)}
+            className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            onClick={() => { const n = nextTheme[theme]; setTheme(n); setThemeState(n); }}>
+            <ThemeIcon className="h-5 w-5" />
+          </button>
+          <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending} title={t("topbar.logout")}>
+            <LogOut className="h-4 w-4" /><span className="hidden sm:inline">{t("topbar.logout")}</span>
           </Button>
         </header>
-        {/* Small screens: the sidebar is hidden, so show the available pages as a scrollable row. */}
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 md:hidden dark:border-slate-800 dark:bg-slate-900">
-          {items.filter((item) => item.to).map((item) => (
-            <Link
-              key={item.key}
-              to={item.to}
-              className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm"
-              activeProps={{ className: "bg-slate-100 font-medium dark:bg-slate-800" }}
-              activeOptions={{ exact: true }}
-            >
-              {t(`nav.${item.key}`)}
-            </Link>
-          ))}
-        </nav>
-        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
           <Outlet />
         </main>
         <BrandFooter />
+      </div>
+      {palette && <CommandPalette role={me.data.role} onClose={() => setPalette(false)} />}
+    </div>
+  );
+}
+
+/** The sidebar: home, then each section of tools; the section of the current page is open. */
+function SideNav({ role, path, hash }: { role: string; path: string; hash: string }) {
+  const { t } = useTranslation();
+  const groups = toolGroups(role);
+  const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
+  const [open, setOpen] = useState<string[]>(current ? [current] : []);
+  useEffect(() => {
+    if (current) setOpen((o) => (o.includes(current) ? o : [...o, current]));
+  }, [current]);
+  return (
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-6" aria-label={t("tools.navigation")}>
+      <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-white/5"
+        activeProps={{ className: "bg-white/10 font-medium text-white" }} activeOptions={{ exact: true, includeHash: false }}>
+        <ToolIcon icon={LayoutGrid} color="blue" size="sm" />{t("tools.home")}
+      </Link>
+      {groups.map((g) => {
+        const isOpen = open.includes(g.key);
+        return (
+          <div key={g.key}>
+            <button type="button" onClick={() => setOpen(isOpen ? open.filter((x) => x !== g.key) : [...open, g.key])} aria-expanded={isOpen}
+              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5">
+              <ToolIcon icon={g.icon} color={g.color} size="sm" />
+              <span className="flex-1 font-medium text-slate-200">{t(`tools.groups.${g.key}`)}</span>
+              <ChevronDown className={cn("h-4 w-4 text-slate-500 transition", isOpen && "rotate-180")} />
+            </button>
+            {isOpen && (
+              <div className="mb-1 ml-5 space-y-0.5 border-l border-white/10 pl-3">
+                {g.tools.map((x) => {
+                  const active = x.to === path && (x.hash ?? "") === hash;
+                  return (
+                    <Link key={x.key + (x.hash ?? "")} to={x.to} hash={x.hash}
+                      className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white", active && "bg-white/10 text-white")}>
+                      <x.icon className="h-4 w-4 shrink-0 opacity-70" />{t(`tools.items.${x.key}`)}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Ctrl+K: find any tool by name or keyword and go there. */
+function CommandPalette({ role, onClose }: { role: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const items = useMemo(
+    () => allTools(role).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
+    [role, q, t],
+  );
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => setSel(0), [q]);
+  const go = (i: number) => {
+    const x = items[i];
+    if (!x) return;
+    onClose();
+    void navigate({ to: x.to, hash: x.hash });
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-[12vh] backdrop-blur-sm" onClick={onClose} role="presentation">
+      <div role="dialog" aria-modal="true" aria-label={t("tools.searchPages")} onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-4 dark:border-slate-700">
+          <Search className="h-5 w-5 text-slate-400" />
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("tools.searchHint")} aria-label={t("tools.search")}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, items.length - 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
+              else if (e.key === "Enter") go(sel);
+            }}
+            className="w-full bg-transparent py-3.5 text-sm outline-none" />
+          <kbd className="rounded border border-slate-300 px-1.5 text-[11px] text-slate-500 dark:border-slate-600">Esc</kbd>
+        </div>
+        <ul className="max-h-[50vh] overflow-y-auto p-2" role="listbox">
+          {items.map((x, i) => (
+            <li key={x.group + x.key} role="option" aria-selected={i === sel}>
+              <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(i)}
+                className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-slate-100 dark:bg-slate-800")}>
+                <ToolIcon icon={x.icon} color={x.color} size="md" />
+                <span className="flex-1 text-sm font-medium">{t(`tools.items.${x.key}`)}</span>
+                <span className="text-xs text-slate-400">{t(`tools.groups.${x.group}`)}</span>
+              </button>
+            </li>
+          ))}
+          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</li>}
+        </ul>
       </div>
     </div>
   );

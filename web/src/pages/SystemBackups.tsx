@@ -25,7 +25,7 @@ export function SystemBackupsCard() {
   const items = q.data?.items ?? [];
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("systemBackups.title")}</CardTitle>
+      <CardTitle id="system" className="scroll-mt-24">{t("systemBackups.title")}</CardTitle>
       <p className="text-sm text-slate-500">{t("systemBackups.help")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={create.isPending || items.some((b) => b.status === "running")} onClick={() => create.mutate()}>{t("systemBackups.create")}</Button>
@@ -75,7 +75,7 @@ export function BackupReportCard() {
   const when = (s?: string | null) => (s ? new Date(s).toLocaleString() : t("backupReport.never"));
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("backupReport.title")}</CardTitle>
+      <CardTitle id="report" className="scroll-mt-24">{t("backupReport.title")}</CardTitle>
       <ErrorAlert error={q.error} />
       {q.isPending && <Spinner />}
       {r && (

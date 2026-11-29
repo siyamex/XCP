@@ -62,7 +62,7 @@ export function BandwidthCard({ accountId }: { accountId: string }) {
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t("stats.bandwidth")}</CardTitle>
+        <CardTitle id="bandwidth" className="scroll-mt-24">{t("stats.bandwidth")}</CardTitle>
         <div className="flex items-center gap-1">
           <Button variant="ghost" aria-label={t("stats.previous")} onClick={() => setMonth(shiftMonth(b.month, -1))}>‹</Button>
           <span className="w-20 text-center font-medium">{b.month}</span>
@@ -148,7 +148,7 @@ export function LogsCard({ accountId }: { accountId: string }) {
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t("stats.logs")}</CardTitle>
+        <CardTitle id="logs" className="scroll-mt-24">{t("stats.logs")}</CardTitle>
         <a className="text-sm text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/accounts/${accountId}/logs/${kind}/download`}>{t("stats.download")}</a>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); setSearch(filter); }} className="mb-3 flex flex-wrap items-center gap-2 text-sm">
@@ -187,7 +187,7 @@ export function VisitorsCard({ accountId }: { accountId: string }) {
   const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("stats.visitors")}</CardTitle>
+      <CardTitle id="visitors" className="scroll-mt-24">{t("stats.visitors")}</CardTitle>
       <p className="text-sm text-slate-500">{t("stats.visitorsHelp")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <select aria-label={t("stats.domain")} value={domain} onChange={(e) => setDomain(e.target.value)} className={sel}>

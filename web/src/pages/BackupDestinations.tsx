@@ -69,7 +69,7 @@ export function DestinationsCard() {
   const q = useDestinations();
   return (
     <Card>
-      <CardTitle>{t("backups.destinations.title")}</CardTitle>
+      <CardTitle id="destinations" className="scroll-mt-24">{t("backups.destinations.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("backups.destinations.hint")}</p>
       {q.isPending && <Spinner />}
       {q.isError && <ErrorAlert error={q.error} />}

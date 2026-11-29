@@ -28,7 +28,7 @@ export function SpamCard({ mailboxes, onStarted }: { mailboxes: Mailbox[]; onSta
   if (!box || q.isError) return null;
   return (
     <Card>
-      <CardTitle>{t("email.spam.title")}</CardTitle>
+      <CardTitle id="spam" className="scroll-mt-24">{t("email.spam.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("email.spam.hint")}</p>
       <Field id="sp-box" label={t("email.spam.mailbox")}>
         <select id="sp-box" className={selectClass} value={box.id} onChange={(e) => setId(e.target.value)}>

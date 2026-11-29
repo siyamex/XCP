@@ -81,7 +81,7 @@ function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: 
   });
   return (
     <Card className="overflow-x-auto p-0">
-      <div className="px-4 pt-4"><CardTitle>{t("domains.title")}</CardTitle></div>
+      <div className="px-4 pt-4"><CardTitle id="domains" className="scroll-mt-24">{t("domains.title")}</CardTitle></div>
       <div className="px-4"><ErrorAlert error={remove.error} /></div>
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
@@ -190,7 +190,7 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
 
   return (
     <Card>
-      <CardTitle>{t("domains.add")}</CardTitle>
+      <CardTitle id="add-domain" className="scroll-mt-24">{t("domains.add")}</CardTitle>
       <form onSubmit={submit} className="space-y-4">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("domains.kind")}>
           {(["addon", "sub", "alias"] as const).map((k) => (
@@ -265,7 +265,7 @@ function Redirects({ domains, redirects, onStarted }: { domains: Domain[]; redir
   });
   return (
     <Card>
-      <CardTitle>{t("domains.redirects.title")}</CardTitle>
+      <CardTitle id="redirects" className="scroll-mt-24">{t("domains.redirects.title")}</CardTitle>
       <ErrorAlert error={remove.error} />
       {redirects.length === 0 ? <p className="mb-4 text-sm text-slate-500">{t("domains.redirects.empty")}</p> : (
         <ul className="mb-4 divide-y divide-slate-100 text-sm dark:divide-slate-800">

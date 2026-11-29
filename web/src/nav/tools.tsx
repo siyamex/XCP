@@ -1,0 +1,218 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Archive, BarChart3, Bell, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, Globe, HardDrive, History, Inbox, KeyRound,
+  ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, Network, Package, Palette, PlusCircle, RefreshCw,
+  Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
+  Terminal, Timer, Upload, UserCog, UserPlus, Users, Wifi, Wrench,
+} from "lucide-react";
+
+/** One tile: a page of the panel, or a card on it (hash). */
+export type Tool = {
+  key: string; // label: tools.items.<key>
+  to: string;
+  hash?: string;
+  icon: LucideIcon;
+  color: Color;
+  keywords?: string; // more words the search finds it by
+};
+
+/** A section of tiles. */
+export type ToolGroup = { key: string; icon: LucideIcon; color: Color; tools: Tool[] };
+
+/** Gradients for icon tiles (literal classes, so Tailwind keeps them). */
+export const colors = {
+  orange: "from-orange-400 to-rose-500",
+  amber: "from-amber-300 to-orange-500",
+  blue: "from-sky-400 to-blue-600",
+  indigo: "from-indigo-400 to-violet-600",
+  violet: "from-violet-400 to-fuchsia-600",
+  pink: "from-pink-400 to-rose-600",
+  red: "from-red-400 to-rose-700",
+  green: "from-emerald-400 to-green-600",
+  teal: "from-teal-300 to-cyan-600",
+  cyan: "from-cyan-400 to-sky-600",
+  lime: "from-lime-400 to-emerald-600",
+  slate: "from-slate-400 to-slate-600",
+} as const;
+export type Color = keyof typeof colors;
+
+const user: ToolGroup[] = [
+  {
+    key: "email", icon: Mails, color: "orange", tools: [
+      { key: "mailboxes", to: "/email", hash: "mailboxes", icon: Mails, color: "orange", keywords: "email accounts mailbox quota password" },
+      { key: "webmail", to: "/email", hash: "mailboxes", icon: Inbox, color: "amber", keywords: "roundcube read mail" },
+      { key: "forwarders", to: "/email", hash: "forwarders", icon: Forward, color: "cyan", keywords: "alias redirect pipe" },
+      { key: "autoresponders", to: "/email", hash: "mailboxes", icon: Reply, color: "violet", keywords: "vacation away out of office" },
+      { key: "spam", to: "/email", hash: "spam", icon: ShieldAlert, color: "red", keywords: "junk block allow list rspamd" },
+      { key: "filters", to: "/email", hash: "filters", icon: Filter, color: "indigo", keywords: "sieve rules sort folder" },
+      { key: "deliveries", to: "/email", hash: "deliveries", icon: Route, color: "teal", keywords: "track delivery log bounced" },
+      { key: "mailClients", to: "/email", hash: "clients", icon: Smartphone, color: "slate", keywords: "outlook thunderbird iphone imap smtp settings" },
+    ],
+  },
+  {
+    key: "domains", icon: Globe, color: "blue", tools: [
+      { key: "domains", to: "/domains", hash: "domains", icon: Globe, color: "blue", keywords: "website site addon" },
+      { key: "addDomain", to: "/domains", hash: "add-domain", icon: PlusCircle, color: "green", keywords: "subdomain alias parked addon" },
+      { key: "redirects", to: "/domains", hash: "redirects", icon: Forward, color: "cyan", keywords: "301 302 redirect url" },
+      { key: "webSettings", to: "/domains", hash: "web", icon: SlidersHorizontal, color: "violet", keywords: "https hsts error pages cache gzip hotlink ip block index" },
+      { key: "php", to: "/domains", hash: "php", icon: FileCode2, color: "indigo", keywords: "php version ini memory_limit" },
+      { key: "protected", to: "/domains", hash: "protected", icon: FolderLock, color: "amber", keywords: "password protect directory privacy htpasswd" },
+      { key: "dns", to: "/dns", icon: Network, color: "teal", keywords: "zone records mx txt cname a" },
+      { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "https certificate letsencrypt tls csr" },
+    ],
+  },
+  {
+    key: "files", icon: FolderOpen, color: "amber", tools: [
+      { key: "fileManager", to: "/files", icon: FolderOpen, color: "amber", keywords: "upload edit zip extract permissions trash" },
+      { key: "ftp", to: "/ftp", icon: Upload, color: "blue", keywords: "ftps filezilla login" },
+      { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup download" },
+      { key: "restoreFiles", to: "/backups", icon: History, color: "violet", keywords: "restore file folder database backup" },
+    ],
+  },
+  {
+    key: "databases", icon: Database, color: "green", tools: [
+      { key: "databaseWizard", to: "/databases", hash: "wizard", icon: DatabaseZap, color: "orange", keywords: "create mysql mariadb" },
+      { key: "databases", to: "/databases", hash: "databases", icon: Database, color: "green", keywords: "mysql mariadb phpmyadmin" },
+      { key: "databaseUsers", to: "/databases", hash: "users", icon: UserCog, color: "indigo", keywords: "mysql user privileges grant" },
+      { key: "remoteDatabases", to: "/databases", hash: "remote", icon: Wifi, color: "cyan", keywords: "remote mysql host access" },
+    ],
+  },
+  {
+    key: "advanced", icon: Wrench, color: "violet", tools: [
+      { key: "cron", to: "/cron", icon: Clock, color: "violet", keywords: "schedule task crontab" },
+      { key: "sshKeys", to: "/ssh", hash: "keys", icon: KeyRound, color: "amber", keywords: "ssh key authorized" },
+      { key: "terminal", to: "/ssh", hash: "terminal", icon: Terminal, color: "slate", keywords: "shell console command line" },
+      { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
+    ],
+  },
+  {
+    key: "stats", icon: BarChart3, color: "cyan", tools: [
+      { key: "bandwidth", to: "/stats", hash: "bandwidth", icon: BarChart3, color: "cyan", keywords: "traffic usage disk" },
+      { key: "visitors", to: "/stats", hash: "visitors", icon: Users, color: "pink", keywords: "goaccess analytics visits" },
+      { key: "logs", to: "/stats", hash: "logs", icon: ScrollText, color: "slate", keywords: "access error php slow log" },
+    ],
+  },
+  {
+    key: "security", icon: ShieldCheck, color: "red", tools: [
+      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp authenticator passkey" },
+      { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red", keywords: "change password" },
+      { key: "sessions", to: "/account/security", hash: "sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in devices logout" },
+    ],
+  },
+];
+
+const reseller: ToolGroup[] = [
+  {
+    key: "accounts", icon: Users, color: "blue", tools: [
+      { key: "accounts", to: "/accounts", icon: Users, color: "blue", keywords: "customers list suspend" },
+      { key: "newAccount", to: "/accounts/new", icon: UserPlus, color: "green", keywords: "create customer" },
+      { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits" },
+      { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
+      { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
+    ],
+  },
+  {
+    key: "customization", icon: Palette, color: "pink", tools: [
+      { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo colour white label" },
+    ],
+  },
+  {
+    key: "security", icon: ShieldCheck, color: "red", tools: [
+      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp passkey" },
+      { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red" },
+      { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token" },
+    ],
+  },
+];
+
+const admin: ToolGroup[] = [
+  {
+    key: "accounts", icon: Users, color: "blue", tools: [
+      { key: "accounts", to: "/accounts", icon: Users, color: "blue", keywords: "list suspend terminate move owner" },
+      { key: "newAccount", to: "/accounts/new", icon: UserPlus, color: "green", keywords: "create" },
+      { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits skeleton" },
+      { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal" },
+      { key: "resellers", to: "/resellers", icon: Briefcase, color: "violet" },
+      { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk traffic" },
+      { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announcements notices" },
+    ],
+  },
+  {
+    key: "server", icon: Server, color: "indigo", tools: [
+      { key: "serverSettings", to: "/settings", icon: Settings, color: "slate", keywords: "hostname setup global" },
+      { key: "services", to: "/services", icon: ServerCog, color: "indigo", keywords: "restart apache postfix dovecot mariadb" },
+      { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated" },
+      { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
+      { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
+      { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },
+      { key: "updates", to: "/settings", hash: "updates", icon: RefreshCw, color: "green", keywords: "upgrade version" },
+      { key: "overview", to: "/", hash: "overview", icon: Cpu, color: "blue", keywords: "cpu memory load disk processes" },
+    ],
+  },
+  {
+    key: "services", icon: Globe, color: "cyan", tools: [
+      { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
+      { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
+      { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "certificates letsencrypt" },
+      { key: "databaseServer", to: "/databases", icon: Database, color: "orange", keywords: "mariadb mysql" },
+      { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
+    ],
+  },
+  {
+    key: "security", icon: ShieldCheck, color: "red", tools: [
+      { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
+      { key: "alerts", to: "/alerts", icon: Bell, color: "amber", keywords: "notifications warnings" },
+      { key: "audit", to: "/audit", icon: ScrollText, color: "slate", keywords: "log history who" },
+      { key: "rootAccess", to: "/settings", hash: "root", icon: KeyRound, color: "orange", keywords: "root password ssh keys" },
+      { key: "allSessions", to: "/sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in logins" },
+      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa passkey my password" },
+    ],
+  },
+  {
+    key: "backups", icon: Archive, color: "green", tools: [
+      { key: "backupReport", to: "/backups", hash: "report", icon: ClipboardCheck, color: "green", keywords: "failed stale" },
+      { key: "backupSchedule", to: "/backups", hash: "schedule", icon: CalendarClock, color: "blue", keywords: "daily weekly retention" },
+      { key: "systemBackups", to: "/backups", hash: "system", icon: HardDrive, color: "indigo", keywords: "panel database configuration" },
+      { key: "destinations", to: "/backups", hash: "destinations", icon: CloudUpload, color: "cyan", keywords: "sftp s3 remote" },
+      { key: "removedAccounts", to: "/backups", hash: "removed", icon: History, color: "violet", keywords: "restore terminated" },
+    ],
+  },
+  {
+    key: "customization", icon: Palette, color: "pink", tools: [
+      { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo white label css email templates" },
+      { key: "apiDocs", to: "/api-docs", icon: Code2, color: "indigo", keywords: "openapi rest endpoints" },
+      { key: "apiTokens", to: "/account/security", hash: "tokens", icon: KeyRound, color: "amber", keywords: "token automation" },
+    ],
+  },
+];
+
+/** The tool sections of a role. */
+export function toolGroups(role: string | undefined): ToolGroup[] {
+  if (role === "admin") return admin;
+  if (role === "reseller") return reseller;
+  return user;
+}
+
+/** Every tool of a role once (the first section that has it). */
+export function allTools(role: string | undefined): (Tool & { group: string })[] {
+  const seen = new Set<string>();
+  const out: (Tool & { group: string })[] = [];
+  for (const g of toolGroups(role)) {
+    for (const t of g.tools) {
+      const id = `${g.key}:${t.key}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push({ ...t, group: g.key });
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether a tool matches a search: its label, section or keywords. */
+export function matches(t: Tool, label: string, group: string, q: string): boolean {
+  if (!q) return true;
+  const hay = `${label} ${group} ${t.keywords ?? ""}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}

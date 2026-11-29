@@ -97,7 +97,7 @@ function SettingsForm({ items }: { items: SettingItem[] }) {
   const valueOf = (i: SettingItem) => (i.key in edits ? edits[i.key] : i.value);
   return (
     <Card>
-      <CardTitle>{t("settings.global")}</CardTitle>
+      <CardTitle id="global" className="scroll-mt-24">{t("settings.global")}</CardTitle>
       <Input aria-label={t("settings.search")} className="mb-4 max-w-sm" placeholder={t("settings.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {shown.map((i) => (
@@ -149,7 +149,7 @@ function RootAccessCard() {
   const setPassword = useMutation({ mutationFn: () => confirmed(() => unwrap(api.PUT("/server/root/password", { body: { password: pw.a } }))), onSuccess: () => setPw({ a: "", b: "" }) });
   return (
     <Card className="space-y-4">
-      <CardTitle>{t("rootAccess.title")}</CardTitle>
+      <CardTitle id="root" className="scroll-mt-24">{t("rootAccess.title")}</CardTitle>
       <p className="text-sm text-slate-500">{t("rootAccess.help")}</p>
       <Field id="root-mine" label={t("rootAccess.yourPassword")}>
         <Input id="root-mine" type="password" autoComplete="current-password" className="max-w-xs" value={mine} onChange={(e) => setMine(e.target.value)} />
@@ -206,7 +206,7 @@ function HostNetCard() {
   const r = res.data;
   return (
     <Card className="space-y-4">
-      <CardTitle>{t("hostnet.title")}</CardTitle>
+      <CardTitle id="hostnet" className="scroll-mt-24">{t("hostnet.title")}</CardTitle>
       <ErrorAlert error={time.error ?? res.error} />
       {tm && (
         <div className="space-y-2 text-sm">
@@ -252,7 +252,7 @@ function PHPIniCard() {
   const v = version || versions.data?.items[versions.data.items.length - 1] || "";
   return (
     <Card>
-      <CardTitle>{t("phpIni.title")}</CardTitle>
+      <CardTitle id="php" className="scroll-mt-24">{t("phpIni.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("phpIni.help")}</p>
       <ErrorAlert error={versions.error} />
       {versions.data && versions.data.items.length === 0 && <p className="text-sm">{t("phpIni.none")}</p>}
@@ -307,7 +307,7 @@ function UpdatesCard() {
   const u = q.data;
   return (
     <Card>
-      <CardTitle>{t("settings.updates")}</CardTitle>
+      <CardTitle id="updates" className="scroll-mt-24">{t("settings.updates")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("settings.updatesHint")}</p>
       <Button variant="secondary" disabled={q.isFetching} onClick={() => void q.refetch()}>{t("settings.checkUpdates")}</Button>
       <div className="mt-3 space-y-2 text-sm">

@@ -30,7 +30,7 @@ export function WebSettingsCard({ domains, onStarted }: { domains: Domain[]; onS
   if (!domain) return null;
   return (
     <Card>
-      <CardTitle>{t("domains.web.title")}</CardTitle>
+      <CardTitle id="web" className="scroll-mt-24">{t("domains.web.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("domains.web.hint")}</p>
       <Field id="ws-domain" label={t("domains.web.domain")}>
         <select id="ws-domain" className={selectClass} value={domain.id} onChange={(e) => setDomainId(e.target.value)}>

@@ -65,7 +65,7 @@ export function AccountSsh({ accountId }: { accountId: string }) {
       </Card>
       {o.shell !== "none" && <TerminalCard accountId={accountId} />}
       <Card className="overflow-x-auto p-0">
-        <div className="px-4 pt-4"><CardTitle>{t("ssh.keys")}</CardTitle></div>
+        <div className="px-4 pt-4"><CardTitle id="keys" className="scroll-mt-24">{t("ssh.keys")}</CardTitle></div>
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
             <tr>{["ssh.name", "ssh.type", "ssh.fingerprint", ""].map((k, i) => <th key={i} className="px-4 py-2 font-medium">{k && t(k)}</th>)}</tr>
@@ -126,7 +126,7 @@ function TerminalCard({ accountId }: { accountId: string }) {
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t("ssh.terminal")}</CardTitle>
+        <CardTitle id="terminal" className="scroll-mt-24">{t("ssh.terminal")}</CardTitle>
         <Button type="button" variant={open ? "ghost" : "primary"} onClick={() => { setEnd(undefined); setOpen(!open); }}>
           {open ? t("ssh.terminalClose") : t("ssh.terminalOpen")}
         </Button>

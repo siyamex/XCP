@@ -35,7 +35,7 @@ export function FiltersCard({ mailboxes, onStarted }: { mailboxes: Mailbox[]; on
   if (!box) return null;
   return (
     <Card>
-      <CardTitle>{t("email.filters.title")}</CardTitle>
+      <CardTitle id="filters" className="scroll-mt-24">{t("email.filters.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("email.filters.hint")}</p>
       <Field id="fl-box" label={t("email.spam.mailbox")}>
         <select id="fl-box" className={sel} value={box.id} onChange={(e) => setId(e.target.value)}>

@@ -75,7 +75,7 @@ export function AccountMail({ accountId }: { accountId: string }) {
       {o.mailboxes.length > 0 && <SpamCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
       {o.mailboxes.length > 0 && <FiltersCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
       <Card className="space-y-4">
-        <CardTitle>{t("email.domains")}</CardTitle>
+        <CardTitle id="mail-domains" className="scroll-mt-24">{t("email.domains")}</CardTitle>
         {o.domains.map((d) => <DomainMail key={d.id} d={d} onStarted={started} />)}
       </Card>
       <DeliveriesCard accountId={accountId} />
@@ -115,7 +115,7 @@ function Mailboxes({ accountId, o, domains, onStarted }: { accountId: string; o:
   return (
     <Card className="overflow-x-auto p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-        <CardTitle>{t("email.mailboxes")}</CardTitle>
+        <CardTitle id="mailboxes" className="scroll-mt-24">{t("email.mailboxes")}</CardTitle>
         <Usage used={o.mailboxes.length} max={o.max_mailboxes} />
       </div>
       <table className="w-full text-left text-sm">
@@ -357,7 +357,7 @@ function Forwarders({ accountId, o, domains, onStarted }: { accountId: string; o
   return (
     <Card className="overflow-x-auto p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-        <CardTitle>{t("email.forwarders")}</CardTitle>
+        <CardTitle id="forwarders" className="scroll-mt-24">{t("email.forwarders")}</CardTitle>
         <Usage used={o.forwarders.length} max={o.max_forwarders} />
       </div>
       <table className="w-full text-left text-sm">
@@ -498,7 +498,7 @@ function ClientSettings({ server }: { server: string }) {
   ];
   return (
     <Card>
-      <CardTitle>{t("email.clients")}</CardTitle>
+      <CardTitle id="clients" className="scroll-mt-24">{t("email.clients")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("email.clientsHint")}</p>
       <dl className="grid gap-2 font-mono text-sm sm:grid-cols-[6rem_1fr]">
         {rows.map(([k, v]) => <Fragment key={k}><dt className="text-slate-500">{k}</dt><dd>{v}</dd></Fragment>)}
@@ -531,7 +531,7 @@ function HoldsCard() {
   if (!q.data) return q.isError ? <ErrorAlert error={q.error} /> : <Spinner />;
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("email.holds.title")}</CardTitle>
+      <CardTitle id="holds" className="scroll-mt-24">{t("email.holds.title")}</CardTitle>
       <p className="text-sm text-slate-500">{t("email.holds.help")}</p>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="flex flex-wrap items-end gap-3">
         <Field id="hold-pct" label={t("email.holds.percent")}>
@@ -576,7 +576,7 @@ function DeliveriesCard({ accountId }: { accountId?: string }) {
   });
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("email.track.title")}</CardTitle>
+      <CardTitle id="deliveries" className="scroll-mt-24">{t("email.track.title")}</CardTitle>
       <p className="text-sm text-slate-500">{t("email.track.help")}</p>
       <form onSubmit={(e) => { e.preventDefault(); setAsked(form); void q.refetch(); }} className="flex flex-wrap items-center gap-2">
         <Input className="max-w-xs" placeholder={t("email.track.search")} value={form.search} onChange={(e) => setForm({ ...form, search: e.target.value })} />
@@ -707,7 +707,7 @@ function SettingsCard() {
   const set = (k: keyof SettingsInput) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   return (
     <Card>
-      <CardTitle>{t("email.settings")}</CardTitle>
+      <CardTitle id="mail-settings" className="scroll-mt-24">{t("email.settings")}</CardTitle>
       <JobNotice jobId={jobId} onDone={() => undefined} />
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">

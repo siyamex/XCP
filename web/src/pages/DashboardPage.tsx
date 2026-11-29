@@ -7,28 +7,25 @@ import { Alert, Card } from "../components/ui";
 import { DashboardAnnouncements } from "./AnnouncementsCard";
 import { ResellerDashboard } from "./ResellerPages";
 import { ServerDashboard } from "./ServerPages";
+import { SecureNotice, ToolsHome } from "./ToolsHome";
 
+/** Home: the tools of the role in sections, and the overview (server or account figures). */
 export function DashboardPage() {
   const { t } = useTranslation();
   const { data: me } = useMe();
   if (!me) return null;
-  return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("dashboard.welcome", { name: me.username })}</h1>
-      {!me.totp_enabled && !me.passkeys && (
-        <Alert kind="info">
-          {t("dashboard.enable2fa")}{" "}
-          <Link to="/account/security" className="font-medium underline">{t("dashboard.enable2faLink")}</Link>
-        </Alert>
-      )}
-      {me.role === "admin" ? <OpenAlerts /> : <DashboardAnnouncements />}
-      {me.role === "admin" ? <ServerDashboard /> : me.role === "reseller" ? <ResellerDashboard /> : (
-        <Card>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{t("dashboard.intro")}</p>
-        </Card>
-      )}
-    </div>
+  const overview = me.role === "admin" ? <ServerDashboard /> : me.role === "reseller" ? <ResellerDashboard /> : (
+    <Card>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("dashboard.intro")}</p>
+    </Card>
   );
+  const notices = (
+    <>
+      <SecureNotice />
+      {me.role === "admin" ? <OpenAlerts /> : <DashboardAnnouncements />}
+    </>
+  );
+  return <ToolsHome overview={overview} notices={notices} />;
 }
 
 /** A line about the open alerts (ADM-NOT-02), linking to them. */

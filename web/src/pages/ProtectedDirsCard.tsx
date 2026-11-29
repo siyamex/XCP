@@ -29,7 +29,7 @@ export function ProtectedDirsCard({ domains, onStarted }: { domains: Domain[]; o
   if (!domain) return null;
   return (
     <Card>
-      <CardTitle>{t("domains.protected.title")}</CardTitle>
+      <CardTitle id="protected" className="scroll-mt-24">{t("domains.protected.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("domains.protected.hint")}</p>
       <Field id="pd-domain" label={t("domains.web.domain")}>
         <select id="pd-domain" className={selectClass} value={domain.id} onChange={(e) => setDomainId(e.target.value)}>

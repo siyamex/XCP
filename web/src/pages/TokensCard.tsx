@@ -36,7 +36,7 @@ export function TokensCard() {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t("security.tokens.title")}</CardTitle>
+        <CardTitle id="tokens" className="scroll-mt-24">{t("security.tokens.title")}</CardTitle>
         <Link to="/api-docs" className="text-sm text-blue-700 hover:underline dark:text-blue-400">{t("apiDocs.link")}</Link>
       </div>
       <p className="mb-3 text-sm text-slate-500">{t("security.tokens.hint")}</p>

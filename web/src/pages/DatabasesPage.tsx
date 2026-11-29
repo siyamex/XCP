@@ -114,7 +114,7 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
   });
   return (
     <Card>
-      <CardTitle>{t("databases.wizard")}</CardTitle>
+      <CardTitle id="wizard" className="scroll-mt-24">{t("databases.wizard")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("databases.wizardHint")}</p>
       <form onSubmit={(e) => { e.preventDefault(); run.mutate(); }} className="grid items-end gap-3 md:grid-cols-4">
         <Field id="wz-db" label={t("databases.database")}>
@@ -154,7 +154,7 @@ function DatabaseList({ accountId, o, onStarted }: { accountId: string; o: Overv
   return (
     <Card className="overflow-x-auto p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-        <CardTitle>{t("databases.databases")}</CardTitle>
+        <CardTitle id="databases" className="scroll-mt-24">{t("databases.databases")}</CardTitle>
         <Usage used={o.databases.length} max={o.max_databases} />
       </div>
       <table className="w-full text-left text-sm">
@@ -265,7 +265,7 @@ function UserList({ accountId, o, onStarted }: { accountId: string; o: Overview;
   return (
     <Card className="overflow-x-auto p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-        <CardTitle>{t("databases.users")}</CardTitle>
+        <CardTitle id="users" className="scroll-mt-24">{t("databases.users")}</CardTitle>
         <Usage used={o.users.length} max={o.max_users} />
       </div>
       <table className="w-full text-left text-sm">
@@ -396,7 +396,7 @@ function RemoteCard({ accountId, onStarted }: { accountId: string; onStarted: (r
   if (!q.data) return q.isError ? <ErrorAlert error={q.error} /> : null;
   return (
     <Card>
-      <CardTitle>{t("databases.remote.title")}</CardTitle>
+      <CardTitle id="remote" className="scroll-mt-24">{t("databases.remote.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("databases.remote.help")}</p>
       {!q.data.enabled && <Alert kind="info">{t("databases.remote.off")}</Alert>}
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mt-3 max-w-md space-y-3">

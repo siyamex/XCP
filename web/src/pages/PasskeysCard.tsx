@@ -65,7 +65,7 @@ export function PasskeysCard() {
 
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("passkeys.title")}</CardTitle>
+      <CardTitle id="passkeys" className="scroll-mt-24">{t("passkeys.title")}</CardTitle>
       <p className="text-sm text-slate-500">{t("passkeys.help")}</p>
       {!passkeysSupported() && <Alert kind="info">{t("passkeys.unsupported")}</Alert>}
       {q.data && q.data.items.length > 0 && (

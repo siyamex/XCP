@@ -88,6 +88,19 @@ drive it the way customers do.
 
 ## 📸 Screenshots
 
+<p align="center">
+  <img src="docs/images/home-user.png" alt="Customer home: tools in colourful sections (Email, Domains and websites, Files…) with search and a general information panel" width="100%">
+  <br><sub><b>Home</b> — every tool in colourful sections, with search (<kbd>/</kbd>) and a quick jump to any page (<kbd>Ctrl</kbd>+<kbd>K</kbd>)</sub>
+</p>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/home-admin-dark.png" alt="Admin home in dark mode: account manager, server manager and more sections"><p align="center"><sub><b>Admin home</b> — dark mode</sub></p></td>
+<td width="25%"><img src="docs/images/search.png" alt="Search for pages: typing finds Forwarders"><p align="center"><sub><b>Search for pages</b></sub></p></td>
+<td width="25%"><img src="docs/images/phone.png" alt="The home page on a phone: two tiles per row"><p align="center"><sub><b>On a phone</b></sub></p></td>
+</tr>
+</table>
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/admin-dashboard.png" alt="Admin dashboard: CPU, load, memory, disks, accounts by disk use and busiest processes"><p align="center"><sub><b>Admin dashboard</b> — server health at a glance</sub></p></td>
