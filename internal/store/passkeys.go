@@ -103,6 +103,12 @@ func DeletePasskey(ctx context.Context, q querier, loginID, id string) error {
 	return nil
 }
 
+// DeleteLoginPasskeys removes all of a login's passkeys.
+func DeleteLoginPasskeys(ctx context.Context, q querier, loginID string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM passkeys WHERE login_id = ?`, loginID)
+	return err
+}
+
 // CountRecoveryCodes counts a login's unused recovery codes.
 func CountRecoveryCodes(ctx context.Context, q querier, loginID string) (int, error) {
 	var n int

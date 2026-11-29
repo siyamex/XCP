@@ -567,6 +567,84 @@ func (s *Service) SetPassword(ctx context.Context, c auth.Client, p *auth.Princi
 	})
 }
 
+// SignIn is how an account's login signs in, for its admin or reseller (RSL-ACC-06).
+type SignIn struct {
+	TOTP               bool       `json:"totp"`
+	Passkeys           int        `json:"passkeys"`
+	RecoveryCodes      int        `json:"recovery_codes"`
+	MustChangePassword bool       `json:"must_change_password"`
+	LastLoginAt        *time.Time `json:"last_login_at"`
+}
+
+// SignInState reports the account login's 2FA and forced password change.
+func (s *Service) SignInState(ctx context.Context, p *auth.Principal, id string) (SignIn, error) {
+	if err := s.allowed(ctx, p, store.PrivPassword); err != nil {
+		return SignIn{}, err
+	}
+	a, err := s.account(ctx, p, id)
+	if err != nil {
+		return SignIn{}, err
+	}
+	l, err := s.db.AccountLogin(ctx, a.ID)
+	if err != nil {
+		return SignIn{}, err
+	}
+	out := SignIn{TOTP: l.TOTPEnabled(), MustChangePassword: l.MustChangePassword, LastLoginAt: l.LastLoginAt}
+	if out.Passkeys, err = store.CountPasskeys(ctx, s.db.R, l.ID); err != nil {
+		return SignIn{}, err
+	}
+	if out.RecoveryCodes, err = store.CountRecoveryCodes(ctx, s.db.R, l.ID); err != nil {
+		return SignIn{}, err
+	}
+	return out, nil
+}
+
+// RequirePasswordChange makes the account login choose a new password at its
+// next sign-in, keeping the current one, and ends its sessions.
+func (s *Service) RequirePasswordChange(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	return s.signInChange(ctx, c, p, id, "account.password_change_required", func(tx *sql.Tx, l *store.Login) error {
+		return store.SetLoginMustChange(ctx, tx, l.ID, true)
+	})
+}
+
+// ResetMFA turns off the account login's 2FA: its authenticator app, passkeys
+// and recovery codes go, and its sessions end. A policy that requires 2FA
+// makes it enrol again at the next sign-in.
+func (s *Service) ResetMFA(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	return s.signInChange(ctx, c, p, id, "account.2fa_reset", func(tx *sql.Tx, l *store.Login) error {
+		if err := store.SetLoginTOTP(ctx, tx, l.ID, nil, nil); err != nil {
+			return err
+		}
+		if err := store.DeleteLoginPasskeys(ctx, tx, l.ID); err != nil {
+			return err
+		}
+		return store.ReplaceRecoveryCodes(ctx, tx, l.ID, nil)
+	})
+}
+
+func (s *Service) signInChange(ctx context.Context, c auth.Client, p *auth.Principal, id, action string, change func(*sql.Tx, *store.Login) error) error {
+	if err := s.allowed(ctx, p, store.PrivPassword); err != nil {
+		return err
+	}
+	a, err := s.account(ctx, p, id)
+	if err != nil {
+		return err
+	}
+	l, err := s.db.AccountLogin(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := change(tx, l); err != nil {
+			return err
+		}
+		if err := store.DeleteLoginSessions(ctx, tx, l.ID, nil); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, action, a.ID, nil))
+	})
+}
+
 // Terminate starts removing an account. confirm must equal the username.
 func (s *Service) Terminate(ctx context.Context, c auth.Client, p *auth.Principal, id, confirm string) (Account, error) {
 	if err := s.allowed(ctx, p, store.PrivTerminate); err != nil {

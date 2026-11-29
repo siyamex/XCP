@@ -149,6 +149,12 @@ func SetLoginPassword(ctx context.Context, q querier, id, hash string, mustChang
 		hash, mustChange, FormatTime(time.Now()), id)
 }
 
+// SetLoginMustChange sets or clears the forced password change, keeping the password.
+func SetLoginMustChange(ctx context.Context, q querier, id string, mustChange bool) error {
+	return execOne(ctx, q, `UPDATE logins SET must_change_password = ?, updated_at = ? WHERE id = ?`,
+		mustChange, FormatTime(time.Now()), id)
+}
+
 // SetLoginTOTP sets the active and pending TOTP secrets (nil clears) and resets the replay counter.
 func SetLoginTOTP(ctx context.Context, q querier, id string, secretEnc, pendingEnc []byte) error {
 	return execOne(ctx, q, `UPDATE logins SET totp_secret_enc = ?, totp_pending_enc = ?, totp_last_step = 0,

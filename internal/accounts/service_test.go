@@ -210,6 +210,46 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Fatalf("login with reset password: %+v %v", lr, err)
 	}
 
+	// Sign-in security (RSL-ACC-06): 2FA reset and a forced password change.
+	al, err := e.db.AccountLogin(ctx, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lr, _ := e.auth.Login(ctx, client, "alice", "a fresh password here")
+	if _, err := e.auth.Authenticate(ctx, lr.Token); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetLoginMustChange(ctx, e.db.W, al.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetLoginTOTP(ctx, e.db.W, al.ID, []byte("sealed"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReplaceRecoveryCodes(ctx, e.db.W, al.ID, [][]byte{[]byte("h1"), []byte("h2")}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := e.svc.SignInState(ctx, e.admin, a.ID); err != nil || !st.TOTP || st.RecoveryCodes == 0 || st.MustChangePassword {
+		t.Fatalf("sign-in state with 2FA: %+v %v", st, err)
+	}
+	if err := e.svc.ResetMFA(ctx, client, e.admin, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.auth.Authenticate(ctx, lr.Token); !errors.Is(err, auth.ErrUnauthenticated) {
+		t.Fatalf("session after 2FA reset: %v", err)
+	}
+	if lr, err := e.auth.Login(ctx, client, "alice", "a fresh password here"); err != nil || lr.MFARequired {
+		t.Fatalf("login after 2FA reset: %+v %v", lr, err)
+	}
+	if err := e.svc.RequirePasswordChange(ctx, client, e.admin, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := e.svc.SignInState(ctx, e.admin, a.ID); err != nil || st.TOTP || st.RecoveryCodes != 0 || !st.MustChangePassword {
+		t.Fatalf("sign-in state after reset: %+v %v", st, err)
+	}
+	if lr, err := e.auth.Login(ctx, client, "alice", "a fresh password here"); err != nil || !lr.MustChangePassword {
+		t.Fatalf("login after a required change: %+v %v", lr, err)
+	}
+
 	// Terminate needs the username typed exactly.
 	if _, err := e.svc.Terminate(ctx, client, e.admin, a.ID, "Alice"); err == nil {
 		t.Fatal("terminate without exact confirmation")

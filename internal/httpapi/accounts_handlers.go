@@ -120,6 +120,31 @@ func (s *Server) setAccountPassword(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+func (s *Server) accountSignIn(w http.ResponseWriter, r *http.Request) error {
+	out, err := s.Accounts.SignInState(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+func (s *Server) requireAccountPasswordChange(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Accounts.RequirePasswordChange(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) resetAccountMFA(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Accounts.ResetMFA(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) impersonateAccount(w http.ResponseWriter, r *http.Request) error {
 	token, err := s.Accounts.Impersonate(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {

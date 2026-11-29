@@ -721,6 +721,60 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/sign-in:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [accounts]
+      summary: How the account's login signs in (2FA, forced password change)
+      description: For its admin or reseller (RSL-ACC-06); needs the password privilege.
+      operationId: accountSignIn
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totp, passkeys, recovery_codes, must_change_password, last_login_at]
+                properties:
+                  totp: { type: boolean }
+                  passkeys: { type: integer }
+                  recovery_codes: { type: integer }
+                  must_change_password: { type: boolean }
+                  last_login_at: { type: [string, "null"], format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/sign-in/require-password-change:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [accounts]
+      summary: Make the account's login choose a new password at its next sign-in
+      description: Keeps the current password and ends the login's sessions.
+      operationId: requireAccountPasswordChange
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/sign-in/reset-2fa:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [accounts]
+      summary: Turn off the account login's 2FA
+      description: Removes its authenticator app, passkeys and recovery codes and ends its sessions. Where 2FA is required, it enrols again at the next sign-in.
+      operationId: resetAccountMFA
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Done. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/impersonate:
     post:
       tags: [accounts]

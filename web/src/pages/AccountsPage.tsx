@@ -310,6 +310,7 @@ export function AccountDetailPage() {
         </form>
       </Card>
 
+      <SignInCard id={a.id} />
       {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
       <NoteCard id={a.id} onSaved={refresh} />
       <AccountIPsCard accountId={a.id} />
@@ -407,6 +408,39 @@ function NoteCard({ id, onSaved }: { id: string; onSaved: () => void }) {
         {q.data?.updated_at && <p className="text-xs text-slate-500">{t("accounts.note.updated", { who: q.data.updated_by, when: new Date(q.data.updated_at).toLocaleString() })}</p>}
         <Button type="submit" variant="secondary" disabled={save.isPending}>{t("common.save")}</Button>
       </form>
+    </Card>
+  );
+}
+
+/** How the customer signs in: 2FA state, reset it, or require a new password (RSL-ACC-06). */
+function SignInCard({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const path = { params: { path: { id } } };
+  const q = useQuery({ queryKey: ["accounts", id, "sign-in"], queryFn: () => unwrap(api.GET("/accounts/{id}/sign-in", path)) });
+  const [done, setDone] = useState("");
+  const after = (msg: string) => () => { setDone(msg); void q.refetch(); };
+  const reset = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/sign-in/reset-2fa", path)), onSuccess: after("accounts.mfaReset") });
+  const force = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/sign-in/require-password-change", path)), onSuccess: after("accounts.changeRequired") });
+  const s = q.data;
+  return (
+    <Card>
+      <CardTitle>{t("accounts.signIn")}</CardTitle>
+      <ErrorAlert error={q.error ?? reset.error ?? force.error} />
+      {s && (
+        <dl className="mb-3 grid gap-3 text-sm sm:grid-cols-4">
+          <div><dt className="text-slate-500">{t("accounts.mfaApp")}</dt><dd className="font-medium">{s.totp ? t("accounts.on") : t("accounts.off")}</dd></div>
+          <div><dt className="text-slate-500">{t("accounts.passkeys")}</dt><dd className="font-medium">{s.passkeys}</dd></div>
+          <div><dt className="text-slate-500">{t("accounts.recoveryCodes")}</dt><dd className="font-medium">{s.recovery_codes}</dd></div>
+          <div><dt className="text-slate-500">{t("accounts.lastLogin")}</dt><dd className="font-medium">{s.last_login_at ? new Date(s.last_login_at).toLocaleString() : t("accounts.never")}</dd></div>
+        </dl>
+      )}
+      {s?.must_change_password && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">{t("accounts.changePending")}</p>}
+      {done && <Alert kind="success">{t(done)}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={force.isPending || s?.must_change_password} onClick={() => force.mutate()}>{t("accounts.requireChange")}</Button>
+        <Button variant="secondary" disabled={reset.isPending || !s || (!s.totp && s.passkeys === 0)}
+          onClick={() => { if (window.confirm(t("accounts.mfaResetConfirm"))) reset.mutate(); }}>{t("accounts.resetMfa")}</Button>
+      </div>
     </Card>
   );
 }
