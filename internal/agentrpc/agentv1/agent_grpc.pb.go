@@ -98,6 +98,10 @@ const (
 	AgentService_BackupRestoreDatabases_FullMethodName = "/xcp.agent.v1.AgentService/BackupRestoreDatabases"
 	AgentService_HostnameSet_FullMethodName            = "/xcp.agent.v1.AgentService/HostnameSet"
 	AgentService_TimezoneSet_FullMethodName            = "/xcp.agent.v1.AgentService/TimezoneSet"
+	AgentService_ResolversGet_FullMethodName           = "/xcp.agent.v1.AgentService/ResolversGet"
+	AgentService_ResolversSet_FullMethodName           = "/xcp.agent.v1.AgentService/ResolversSet"
+	AgentService_TimeSyncGet_FullMethodName            = "/xcp.agent.v1.AgentService/TimeSyncGet"
+	AgentService_TimeSyncSet_FullMethodName            = "/xcp.agent.v1.AgentService/TimeSyncSet"
 	AgentService_OSUpdatesSet_FullMethodName           = "/xcp.agent.v1.AgentService/OSUpdatesSet"
 	AgentService_SSHSettingsSet_FullMethodName         = "/xcp.agent.v1.AgentService/SSHSettingsSet"
 	AgentService_ServerReboot_FullMethodName           = "/xcp.agent.v1.AgentService/ServerReboot"
@@ -299,6 +303,14 @@ type AgentServiceClient interface {
 	HostnameSet(ctx context.Context, in *HostnameSetRequest, opts ...grpc.CallOption) (*HostnameSetResponse, error)
 	// TimezoneSet sets the system time zone.
 	TimezoneSet(ctx context.Context, in *TimezoneSetRequest, opts ...grpc.CallOption) (*TimezoneSetResponse, error)
+	// ResolversGet/Set: the DNS resolvers the server itself uses, through a
+	// systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+	ResolversGet(ctx context.Context, in *ResolversGetRequest, opts ...grpc.CallOption) (*ResolversGetResponse, error)
+	ResolversSet(ctx context.Context, in *ResolversSetRequest, opts ...grpc.CallOption) (*ResolversSetResponse, error)
+	// TimeSyncGet/Set: the clock's network time through systemd-timesyncd
+	// (ADM-SRV-04): status, on/off, and its servers (none: the system's).
+	TimeSyncGet(ctx context.Context, in *TimeSyncGetRequest, opts ...grpc.CallOption) (*TimeSyncGetResponse, error)
+	TimeSyncSet(ctx context.Context, in *TimeSyncSetRequest, opts ...grpc.CallOption) (*TimeSyncSetResponse, error)
 	// OSUpdatesSet turns automatic OS security updates on or off.
 	OSUpdatesSet(ctx context.Context, in *OSUpdatesSetRequest, opts ...grpc.CallOption) (*OSUpdatesSetResponse, error)
 	// SSHSettingsSet writes the SSH server's login rules, checks them with sshd -t and reloads it.
@@ -1018,6 +1030,46 @@ func (c *agentServiceClient) TimezoneSet(ctx context.Context, in *TimezoneSetReq
 	return out, nil
 }
 
+func (c *agentServiceClient) ResolversGet(ctx context.Context, in *ResolversGetRequest, opts ...grpc.CallOption) (*ResolversGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolversGetResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResolversGet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ResolversSet(ctx context.Context, in *ResolversSetRequest, opts ...grpc.CallOption) (*ResolversSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolversSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResolversSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TimeSyncGet(ctx context.Context, in *TimeSyncGetRequest, opts ...grpc.CallOption) (*TimeSyncGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TimeSyncGetResponse)
+	err := c.cc.Invoke(ctx, AgentService_TimeSyncGet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) TimeSyncSet(ctx context.Context, in *TimeSyncSetRequest, opts ...grpc.CallOption) (*TimeSyncSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TimeSyncSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_TimeSyncSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) OSUpdatesSet(ctx context.Context, in *OSUpdatesSetRequest, opts ...grpc.CallOption) (*OSUpdatesSetResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(OSUpdatesSetResponse)
@@ -1253,6 +1305,14 @@ type AgentServiceServer interface {
 	HostnameSet(context.Context, *HostnameSetRequest) (*HostnameSetResponse, error)
 	// TimezoneSet sets the system time zone.
 	TimezoneSet(context.Context, *TimezoneSetRequest) (*TimezoneSetResponse, error)
+	// ResolversGet/Set: the DNS resolvers the server itself uses, through a
+	// systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+	ResolversGet(context.Context, *ResolversGetRequest) (*ResolversGetResponse, error)
+	ResolversSet(context.Context, *ResolversSetRequest) (*ResolversSetResponse, error)
+	// TimeSyncGet/Set: the clock's network time through systemd-timesyncd
+	// (ADM-SRV-04): status, on/off, and its servers (none: the system's).
+	TimeSyncGet(context.Context, *TimeSyncGetRequest) (*TimeSyncGetResponse, error)
+	TimeSyncSet(context.Context, *TimeSyncSetRequest) (*TimeSyncSetResponse, error)
 	// OSUpdatesSet turns automatic OS security updates on or off.
 	OSUpdatesSet(context.Context, *OSUpdatesSetRequest) (*OSUpdatesSetResponse, error)
 	// SSHSettingsSet writes the SSH server's login rules, checks them with sshd -t and reloads it.
@@ -1481,6 +1541,18 @@ func (UnimplementedAgentServiceServer) HostnameSet(context.Context, *HostnameSet
 }
 func (UnimplementedAgentServiceServer) TimezoneSet(context.Context, *TimezoneSetRequest) (*TimezoneSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TimezoneSet not implemented")
+}
+func (UnimplementedAgentServiceServer) ResolversGet(context.Context, *ResolversGetRequest) (*ResolversGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolversGet not implemented")
+}
+func (UnimplementedAgentServiceServer) ResolversSet(context.Context, *ResolversSetRequest) (*ResolversSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolversSet not implemented")
+}
+func (UnimplementedAgentServiceServer) TimeSyncGet(context.Context, *TimeSyncGetRequest) (*TimeSyncGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TimeSyncGet not implemented")
+}
+func (UnimplementedAgentServiceServer) TimeSyncSet(context.Context, *TimeSyncSetRequest) (*TimeSyncSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TimeSyncSet not implemented")
 }
 func (UnimplementedAgentServiceServer) OSUpdatesSet(context.Context, *OSUpdatesSetRequest) (*OSUpdatesSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method OSUpdatesSet not implemented")
@@ -2775,6 +2847,78 @@ func _AgentService_TimezoneSet_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ResolversGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolversGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResolversGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResolversGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResolversGet(ctx, req.(*ResolversGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ResolversSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolversSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResolversSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResolversSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResolversSet(ctx, req.(*ResolversSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TimeSyncGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TimeSyncGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TimeSyncGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TimeSyncGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TimeSyncGet(ctx, req.(*TimeSyncGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_TimeSyncSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TimeSyncSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).TimeSyncSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_TimeSyncSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).TimeSyncSet(ctx, req.(*TimeSyncSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_OSUpdatesSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(OSUpdatesSetRequest)
 	if err := dec(in); err != nil {
@@ -3133,6 +3277,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TimezoneSet",
 			Handler:    _AgentService_TimezoneSet_Handler,
+		},
+		{
+			MethodName: "ResolversGet",
+			Handler:    _AgentService_ResolversGet_Handler,
+		},
+		{
+			MethodName: "ResolversSet",
+			Handler:    _AgentService_ResolversSet_Handler,
+		},
+		{
+			MethodName: "TimeSyncGet",
+			Handler:    _AgentService_TimeSyncGet_Handler,
+		},
+		{
+			MethodName: "TimeSyncSet",
+			Handler:    _AgentService_TimeSyncSet_Handler,
 		},
 		{
 			MethodName: "OSUpdatesSet",

@@ -285,6 +285,16 @@ service AgentService {
   // TimezoneSet sets the system time zone.
   rpc TimezoneSet(TimezoneSetRequest) returns (TimezoneSetResponse);
 
+  // ResolversGet/Set: the DNS resolvers the server itself uses, through a
+  // systemd-resolved drop-in (ADM-SRV-03). None: the system's again.
+  rpc ResolversGet(ResolversGetRequest) returns (ResolversGetResponse);
+  rpc ResolversSet(ResolversSetRequest) returns (ResolversSetResponse);
+
+  // TimeSyncGet/Set: the clock's network time through systemd-timesyncd
+  // (ADM-SRV-04): status, on/off, and its servers (none: the system's).
+  rpc TimeSyncGet(TimeSyncGetRequest) returns (TimeSyncGetResponse);
+  rpc TimeSyncSet(TimeSyncSetRequest) returns (TimeSyncSetResponse);
+
   // OSUpdatesSet turns automatic OS security updates on or off.
   rpc OSUpdatesSet(OSUpdatesSetRequest) returns (OSUpdatesSetResponse);
   // SSHSettingsSet writes the SSH server's login rules, checks them with sshd -t and reloads it.
@@ -1247,6 +1257,44 @@ message TimezoneSetRequest {
 }
 
 message TimezoneSetResponse {}
+
+message ResolversGetRequest {}
+
+message ResolversGetResponse {
+  repeated string configured = 1;  // XCP's choice; empty: the system's
+  repeated string in_use = 2;      // what systemd-resolved uses now
+}
+
+message ResolversSetRequest {
+  repeated string servers = 1;  // IP addresses, at most 3
+}
+
+message ResolversSetResponse {
+  bool changed = 1;
+}
+
+message TimeSyncGetRequest {}
+
+message TimeSyncGetResponse {
+  bool enabled = 1;
+  bool synchronized = 2;
+  bool can_ntp = 3;
+  string server = 4;
+  string address = 5;
+  string poll = 6;
+  repeated string servers = 7;  // XCP's choice; empty: the system's
+  int64 now_unix = 8;
+  string timezone = 9;
+}
+
+message TimeSyncSetRequest {
+  bool enabled = 1;
+  repeated string servers = 2;  // host names or addresses, at most 4
+}
+
+message TimeSyncSetResponse {
+  bool changed = 1;
+}
 
 message OSUpdatesSetRequest {
   bool enabled = 1;

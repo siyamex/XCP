@@ -19,7 +19,7 @@ type PHPIni struct {
 	Keys    []string          `json:"keys"` // what may be set
 }
 
-func phpErr(err error) error {
+func agentErr(err error) error {
 	switch status.Code(err) {
 	case codes.InvalidArgument:
 		return badField("values", status.Convert(err).Message())
@@ -41,7 +41,7 @@ func (s *Service) PHPIni(ctx context.Context, p *auth.Principal, version string)
 	}
 	res, err := s.agent.PHPGlobalIniGet(ctx, &agentv1.PHPGlobalIniGetRequest{Version: version})
 	if err != nil {
-		return PHPIni{}, phpErr(err)
+		return PHPIni{}, agentErr(err)
 	}
 	out := PHPIni{Version: version, Values: res.GetValues(), Keys: res.GetKeys()}
 	if out.Values == nil {
@@ -69,7 +69,7 @@ func (s *Service) SetPHPIni(ctx context.Context, c auth.Client, p *auth.Principa
 	}
 	res, err := s.agent.PHPGlobalIniSet(ctx, &agentv1.PHPGlobalIniSetRequest{Version: version, Values: values})
 	if err != nil {
-		return PHPIni{}, phpErr(err)
+		return PHPIni{}, agentErr(err)
 	}
 	if res.GetChanged() {
 		_ = s.audit.Record(ctx, event(c, p, "server.php_ini", "php"+version, map[string]any{"version": version, "values": values}))

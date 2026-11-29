@@ -23,6 +23,8 @@ type HostConfig struct {
 
 	// SSH settings; empty: the system's paths (tests set them).
 	SSHDConfDir, SSHKeysGlob, SSHRootKeys string
+	// Resolver and time drop-ins; empty: the system's paths (tests set them).
+	ResolvedDir, ResolvRun, TimesyncdDir string
 }
 
 // Paths of the host tools and files.

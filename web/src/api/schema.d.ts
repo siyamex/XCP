@@ -1295,6 +1295,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/resolvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The DNS resolvers the server itself uses
+         * @description Admins only (ADM-SRV-03). configured is XCP's choice (empty: the system's, from DHCP or the image); in_use is what systemd-resolved uses now.
+         */
+        get: operations["getResolvers"];
+        /**
+         * Set the server's resolvers (none: the system's)
+         * @description At most 3 IP addresses, written to a systemd-resolved drop-in; systemd-resolved restarts.
+         */
+        put: operations["putResolvers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The clock and its network time
+         * @description Admins only (ADM-SRV-04), from timedatectl.
+         */
+        get: operations["getTimeSync"];
+        /**
+         * Turn network time on or off and set its servers
+         * @description At most 4 host names or addresses in a systemd-timesyncd drop-in (none: the system's); timedatectl set-ntp.
+         */
+        put: operations["putTimeSync"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/php/{version}/ini": {
         parameters: {
             query?: never;
@@ -4433,6 +4481,22 @@ export interface components {
             name: string;
             feature_list_id: string;
             limits: components["schemas"]["Limits"];
+        };
+        Resolvers: {
+            configured: string[];
+            in_use: string[];
+        };
+        TimeSync: {
+            enabled: boolean;
+            synchronized: boolean;
+            available: boolean;
+            server: string;
+            address: string;
+            poll: string;
+            servers: string[];
+            /** Format: date-time */
+            now: string;
+            timezone: string;
         };
         PHPIni: {
             version: string;
@@ -7962,6 +8026,105 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getResolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolvers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resolvers"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putResolvers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    servers: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The resolvers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resolvers"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getTimeSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeSync"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putTimeSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    servers: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeSync"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };

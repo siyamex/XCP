@@ -3,7 +3,9 @@ package agentrpc
 import (
 	"bytes"
 	"context"
+	"slices"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc"
 
@@ -44,6 +46,42 @@ func (s *Server) HostnameSet(ctx context.Context, req *agentv1.HostnameSetReques
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.HostnameSetResponse{}, nil
+}
+
+// ResolversGet implements agentv1.AgentServiceServer.
+func (s *Server) ResolversGet(context.Context, *agentv1.ResolversGetRequest) (*agentv1.ResolversGetResponse, error) {
+	r := s.HostConfig.Resolvers()
+	return &agentv1.ResolversGetResponse{Configured: r.Configured, InUse: r.InUse}, nil
+}
+
+// ResolversSet implements agentv1.AgentServiceServer.
+func (s *Server) ResolversSet(ctx context.Context, req *agentv1.ResolversSetRequest) (*agentv1.ResolversSetResponse, error) {
+	changed, err := s.HostConfig.SetResolvers(ctx, req.GetServers())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.ResolversSetResponse{Changed: changed}, nil
+}
+
+// TimeSyncGet implements agentv1.AgentServiceServer.
+func (s *Server) TimeSyncGet(ctx context.Context, _ *agentv1.TimeSyncGetRequest) (*agentv1.TimeSyncGetResponse, error) {
+	t, err := s.HostConfig.TimeSync(ctx)
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.TimeSyncGetResponse{
+		Enabled: t.Enabled, Synchronized: t.Synchronized, CanNtp: t.CanNTP, Server: t.Server, Address: t.Address, Poll: t.Poll,
+		Servers: t.Servers, NowUnix: t.Now.Unix(), Timezone: t.Timezone,
+	}, nil
+}
+
+// TimeSyncSet implements agentv1.AgentServiceServer.
+func (s *Server) TimeSyncSet(ctx context.Context, req *agentv1.TimeSyncSetRequest) (*agentv1.TimeSyncSetResponse, error) {
+	changed, err := s.HostConfig.SetTimeSync(ctx, req.GetEnabled(), req.GetServers())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.TimeSyncSetResponse{Changed: changed}, nil
 }
 
 // TimezoneSet implements agentv1.AgentServiceServer.
@@ -87,6 +125,9 @@ type fakeHost struct {
 	timezone string
 	osAuto   bool
 	reboots  []bool // force flags
+
+	resolvers, ntpServers []string
+	ntpOff                bool
 }
 
 // Host returns the host settings the fake agent was given, for tests.
@@ -139,6 +180,51 @@ func (f *Fake) TimezoneSet(_ context.Context, req *agentv1.TimezoneSetRequest, _
 	defer f.host.mu.Unlock()
 	f.host.timezone = req.GetTimezone()
 	return &agentv1.TimezoneSetResponse{}, nil
+}
+
+// ResolversGet implements Client.
+func (f *Fake) ResolversGet(context.Context, *agentv1.ResolversGetRequest, ...grpc.CallOption) (*agentv1.ResolversGetResponse, error) {
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	in := slices.Clone(f.host.resolvers)
+	if len(in) == 0 {
+		in = []string{"192.0.2.53"}
+	}
+	return &agentv1.ResolversGetResponse{Configured: slices.Clone(f.host.resolvers), InUse: in}, nil
+}
+
+// ResolversSet implements Client.
+func (f *Fake) ResolversSet(_ context.Context, req *agentv1.ResolversSetRequest, _ ...grpc.CallOption) (*agentv1.ResolversSetResponse, error) {
+	f.recordf("ResolversSet %v", req.GetServers())
+	if err := agent.CheckResolvers(req.GetServers()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	f.host.resolvers = slices.Clone(req.GetServers())
+	return &agentv1.ResolversSetResponse{Changed: true}, nil
+}
+
+// TimeSyncGet implements Client.
+func (f *Fake) TimeSyncGet(context.Context, *agentv1.TimeSyncGetRequest, ...grpc.CallOption) (*agentv1.TimeSyncGetResponse, error) {
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	return &agentv1.TimeSyncGetResponse{
+		Enabled: !f.host.ntpOff, Synchronized: !f.host.ntpOff, CanNtp: true, Server: "ntp.fake", Address: "192.0.2.123", Poll: "34min",
+		Servers: slices.Clone(f.host.ntpServers), NowUnix: time.Now().Unix(), Timezone: f.host.timezone,
+	}, nil
+}
+
+// TimeSyncSet implements Client.
+func (f *Fake) TimeSyncSet(_ context.Context, req *agentv1.TimeSyncSetRequest, _ ...grpc.CallOption) (*agentv1.TimeSyncSetResponse, error) {
+	f.recordf("TimeSyncSet %v %v", req.GetEnabled(), req.GetServers())
+	if err := agent.CheckNTPServers(req.GetServers()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.host.mu.Lock()
+	defer f.host.mu.Unlock()
+	f.host.ntpOff, f.host.ntpServers = !req.GetEnabled(), slices.Clone(req.GetServers())
+	return &agentv1.TimeSyncSetResponse{Changed: true}, nil
 }
 
 // OSUpdatesSet implements Client.

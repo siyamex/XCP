@@ -20,6 +20,7 @@ export function SettingsPage() {
       <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
       <SetupCard />
       <GlobalSettings />
+      <HostNetCard />
       <PHPIniCard />
       <UpdatesCard />
       <PowerCard />
@@ -123,6 +124,66 @@ function SettingsForm({ items }: { items: SettingItem[] }) {
       <ErrorAlert error={save.error} />
       {save.isSuccess && <Alert kind="success">{t("common.saved")}</Alert>}
       <div className="mt-4"><Button disabled={save.isPending || Object.keys(edits).length === 0} onClick={() => save.mutate()}>{t("common.save")}</Button></div>
+    </Card>
+  );
+}
+
+const list = (v: string) => v.split(/[\s,]+/).filter(Boolean);
+
+/** The clock's network time and the server's own DNS resolvers (ADM-SRV-03, ADM-SRV-04). */
+function HostNetCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const time = useQuery({ queryKey: ["server-time"], queryFn: () => unwrap(api.GET("/server/time")), refetchInterval: 30_000 });
+  const res = useQuery({ queryKey: ["server-resolvers"], queryFn: () => unwrap(api.GET("/server/resolvers")) });
+  const [ntp, setNtp] = useState<string>();
+  const [dns, setDns] = useState<string>();
+  const saveTime = useMutation({
+    mutationFn: (enabled: boolean) => unwrap(api.PUT("/server/time", { body: { enabled, servers: list(ntp ?? time.data!.servers.join(" ")) } })),
+    onSuccess: (d) => { qc.setQueryData(["server-time"], d); setNtp(undefined); },
+  });
+  const saveDns = useMutation({
+    mutationFn: () => unwrap(api.PUT("/server/resolvers", { body: { servers: list(dns ?? "") } })),
+    onSuccess: (d) => { qc.setQueryData(["server-resolvers"], d); setDns(undefined); },
+  });
+  const tm = time.data;
+  const r = res.data;
+  return (
+    <Card className="space-y-4">
+      <CardTitle>{t("hostnet.title")}</CardTitle>
+      <ErrorAlert error={time.error ?? res.error} />
+      {tm && (
+        <div className="space-y-2 text-sm">
+          <p>
+            <span className="font-medium">{new Date(tm.now).toLocaleString()}</span> ({tm.timezone}) ·{" "}
+            {!tm.available ? t("hostnet.noNtp") : !tm.enabled ? <span className="text-amber-700 dark:text-amber-400">{t("hostnet.ntpOff")}</span>
+              : tm.synchronized ? <span className="text-emerald-700 dark:text-emerald-400">{t("hostnet.synced", { server: tm.server || tm.address })}</span>
+              : <span className="text-amber-700 dark:text-amber-400">{t("hostnet.notSynced")}</span>}
+            {tm.enabled && tm.poll && <span className="text-slate-500"> · {t("hostnet.poll", { poll: tm.poll })}</span>}
+          </p>
+          <form onSubmit={(e) => { e.preventDefault(); saveTime.mutate(tm.enabled); }} className="flex flex-wrap items-end gap-2">
+            <Field id="ntp" label={t("hostnet.ntpServers")}>
+              <Input id="ntp" className="w-80" placeholder={t("hostnet.systemDefault")} value={ntp ?? tm.servers.join(" ")} onChange={(e) => setNtp(e.target.value)} />
+            </Field>
+            <Button type="submit" variant="secondary" disabled={saveTime.isPending || ntp === undefined}>{t("common.save")}</Button>
+            <Button type="button" variant="ghost" disabled={saveTime.isPending || !tm.available} onClick={() => saveTime.mutate(!tm.enabled)}>{tm.enabled ? t("hostnet.turnOff") : t("hostnet.turnOn")}</Button>
+          </form>
+          <ErrorAlert error={saveTime.error} />
+        </div>
+      )}
+      {r && (
+        <div className="space-y-2 text-sm">
+          <p>{t("hostnet.inUse")} <span className="font-mono">{r.in_use.join(", ") || "-"}</span></p>
+          <form onSubmit={(e) => { e.preventDefault(); saveDns.mutate(); }} className="flex flex-wrap items-end gap-2">
+            <Field id="dns" label={t("hostnet.resolvers")}>
+              <Input id="dns" className="w-80" placeholder={t("hostnet.systemDefault")} value={dns ?? r.configured.join(" ")} onChange={(e) => setDns(e.target.value)} />
+            </Field>
+            <Button type="submit" variant="secondary" disabled={saveDns.isPending || dns === undefined}>{t("common.save")}</Button>
+          </form>
+          <p className="text-xs text-slate-500">{t("hostnet.resolversHelp")}</p>
+          <ErrorAlert error={saveDns.error} />
+        </div>
+      )}
     </Card>
   );
 }

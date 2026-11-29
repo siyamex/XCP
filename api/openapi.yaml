@@ -1878,6 +1878,69 @@ paths:
                     items: { type: string, examples: ["8.3"] }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/resolvers:
+    get:
+      tags: [system]
+      summary: The DNS resolvers the server itself uses
+      description: "Admins only (ADM-SRV-03). configured is XCP's choice (empty: the system's, from DHCP or the image); in_use is what systemd-resolved uses now."
+      operationId: getResolvers
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The resolvers., content: { application/json: { schema: { $ref: "#/components/schemas/Resolvers" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: "Set the server's resolvers (none: the system's)"
+      description: At most 3 IP addresses, written to a systemd-resolved drop-in; systemd-resolved restarts.
+      operationId: putResolvers
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [servers]
+              properties:
+                servers: { type: array, maxItems: 3, items: { type: string } }
+      responses:
+        "200": { description: The resolvers., content: { application/json: { schema: { $ref: "#/components/schemas/Resolvers" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/time:
+    get:
+      tags: [system]
+      summary: The clock and its network time
+      description: Admins only (ADM-SRV-04), from timedatectl.
+      operationId: getTimeSync
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/TimeSync" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Turn network time on or off and set its servers
+      description: "At most 4 host names or addresses in a systemd-timesyncd drop-in (none: the system's); timedatectl set-ntp."
+      operationId: putTimeSync
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, servers]
+              properties:
+                enabled: { type: boolean }
+                servers: { type: array, maxItems: 4, items: { type: string } }
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/TimeSync" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/php/{version}/ini:
     parameters:
       - { name: version, in: path, required: true, schema: { type: string, examples: ["8.3"] } }
@@ -5545,6 +5608,27 @@ components:
         name: { type: string, maxLength: 64 }
         feature_list_id: { type: string }
         limits: { $ref: "#/components/schemas/Limits" }
+
+    Resolvers:
+      type: object
+      required: [configured, in_use]
+      properties:
+        configured: { type: array, items: { type: string } }
+        in_use: { type: array, items: { type: string } }
+
+    TimeSync:
+      type: object
+      required: [enabled, synchronized, available, server, address, poll, servers, now, timezone]
+      properties:
+        enabled: { type: boolean }
+        synchronized: { type: boolean }
+        available: { type: boolean }
+        server: { type: string }
+        address: { type: string }
+        poll: { type: string }
+        servers: { type: array, items: { type: string } }
+        now: { type: string, format: date-time }
+        timezone: { type: string }
 
     PHPIni:
       type: object

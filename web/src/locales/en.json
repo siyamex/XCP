@@ -1032,6 +1032,21 @@
     "confirmDelete": "Remove the announcement \"{{title}}\"?",
     "dismiss": "Hide"
   },
+  "hostnet": {
+    "title": "Time and DNS resolvers",
+    "noNtp": "no network time service is installed",
+    "ntpOff": "network time is off",
+    "synced": "synchronised with {{server}}",
+    "notSynced": "not synchronised yet",
+    "poll": "asks every {{poll}}",
+    "ntpServers": "Time servers (names or addresses, space-separated)",
+    "systemDefault": "the system's",
+    "turnOff": "Turn network time off",
+    "turnOn": "Turn network time on",
+    "inUse": "Resolvers in use:",
+    "resolvers": "DNS resolvers (IP addresses, up to 3)",
+    "resolversHelp": "What this server uses to look up names (mail, certificates, updates); not the name servers of the hosted zones. Empty: the system's, from DHCP or the image."
+  },
   "phpIni": {
     "title": "PHP settings per version",
     "help": "php.ini values for every site on one PHP version. Empty means the distribution's default. A domain's own PHP settings still win over these; open_basedir, the temp folders and upload sizes stay each account's. Saving checks the configuration and reloads that PHP-FPM; a failed check keeps the old values.",

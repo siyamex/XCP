@@ -396,6 +396,10 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/accounts/{id}/files/text", access: authed, roles: adminOrUser, h: s.writeFileText},
 		{method: "GET", path: "/api/v1/jobs/{id}", access: authed, roles: adminOrUser, h: s.getJob},
 		{method: "GET", path: "/api/v1/server/php-versions", access: authed, roles: adminOrReseller, h: s.listPHPVersions},
+		{method: "GET", path: "/api/v1/server/resolvers", access: authed, roles: adminOnly, h: s.getResolvers},
+		{method: "PUT", path: "/api/v1/server/resolvers", access: authed, roles: adminOnly, h: s.putResolvers},
+		{method: "GET", path: "/api/v1/server/time", access: authed, roles: adminOnly, h: s.getTimeSync},
+		{method: "PUT", path: "/api/v1/server/time", access: authed, roles: adminOnly, h: s.putTimeSync},
 		{method: "GET", path: "/api/v1/server/php/{version}/ini", access: authed, roles: adminOnly, h: s.getPHPIni},
 		{method: "PUT", path: "/api/v1/server/php/{version}/ini", access: authed, roles: adminOnly, h: s.putPHPIni},
 	}
