@@ -36,6 +36,7 @@ import (
 	"github.com/siyamex/XCP/internal/resellers"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
+	"github.com/siyamex/XCP/internal/skeletons"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
@@ -61,6 +62,7 @@ type Deps struct {
 	Alerts        *alerts.Service
 	Announcements *announcements.Service
 	Branding      *branding.Service
+	Skeletons     *skeletons.Service
 	Audit         *audit.Recorder
 	Stats         *stats.Service
 	Backups       *backups.Service
@@ -304,6 +306,9 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/audit/verify", access: authed, roles: adminOnly, h: s.auditVerify},
 		{method: "GET", path: "/api/v1/branding/assets/{owner}/{name}", access: public, h: s.brandingAsset},
 		{method: "GET", path: "/api/v1/me/branding", access: authed, h: s.myBranding},
+		{method: "GET", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.getSkeleton},
+		{method: "PUT", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.putSkeleton},
+		{method: "DELETE", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.deleteSkeleton},
 		{method: "GET", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.getBrandingSettings},
 		{method: "PUT", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.putBrandingSettings},
 		{method: "PUT", path: "/api/v1/branding/settings/{image}", access: authed, roles: adminOrReseller, h: s.putBrandingImage},

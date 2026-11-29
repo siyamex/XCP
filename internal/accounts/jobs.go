@@ -101,10 +101,18 @@ func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 	if err != nil {
 		return nil, s.fail(ctx, j, a, fmt.Errorf("package: %w", err))
 	}
+	// A new account's home starts from its owner's skeleton (ADM-ACC-15);
+	// the agent uses it only when it creates the home.
+	var skeleton []byte
+	if a.Status == store.AccountCreating && s.skeleton != nil {
+		if skeleton, err = s.skeleton(ctx, a.OwnerID); err != nil {
+			return nil, err
+		}
+	}
 	r.Logf("creating or updating Linux user %s (uid %d)", a.Username, a.UID)
 	res, err := s.agent.AccountEnsure(ctx, &agentv1.AccountEnsureRequest{
 		Username: a.Username, Uid: uint32(a.UID), Shell: shellOf(pk.Limits), //nolint:gosec // G115: UID is 10000..59999 by schema
-		Limits: agentLimits(pk.Limits), PrimaryDomain: a.PrimaryDomain,
+		Limits: agentLimits(pk.Limits), PrimaryDomain: a.PrimaryDomain, Skeleton: skeleton,
 	})
 	if err != nil {
 		return nil, s.fail(ctx, j, a, err)

@@ -1029,6 +1029,18 @@
     "confirmDelete": "Remove the announcement \"{{title}}\"?",
     "dismiss": "Hide"
   },
+  "skeleton": {
+    "title": "New accounts start with",
+    "help": "Files and folders copied into the home folder of every new account (an archive: .zip, .tar or .tar.gz, at most 3 MB). A file such as public_html/index.html replaces the default page. Existing accounts do not change.",
+    "none": "Nothing yet: new accounts get the default page only.",
+    "inherited_one": "The admin's skeleton applies ({{count}} file); upload your own to replace it for your customers.",
+    "inherited_other": "The admin's skeleton applies ({{count}} files); upload your own to replace it for your customers.",
+    "own_one": "{{count}} file, {{size}}. Files marked * are executable.",
+    "own_other": "{{count}} files, {{size}}. Files marked * are executable.",
+    "upload": "Upload an archive",
+    "replace": "Replace",
+    "remove": "Remove"
+  },
   "usage": {
     "title": "Disk and traffic",
     "show": "Show",

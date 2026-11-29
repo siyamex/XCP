@@ -850,6 +850,7 @@ type AccountEnsureRequest struct {
 	Shell         Shell                  `protobuf:"varint,3,opt,name=shell,proto3,enum=xcp.agent.v1.Shell" json:"shell,omitempty"`
 	Limits        *ResourceLimits        `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
 	PrimaryDomain string                 `protobuf:"bytes,5,opt,name=primary_domain,json=primaryDomain,proto3" json:"primary_domain,omitempty"` // shown on the default index page
+	Skeleton      []byte                 `protobuf:"bytes,6,opt,name=skeleton,proto3" json:"skeleton,omitempty"`                                // files for a home created now (ADM-ACC-15): canonical tar.gz, at most 4 MB
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -917,6 +918,13 @@ func (x *AccountEnsureRequest) GetPrimaryDomain() string {
 		return x.PrimaryDomain
 	}
 	return ""
+}
+
+func (x *AccountEnsureRequest) GetSkeleton() []byte {
+	if x != nil {
+		return x.Skeleton
+	}
+	return nil
 }
 
 type AccountEnsureResponse struct {
@@ -9902,13 +9910,14 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x06_tasksB\n" +
 	"\n" +
 	"\b_disk_mbB\t\n" +
-	"\a_inodes\"\xcc\x01\n" +
+	"\a_inodes\"\xe8\x01\n" +
 	"\x14AccountEnsureRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12)\n" +
 	"\x05shell\x18\x03 \x01(\x0e2\x13.xcp.agent.v1.ShellR\x05shell\x124\n" +
 	"\x06limits\x18\x04 \x01(\v2\x1c.xcp.agent.v1.ResourceLimitsR\x06limits\x12%\n" +
-	"\x0eprimary_domain\x18\x05 \x01(\tR\rprimaryDomain\"j\n" +
+	"\x0eprimary_domain\x18\x05 \x01(\tR\rprimaryDomain\x12\x1a\n" +
+	"\bskeleton\x18\x06 \x01(\fR\bskeleton\"j\n" +
 	"\x15AccountEnsureResponse\x12\x18\n" +
 	"\acreated\x18\x01 \x01(\bR\acreated\x12#\n" +
 	"\rquota_applied\x18\x02 \x01(\bR\fquotaApplied\x12\x12\n" +

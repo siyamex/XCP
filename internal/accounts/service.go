@@ -79,6 +79,8 @@ type Service struct {
 	domains *domains.Service
 	zones   *zones.Service
 	extras  []extra
+	// skeleton returns the files a new account of an owner starts with.
+	skeleton func(ctx context.Context, ownerID string) ([]byte, error)
 
 	onActivated func(ctx context.Context, a *store.Account)
 	onStatus    func(ctx context.Context, a *store.Account, kind, reason string)
@@ -104,6 +106,11 @@ func NewService(db *store.DB, rec *audit.Recorder, a *auth.Service, pl *plans.Se
 	dom *domains.Service, zs *zones.Service,
 ) *Service {
 	return &Service{db: db, audit: rec, auth: a, plans: pl, jobs: q, agent: ag, domains: dom, zones: zs}
+}
+
+// UseSkeletons sets where new accounts' home skeletons come from (ADM-ACC-15).
+func (s *Service) UseSkeletons(f func(ctx context.Context, ownerID string) ([]byte, error)) {
+	s.skeleton = f
 }
 
 // OnActivated sets a function called once when a new account becomes active.

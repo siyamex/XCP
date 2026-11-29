@@ -385,6 +385,7 @@ message AccountEnsureRequest {
   Shell shell = 3;
   ResourceLimits limits = 4;
   string primary_domain = 5;  // shown on the default index page
+  bytes skeleton = 6;         // files for a home created now (ADM-ACC-15): canonical tar.gz, at most 4 MB
 }
 
 message AccountEnsureResponse {

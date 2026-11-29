@@ -123,8 +123,10 @@ func ours(u *user.User, uid uint32) bool {
 	return u.Name == AccountMarker && u.Uid == strconv.FormatUint(uint64(uid), 10)
 }
 
-// Ensure creates or updates the account's Linux user, home and limits.
-func (a *Accounts) Ensure(ctx context.Context, username string, uid uint32, shell Shell, lim Limits, domain string) (AccountResult, error) {
+// Ensure creates or updates the account's Linux user, home and limits. A
+// home created by this call gets the skeleton's files (a canonical tar.gz
+// from package skel; nil: none).
+func (a *Accounts) Ensure(ctx context.Context, username string, uid uint32, shell Shell, lim Limits, domain string, skeleton []byte) (AccountResult, error) {
 	if err := CheckAccount(username, uid, domain); err != nil {
 		return AccountResult{}, err
 	}
@@ -160,7 +162,7 @@ func (a *Accounts) Ensure(ctx context.Context, username string, uid uint32, shel
 			return res, fmt.Errorf("usermod: %w", err)
 		}
 	}
-	if err := a.home(username, int(uid), domain, res.Created); err != nil {
+	if err := a.home(username, int(uid), domain, res.Created, skeleton); err != nil {
 		return res, fmt.Errorf("home folder: %w", err)
 	}
 	if err := a.slices(ctx, username, uid, lim); err != nil {
@@ -173,7 +175,7 @@ func (a *Accounts) Ensure(ctx context.Context, username string, uid uint32, shel
 // home builds /home/<user>. A new home is assembled while owned by root
 // and handed to the user last, so the user can never race the setup. For an
 // existing home only missing parts are added, through fsx (no symlinks).
-func (a *Accounts) home(username string, uid int, domain string, created bool) error {
+func (a *Accounts) home(username string, uid int, domain string, created bool, skeleton []byte) error {
 	gid := uid // useradd --user-group creates a group with the same ID when it is free
 	if g, err := user.LookupGroup(username); err == nil {
 		if gid, err = strconv.Atoi(g.Gid); err != nil {
@@ -236,6 +238,11 @@ func (a *Accounts) home(username string, uid int, domain string, created bool) e
 		}
 		if err := root.Chown(d.name, uid, d.gid); err != nil {
 			return err
+		}
+	}
+	if created && len(skeleton) > 0 {
+		if err := unpackSkeleton(root, skeleton, uid, gid); err != nil {
+			return fmt.Errorf("skeleton: %w", err)
 		}
 	}
 	// Last: hand the home to the user. Others may traverse it (0711) to reach

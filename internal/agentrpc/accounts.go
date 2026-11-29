@@ -32,7 +32,7 @@ func limitsFrom(l *agentv1.ResourceLimits) agent.Limits {
 
 // AccountEnsure implements agentv1.AgentServiceServer.
 func (s *Server) AccountEnsure(ctx context.Context, req *agentv1.AccountEnsureRequest) (*agentv1.AccountEnsureResponse, error) {
-	res, err := s.Accounts.Ensure(ctx, req.GetUsername(), req.GetUid(), shellFrom(req.GetShell()), limitsFrom(req.GetLimits()), req.GetPrimaryDomain())
+	res, err := s.Accounts.Ensure(ctx, req.GetUsername(), req.GetUid(), shellFrom(req.GetShell()), limitsFrom(req.GetLimits()), req.GetPrimaryDomain(), req.GetSkeleton())
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -101,6 +101,7 @@ type FakeUser struct {
 	Shell     agentv1.Shell
 	Suspended bool
 	Limits    agent.Limits
+	Skeleton  []byte // what its home was created with
 }
 
 // User returns the fake Linux user, for tests.
@@ -136,6 +137,9 @@ func (f *Fake) AccountEnsure(_ context.Context, req *agentv1.AccountEnsureReques
 		}
 	}
 	u.UID, u.Shell, u.Limits = req.GetUid(), req.GetShell(), limitsFrom(req.GetLimits())
+	if !exists {
+		u.Skeleton = slices.Clone(req.GetSkeleton())
+	}
 	f.accounts.users[req.GetUsername()] = u
 	return &agentv1.AccountEnsureResponse{Created: !exists, Home: "/home/" + req.GetUsername()}, nil
 }

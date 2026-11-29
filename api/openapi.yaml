@@ -2521,6 +2521,45 @@ paths:
             text/css: { schema: { type: string } }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /skeleton:
+    get:
+      tags: [accounts]
+      summary: What new accounts' home folders start with
+      description: Admins and resellers (ADM-ACC-15). The admin's skeleton applies to every new account; a reseller's replaces it for its customers (inherited is true while a reseller has none and the admin's applies). Only a home created from now on gets it.
+      operationId: getSkeleton
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The skeleton., content: { application/json: { schema: { $ref: "#/components/schemas/Skeleton" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [accounts]
+      summary: Replace the caller's skeleton with an archive
+      description: A .zip, .tar or .tar.gz of at most 3 MB, base64 in data. Folders and regular files only (links are left out), at most 500 of them and 20 MB unpacked; tmp and .xcp are the panel's. A file replaces the default page, e.g. public_html/index.html.
+      operationId: putSkeleton
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data]
+              properties:
+                data: { type: string, format: byte }
+      responses:
+        "200": { description: The skeleton., content: { application/json: { schema: { $ref: "#/components/schemas/Skeleton" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [accounts]
+      summary: Remove the caller's skeleton
+      operationId: deleteSkeleton
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /branding/settings:
     get:
       tags: [branding]
@@ -5471,6 +5510,26 @@ components:
         name: { type: string, maxLength: 64 }
         feature_list_id: { type: string }
         limits: { $ref: "#/components/schemas/Limits" }
+
+    Skeleton:
+      type: object
+      required: [own, inherited, files, bytes, updated_at, entries]
+      properties:
+        own: { type: boolean }
+        inherited: { type: boolean }
+        files: { type: integer }
+        bytes: { type: integer }
+        updated_at: { type: [string, "null"], format: date-time }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [path, dir, size, exec]
+            properties:
+              path: { type: string }
+              dir: { type: boolean }
+              size: { type: integer }
+              exec: { type: boolean }
 
     Account:
       type: object

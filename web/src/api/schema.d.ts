@@ -1888,6 +1888,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/skeleton": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What new accounts' home folders start with
+         * @description Admins and resellers (ADM-ACC-15). The admin's skeleton applies to every new account; a reseller's replaces it for its customers (inherited is true while a reseller has none and the admin's applies). Only a home created from now on gets it.
+         */
+        get: operations["getSkeleton"];
+        /**
+         * Replace the caller's skeleton with an archive
+         * @description A .zip, .tar or .tar.gz of at most 3 MB, base64 in data. Folders and regular files only (links are left out), at most 500 of them and 20 MB unpacked; tmp and .xcp are the panel's. A file replaces the default page, e.g. public_html/index.html.
+         */
+        put: operations["putSkeleton"];
+        post?: never;
+        /** Remove the caller's skeleton */
+        delete: operations["deleteSkeleton"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/branding/settings": {
         parameters: {
             query?: never;
@@ -4382,6 +4407,20 @@ export interface components {
             name: string;
             feature_list_id: string;
             limits: components["schemas"]["Limits"];
+        };
+        Skeleton: {
+            own: boolean;
+            inherited: boolean;
+            files: number;
+            bytes: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            entries: {
+                path: string;
+                dir: boolean;
+                size: number;
+                exec: boolean;
+            }[];
         };
         Account: {
             /** @description The reseller who owns the account; empty: the admins */
@@ -8803,6 +8842,75 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    getSkeleton: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skeleton. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skeleton"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSkeleton: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: byte */
+                    data: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The skeleton. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skeleton"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteSkeleton: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getBrandingSettings: {

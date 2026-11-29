@@ -202,6 +202,10 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Fatalf("deleting a package in use: %v", err)
 	}
 
+	if u, _ := e.fake.User("alice"); len(u.Skeleton) != 0 {
+		t.Errorf("a skeleton without one: %d bytes", len(u.Skeleton))
+	}
+
 	// Usage lists (RSL-ACC-08): the fake agent says alice uses 5 GiB.
 	disk, bw := int64(4096), int64(100)
 	small, err := e.plans.SavePackage(ctx, client, e.admin, "", plans.PackageInput{
@@ -294,6 +298,31 @@ func TestAccountLifecycle(t *testing.T) {
 	}
 	if n, err := e.rec.Verify(ctx); err != nil || n < 10 {
 		t.Fatalf("audit: %d, %v", n, err)
+	}
+}
+
+func TestNewAccountGetsTheSkeleton(t *testing.T) {
+	e := newEnv(t)
+	asked := []string{}
+	e.svc.UseSkeletons(func(_ context.Context, owner string) ([]byte, error) {
+		asked = append(asked, owner)
+		return []byte("skeleton of " + owner), nil
+	})
+	a, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: "bob", Domain: "bob.example", PackageID: e.pkgID, Password: pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitStatus(t, a.ID, store.AccountActive)
+	if u, _ := e.fake.User("bob"); string(u.Skeleton) != "skeleton of " {
+		t.Errorf("skeleton: %q", u.Skeleton)
+	}
+	// Later applies do not ask again.
+	if _, err := e.svc.Suspend(ctx, client, e.admin, a.ID, "x"); err != nil {
+		t.Fatal(err)
+	}
+	e.waitStatus(t, a.ID, store.AccountSuspended)
+	if len(asked) != 1 {
+		t.Errorf("asked %v", asked)
 	}
 }
 

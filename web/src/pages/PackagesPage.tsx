@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { bytes } from "./UsagePage";
 
 type Limits = components["schemas"]["Limits"];
 type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip">;
@@ -87,7 +88,54 @@ export function PackagesPage() {
           </table>
         </Card>
       )}
+      <SkeletonCard />
     </div>
+  );
+}
+
+/** The files every new account's home starts with (ADM-ACC-15). */
+function SkeletonCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["skeleton"], queryFn: () => unwrap(api.GET("/skeleton")) });
+  const done = () => void qc.invalidateQueries({ queryKey: ["skeleton"] });
+  const upload = useMutation({
+    mutationFn: async (f: File) => {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return unwrap(api.PUT("/skeleton", { body: { data: btoa(bin) } }));
+    },
+    onSuccess: done,
+  });
+  const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/skeleton")), onSuccess: done });
+  const v = q.data;
+  const files = v?.entries.filter((e) => !e.dir) ?? [];
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("skeleton.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("skeleton.help")}</p>
+      <ErrorAlert error={q.error ?? upload.error ?? remove.error} />
+      {v && (v.files === 0 && !v.own
+        ? <p className="text-sm">{t("skeleton.none")}</p>
+        : (
+          <div className="space-y-2 text-sm">
+            <p>{v.inherited ? t("skeleton.inherited", { count: v.files }) : t("skeleton.own", { count: v.files, size: bytes(v.bytes) })}</p>
+            <ul className="max-h-48 overflow-y-auto rounded border border-slate-100 p-2 font-mono text-xs dark:border-slate-800">
+              {files.slice(0, 200).map((e) => <li key={e.path}>{e.path}{e.exec && " *"}</li>)}
+              {files.length > 200 && <li>…</li>}
+            </ul>
+          </div>
+        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
+          {v?.own ? t("skeleton.replace") : t("skeleton.upload")}
+          <input type="file" accept=".zip,.tar,.tar.gz,.tgz" className="sr-only" disabled={upload.isPending}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
+        </label>
+        {v?.own && <Button variant="secondary" disabled={remove.isPending} onClick={() => remove.mutate()}>{t("skeleton.remove")}</Button>}
+      </div>
+    </Card>
   );
 }
 
