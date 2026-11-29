@@ -63,6 +63,7 @@ const (
 	AgentService_MySQLSignonExpire_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLSignonExpire"
 	AgentService_MySQLRootPassword_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLRootPassword"
 	AgentService_MailAccountApply_FullMethodName       = "/xcp.agent.v1.AgentService/MailAccountApply"
+	AgentService_MailFiltersCheck_FullMethodName       = "/xcp.agent.v1.AgentService/MailFiltersCheck"
 	AgentService_MailAccountRemove_FullMethodName      = "/xcp.agent.v1.AgentService/MailAccountRemove"
 	AgentService_MailSettingsApply_FullMethodName      = "/xcp.agent.v1.AgentService/MailSettingsApply"
 	AgentService_MailQueueList_FullMethodName          = "/xcp.agent.v1.AgentService/MailQueueList"
@@ -218,6 +219,9 @@ type AgentServiceClient interface {
 	// forwarders, default addresses, DKIM keys) and rebuilds the global
 	// maps. INVALID_ARGUMENT if another account has mail for one of its domains.
 	MailAccountApply(ctx context.Context, in *MailAccountApplyRequest, opts ...grpc.CallOption) (*MailAccountApplyResponse, error)
+	// MailFiltersCheck renders a mailbox's filters and compiles them with
+	// sievec, so a script Dovecot would refuse is refused before it is saved.
+	MailFiltersCheck(ctx context.Context, in *MailFiltersCheckRequest, opts ...grpc.CallOption) (*MailFiltersCheckResponse, error)
 	// MailAccountRemove drops an account's mail from the maps.
 	MailAccountRemove(ctx context.Context, in *MailAccountRemoveRequest, opts ...grpc.CallOption) (*MailAccountRemoveResponse, error)
 	// MailSettingsApply renders the mail servers' configuration.
@@ -684,6 +688,16 @@ func (c *agentServiceClient) MailAccountApply(ctx context.Context, in *MailAccou
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailAccountApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_MailAccountApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailFiltersCheck(ctx context.Context, in *MailFiltersCheckRequest, opts ...grpc.CallOption) (*MailFiltersCheckResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailFiltersCheckResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailFiltersCheck_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1266,6 +1280,9 @@ type AgentServiceServer interface {
 	// forwarders, default addresses, DKIM keys) and rebuilds the global
 	// maps. INVALID_ARGUMENT if another account has mail for one of its domains.
 	MailAccountApply(context.Context, *MailAccountApplyRequest) (*MailAccountApplyResponse, error)
+	// MailFiltersCheck renders a mailbox's filters and compiles them with
+	// sievec, so a script Dovecot would refuse is refused before it is saved.
+	MailFiltersCheck(context.Context, *MailFiltersCheckRequest) (*MailFiltersCheckResponse, error)
 	// MailAccountRemove drops an account's mail from the maps.
 	MailAccountRemove(context.Context, *MailAccountRemoveRequest) (*MailAccountRemoveResponse, error)
 	// MailSettingsApply renders the mail servers' configuration.
@@ -1492,6 +1509,9 @@ func (UnimplementedAgentServiceServer) MySQLRootPassword(context.Context, *MySQL
 }
 func (UnimplementedAgentServiceServer) MailAccountApply(context.Context, *MailAccountApplyRequest) (*MailAccountApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailAccountApply not implemented")
+}
+func (UnimplementedAgentServiceServer) MailFiltersCheck(context.Context, *MailFiltersCheckRequest) (*MailFiltersCheckResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailFiltersCheck not implemented")
 }
 func (UnimplementedAgentServiceServer) MailAccountRemove(context.Context, *MailAccountRemoveRequest) (*MailAccountRemoveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailAccountRemove not implemented")
@@ -2281,6 +2301,24 @@ func _AgentService_MailAccountApply_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MailAccountApply(ctx, req.(*MailAccountApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailFiltersCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailFiltersCheckRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailFiltersCheck(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailFiltersCheck_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailFiltersCheck(ctx, req.(*MailFiltersCheckRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3277,6 +3315,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MailAccountApply",
 			Handler:    _AgentService_MailAccountApply_Handler,
+		},
+		{
+			MethodName: "MailFiltersCheck",
+			Handler:    _AgentService_MailFiltersCheck_Handler,
 		},
 		{
 			MethodName: "MailAccountRemove",

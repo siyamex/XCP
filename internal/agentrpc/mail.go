@@ -8,10 +8,52 @@ import (
 	"sync"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 )
+
+// FiltersFrom converts a mailbox's filters from the agent protocol.
+func FiltersFrom(f *agentv1.MailFilters) agent.MailFilters {
+	out := agent.MailFilters{Raw: f.GetRaw()}
+	for _, r := range f.GetRules() {
+		rule := agent.FilterRule{Name: r.GetName(), Any: r.GetAny(), Action: r.GetAction(), Folder: r.GetFolder(), Stop: r.GetStop()}
+		for _, c := range r.GetConditions() {
+			rule.Conditions = append(rule.Conditions, agent.FilterCondition{Field: c.GetField(), Header: c.GetHeader(), Op: c.GetOp(), Value: c.GetValue()})
+		}
+		out.Rules = append(out.Rules, rule)
+	}
+	return out
+}
+
+// MailFiltersCheck implements agentv1.AgentServiceServer.
+func (s *Server) MailFiltersCheck(ctx context.Context, req *agentv1.MailFiltersCheckRequest) (*agentv1.MailFiltersCheckResponse, error) {
+	f := FiltersFrom(req.GetFilters())
+	if err := agent.CheckFilters(f); err != nil {
+		return nil, s.toStatus(err)
+	}
+	if script := agent.RenderFilters(req.GetAddress(), f); script != "" {
+		if err := s.Mail.CheckSieve(ctx, script); err != nil {
+			return nil, s.toStatus(err)
+		}
+	}
+	return &agentv1.MailFiltersCheckResponse{}, nil
+}
+
+// MailFiltersCheck implements Client: the rules are checked; a raw script
+// is refused when it contains "not sieve", for tests.
+func (f *Fake) MailFiltersCheck(_ context.Context, req *agentv1.MailFiltersCheckRequest, _ ...grpc.CallOption) (*agentv1.MailFiltersCheckResponse, error) {
+	mf := FiltersFrom(req.GetFilters())
+	if err := agent.CheckFilters(mf); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	if strings.Contains(mf.Raw, "not sieve") {
+		return nil, status.Error(codes.InvalidArgument, "the Sieve script does not compile: line 1: error: unknown command")
+	}
+	return &agentv1.MailFiltersCheckResponse{}, nil
+}
 
 func mailAccountFrom(req *agentv1.MailAccountApplyRequest) agent.MailAccount {
 	a := agent.MailAccount{Username: req.GetUsername()}
@@ -29,6 +71,10 @@ func mailAccountFrom(req *agentv1.MailAccountApplyRequest) agent.MailAccount {
 				md.Mailboxes[len(md.Mailboxes)-1].Spam = &agent.SpamFilter{
 					Enabled: sp.GetEnabled(), Threshold: int(sp.GetThreshold()), Action: sp.GetAction(), Allow: sp.GetAllow(), Block: sp.GetBlock(),
 				}
+			}
+			if f := m.GetFilters(); f != nil {
+				mf := FiltersFrom(f)
+				md.Mailboxes[len(md.Mailboxes)-1].Filters = &mf
 			}
 			if r := m.GetAutoresponder(); r != nil {
 				md.Mailboxes[len(md.Mailboxes)-1].Reply = &agent.Autoresponder{

@@ -106,6 +106,7 @@ type Mailbox struct {
 	Send         bool
 	Reply        *Autoresponder // nil: none
 	Spam         *SpamFilter    // nil: no script of its own for spam (ADR-0029)
+	Filters      *MailFilters   // nil: none (USR-MAIL-07)
 }
 
 // Autoresponder answers mail to a mailbox between two dates (ADR-0008).
@@ -208,6 +209,11 @@ func CheckMailAccount(a MailAccount) error {
 			if m.Reply != nil {
 				if err := checkReply(*m.Reply); err != nil {
 					return fmt.Errorf("autoresponder of %s@%s: %w", m.Local, d.Name, err)
+				}
+			}
+			if m.Filters != nil {
+				if err := CheckFilters(*m.Filters); err != nil {
+					return fmt.Errorf("filters of %s@%s: %w", m.Local, d.Name, err)
 				}
 			}
 		}
@@ -655,7 +661,10 @@ func (m *Mail) ApplyAccount(ctx context.Context, a MailAccount) (bool, error) {
 		return false, err
 	}
 	rebuilt, err := m.rebuild(ctx, append(all, a))
-	return changed || rebuilt, err
+	if err != nil {
+		return changed || rebuilt, err
+	}
+	return changed || rebuilt, m.writeFilters(a)
 }
 
 // RemoveAccount drops an account's mail from the maps. Its mail files stay

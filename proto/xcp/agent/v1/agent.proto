@@ -156,6 +156,10 @@ service AgentService {
   // maps. INVALID_ARGUMENT if another account has mail for one of its domains.
   rpc MailAccountApply(MailAccountApplyRequest) returns (MailAccountApplyResponse);
 
+  // MailFiltersCheck renders a mailbox's filters and compiles them with
+  // sievec, so a script Dovecot would refuse is refused before it is saved.
+  rpc MailFiltersCheck(MailFiltersCheckRequest) returns (MailFiltersCheckResponse);
+
   // MailAccountRemove drops an account's mail from the maps.
   rpc MailAccountRemove(MailAccountRemoveRequest) returns (MailAccountRemoveResponse);
 
@@ -801,7 +805,38 @@ message Mailbox {
   bool send = 6;
   MailAutoresponder autoresponder = 7;  // unset: none
   MailSpamFilter spam = 8;              // unset: no spam script
+  MailFilters filters = 9;              // unset: none (USR-MAIL-07)
 }
+
+// A mailbox's own filters (USR-MAIL-07): rules the agent renders as Sieve,
+// or a script written by hand (raw set: used instead of the rules).
+message MailFilters {
+  repeated MailFilterRule rules = 1;
+  string raw = 2;
+}
+
+message MailFilterRule {
+  string name = 1;
+  bool any = 2;  // any condition; false: all
+  repeated MailFilterCondition conditions = 3;
+  string action = 4;  // move, copy, read, delete, keep
+  string folder = 5;
+  bool stop = 6;
+}
+
+message MailFilterCondition {
+  string field = 1;   // from, to, subject, header, body, size
+  string header = 2;  // for field "header"
+  string op = 3;      // contains, not_contains, is, not_is, matches, over, under
+  string value = 4;
+}
+
+message MailFiltersCheckRequest {
+  string address = 1;
+  MailFilters filters = 2;
+}
+
+message MailFiltersCheckResponse {}
 
 message MailSpamFilter {
   bool enabled = 1;

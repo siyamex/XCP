@@ -263,6 +263,8 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/mysql/map", access: authed, roles: adminOnly, h: s.databaseMap},
 		{method: "POST", path: "/api/v1/server/mysql/map/repair", access: authed, roles: adminOnly, h: s.repairMissingDatabases},
 		{method: "DELETE", path: "/api/v1/server/mysql/orphans/{kind}/{name}", access: authed, roles: adminOnly, h: s.dropOrphanDatabase},
+		{method: "GET", path: "/api/v1/mailboxes/{id}/filters", access: authed, roles: adminOrUser, h: s.getFilters},
+		{method: "PUT", path: "/api/v1/mailboxes/{id}/filters", access: authed, roles: adminOrUser, h: s.putFilters},
 		{method: "GET", path: "/api/v1/mailboxes/{id}/spam", access: authed, roles: adminOrUser, h: s.getSpam},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}/spam", access: authed, roles: adminOrUser, h: s.putSpam},
 		{method: "GET", path: "/api/v1/accounts/{id}/mail", access: authed, roles: adminOrUser, h: s.mailOverview},

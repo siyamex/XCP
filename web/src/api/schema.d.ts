@@ -2530,6 +2530,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mailboxes/{id}/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filters of a mailbox
+         * @description USR-MAIL-07. Rules, or a Sieve script written by hand (raw set: used instead of the rules). They run after the spam filter and the autoresponder.
+         */
+        get: operations["getMailboxFilters"];
+        /**
+         * Change the filters of a mailbox
+         * @description Checked and compiled on the server first (a script that does not compile is refused with sievec's message), then applied by a job. At most 50 rules of 1 to 10 conditions; a script of at most 64 KB. No rules and no script removes them.
+         */
+        put: operations["putMailboxFilters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailboxes/{id}/spam": {
         parameters: {
             query?: never;
@@ -4569,6 +4595,30 @@ export interface components {
             /** Format: date-time */
             now: string;
             timezone: string;
+        };
+        MailFilters: {
+            rules: {
+                name: string;
+                /** @description Any condition matches; false: all must */
+                any: boolean;
+                conditions: {
+                    /** @enum {string} */
+                    field: "from" | "to" | "subject" | "header" | "body" | "size";
+                    /** @description The header's name */
+                    header: string;
+                    /** @enum {string} */
+                    op: "contains" | "not_contains" | "is" | "not_is" | "matches" | "over" | "under";
+                    /** @description Text, or KB for size */
+                    value: string;
+                }[];
+                /** @enum {string} */
+                action: "move" | "copy" | "read" | "delete" | "keep";
+                /** @description For move and copy; made when missing */
+                folder: string;
+                stop: boolean;
+            }[];
+            raw: string;
+            job_id?: string;
         };
         PHPIni: {
             version: string;
@@ -10205,6 +10255,59 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getMailboxFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailFilters"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putMailboxFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailFilters"];
+            };
+        };
+        responses: {
+            /** @description Saved; the job applies them. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailFilters"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getMailboxSpam: {

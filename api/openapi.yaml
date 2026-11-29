@@ -3289,6 +3289,35 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /mailboxes/{id}/filters:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: The filters of a mailbox
+      description: "USR-MAIL-07. Rules, or a Sieve script written by hand (raw set: used instead of the rules). They run after the spam filter and the autoresponder."
+      operationId: getMailboxFilters
+      responses:
+        "200": { description: The filters., content: { application/json: { schema: { $ref: "#/components/schemas/MailFilters" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [mail]
+      summary: Change the filters of a mailbox
+      description: "Checked and compiled on the server first (a script that does not compile is refused with sievec's message), then applied by a job. At most 50 rules of 1 to 10 conditions; a script of at most 64 KB. No rules and no script removes them."
+      operationId: putMailboxFilters
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailFilters" }
+      responses:
+        "202": { description: Saved; the job applies them., content: { application/json: { schema: { $ref: "#/components/schemas/MailFilters" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /mailboxes/{id}/spam:
     get:
       tags: [mail]
@@ -5704,6 +5733,35 @@ components:
         servers: { type: array, items: { type: string } }
         now: { type: string, format: date-time }
         timezone: { type: string }
+
+    MailFilters:
+      type: object
+      required: [rules, raw]
+      properties:
+        rules:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [name, any, conditions, action, folder, stop]
+            properties:
+              name: { type: string }
+              any: { type: boolean, description: "Any condition matches; false: all must" }
+              conditions:
+                type: array
+                items:
+                  type: object
+                  required: [field, header, op, value]
+                  properties:
+                    field: { type: string, enum: [from, to, subject, header, body, size] }
+                    header: { type: string, description: The header's name, for field header }
+                    op: { type: string, enum: [contains, not_contains, is, not_is, matches, over, under] }
+                    value: { type: string, description: "Text, or KB for size" }
+              action: { type: string, enum: [move, copy, read, delete, keep] }
+              folder: { type: string, description: For move and copy; made when missing }
+              stop: { type: boolean }
+        raw: { type: string }
+        job_id: { type: string }
 
     PHPIni:
       type: object
