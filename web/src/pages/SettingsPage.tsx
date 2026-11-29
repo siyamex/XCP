@@ -20,6 +20,7 @@ export function SettingsPage() {
       <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
       <SetupCard />
       <GlobalSettings />
+      <PHPIniCard />
       <UpdatesCard />
       <PowerCard />
     </div>
@@ -123,6 +124,63 @@ function SettingsForm({ items }: { items: SettingItem[] }) {
       {save.isSuccess && <Alert kind="success">{t("common.saved")}</Alert>}
       <div className="mt-4"><Button disabled={save.isPending || Object.keys(edits).length === 0} onClick={() => save.mutate()}>{t("common.save")}</Button></div>
     </Card>
+  );
+}
+
+/** Server-wide php.ini settings per PHP version (ADM-WEB-05). */
+function PHPIniCard() {
+  const { t } = useTranslation();
+  const versions = useQuery({ queryKey: ["php-versions"], queryFn: () => unwrap(api.GET("/server/php-versions")), staleTime: 300_000 });
+  const [version, setVersion] = useState("");
+  const v = version || versions.data?.items[versions.data.items.length - 1] || "";
+  return (
+    <Card>
+      <CardTitle>{t("phpIni.title")}</CardTitle>
+      <p className="mb-3 text-sm text-slate-500">{t("phpIni.help")}</p>
+      <ErrorAlert error={versions.error} />
+      {versions.data && versions.data.items.length === 0 && <p className="text-sm">{t("phpIni.none")}</p>}
+      {v && (
+        <>
+          <label className="mb-3 block text-sm">{t("phpIni.version")}{" "}
+            <select className={selectClass} value={v} onChange={(e) => setVersion(e.target.value)}>
+              {versions.data?.items.map((x) => <option key={x} value={x}>PHP {x}</option>)}
+            </select>
+          </label>
+          <PHPIniForm key={v} version={v} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function PHPIniForm({ version }: { version: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const path = { params: { path: { version } } };
+  const q = useQuery({ queryKey: ["php-ini", version], queryFn: () => unwrap(api.GET("/server/php/{version}/ini", path)) });
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () => unwrap(api.PUT("/server/php/{version}/ini", { ...path, body: { values: { ...q.data!.values, ...edits } } })),
+    onSuccess: (d) => { qc.setQueryData(["php-ini", version], d); setEdits({}); },
+  });
+  if (q.isPending) return <Spinner />;
+  if (!q.data) return <ErrorAlert error={q.error} />;
+  const value = (k: string) => edits[k] ?? q.data.values[k] ?? "";
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-3">
+      <div className="grid gap-x-4 gap-y-2 md:grid-cols-2">
+        {q.data.keys.map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <span className="w-56 shrink-0 truncate font-mono text-xs" title={k}>{k}</span>
+            <Input aria-label={k} placeholder={t("phpIni.default")} value={value(k)} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
+              className={k === "disable_functions" ? "font-mono text-xs" : ""} />
+          </label>
+        ))}
+      </div>
+      <ErrorAlert error={save.error} />
+      {save.isSuccess && <Alert kind="success">{t("phpIni.saved", { version })}</Alert>}
+      <Button type="submit" disabled={save.isPending || Object.keys(edits).length === 0}>{t("common.save")}</Button>
+    </form>
   );
 }
 

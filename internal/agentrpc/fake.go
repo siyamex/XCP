@@ -44,6 +44,7 @@ type Fake struct {
 	hostName  string
 	hostCert  string
 	sshKeys   map[string][]string
+	phpGlobal map[string]map[string]string
 }
 
 type fakeFile struct {

@@ -1878,6 +1878,41 @@ paths:
                     items: { type: string, examples: ["8.3"] }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/php/{version}/ini:
+    parameters:
+      - { name: version, in: path, required: true, schema: { type: string, examples: ["8.3"] } }
+    get:
+      tags: [system]
+      summary: Server-wide php.ini settings of one PHP version
+      description: Admins only (ADM-WEB-05). keys lists what may be set. Values a domain sets for itself win over these; the pools' own (open_basedir, temp folders, upload sizes) stay the pools'.
+      operationId: getPHPIni
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/PHPIni" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Replace a PHP version's server-wide php.ini settings
+      description: Written to that version's PHP-FPM conf.d, checked with php-fpm -t and reloaded; a failed check keeps the old settings (409). An empty value or no values go back to the distribution's.
+      operationId: putPHPIni
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [values]
+              properties:
+                values: { type: object, additionalProperties: { type: string } }
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/PHPIni" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/databases:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5510,6 +5545,14 @@ components:
         name: { type: string, maxLength: 64 }
         feature_list_id: { type: string }
         limits: { $ref: "#/components/schemas/Limits" }
+
+    PHPIni:
+      type: object
+      required: [version, values, keys]
+      properties:
+        version: { type: string }
+        values: { type: object, additionalProperties: { type: string } }
+        keys: { type: array, items: { type: string } }
 
     Skeleton:
       type: object

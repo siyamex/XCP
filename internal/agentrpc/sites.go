@@ -2,6 +2,7 @@ package agentrpc
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 
@@ -87,6 +88,24 @@ func (s *Server) PHPVersions(context.Context, *agentv1.PHPVersionsRequest) (*age
 	return &agentv1.PHPVersionsResponse{Versions: s.Web.PHPVersions()}, nil
 }
 
+// PHPGlobalIniGet implements agentv1.AgentServiceServer.
+func (s *Server) PHPGlobalIniGet(_ context.Context, req *agentv1.PHPGlobalIniGetRequest) (*agentv1.PHPGlobalIniGetResponse, error) {
+	v, err := s.Web.GlobalPHPIni(req.GetVersion())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.PHPGlobalIniGetResponse{Values: v, Keys: agent.GlobalPHPIniKeys()}, nil
+}
+
+// PHPGlobalIniSet implements agentv1.AgentServiceServer.
+func (s *Server) PHPGlobalIniSet(ctx context.Context, req *agentv1.PHPGlobalIniSetRequest) (*agentv1.PHPGlobalIniSetResponse, error) {
+	changed, err := s.Web.SetGlobalPHPIni(ctx, req.GetVersion(), req.GetValues())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.PHPGlobalIniSetResponse{Changed: changed}, nil
+}
+
 // fakeSites is the fake agent's view of web sites.
 type fakeSites struct {
 	mu    sync.Mutex
@@ -142,6 +161,34 @@ func (f *Fake) SiteRemove(_ context.Context, req *agentv1.SiteRemoveRequest, _ .
 	_, ok := f.sites.sites[req.GetUsername()]
 	delete(f.sites.sites, req.GetUsername())
 	return &agentv1.SiteRemoveResponse{Changed: ok}, nil
+}
+
+// PHPGlobalIniGet implements Client.
+func (f *Fake) PHPGlobalIniGet(_ context.Context, req *agentv1.PHPGlobalIniGetRequest, _ ...grpc.CallOption) (*agentv1.PHPGlobalIniGetResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.Contains(FakePHPVersions, req.GetVersion()) {
+		return nil, status.Error(codes.InvalidArgument, "PHP "+req.GetVersion()+" is not installed")
+	}
+	return &agentv1.PHPGlobalIniGetResponse{Values: maps.Clone(f.phpGlobal[req.GetVersion()]), Keys: agent.GlobalPHPIniKeys()}, nil
+}
+
+// PHPGlobalIniSet implements Client.
+func (f *Fake) PHPGlobalIniSet(_ context.Context, req *agentv1.PHPGlobalIniSetRequest, _ ...grpc.CallOption) (*agentv1.PHPGlobalIniSetResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("PHPGlobalIniSet %s (%d)", req.GetVersion(), len(req.GetValues()))
+	if !slices.Contains(FakePHPVersions, req.GetVersion()) {
+		return nil, status.Error(codes.InvalidArgument, "PHP "+req.GetVersion()+" is not installed")
+	}
+	if err := agent.CheckGlobalPHPIni(req.GetValues()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	if f.phpGlobal == nil {
+		f.phpGlobal = map[string]map[string]string{}
+	}
+	f.phpGlobal[req.GetVersion()] = maps.Clone(req.GetValues())
+	return &agentv1.PHPGlobalIniSetResponse{Changed: true}, nil
 }
 
 // PHPVersions implements Client.

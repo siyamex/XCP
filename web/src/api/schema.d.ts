@@ -1295,6 +1295,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/php/{version}/ini": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Server-wide php.ini settings of one PHP version
+         * @description Admins only (ADM-WEB-05). keys lists what may be set. Values a domain sets for itself win over these; the pools' own (open_basedir, temp folders, upload sizes) stay the pools'.
+         */
+        get: operations["getPHPIni"];
+        /**
+         * Replace a PHP version's server-wide php.ini settings
+         * @description Written to that version's PHP-FPM conf.d, checked with php-fpm -t and reloaded; a failed check keeps the old settings (409). An empty value or no values go back to the distribution's.
+         */
+        put: operations["putPHPIni"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/databases": {
         parameters: {
             query?: never;
@@ -4407,6 +4433,13 @@ export interface components {
             name: string;
             feature_list_id: string;
             limits: components["schemas"]["Limits"];
+        };
+        PHPIni: {
+            version: string;
+            values: {
+                [key: string]: string;
+            };
+            keys: string[];
         };
         Skeleton: {
             own: boolean;
@@ -7930,6 +7963,63 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getPHPIni: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PHPIni"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    putPHPIni: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    values: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PHPIni"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getDatabases: {

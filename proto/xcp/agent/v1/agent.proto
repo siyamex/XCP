@@ -54,6 +54,12 @@ service AgentService {
   // PHPVersions lists the installed PHP-FPM versions, oldest first.
   rpc PHPVersions(PHPVersionsRequest) returns (PHPVersionsResponse);
 
+  // PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
+  // PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
+  // FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
+  rpc PHPGlobalIniGet(PHPGlobalIniGetRequest) returns (PHPGlobalIniGetResponse);
+  rpc PHPGlobalIniSet(PHPGlobalIniSetRequest) returns (PHPGlobalIniSetResponse);
+
   // DNSZoneApply makes PowerDNS serve exactly this zone: its records, NS
   // records from the name servers and an SOA kept by the agent. Only the
   // RRsets that differ change, in one transaction. NOT_FOUND: PowerDNS is
@@ -517,6 +523,24 @@ message PHPVersionsRequest {}
 
 message PHPVersionsResponse {
   repeated string versions = 1;
+}
+
+message PHPGlobalIniGetRequest {
+  string version = 1;
+}
+
+message PHPGlobalIniGetResponse {
+  map<string, string> values = 1;
+  repeated string keys = 2;  // every setting that may be set, sorted
+}
+
+message PHPGlobalIniSetRequest {
+  string version = 1;
+  map<string, string> values = 2;  // none: back to the distribution's
+}
+
+message PHPGlobalIniSetResponse {
+  bool changed = 1;
 }
 
 message DNSZoneApplyRequest {

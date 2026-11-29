@@ -39,6 +39,8 @@ const (
 	AgentService_SiteApply_FullMethodName              = "/xcp.agent.v1.AgentService/SiteApply"
 	AgentService_SiteRemove_FullMethodName             = "/xcp.agent.v1.AgentService/SiteRemove"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
+	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
+	AgentService_PHPGlobalIniSet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniSet"
 	AgentService_DNSZoneApply_FullMethodName           = "/xcp.agent.v1.AgentService/DNSZoneApply"
 	AgentService_DNSZoneDelete_FullMethodName          = "/xcp.agent.v1.AgentService/DNSZoneDelete"
 	AgentService_DNSZoneList_FullMethodName            = "/xcp.agent.v1.AgentService/DNSZoneList"
@@ -135,6 +137,11 @@ type AgentServiceClient interface {
 	SiteRemove(ctx context.Context, in *SiteRemoveRequest, opts ...grpc.CallOption) (*SiteRemoveResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(ctx context.Context, in *PHPVersionsRequest, opts ...grpc.CallOption) (*PHPVersionsResponse, error)
+	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
+	// PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
+	// FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
+	PHPGlobalIniGet(ctx context.Context, in *PHPGlobalIniGetRequest, opts ...grpc.CallOption) (*PHPGlobalIniGetResponse, error)
+	PHPGlobalIniSet(ctx context.Context, in *PHPGlobalIniSetRequest, opts ...grpc.CallOption) (*PHPGlobalIniSetResponse, error)
 	// DNSZoneApply makes PowerDNS serve exactly this zone: its records, NS
 	// records from the name servers and an SOA kept by the agent. Only the
 	// RRsets that differ change, in one transaction. NOT_FOUND: PowerDNS is
@@ -411,6 +418,26 @@ func (c *agentServiceClient) PHPVersions(ctx context.Context, in *PHPVersionsReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PHPVersionsResponse)
 	err := c.cc.Invoke(ctx, AgentService_PHPVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PHPGlobalIniGet(ctx context.Context, in *PHPGlobalIniGetRequest, opts ...grpc.CallOption) (*PHPGlobalIniGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PHPGlobalIniGetResponse)
+	err := c.cc.Invoke(ctx, AgentService_PHPGlobalIniGet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PHPGlobalIniSet(ctx context.Context, in *PHPGlobalIniSetRequest, opts ...grpc.CallOption) (*PHPGlobalIniSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PHPGlobalIniSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_PHPGlobalIniSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1051,6 +1078,11 @@ type AgentServiceServer interface {
 	SiteRemove(context.Context, *SiteRemoveRequest) (*SiteRemoveResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error)
+	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
+	// PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
+	// FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
+	PHPGlobalIniGet(context.Context, *PHPGlobalIniGetRequest) (*PHPGlobalIniGetResponse, error)
+	PHPGlobalIniSet(context.Context, *PHPGlobalIniSetRequest) (*PHPGlobalIniSetResponse, error)
 	// DNSZoneApply makes PowerDNS serve exactly this zone: its records, NS
 	// records from the name servers and an SOA kept by the agent. Only the
 	// RRsets that differ change, in one transaction. NOT_FOUND: PowerDNS is
@@ -1255,6 +1287,12 @@ func (UnimplementedAgentServiceServer) SiteRemove(context.Context, *SiteRemoveRe
 }
 func (UnimplementedAgentServiceServer) PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPVersions not implemented")
+}
+func (UnimplementedAgentServiceServer) PHPGlobalIniGet(context.Context, *PHPGlobalIniGetRequest) (*PHPGlobalIniGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PHPGlobalIniGet not implemented")
+}
+func (UnimplementedAgentServiceServer) PHPGlobalIniSet(context.Context, *PHPGlobalIniSetRequest) (*PHPGlobalIniSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PHPGlobalIniSet not implemented")
 }
 func (UnimplementedAgentServiceServer) DNSZoneApply(context.Context, *DNSZoneApplyRequest) (*DNSZoneApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DNSZoneApply not implemented")
@@ -1651,6 +1689,42 @@ func _AgentService_PHPVersions_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).PHPVersions(ctx, req.(*PHPVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PHPGlobalIniGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PHPGlobalIniGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PHPGlobalIniGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PHPGlobalIniGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PHPGlobalIniGet(ctx, req.(*PHPGlobalIniGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PHPGlobalIniSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PHPGlobalIniSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PHPGlobalIniSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PHPGlobalIniSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PHPGlobalIniSet(ctx, req.(*PHPGlobalIniSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2785,6 +2859,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PHPVersions",
 			Handler:    _AgentService_PHPVersions_Handler,
+		},
+		{
+			MethodName: "PHPGlobalIniGet",
+			Handler:    _AgentService_PHPGlobalIniGet_Handler,
+		},
+		{
+			MethodName: "PHPGlobalIniSet",
+			Handler:    _AgentService_PHPGlobalIniSet_Handler,
 		},
 		{
 			MethodName: "DNSZoneApply",

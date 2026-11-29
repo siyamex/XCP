@@ -246,6 +246,8 @@ type Web struct {
 	// and "php-fpmX.Y -t" for every installed version.
 	Check func(ctx context.Context, phpVersions []string) error
 	mu    sync.Mutex
+	// versions replaces the look for installed PHP-FPM versions (tests).
+	versions func() []string
 }
 
 func (w *Web) poolDir(version string) string {
@@ -254,6 +256,9 @@ func (w *Web) poolDir(version string) string {
 
 // PHPVersions returns the installed PHP-FPM versions, oldest first.
 func (w *Web) PHPVersions() []string {
+	if w.versions != nil {
+		return w.versions()
+	}
 	var out []string
 	for _, v := range knownPHPVersions() {
 		if _, err := os.Stat(w.poolDir(v)); err == nil {
