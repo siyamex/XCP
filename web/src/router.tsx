@@ -21,6 +21,7 @@ import { IpsPage } from "./pages/IpsPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { BrandingPage } from "./pages/BrandingPage";
 import { AuditPage } from "./pages/AuditPage";
+import { UsagePage } from "./pages/UsagePage";
 import { ApiExplorerPage } from "./pages/ApiExplorerPage";
 import { BrandingEffects } from "./branding";
 import { ResellersPage } from "./pages/ResellerPages";
@@ -64,6 +65,7 @@ const firewallRoute = createRoute({ getParentRoute: () => appRoute, path: "/fire
 const ipsRoute = createRoute({ getParentRoute: () => appRoute, path: "/ips", component: IpsPage });
 const alertsRoute = createRoute({ getParentRoute: () => appRoute, path: "/alerts", component: AlertsPage });
 const brandingRoute = createRoute({ getParentRoute: () => appRoute, path: "/branding", component: BrandingPage });
+const usageRoute = createRoute({ getParentRoute: () => appRoute, path: "/usage", component: UsagePage });
 const auditRoute = createRoute({ getParentRoute: () => appRoute, path: "/audit", component: AuditPage });
 const apiDocsRoute = createRoute({ getParentRoute: () => appRoute, path: "/api-docs", component: ApiExplorerPage });
 const resellersRoute = createRoute({ getParentRoute: () => appRoute, path: "/resellers", component: ResellersPage });
@@ -75,7 +77,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

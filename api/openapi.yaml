@@ -617,6 +617,44 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/usage:
+    get:
+      tags: [accounts]
+      summary: The caller's accounts by disk and this month's traffic, fullest first
+      description: For admins and resellers (RSL-ACC-08). Shares are percentages of the package's limits, null without a limit or before the disk is measured. min=100 lists the accounts over quota or over bandwidth.
+      operationId: accountUsage
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: min, in: query, required: false, schema: { type: integer, minimum: 0 }, description: Keep accounts at or over this share of either limit }
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, username, domain, status, disk_bytes, disk_mb, disk_share, bandwidth_bytes, bandwidth_mb, bandwidth_share, disk_measured_at, bandwidth_since]
+                      properties:
+                        id: { type: string }
+                        username: { type: string }
+                        domain: { type: string }
+                        status: { type: string }
+                        disk_bytes: { type: [integer, "null"] }
+                        disk_mb: { type: [integer, "null"] }
+                        disk_share: { type: [integer, "null"] }
+                        bandwidth_bytes: { type: integer }
+                        bandwidth_mb: { type: [integer, "null"] }
+                        bandwidth_share: { type: [integer, "null"] }
+                        disk_measured_at: { type: string }
+                        bandwidth_since: { type: string, format: date }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

@@ -202,6 +202,28 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Fatalf("deleting a package in use: %v", err)
 	}
 
+	// Usage lists (RSL-ACC-08): the fake agent says alice uses 5 GiB.
+	disk, bw := int64(4096), int64(100)
+	small, err := e.plans.SavePackage(ctx, client, e.admin, "", plans.PackageInput{
+		Name: "Small", FeatureListID: fl[0].ID, Limits: plans.Limits{DiskMB: &disk, BandwidthMB: &bw, Shell: plans.ShellNone},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Update(ctx, client, e.admin, a.ID, UpdateInput{PackageID: small.ID, Email: "owner@alice-shop.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddUsage(ctx, e.db.W, a.ID, store.Usage{Domain: "alice-shop.example", Day: time.Now().UTC().Format(time.DateOnly), Web: 30 << 20}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := e.svc.Usage(ctx, e.admin, 100)
+	if err != nil || len(rows) != 1 || *rows[0].DiskShare != 125 || *rows[0].BandwidthShare != 30 || rows[0].BandwidthBytes != 30<<20 {
+		t.Fatalf("over quota: %+v %v", rows, err)
+	}
+	if rows, err := e.svc.Usage(ctx, e.admin, 200); err != nil || len(rows) != 0 {
+		t.Fatalf("over 200%%: %+v %v", rows, err)
+	}
+
 	// Password reset by the admin.
 	if err := e.svc.SetPassword(ctx, client, e.admin, a.ID, "a fresh password here", true); err != nil {
 		t.Fatal(err)

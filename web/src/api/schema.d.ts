@@ -401,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's accounts by disk and this month's traffic, fullest first
+         * @description For admins and resellers (RSL-ACC-08). Shares are percentages of the package's limits, null without a limit or before the disk is measured. min=100 lists the accounts over quota or over bandwidth.
+         */
+        get: operations["accountUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}": {
         parameters: {
             query?: never;
@@ -6257,6 +6277,46 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    accountUsage: {
+        parameters: {
+            query?: {
+                /** @description Keep accounts at or over this share of either limit */
+                min?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            username: string;
+                            domain: string;
+                            status: string;
+                            disk_bytes: number | null;
+                            disk_mb: number | null;
+                            disk_share: number | null;
+                            bandwidth_bytes: number;
+                            bandwidth_mb: number | null;
+                            bandwidth_share: number | null;
+                            disk_measured_at: string;
+                            /** Format: date */
+                            bandwidth_since: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getAccount: {

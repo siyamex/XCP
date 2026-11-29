@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/siyamex/XCP/internal/accounts"
@@ -117,6 +118,17 @@ func (s *Server) setAccountPassword(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// accountUsage lists the caller's accounts by disk and traffic (RSL-ACC-08).
+func (s *Server) accountUsage(w http.ResponseWriter, r *http.Request) error {
+	minPct, _ := strconv.ParseInt(r.URL.Query().Get("min"), 10, 64)
+	items, err := s.Accounts.Usage(r.Context(), principal(r), minPct)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 	return nil
 }
 

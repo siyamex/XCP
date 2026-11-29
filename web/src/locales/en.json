@@ -63,6 +63,7 @@
     "ips": "IP addresses",
     "alerts": "Alerts",
     "audit": "Audit log",
+    "usage": "Disk and traffic",
     "apiDocs": "API",
     "branding": "Branding",
     "messages": "Messages"
@@ -1015,6 +1016,22 @@
     "dismissed_other": "hidden by {{count}} readers",
     "confirmDelete": "Remove the announcement \"{{title}}\"?",
     "dismiss": "Hide"
+  },
+  "usage": {
+    "title": "Disk and traffic",
+    "show": "Show",
+    "over": "Over a limit",
+    "near": "At 80% or more",
+    "all": "All accounts",
+    "help": "Disk space and this month's traffic (web, mail and FTP) against each account's package, fullest first.",
+    "measured": "Disk use measured {{at}}.",
+    "account": "Account",
+    "disk": "Disk",
+    "traffic": "Traffic this month",
+    "unknown": "not measured yet",
+    "noLimit": "no limit",
+    "none": "No accounts.",
+    "noneOver": "No account is over its disk space or traffic."
   },
   "audit": {
     "title": "Audit log",

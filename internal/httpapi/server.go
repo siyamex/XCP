@@ -177,6 +177,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/suspend", access: authed, roles: adminOrReseller, h: s.suspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/unsuspend", access: authed, roles: adminOrReseller, h: s.unsuspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/password", access: authed, roles: adminOrReseller, h: s.setAccountPassword},
+		{method: "GET", path: "/api/v1/accounts/usage", access: authed, roles: adminOrReseller, h: s.accountUsage},
 		{method: "GET", path: "/api/v1/accounts/{id}/sign-in", access: authed, roles: adminOrReseller, h: s.accountSignIn},
 		{method: "POST", path: "/api/v1/accounts/{id}/sign-in/require-password-change", access: authed, roles: adminOrReseller, h: s.requireAccountPasswordChange},
 		{method: "POST", path: "/api/v1/accounts/{id}/sign-in/reset-2fa", access: authed, roles: adminOrReseller, h: s.resetAccountMFA},
