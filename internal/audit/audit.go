@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/siyamex/XCP/internal/logging"
@@ -174,4 +175,90 @@ func nullIfEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// Entry is an audit event as the audit log viewer shows it (ADM-DEV-04).
+type Entry struct {
+	ID           int64          `json:"id"`
+	At           time.Time      `json:"at"`
+	Actor        string         `json:"actor"`        // login name ("" = the system)
+	Impersonator string         `json:"impersonator"` // login name of someone helping
+	Role         string         `json:"role"`
+	IP           string         `json:"ip"`
+	Action       string         `json:"action"`
+	TargetType   string         `json:"target_type"`
+	TargetID     string         `json:"target_id"`
+	Account      string         `json:"account"` // account name
+	AccountID    string         `json:"account_id"`
+	Result       string         `json:"result"`
+	Details      map[string]any `json:"details"`
+}
+
+// Filter narrows the audit log. Before pages back: only entries older than
+// that ID.
+type Filter struct {
+	Action    string // prefix, like "auth." or "ssl.upload"
+	AccountID string
+	Actor     string // login name
+	Result    string
+	Before    int64
+	Limit     int // 1 to 500
+}
+
+// List returns the newest matching entries, newest first.
+func (r *Recorder) List(ctx context.Context, f Filter) ([]Entry, error) {
+	if f.Limit < 1 || f.Limit > 500 {
+		f.Limit = 100
+	}
+	q := `SELECT e.id, e.at, COALESCE(l.username, ''), COALESCE(i.username, ''), e.role, e.ip, e.action, e.target_type,
+		e.target_id, COALESCE(a.username, ''), COALESCE(e.account_id, ''), e.result, e.details
+		FROM audit_events e
+		LEFT JOIN logins l ON l.id = e.actor_id
+		LEFT JOIN logins i ON i.id = e.impersonator_id
+		LEFT JOIN accounts a ON a.id = e.account_id
+		WHERE 1 = 1`
+	var args []any
+	if f.Action != "" {
+		q += ` AND e.action LIKE ? ESCAPE '\'`
+		args = append(args, strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(f.Action)+"%")
+	}
+	if f.AccountID != "" {
+		q += ` AND e.account_id = ?`
+		args = append(args, f.AccountID)
+	}
+	if f.Actor != "" {
+		q += ` AND l.username = ?`
+		args = append(args, strings.ToLower(f.Actor))
+	}
+	if f.Result != "" {
+		q += ` AND e.result = ?`
+		args = append(args, f.Result)
+	}
+	if f.Before > 0 {
+		q += ` AND e.id < ?`
+		args = append(args, f.Before)
+	}
+	q += ` ORDER BY e.id DESC LIMIT ?`
+	args = append(args, f.Limit)
+	rows, err := r.db.R.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Entry{}
+	for rows.Next() {
+		var e Entry
+		var at, details string
+		if err := rows.Scan(&e.ID, &at, &e.Actor, &e.Impersonator, &e.Role, &e.IP, &e.Action, &e.TargetType, &e.TargetID, &e.Account, &e.AccountID, &e.Result, &details); err != nil {
+			return nil, err
+		}
+		if e.At, err = store.ParseTime(at); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(details), &e.Details); err != nil || e.Details == nil {
+			e.Details = map[string]any{}
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

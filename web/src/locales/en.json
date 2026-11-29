@@ -62,6 +62,8 @@
     "firewall": "Firewall",
     "ips": "IP addresses",
     "alerts": "Alerts",
+    "audit": "Audit log",
+    "apiDocs": "API",
     "branding": "Branding",
     "messages": "Messages"
   },
@@ -999,6 +1001,32 @@
     "dismissed_other": "hidden by {{count}} readers",
     "confirmDelete": "Remove the announcement \"{{title}}\"?",
     "dismiss": "Hide"
+  },
+  "audit": {
+    "title": "Audit log",
+    "verify": "Check the chain",
+    "chainOK": "The chain of {{count}} entries is intact: nothing was changed or removed in between.",
+    "chainBroken": "The chain is broken: {{error}}",
+    "action": "Action",
+    "actionHint": "Action starts with, like auth. or ssl.",
+    "actor": "Who (login name)",
+    "result": "Result",
+    "anyResult": "Any result",
+    "filter": "Show",
+    "when": "When",
+    "account": "Account",
+    "system": "the system",
+    "via": "via {{name}}",
+    "none": "No entries.",
+    "more": "Older entries"
+  },
+  "apiDocs": {
+    "title": "API",
+    "help": "Every endpoint of the panel's API at {{base}}. Programs sign in with an API token (Security page) in the Authorization header; they can do what your login can.",
+    "link": "API reference",
+    "search": "Search paths and summaries",
+    "body": "Request body",
+    "response": "Answer ({{code}})"
   },
   "alerts": {
     "title": "Alerts",

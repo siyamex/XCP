@@ -2277,6 +2277,75 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /openapi.json:
+    get:
+      tags: [meta]
+      summary: This API description, as JSON
+      description: The same as api/openapi.yaml in the source; the panel's API explorer reads it (ADM-DEV-04).
+      operationId: openAPI
+      security: []
+      responses:
+        "200": { description: The description., content: { application/json: { schema: { type: object } } } }
+
+  /audit:
+    get:
+      tags: [server]
+      summary: The audit log, newest first
+      description: Admins only (ADM-DEV-04). Page back with before= the smallest ID seen.
+      operationId: auditLog
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: action, in: query, required: false, schema: { type: string }, description: "A prefix, like auth. or ssl.upload" }
+        - { name: account_id, in: query, required: false, schema: { type: string } }
+        - { name: actor, in: query, required: false, schema: { type: string }, description: Login name }
+        - { name: result, in: query, required: false, schema: { type: string, enum: [ok, denied, error] } }
+        - { name: before, in: query, required: false, schema: { type: integer } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        "200":
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, at, actor, impersonator, role, ip, action, target_type, target_id, account, account_id, result, details]
+                      properties:
+                        id: { type: integer }
+                        at: { type: string, format: date-time }
+                        actor: { type: string }
+                        impersonator: { type: string }
+                        role: { type: string }
+                        ip: { type: string }
+                        action: { type: string }
+                        target_type: { type: string }
+                        target_id: { type: string }
+                        account: { type: string }
+                        account_id: { type: string }
+                        result: { type: string, enum: [ok, denied, error] }
+                        details: { type: object, additionalProperties: true }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /audit/verify:
+    get:
+      tags: [server]
+      summary: Check the audit log's hash chain
+      description: Recomputes every entry's hash; a changed or removed entry in the middle breaks the chain.
+      operationId: auditVerify
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The result.
+          content:
+            application/json:
+              schema: { type: object, required: [entries, ok], properties: { entries: { type: integer }, ok: { type: boolean }, error: { type: string } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /branding:
     get:
       tags: [branding]

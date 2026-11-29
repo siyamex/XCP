@@ -17,6 +17,7 @@ import (
 	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/announcements"
 	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
 	"github.com/siyamex/XCP/internal/branding"
@@ -60,6 +61,7 @@ type Deps struct {
 	Alerts        *alerts.Service
 	Announcements *announcements.Service
 	Branding      *branding.Service
+	Audit         *audit.Recorder
 	Stats         *stats.Service
 	Backups       *backups.Service
 	ServerInfo    *serverinfo.Service
@@ -292,6 +294,9 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/messages/welcome", access: authed, roles: adminOrReseller, h: s.getWelcome},
 		{method: "GET", path: "/api/v1/announcements", access: authed, roles: adminOrReseller, h: s.listAnnouncements},
 		{method: "GET", path: "/api/v1/branding", access: public, h: s.publicBranding},
+		{method: "GET", path: "/api/v1/openapi.json", access: public, h: s.openAPI},
+		{method: "GET", path: "/api/v1/audit", access: authed, roles: adminOnly, h: s.auditLog},
+		{method: "GET", path: "/api/v1/audit/verify", access: authed, roles: adminOnly, h: s.auditVerify},
 		{method: "GET", path: "/api/v1/branding/assets/{owner}/{name}", access: public, h: s.brandingAsset},
 		{method: "GET", path: "/api/v1/me/branding", access: authed, h: s.myBranding},
 		{method: "GET", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.getBrandingSettings},

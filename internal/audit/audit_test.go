@@ -85,3 +85,34 @@ func TestRecordRejectsIncompleteEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestList(t *testing.T) {
+	r, _ := newRecorder(t)
+	ctx := context.Background()
+	for _, e := range []Event{
+		{Action: "auth.login", Result: ResultOK},
+		{Action: "auth.login", Result: ResultDenied, Details: map[string]any{"reason": "bad_credentials"}},
+		{Action: "ssl.upload", Result: ResultOK, AccountID: "A1", Details: map[string]any{"password": "x"}},
+		{Action: "auth_login", Result: ResultOK}, // "_" is no wildcard
+	} {
+		if err := r.Record(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := r.List(ctx, Filter{})
+	if err != nil || len(all) != 4 || all[0].Action != "auth_login" {
+		t.Fatalf("%+v %v", all, err)
+	}
+	if got, _ := r.List(ctx, Filter{Action: "auth."}); len(got) != 2 {
+		t.Errorf("prefix: %d", len(got))
+	}
+	if got, _ := r.List(ctx, Filter{Result: ResultDenied}); len(got) != 1 || got[0].Details["reason"] != "bad_credentials" {
+		t.Errorf("result: %+v", got)
+	}
+	if got, _ := r.List(ctx, Filter{AccountID: "A1"}); len(got) != 1 || got[0].Details["password"] == "x" {
+		t.Errorf("account, masked: %+v", got)
+	}
+	if got, _ := r.List(ctx, Filter{Before: all[1].ID, Limit: 1}); len(got) != 1 || got[0].ID != all[2].ID {
+		t.Errorf("paging: %+v", got)
+	}
+}
