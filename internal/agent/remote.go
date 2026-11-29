@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/siyamex/XCP/internal/execx"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -47,7 +48,16 @@ type RemoteSpec struct {
 	Bucket    string
 	AccessKey string
 	SecretKey string
-	UseTLS    bool
+	UseTLS    bool // s3: https; ftp: explicit FTPS
+
+	// ftp
+	SkipVerify bool // FTPS: accept a certificate that does not verify (self-signed)
+
+	// gdrive, dropbox: the OAuth token `rclone authorize` prints, and an own app (optional)
+	Token        string
+	ClientID     string
+	ClientSecret string
+	RootFolderID string // gdrive: a folder to keep the backups in; empty: My Drive
 }
 
 // RemoteObject is a file at a destination.
@@ -169,8 +179,10 @@ func CheckRemote(s RemoteSpec) error {
 		if s.SecretKey == "" || len(s.SecretKey) > 256 {
 			return invalid("an S3 secret key is needed")
 		}
+	case RemoteFTP, RemoteDrive, RemoteDropbox:
+		return checkRclone(s)
 	default:
-		return invalid("destination kind %q: folder, sftp or s3", s.Kind)
+		return invalid("destination kind %q: folder, sftp, s3, ftp, gdrive or dropbox", s.Kind)
 	}
 	return nil
 }
@@ -205,6 +217,12 @@ func (r *Remote) open(ctx context.Context, s RemoteSpec) (remoteStore, error) {
 		return openFolder(s)
 	case RemoteSFTP:
 		return openSFTP(ctx, s)
+	case RemoteFTP, RemoteDrive, RemoteDropbox:
+		var run *execx.Runner
+		if r.Backups != nil {
+			run = r.Backups.Run
+		}
+		return openRclone(ctx, run, s)
 	default:
 		return openS3(s)
 	}

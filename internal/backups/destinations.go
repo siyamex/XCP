@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -60,6 +61,10 @@ type Destination struct {
 	Bucket        string    `json:"bucket"`
 	AccessKey     string    `json:"access_key"`
 	UseTLS        bool      `json:"use_tls"`
+	SkipVerify    bool      `json:"skip_verify"`
+	ClientID      string    `json:"client_id"`
+	RootFolderID  string    `json:"root_folder_id"`
+	HasToken      bool      `json:"has_token"`
 	HasPassword   bool      `json:"has_password"`
 	HasPrivateKey bool      `json:"has_private_key"`
 	HasSecretKey  bool      `json:"has_secret_key"`
@@ -85,6 +90,12 @@ type DestinationInput struct {
 	AccessKey  string `json:"access_key"`
 	SecretKey  string `json:"secret_key"`
 	UseTLS     bool   `json:"use_tls"`
+	// ftp, gdrive, dropbox (ADM-BAK-02)
+	SkipVerify   bool   `json:"skip_verify"`
+	Token        string `json:"token"`
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret"`
+	RootFolderID string `json:"root_folder_id"`
 }
 
 type destConfig struct {
@@ -98,12 +109,19 @@ type destConfig struct {
 	Bucket    string `json:"bucket,omitempty"`
 	AccessKey string `json:"access_key,omitempty"`
 	UseTLS    bool   `json:"use_tls,omitempty"`
+	// ftp, gdrive, dropbox
+	SkipVerify   bool   `json:"skip_verify,omitempty"`
+	ClientID     string `json:"client_id,omitempty"`
+	RootFolderID string `json:"root_folder_id,omitempty"`
 }
 
 type destSecrets struct {
 	Password   string `json:"password,omitempty"`
 	PrivateKey string `json:"private_key,omitempty"`
 	SecretKey  string `json:"secret_key,omitempty"`
+	// gdrive, dropbox: the OAuth token and the own app's secret
+	Token        string `json:"token,omitempty"`
+	ClientSecret string `json:"client_secret,omitempty"`
 }
 
 var destNameRe = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,59}$`)
@@ -133,6 +151,7 @@ func specOf(kind string, c destConfig, sec destSecrets) *agentv1.RemoteSpec {
 	return &agentv1.RemoteSpec{
 		Kind: kind, Path: c.Path, Host: c.Host, Port: int32(c.Port), User: c.User, Password: sec.Password, PrivateKey: sec.PrivateKey, //nolint:gosec // G115: 1..65535
 		HostKey: c.HostKey, Endpoint: c.Endpoint, Region: c.Region, Bucket: c.Bucket, AccessKey: c.AccessKey, SecretKey: sec.SecretKey, UseTls: c.UseTLS,
+		SkipVerify: c.SkipVerify, Token: sec.Token, ClientId: c.ClientID, ClientSecret: sec.ClientSecret, RootFolderId: c.RootFolderID,
 	}
 }
 
@@ -148,6 +167,7 @@ func destView(d *store.BackupDestination, c destConfig, sec destSecrets) Destina
 	return Destination{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Path: c.Path, Host: c.Host, Port: c.Port, User: c.User, HostKey: c.HostKey,
 		Endpoint: c.Endpoint, Region: c.Region, Bucket: c.Bucket, AccessKey: c.AccessKey, UseTLS: c.UseTLS,
+		SkipVerify: c.SkipVerify, ClientID: c.ClientID, RootFolderID: c.RootFolderID, HasToken: sec.Token != "",
 		HasPassword: sec.Password != "", HasPrivateKey: sec.PrivateKey != "", HasSecretKey: sec.SecretKey != "", CreatedAt: d.CreatedAt,
 	}
 }
@@ -201,17 +221,33 @@ func (s *Service) build(ctx context.Context, in DestinationInput, old *store.Bac
 	if old != nil {
 		kind = old.Kind
 	}
-	if kind != agent.RemoteFolder && kind != agent.RemoteSFTP && kind != agent.RemoteS3 {
-		return nil, c, sec, false, badField("kind", "format", "folder, sftp or s3")
+	if kind != agent.RemoteFolder && kind != agent.RemoteSFTP && kind != agent.RemoteS3 && !slices.Contains(agent.RcloneKinds, kind) {
+		return nil, c, sec, false, badField("kind", "format", "folder, sftp, s3, ftp, gdrive or dropbox")
 	}
 	// Where it is: replaced as a whole. Secrets: replaced only when given.
 	c = destConfig{
 		Path: strings.TrimSpace(in.Path), Host: strings.ToLower(strings.TrimSpace(in.Host)), Port: in.Port, User: strings.TrimSpace(in.User),
 		HostKey: strings.TrimSpace(in.HostKey), Endpoint: strings.ToLower(strings.TrimSpace(in.Endpoint)), Region: strings.TrimSpace(in.Region),
 		Bucket: strings.TrimSpace(in.Bucket), AccessKey: strings.TrimSpace(in.AccessKey), UseTLS: in.UseTLS,
+		SkipVerify: in.SkipVerify, ClientID: strings.TrimSpace(in.ClientID), RootFolderID: strings.TrimSpace(in.RootFolderID),
 	}
 	if kind == agent.RemoteSFTP && c.Port == 0 {
 		c.Port = 22
+	}
+	if kind == agent.RemoteFTP && c.Port == 0 {
+		c.Port = 21
+	}
+	if in.Token != "" {
+		sec.Token = strings.TrimSpace(in.Token)
+	}
+	if in.ClientSecret != "" {
+		sec.ClientSecret = strings.TrimSpace(in.ClientSecret)
+	}
+	if kind != agent.RemoteDrive && kind != agent.RemoteDropbox {
+		sec.Token, sec.ClientSecret, c.ClientID, c.RootFolderID = "", "", "", ""
+	}
+	if c.ClientID == "" {
+		sec.ClientSecret = ""
 	}
 	if in.Password != "" {
 		sec.Password = in.Password
@@ -222,8 +258,11 @@ func (s *Service) build(ctx context.Context, in DestinationInput, old *store.Bac
 	if in.SecretKey != "" {
 		sec.SecretKey = in.SecretKey
 	}
+	if kind != agent.RemoteSFTP && kind != agent.RemoteFTP {
+		sec.Password = ""
+	}
 	if kind != agent.RemoteSFTP {
-		sec.Password, sec.PrivateKey = "", ""
+		sec.PrivateKey = ""
 	}
 	if kind != agent.RemoteS3 {
 		sec.SecretKey = ""
@@ -265,6 +304,7 @@ func agentSpec(s *agentv1.RemoteSpec) agent.RemoteSpec {
 		Kind: s.GetKind(), Path: s.GetPath(), Host: s.GetHost(), Port: int(s.GetPort()), User: s.GetUser(), Password: s.GetPassword(),
 		PrivateKey: s.GetPrivateKey(), HostKey: s.GetHostKey(), Endpoint: s.GetEndpoint(), Region: s.GetRegion(), Bucket: s.GetBucket(),
 		AccessKey: s.GetAccessKey(), SecretKey: s.GetSecretKey(), UseTLS: s.GetUseTls(),
+		SkipVerify: s.GetSkipVerify(), Token: s.GetToken(), ClientID: s.GetClientId(), ClientSecret: s.GetClientSecret(), RootFolderID: s.GetRootFolderId(),
 	}
 }
 

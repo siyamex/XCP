@@ -256,3 +256,32 @@ func aliceFiles(all map[string][]byte) map[string][]byte {
 	}
 	return out
 }
+
+func TestRcloneDestinations(t *testing.T) {
+	e := newEnv(t)
+	e.useBox(t)
+	tok := `{"access_token":"ya29.x","refresh_token":"1//r","expiry":"2026-12-01T00:00:00Z"}`
+	d, err := e.svc.CreateDestination(ctx, client, e.admin, backups.DestinationInput{Name: "Drive", Kind: "gdrive", Token: tok, Path: "server-backups", RootFolderID: "1AbC"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.HasToken || d.RootFolderID != "1AbC" || d.Kind != "gdrive" {
+		t.Fatalf("view: %+v", d)
+	}
+	raw, _ := e.db.BackupDestinationByID(ctx, d.ID)
+	if strings.Contains(raw.Config, "refresh_token") || strings.Contains(string(raw.SecretsEnc), "refresh_token") {
+		t.Error("the token is stored in the clear")
+	}
+	// Changing it without a token keeps the stored one.
+	d, err = e.svc.UpdateDestination(ctx, client, e.admin, d.ID, backups.DestinationInput{Name: "Drive 2", Path: "server-backups"})
+	if err != nil || !d.HasToken || d.Name != "Drive 2" {
+		t.Fatalf("update: %+v %v", d, err)
+	}
+	if _, err := e.svc.CreateDestination(ctx, client, e.admin, backups.DestinationInput{Name: "Bad", Kind: "dropbox", Token: "paste here"}); !field(err, "destination") {
+		t.Errorf("a token that is not one: %v", err)
+	}
+	f, err := e.svc.CreateDestination(ctx, client, e.admin, backups.DestinationInput{Name: "FTP", Kind: "ftp", Host: "ftp.example.com", User: "u", Password: "pw", UseTLS: true})
+	if err != nil || f.Port != 21 || !f.HasPassword || !f.UseTLS {
+		t.Fatalf("ftp: %+v %v", f, err)
+	}
+}

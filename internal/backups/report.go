@@ -31,8 +31,8 @@ type Report struct {
 	StaleAge string          `json:"stale_after"` // how old a last good backup may be, e.g. "2 days"
 	Accounts []AccountReport `json:"accounts"`
 	System   *SystemBackup   `json:"system"` // the newest system backup
-	OK       int             `json:"ok"`    // accounts with a good backup and no problem
-	Never    int             `json:"never"` // no backup yet (and no schedule that expects one)
+	OK       int             `json:"ok"`     // accounts with a good backup and no problem
+	Never    int             `json:"never"`  // no backup yet (and no schedule that expects one)
 	Problems int             `json:"problems"`
 	TotalOK  int64           `json:"total_size"` // bytes of the newest good backup of each account
 }

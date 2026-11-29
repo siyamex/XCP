@@ -86,6 +86,9 @@ function summary(d: Destination): string {
   switch (d.kind) {
     case "folder": return d.path;
     case "sftp": return `${d.user}@${d.host}:${d.port}/${d.path}`;
+    case "ftp": return `${d.use_tls ? "ftps" : "ftp"}://${d.user}@${d.host}:${d.port}/${d.path}`;
+    case "gdrive": return `Google Drive: ${d.path || "xcp-backups"}${d.root_folder_id ? ` (in ${d.root_folder_id})` : ""}`;
+    case "dropbox": return `Dropbox: /${d.path || "xcp-backups"}`;
     default: return `${d.endpoint || "s3.amazonaws.com"}/${d.bucket}${d.path ? "/" + d.path : ""}`;
   }
 }
@@ -157,7 +160,10 @@ function Files({ id }: { id: string }) {
 const empty: Input_ = {
   name: "", kind: "folder", path: "", host: "", port: 22, user: "", password: "", private_key: "", host_key: "",
   endpoint: "", region: "", bucket: "", access_key: "", secret_key: "", use_tls: true,
+  skip_verify: false, token: "", client_id: "", client_secret: "", root_folder_id: "",
 };
+
+const KINDS = ["folder", "sftp", "s3", "ftp", "gdrive", "dropbox"] as const;
 
 function AddDestination() {
   const { t } = useTranslation();
@@ -173,8 +179,9 @@ function AddDestination() {
       <div className="grid gap-3 md:grid-cols-2">
         <Field id="dst-name" label={t("backups.destinations.name")}><Input id="dst-name" required value={f.name} onChange={set("name")} /></Field>
         <Field id="dst-kind" label={t("backups.destinations.kind")}>
-          <select id="dst-kind" className={selectClass} value={f.kind} onChange={(e) => setF({ ...empty, name: f.name, kind: e.target.value as Input_["kind"] })}>
-            {(["folder", "sftp", "s3"] as const).map((k) => <option key={k} value={k}>{t(`backups.destinations.${k}`)}</option>)}
+          <select id="dst-kind" className={selectClass} value={f.kind}
+            onChange={(e) => { const kind = e.target.value as Input_["kind"]; setF({ ...empty, name: f.name, kind, port: kind === "ftp" ? 21 : 22 }); }}>
+            {KINDS.map((k) => <option key={k} value={k}>{t(`backups.destinations.${k}`)}</option>)}
           </select>
         </Field>
       </div>
@@ -211,6 +218,45 @@ function AddDestination() {
           <Field id="dst-ak" label={t("backups.destinations.accessKey")}><Input id="dst-ak" required autoComplete="off" value={f.access_key ?? ""} onChange={set("access_key")} /></Field>
           <Field id="dst-sk" label={t("backups.destinations.secretKey")}><Input id="dst-sk" type="password" required autoComplete="off" value={f.secret_key ?? ""} onChange={set("secret_key")} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.use_tls ?? true} onChange={(e) => setF({ ...f, use_tls: e.target.checked })} />{t("backups.destinations.tls")}</label>
+        </div>
+      )}
+      {f.kind === "ftp" && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field id="dst-fhost" label={t("backups.destinations.host")}><Input id="dst-fhost" required value={f.host ?? ""} onChange={set("host")} /></Field>
+          <Field id="dst-fport" label={t("backups.destinations.port")}><Input id="dst-fport" type="number" min={1} max={65535} value={f.port ?? 21} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></Field>
+          <Field id="dst-fuser" label={t("backups.destinations.user")}><Input id="dst-fuser" required value={f.user ?? ""} onChange={set("user")} /></Field>
+          <Field id="dst-fpw" label={t("backups.destinations.password")}><Input id="dst-fpw" type="password" required autoComplete="off" value={f.password ?? ""} onChange={set("password")} /></Field>
+          <Field id="dst-fpath" label={t("backups.destinations.sftpPath")}><Input id="dst-fpath" placeholder="backups/xcp" value={f.path ?? ""} onChange={set("path")} /></Field>
+          <div className="space-y-2 pt-6 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.use_tls ?? true} onChange={(e) => setF({ ...f, use_tls: e.target.checked })} />{t("backups.destinations.ftps")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.skip_verify ?? false} disabled={!f.use_tls} onChange={(e) => setF({ ...f, skip_verify: e.target.checked })} />{t("backups.destinations.skipVerify")}</label>
+          </div>
+        </div>
+      )}
+      {(f.kind === "gdrive" || f.kind === "dropbox") && (
+        <div className="space-y-3">
+          <div className="rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+            <p>{t("backups.destinations.tokenHow")}</p>
+            <pre className="mt-2 overflow-x-auto rounded bg-slate-900 px-3 py-2 font-mono text-xs text-slate-100">rclone authorize "{f.kind === "gdrive" ? "drive" : "dropbox"}"</pre>
+            <p className="mt-2 text-xs text-slate-500">{t("backups.destinations.tokenHint")}</p>
+          </div>
+          <Field id="dst-token" label={t("backups.destinations.token")}>
+            <textarea id="dst-token" rows={3} required className={areaClass} autoComplete="off" spellCheck={false} placeholder='{"access_token":"...","refresh_token":"...","expiry":"..."}'
+              value={f.token ?? ""} onChange={set("token")} />
+          </Field>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field id="dst-cfolder" label={t("backups.destinations.cloudFolder")}><Input id="dst-cfolder" placeholder="xcp-backups" value={f.path ?? ""} onChange={set("path")} /></Field>
+            {f.kind === "gdrive" && (
+              <Field id="dst-root" label={t("backups.destinations.rootFolder")}><Input id="dst-root" placeholder="1AbC..." value={f.root_folder_id ?? ""} onChange={set("root_folder_id")} /></Field>
+            )}
+          </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-slate-600 dark:text-slate-300">{t("backups.destinations.ownApp")}</summary>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              <Field id="dst-cid" label={t("backups.destinations.clientId")}><Input id="dst-cid" autoComplete="off" value={f.client_id ?? ""} onChange={set("client_id")} /></Field>
+              <Field id="dst-csec" label={t("backups.destinations.clientSecret")}><Input id="dst-csec" type="password" autoComplete="off" value={f.client_secret ?? ""} onChange={set("client_secret")} /></Field>
+            </div>
+          </details>
         </div>
       )}
       {create.isError && <ErrorAlert error={create.error} />}

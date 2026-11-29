@@ -271,6 +271,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat("/usr/bin/goaccess"); err != nil {
 		pkgs = append(pkgs, "goaccess") // visitor reports (ADR-0049)
 	}
+	if _, err := os.Stat("/usr/bin/rclone"); err != nil {
+		pkgs = append(pkgs, "rclone") // FTP, Google Drive and Dropbox backup destinations (ADR-0052)
+	}
 	if len(pkgs) > 0 {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
 		lock := []string{"-o", "DPkg::Lock::Timeout=600"}

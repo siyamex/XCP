@@ -6325,8 +6325,8 @@ components:
       required: [name, kind]
       properties:
         name: { type: string }
-        kind: { type: string, enum: [folder, sftp, s3] }
-        path: { type: string, description: "folder: an absolute folder on this server; sftp: the folder on the server; s3: a key prefix" }
+        kind: { type: string, enum: [folder, sftp, s3, ftp, gdrive, dropbox], description: "ftp, gdrive and dropbox go through rclone (ADM-BAK-02)" }
+        path: { type: string, description: "folder: an absolute folder on this server; sftp, ftp: the folder on the server; s3: a key prefix; gdrive, dropbox: a folder (empty: xcp-backups)" }
         host: { type: string }
         port: { type: integer }
         user: { type: string }
@@ -6338,14 +6338,19 @@ components:
         bucket: { type: string }
         access_key: { type: string }
         secret_key: { type: string, format: password }
-        use_tls: { type: boolean }
+        use_tls: { type: boolean, description: "s3: https; ftp: explicit FTPS" }
+        skip_verify: { type: boolean, description: "ftp: accept a certificate that does not verify" }
+        token: { type: string, format: password, description: "gdrive, dropbox: the JSON that `rclone authorize` prints; kept encrypted, never shown again" }
+        client_id: { type: string, description: "gdrive, dropbox: an own OAuth app (optional; with client_secret)" }
+        client_secret: { type: string, format: password }
+        root_folder_id: { type: string, description: "gdrive: the id of a folder to keep the backups in" }
     BackupDestination:
       type: object
-      required: [id, name, kind, path, host, port, user, host_key, endpoint, region, bucket, access_key, use_tls, has_password, has_private_key, has_secret_key, created_at]
+      required: [id, name, kind, path, host, port, user, host_key, endpoint, region, bucket, access_key, use_tls, skip_verify, client_id, root_folder_id, has_token, has_password, has_private_key, has_secret_key, created_at]
       properties:
         id: { type: string }
         name: { type: string }
-        kind: { type: string, enum: [folder, sftp, s3] }
+        kind: { type: string, enum: [folder, sftp, s3, ftp, gdrive, dropbox] }
         path: { type: string }
         host: { type: string }
         port: { type: integer }
@@ -6356,6 +6361,10 @@ components:
         bucket: { type: string }
         access_key: { type: string }
         use_tls: { type: boolean }
+        skip_verify: { type: boolean }
+        client_id: { type: string }
+        root_folder_id: { type: string }
+        has_token: { type: boolean }
         has_password: { type: boolean }
         has_private_key: { type: boolean }
         has_secret_key: { type: boolean }

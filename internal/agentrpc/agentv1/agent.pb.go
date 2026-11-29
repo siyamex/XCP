@@ -9031,21 +9031,28 @@ func (x *ServiceLogResponse) GetText() string {
 }
 
 type RemoteSpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"` // folder, sftp or s3
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Host          string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
-	Port          int32                  `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
-	User          string                 `protobuf:"bytes,5,opt,name=user,proto3" json:"user,omitempty"`
-	Password      string                 `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,7,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	HostKey       string                 `protobuf:"bytes,8,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
-	Endpoint      string                 `protobuf:"bytes,9,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Region        string                 `protobuf:"bytes,10,opt,name=region,proto3" json:"region,omitempty"`
-	Bucket        string                 `protobuf:"bytes,11,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	AccessKey     string                 `protobuf:"bytes,12,opt,name=access_key,json=accessKey,proto3" json:"access_key,omitempty"`
-	SecretKey     string                 `protobuf:"bytes,13,opt,name=secret_key,json=secretKey,proto3" json:"secret_key,omitempty"`
-	UseTls        bool                   `protobuf:"varint,14,opt,name=use_tls,json=useTls,proto3" json:"use_tls,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Kind       string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"` // folder, sftp or s3
+	Path       string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Host       string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Port       int32                  `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
+	User       string                 `protobuf:"bytes,5,opt,name=user,proto3" json:"user,omitempty"`
+	Password   string                 `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	PrivateKey string                 `protobuf:"bytes,7,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	HostKey    string                 `protobuf:"bytes,8,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
+	Endpoint   string                 `protobuf:"bytes,9,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Region     string                 `protobuf:"bytes,10,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket     string                 `protobuf:"bytes,11,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKey  string                 `protobuf:"bytes,12,opt,name=access_key,json=accessKey,proto3" json:"access_key,omitempty"`
+	SecretKey  string                 `protobuf:"bytes,13,opt,name=secret_key,json=secretKey,proto3" json:"secret_key,omitempty"`
+	UseTls     bool                   `protobuf:"varint,14,opt,name=use_tls,json=useTls,proto3" json:"use_tls,omitempty"` // s3: https; ftp: explicit FTPS
+	// ftp: accept a certificate that does not verify (ADM-BAK-02).
+	SkipVerify bool `protobuf:"varint,15,opt,name=skip_verify,json=skipVerify,proto3" json:"skip_verify,omitempty"`
+	// gdrive, dropbox: the OAuth token `rclone authorize` prints, and an own app (optional).
+	Token         string `protobuf:"bytes,16,opt,name=token,proto3" json:"token,omitempty"`
+	ClientId      string `protobuf:"bytes,17,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientSecret  string `protobuf:"bytes,18,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	RootFolderId  string `protobuf:"bytes,19,opt,name=root_folder_id,json=rootFolderId,proto3" json:"root_folder_id,omitempty"` // gdrive
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9176,6 +9183,41 @@ func (x *RemoteSpec) GetUseTls() bool {
 		return x.UseTls
 	}
 	return false
+}
+
+func (x *RemoteSpec) GetSkipVerify() bool {
+	if x != nil {
+		return x.SkipVerify
+	}
+	return false
+}
+
+func (x *RemoteSpec) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *RemoteSpec) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *RemoteSpec) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *RemoteSpec) GetRootFolderId() string {
+	if x != nil {
+		return x.RootFolderId
+	}
+	return ""
 }
 
 type BackupRemoteTestRequest struct {
@@ -12263,7 +12305,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x05lines\x18\x02 \x01(\x05R\x05lines\"<\n" +
 	"\x12ServiceLogResponse\x12\x12\n" +
 	"\x04unit\x18\x01 \x01(\tR\x04unit\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\xeb\x02\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\x8a\x04\n" +
 	"\n" +
 	"RemoteSpec\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
@@ -12283,7 +12325,13 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"access_key\x18\f \x01(\tR\taccessKey\x12\x1d\n" +
 	"\n" +
 	"secret_key\x18\r \x01(\tR\tsecretKey\x12\x17\n" +
-	"\ause_tls\x18\x0e \x01(\bR\x06useTls\"G\n" +
+	"\ause_tls\x18\x0e \x01(\bR\x06useTls\x12\x1f\n" +
+	"\vskip_verify\x18\x0f \x01(\bR\n" +
+	"skipVerify\x12\x14\n" +
+	"\x05token\x18\x10 \x01(\tR\x05token\x12\x1b\n" +
+	"\tclient_id\x18\x11 \x01(\tR\bclientId\x12#\n" +
+	"\rclient_secret\x18\x12 \x01(\tR\fclientSecret\x12$\n" +
+	"\x0eroot_folder_id\x18\x13 \x01(\tR\frootFolderId\"G\n" +
 	"\x17BackupRemoteTestRequest\x12,\n" +
 	"\x04spec\x18\x01 \x01(\v2\x18.xcp.agent.v1.RemoteSpecR\x04spec\"5\n" +
 	"\x18BackupRemoteTestResponse\x12\x19\n" +

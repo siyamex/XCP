@@ -19,6 +19,7 @@ func remoteSpecFrom(s *agentv1.RemoteSpec) agent.RemoteSpec {
 		Kind: s.GetKind(), Path: s.GetPath(), Host: s.GetHost(), Port: int(s.GetPort()), User: s.GetUser(), Password: s.GetPassword(),
 		PrivateKey: s.GetPrivateKey(), HostKey: s.GetHostKey(), Endpoint: s.GetEndpoint(), Region: s.GetRegion(), Bucket: s.GetBucket(),
 		AccessKey: s.GetAccessKey(), SecretKey: s.GetSecretKey(), UseTLS: s.GetUseTls(),
+		SkipVerify: s.GetSkipVerify(), Token: s.GetToken(), ClientID: s.GetClientId(), ClientSecret: s.GetClientSecret(), RootFolderID: s.GetRootFolderId(),
 	}
 }
 

@@ -1246,7 +1246,14 @@ message RemoteSpec {
   string bucket = 11;
   string access_key = 12;
   string secret_key = 13;
-  bool use_tls = 14;
+  bool use_tls = 14;      // s3: https; ftp: explicit FTPS
+  // ftp: accept a certificate that does not verify (ADM-BAK-02).
+  bool skip_verify = 15;
+  // gdrive, dropbox: the OAuth token `rclone authorize` prints, and an own app (optional).
+  string token = 16;
+  string client_id = 17;
+  string client_secret = 18;
+  string root_folder_id = 19;  // gdrive
 }
 
 message BackupRemoteTestRequest {

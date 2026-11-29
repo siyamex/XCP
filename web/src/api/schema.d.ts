@@ -5132,9 +5132,12 @@ export interface components {
         };
         BackupDestinationInput: {
             name: string;
-            /** @enum {string} */
-            kind: "folder" | "sftp" | "s3";
-            /** @description folder: an absolute folder on this server; sftp: the folder on the server; s3: a key prefix */
+            /**
+             * @description ftp, gdrive and dropbox go through rclone (ADM-BAK-02)
+             * @enum {string}
+             */
+            kind: "folder" | "sftp" | "s3" | "ftp" | "gdrive" | "dropbox";
+            /** @description folder: an absolute folder on this server; sftp, ftp: the folder on the server; s3: a key prefix; gdrive, dropbox: a folder (empty: xcp-backups) */
             path?: string;
             host?: string;
             port?: number;
@@ -5152,13 +5155,27 @@ export interface components {
             access_key?: string;
             /** Format: password */
             secret_key?: string;
+            /** @description s3: https; ftp: explicit FTPS */
             use_tls?: boolean;
+            /** @description ftp: accept a certificate that does not verify */
+            skip_verify?: boolean;
+            /**
+             * Format: password
+             * @description gdrive, dropbox: the JSON that `rclone authorize` prints; kept encrypted, never shown again
+             */
+            token?: string;
+            /** @description gdrive, dropbox: an own OAuth app (optional; with client_secret) */
+            client_id?: string;
+            /** Format: password */
+            client_secret?: string;
+            /** @description gdrive: the id of a folder to keep the backups in */
+            root_folder_id?: string;
         };
         BackupDestination: {
             id: string;
             name: string;
             /** @enum {string} */
-            kind: "folder" | "sftp" | "s3";
+            kind: "folder" | "sftp" | "s3" | "ftp" | "gdrive" | "dropbox";
             path: string;
             host: string;
             port: number;
@@ -5169,6 +5186,10 @@ export interface components {
             bucket: string;
             access_key: string;
             use_tls: boolean;
+            skip_verify: boolean;
+            client_id: string;
+            root_folder_id: string;
+            has_token: boolean;
             has_password: boolean;
             has_private_key: boolean;
             has_secret_key: boolean;

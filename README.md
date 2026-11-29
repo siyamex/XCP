@@ -144,7 +144,7 @@ drive it the way customers do.
 | 🧭 **DNS** | PowerDNS with default records, zone editor, import/export, checks from the internet |
 | 🔒 **SSL** | Let's Encrypt for every domain, uploads, CSRs, self-signed certificates |
 | 🛡️ **Security** | nftables firewall, brute-force bans, 2FA policy, passkeys, audit log with a tamper-evident hash chain, root SSH keys and password |
-| 💾 **Backups** | Schedules, retention, SFTP / S3 / folder destinations, restore removed accounts, system backups, report and alerts |
+| 💾 **Backups** | Schedules, retention, copies to a folder, SFTP, FTP/FTPS, S3, Google Drive or Dropbox, restore removed accounts, system backups, report and alerts |
 | 🎨 **Branding** | White-label name, colours, logo, favicon, custom CSS, email templates, announcements |
 
 </details>
