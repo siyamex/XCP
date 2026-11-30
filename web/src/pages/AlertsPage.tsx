@@ -160,6 +160,8 @@ function ContactsCard() {
   );
 }
 
+const restartable = ["logd", "web", "mta", "imap", "spam", "dns", "db", "ftp", "ftpauth", "ssh", "cron"];
+
 function SettingsCard() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["alert-settings"], queryFn: () => unwrap(api.GET("/server/alerts/settings")) });
@@ -189,6 +191,21 @@ function SettingsCard() {
               </label>
             ))}
           </div>
+        </fieldset>
+        <fieldset id="autorestart" className="scroll-mt-24 space-y-1">
+          <legend className="mb-1 text-sm font-medium">{t("alerts.settings.restartTitle")}</legend>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.auto_restart} onChange={(e) => setS({ ...s, auto_restart: e.target.checked })} /> {t("alerts.settings.autoRestart")}</label>
+          <p className="text-xs text-slate-500">{t("alerts.settings.autoRestartHint")}</p>
+          {s.auto_restart && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+              <span className="text-slate-500">{t("alerts.settings.noRestart")}</span>
+              {restartable.map((id) => (
+                <label key={id} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={s.no_restart.includes(id)} onChange={(e) => setS({ ...s, no_restart: e.target.checked ? [...s.no_restart, id] : s.no_restart.filter((x) => x !== id) })} /> {id}
+                </label>
+              ))}
+            </div>
+          )}
         </fieldset>
         <ErrorAlert error={save.error} />
         {save.isSuccess && <Alert kind="success">{t("common.saved")}</Alert>}

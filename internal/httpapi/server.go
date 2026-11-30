@@ -353,6 +353,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/backups/{id}/restore", access: authed, roles: adminOnly, h: s.restoreBackup},
 		{method: "GET", path: "/api/v1/server/status", access: authed, roles: adminOnly, h: s.serverStatus},
 		{method: "GET", path: "/api/v1/server/services", access: authed, roles: adminOnly, h: s.listServices},
+		{method: "GET", path: "/api/v1/server/services/restarts", access: authed, roles: adminOnly, h: s.serviceRestarts},
 		{method: "POST", path: "/api/v1/server/services/{id}/{action}", access: authed, roles: adminOnly, h: s.serviceAction},
 		{method: "GET", path: "/api/v1/server/services/{id}/log", access: authed, roles: adminOnly, h: s.serviceLog},
 		{method: "GET", path: "/api/v1/server/jobs", access: authed, roles: adminOnly, h: s.listJobs},

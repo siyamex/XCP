@@ -697,6 +697,12 @@
     "memShort": "Memory",
     "network": "Network",
     "sinceBoot": "Traffic since the server started.",
+    "restarts": {
+      "title": "Automatic restarts",
+      "hint": "Every 5 minutes, services that are switched on but not running are restarted, at most 3 times an hour each.",
+      "settings": "Settings",
+      "none": "No service had to be restarted in the last 30 days."
+    },
     "servicesTitle": "Services",
     "service": "Service",
     "state": "State",
@@ -1400,6 +1406,7 @@
       "antivirus": "Antivirus",
       "smtpRestrict": "SMTP restriction",
       "countryBlocking": "Country blocking",
+      "autoRestarts": "Service monitor",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",
@@ -1543,6 +1550,10 @@
       "mail_queue": "Messages in the mail queue",
       "ssl_days": "Certificates not renewed: days before expiry",
       "bans_per_hour": "Automatic bans in an hour",
+      "restartTitle": "Stopped services",
+      "autoRestart": "Restart stopped services automatically",
+      "autoRestartHint": "A service that is switched on but not running is restarted, at most 3 times an hour; each restart sends a warning, a failed one a critical alert. The panel and the agent cannot restart themselves.",
+      "noRestart": "Never restart:",
       "checked": "Checks"
     }
   },

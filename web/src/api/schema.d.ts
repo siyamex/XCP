@@ -3680,6 +3680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/services/restarts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automatic restarts of stopped services
+         * @description Admins only (ADM-SVC-02). The latest 50, newest first, kept 30 days. The alert check (every 5 minutes) restarts a service that is switched on but not running.
+         */
+        get: operations["serviceRestarts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/services": {
         parameters: {
             query?: never;
@@ -4803,6 +4823,10 @@ export interface components {
             resolved_at: string | null;
         };
         AlertSettings: {
+            /** @description Restart services found stopped (ADM-SVC-02), at most 3 times an hour each; a restart opens a warning at once, a failed one stays critical */
+            auto_restart: boolean;
+            /** @description Services never restarted automatically */
+            no_restart: string[];
             /** @description A file system this full (space or inodes) is a warning; 98 % is critical */
             disk_percent: number;
             /** @description 5-minute load per CPU core */
@@ -12874,6 +12898,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServerStatus"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    serviceRestarts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restarts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            service: string;
+                            ok: boolean;
+                            detail: string;
+                            /** Format: date-time */
+                            created_at: string;
+                        }[];
+                    };
                 };
             };
             403: components["responses"]["Problem"];

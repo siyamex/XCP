@@ -142,6 +142,7 @@ const admin: ToolGroup[] = [
     key: "server", icon: Server, color: "indigo", tools: [
       { key: "serverSettings", to: "/settings", icon: Settings, color: "slate", keywords: "hostname setup global" },
       { key: "services", to: "/services", icon: ServerCog, color: "indigo", keywords: "restart apache postfix dovecot mariadb" },
+      { key: "autoRestarts", to: "/services", hash: "restarts", icon: RefreshCw, color: "teal", keywords: "service monitor chkservd auto restart watchdog" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated" },
       { key: "webServer", to: "/settings", hash: "webserver", icon: Globe, color: "blue", keywords: "apache http2 keep-alive gzip headers php-fpm pool workers" },
       { key: "webStatus", to: "/services", hash: "webstatus", icon: Gauge, color: "green", keywords: "apache requests workers traffic top sites mod_status" },

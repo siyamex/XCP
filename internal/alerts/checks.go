@@ -60,7 +60,7 @@ func (s *Service) checks() []check {
 
 // checkServices finds services that are switched on (enabled) but not
 // running. When the agent does not answer, that is the finding.
-func (s *Service) checkServices(ctx context.Context, _ *cycle, _ Settings) ([]Finding, error) {
+func (s *Service) checkServices(ctx context.Context, _ *cycle, set Settings) ([]Finding, error) {
 	var out []Finding
 	for _, id := range Services {
 		r, err := s.agent.ServiceStatus(ctx, &agentv1.ServiceStatusRequest{Service: id})
@@ -79,10 +79,14 @@ func (s *Service) checkServices(ctx context.Context, _ *cycle, _ Settings) ([]Fi
 		if !r.GetEnabled() || slices.Contains([]string{"active", "activating", "reloading"}, r.GetActiveState()) {
 			continue
 		}
-		out = append(out, Finding{
-			KindService, id, Critical, fmt.Sprintf("Service %s is not running", id),
-			fmt.Sprintf("%s is switched on but %s (%s).", r.GetUnit(), r.GetActiveState(), r.GetSubState()),
-		})
+		detail := fmt.Sprintf("%s is switched on but %s (%s).", r.GetUnit(), r.GetActiveState(), r.GetSubState())
+		if f, done, err := s.autoRestart(ctx, set, id, detail); err != nil {
+			return out, err
+		} else if done {
+			out = append(out, f)
+			continue
+		}
+		out = append(out, Finding{KindService, id, Critical, fmt.Sprintf("Service %s is not running", id), detail})
 	}
 	return out, nil
 }

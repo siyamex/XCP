@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,11 +71,18 @@ type Settings struct {
 	SSLDays     int      `json:"ssl_days"`      // an automatic certificate this close to expiry has not been renewed
 	BansPerHour int      `json:"bans_per_hour"` // addresses banned automatically in the last hour
 	Off         []string `json:"off"`           // kinds not checked
+	// AutoRestart restarts services found stopped (ADM-SVC-02), at most
+	// MaxRestartsPerHour times an hour each, except those in NoRestart.
+	AutoRestart bool     `json:"auto_restart"`
+	NoRestart   []string `json:"no_restart"`
 }
+
+// MaxRestartsPerHour bounds the automatic restarts of one service.
+const MaxRestartsPerHour = 3
 
 // DefaultSettings are the thresholds of a new server.
 func DefaultSettings() Settings {
-	return Settings{DiskPercent: 90, LoadPerCore: 2, MailQueue: 200, SSLDays: 14, BansPerHour: 20, Off: []string{}}
+	return Settings{DiskPercent: 90, LoadPerCore: 2, MailQueue: 200, SSLDays: 14, BansPerHour: 20, Off: []string{}, AutoRestart: true, NoRestart: []string{}}
 }
 
 // Finding is one thing a check found wrong.
@@ -166,6 +174,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if set.Off == nil {
 		set.Off = []string{}
 	}
+	if set.NoRestart == nil {
+		set.NoRestart = []string{}
+	}
 	return set, err
 }
 
@@ -204,6 +215,16 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		}
 	}
 	in.Off = off
+	noRestart := []string{}
+	for _, id := range in.NoRestart {
+		if !slices.Contains(Services, id) {
+			return Settings{}, badField("no_restart", validate.CodeFormat, "unknown service "+id)
+		}
+		if !slices.Contains(noRestart, id) {
+			noRestart = append(noRestart, id)
+		}
+	}
+	in.NoRestart = noRestart
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutSetting(ctx, tx, settingsKey, in); err != nil {
 			return err
@@ -211,6 +232,7 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		return s.audit.RecordTx(ctx, tx, event(c, p, "alerts.settings", "setting", settingsKey, map[string]any{
 			"disk_percent": in.DiskPercent, "load_per_core": in.LoadPerCore, "mail_queue": in.MailQueue,
 			"ssl_days": in.SSLDays, "bans_per_hour": in.BansPerHour, "off": in.Off,
+			"auto_restart": in.AutoRestart, "no_restart": in.NoRestart,
 		}))
 	})
 	return in, err
@@ -364,7 +386,7 @@ func (s *Service) Check(ctx context.Context) (Result, error) {
 				}
 				continue
 			}
-			if seen[k] < 2 {
+			if seen[k] < 2 && !strings.HasSuffix(f.Key, RestartedSuffix) {
 				continue
 			}
 			a := store.Alert{ID: ids.New(), Kind: f.Kind, Key: f.Key, Severity: f.Severity, Subject: f.Subject, Detail: f.Detail, OpenedAt: now, LastSeen: now}

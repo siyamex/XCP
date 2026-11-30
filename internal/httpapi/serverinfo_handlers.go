@@ -106,3 +106,13 @@ func (s *Server) loginHistory(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]any{"items": l})
 	return nil
 }
+
+// serviceRestarts lists the automatic restarts (ADM-SVC-02).
+func (s *Server) serviceRestarts(w http.ResponseWriter, r *http.Request) error {
+	items, err := s.Alerts.Restarts(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return nil
+}

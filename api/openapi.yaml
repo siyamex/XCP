@@ -4670,6 +4670,35 @@ paths:
               schema: { $ref: "#/components/schemas/ServerStatus" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/services/restarts:
+    get:
+      tags: [system]
+      summary: Automatic restarts of stopped services
+      description: "Admins only (ADM-SVC-02). The latest 50, newest first, kept 30 days. The alert check (every 5 minutes) restarts a service that is switched on but not running."
+      operationId: serviceRestarts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The restarts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, service, ok, detail, created_at]
+                      properties:
+                        id: { type: string }
+                        service: { type: string }
+                        ok: { type: boolean }
+                        detail: { type: string }
+                        created_at: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/services:
     get:
       tags: [server]
@@ -6005,8 +6034,10 @@ components:
     AlertSettings:
       type: object
       additionalProperties: false
-      required: [disk_percent, load_per_core, mail_queue, ssl_days, bans_per_hour, off]
+      required: [disk_percent, load_per_core, mail_queue, ssl_days, bans_per_hour, off, auto_restart, no_restart]
       properties:
+        auto_restart: { type: boolean, description: "Restart services found stopped (ADM-SVC-02), at most 3 times an hour each; a restart opens a warning at once, a failed one stays critical" }
+        no_restart: { type: array, items: { type: string }, description: Services never restarted automatically }
         disk_percent: { type: integer, minimum: 50, maximum: 97, description: "A file system this full (space or inodes) is a warning; 98 % is critical" }
         load_per_core: { type: number, minimum: 0.5, maximum: 20, description: 5-minute load per CPU core }
         mail_queue: { type: integer, minimum: 10, maximum: 500 }

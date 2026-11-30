@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -191,6 +192,11 @@ func TestCheckOpensAndResolves(t *testing.T) {
 	if r := e.check(t); r.Found != 0 || len(r.Failed) != 0 {
 		t.Fatalf("a healthy server: %+v", r)
 	}
+	set := alerts.DefaultSettings()
+	set.AutoRestart = false // TestAutoRestart has those
+	if _, err := e.svc.SaveSettings(ctx, client, admin, set); err != nil {
+		t.Fatal(err)
+	}
 
 	// A stopped service: seen once, nothing; twice, an alert and a mail.
 	if _, err := e.agent.ServiceAction(ctx, &agentv1.ServiceActionRequest{Service: "web", Action: agentv1.ServiceActionKind_SERVICE_ACTION_KIND_STOP}); err != nil {
@@ -266,7 +272,8 @@ func TestCheckOpensAndResolves(t *testing.T) {
 	}
 
 	// Switched off: its alert resolves.
-	set := alerts.DefaultSettings()
+	set = alerts.DefaultSettings()
+	set.AutoRestart = false
 	set.Off = []string{alerts.KindDisk}
 	if _, err := e.svc.SaveSettings(ctx, client, admin, set); err != nil {
 		t.Fatal(err)
@@ -461,5 +468,55 @@ func waitJob(t *testing.T, q *jobs.Queue, id string) *jobs.Job {
 			t.Fatalf("job %s did not finish", id)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestAutoRestart(t *testing.T) {
+	e := newEnv(t)
+	*alerts.RestartWait = 0
+	stop := func(id string) {
+		if _, err := e.agent.ServiceAction(ctx, &agentv1.ServiceActionRequest{Service: id, Action: agentv1.ServiceActionKind_SERVICE_ACTION_KIND_STOP}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Restarted: an alert at once (a warning), resolved at the next look.
+	stop("web")
+	if r := e.check(t); len(r.Opened) != 1 || r.Opened[0] != "Service web was restarted" {
+		t.Fatalf("restart: %+v", r)
+	}
+	if a, ok := e.open(t)["service_down/web:restarted"]; !ok || a.Severity != alerts.Warning {
+		t.Errorf("open: %+v", e.open(t))
+	}
+	if r := e.check(t); len(r.Resolved) != 1 {
+		t.Errorf("next look: %+v", r)
+	}
+	// At most three an hour; then it is left down, critical.
+	for range 2 {
+		stop("web")
+		e.check(t)
+	}
+	stop("web")
+	e.check(t)
+	r := e.check(t)
+	if a, ok := e.open(t)["service_down/web"]; !ok || a.Severity != alerts.Critical || !strings.Contains(a.Detail, "restarted 3 times") {
+		t.Errorf("after three: %+v %+v", r, e.open(t))
+	}
+	// Left out of restarts: the plain alert after two looks.
+	set := alerts.DefaultSettings()
+	set.NoRestart = []string{"mta"}
+	if _, err := e.svc.SaveSettings(ctx, client, admin, set); err != nil {
+		t.Fatal(err)
+	}
+	stop("mta")
+	if r := e.check(t); slices.Contains(r.Opened, "Service mta was restarted") {
+		t.Errorf("mta restarted: %+v", r)
+	}
+	set.NoRestart = []string{"nope"}
+	if _, err := e.svc.SaveSettings(ctx, client, admin, set); field(err) != "no_restart" {
+		t.Errorf("unknown service: %v", err)
+	}
+	list, err := e.svc.Restarts(ctx, admin)
+	if err != nil || len(list) != 3 || !list[0].OK {
+		t.Errorf("restarts: %+v %v", list, err)
 	}
 }

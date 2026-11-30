@@ -164,6 +164,7 @@ export function ServicesPage() {
           </table>
         </Card>
       )}
+      <RestartsCard />
       <WebStatusCard />
       {status.data && <Info s={status.data} />}
     </div>
@@ -367,5 +368,31 @@ export function SessionsPage() {
       </Card>
       <Alert kind="info">{t("server.sessionsHint")}</Alert>
     </div>
+  );
+}
+
+/** Services the alert check restarted (ADM-SVC-02). */
+function RestartsCard() {
+  const { t, i18n } = useTranslation();
+  const q = useQuery({ queryKey: ["service-restarts"], queryFn: () => unwrap(api.GET("/server/services/restarts")), retry: false, refetchInterval: 60_000 });
+  const items = q.data?.items ?? [];
+  return (
+    <Card className="space-y-2">
+      <CardTitle id="restarts" className="scroll-mt-24">{t("server.restarts.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("server.restarts.hint")} <Link to="/alerts" hash="autorestart" className="text-brand underline">{t("server.restarts.settings")}</Link></p>
+      <ErrorAlert error={q.error} />
+      {items.length === 0 ? <p className="text-sm text-slate-500">{t("server.restarts.none")}</p> : (
+        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {items.slice(0, 15).map((r) => (
+            <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+              <span className={r.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{r.ok ? "✓" : "✗"}</span>
+              <span className="font-medium">{r.service}</span>
+              <span className="text-slate-500">{new Date(r.created_at).toLocaleString(i18n.language)}</span>
+              {r.detail && <span className="text-xs text-slate-500">{r.detail}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
