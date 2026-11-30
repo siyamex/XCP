@@ -25,6 +25,8 @@ type HostConfig struct {
 	SSHDConfDir, SSHKeysGlob, SSHRootKeys string
 	// Resolver and time drop-ins; empty: the system's paths (tests set them).
 	ResolvedDir, ResolvRun, TimesyncdDir string
+	// Log rotation (ADM-WEB-08); empty: the system's paths (tests set them).
+	LogrotateDir, JournaldDir string
 }
 
 // Paths of the host tools and files.

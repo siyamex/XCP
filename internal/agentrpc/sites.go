@@ -108,6 +108,50 @@ func (s *Server) WebGlobalSet(ctx context.Context, req *agentv1.WebGlobalSetRequ
 	return &agentv1.WebGlobalSetResponse{Changed: changed}, nil
 }
 
+// ApacheStatusTo converts the web server's status to the agent protocol.
+func ApacheStatusTo(st agent.ApacheStatus) *agentv1.ApacheStatusResponse {
+	states := map[string]int32{}
+	for k, v := range st.States {
+		states[k] = int32(v) //nolint:gosec // G115: worker counts
+	}
+	return &agentv1.ApacheStatusResponse{
+		Available: st.Available, Mpm: st.MPM, UptimeSeconds: int64(st.Uptime.Seconds()), TotalAccesses: st.TotalAccesses,
+		TotalKbytes: st.TotalKB, ReqPerSec: st.ReqPerSec, BytesPerSec: st.BytesPerSec,
+		BusyWorkers: int32(st.BusyWorkers), IdleWorkers: int32(st.IdleWorkers), Connections: int32(st.Connections), //nolint:gosec // G115: worker counts
+		Slots: int32(st.Slots), States: states, //nolint:gosec // G115: worker counts
+	}
+}
+
+// ApacheStatus implements agentv1.AgentServiceServer.
+func (s *Server) ApacheStatus(ctx context.Context, _ *agentv1.ApacheStatusRequest) (*agentv1.ApacheStatusResponse, error) {
+	st, err := s.Web.ApacheStatus(ctx)
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return ApacheStatusTo(st), nil
+}
+
+func logRotateFrom(l *agentv1.LogRotate) agent.LogRotate {
+	return agent.LogRotate{Frequency: l.GetFrequency(), Keep: int(l.GetKeep()), Compress: l.GetCompress(), MaxSizeMB: int(l.GetMaxSizeMb())}
+}
+
+// LogRotationFrom converts the log rotation settings from the agent protocol.
+func LogRotationFrom(r *agentv1.LogRotationSetRequest) agent.LogRotation {
+	return agent.LogRotation{
+		Web: logRotateFrom(r.GetWeb()), FTP: logRotateFrom(r.GetFtp()), Mail: logRotateFrom(r.GetMail()),
+		JournalMaxMB: int(r.GetJournalMaxMb()), JournalDays: int(r.GetJournalDays()),
+	}
+}
+
+// LogRotationSet implements agentv1.AgentServiceServer.
+func (s *Server) LogRotationSet(ctx context.Context, req *agentv1.LogRotationSetRequest) (*agentv1.LogRotationSetResponse, error) {
+	changed, err := s.HostConfig.SetLogRotation(ctx, LogRotationFrom(req))
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.LogRotationSetResponse{Changed: changed}, nil
+}
+
 // UserDirSet implements agentv1.AgentServiceServer.
 func (s *Server) UserDirSet(ctx context.Context, req *agentv1.UserDirSetRequest) (*agentv1.UserDirSetResponse, error) {
 	changed, err := s.Web.SetUserDir(ctx, req.GetEnabled())
@@ -201,6 +245,25 @@ func (f *Fake) WebGlobalSet(_ context.Context, req *agentv1.WebGlobalSetRequest,
 	defer f.mu.Unlock()
 	f.record("WebGlobalSet http2=%v workers=%d", req.GetHttp2(), req.GetMaxRequestWorkers())
 	return &agentv1.WebGlobalSetResponse{Changed: true}, nil
+}
+
+// ApacheStatus implements Client: a quiet server with two busy workers.
+func (f *Fake) ApacheStatus(_ context.Context, _ *agentv1.ApacheStatusRequest, _ ...grpc.CallOption) (*agentv1.ApacheStatusResponse, error) {
+	return &agentv1.ApacheStatusResponse{
+		Available: true, Mpm: "event", UptimeSeconds: 3600, TotalAccesses: 1200, TotalKbytes: 4096, ReqPerSec: 0.33, BytesPerSec: 1165,
+		BusyWorkers: 2, IdleWorkers: 48, Slots: 50, States: map[string]int32{"writing": 1, "keepalive": 1, "waiting": 48},
+	}, nil
+}
+
+// LogRotationSet implements Client.
+func (f *Fake) LogRotationSet(_ context.Context, req *agentv1.LogRotationSetRequest, _ ...grpc.CallOption) (*agentv1.LogRotationSetResponse, error) {
+	if err := agent.CheckLogRotation(LogRotationFrom(req)); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("LogRotationSet web=%s/%d journal=%d", req.GetWeb().GetFrequency(), req.GetWeb().GetKeep(), req.GetJournalMaxMb())
+	return &agentv1.LogRotationSetResponse{Changed: true}, nil
 }
 
 // UserDirSet implements Client.

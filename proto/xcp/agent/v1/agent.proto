@@ -59,6 +59,13 @@ service AgentService {
   // checks Apache's configuration and reloads it, rolling back on failure.
   rpc WebGlobalSet(WebGlobalSetRequest) returns (WebGlobalSetResponse);
 
+  // ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
+  rpc ApacheStatus(ApacheStatusRequest) returns (ApacheStatusResponse);
+
+  // LogRotationSet writes the logrotate files of the sites', FTP and mail
+  // logs and the journal's limits (ADM-WEB-08).
+  rpc LogRotationSet(LogRotationSetRequest) returns (LogRotationSetResponse);
+
   // PHPVersions lists the installed PHP-FPM versions, oldest first.
   rpc PHPVersions(PHPVersionsRequest) returns (PHPVersionsResponse);
 
@@ -496,6 +503,44 @@ message WebGlobalSetRequest {
 }
 
 message WebGlobalSetResponse {
+  bool changed = 1;
+}
+
+message ApacheStatusRequest {}
+
+message ApacheStatusResponse {
+  // False: mod_status or XCP's status location is missing.
+  bool available = 1;
+  string mpm = 2;
+  int64 uptime_seconds = 3;
+  int64 total_accesses = 4;
+  int64 total_kbytes = 5;
+  double req_per_sec = 6;
+  double bytes_per_sec = 7;
+  int32 busy_workers = 8;
+  int32 idle_workers = 9;
+  int32 connections = 10;
+  int32 slots = 11;
+  // Workers per state: reading, writing, keepalive, closing, waiting, ...
+  map<string, int32> states = 12;
+}
+
+message LogRotate {
+  string frequency = 1; // daily, weekly or monthly
+  int32 keep = 2;
+  bool compress = 3;
+  int32 max_size_mb = 4; // 0: no size limit
+}
+
+message LogRotationSetRequest {
+  LogRotate web = 1;
+  LogRotate ftp = 2;
+  LogRotate mail = 3;
+  int32 journal_max_mb = 4; // 0: journald's default
+  int32 journal_days = 5;   // 0: no age limit
+}
+
+message LogRotationSetResponse {
   bool changed = 1;
 }
 

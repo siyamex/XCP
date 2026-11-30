@@ -144,6 +144,8 @@ const admin: ToolGroup[] = [
       { key: "services", to: "/services", icon: ServerCog, color: "indigo", keywords: "restart apache postfix dovecot mariadb" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated" },
       { key: "webServer", to: "/settings", hash: "webserver", icon: Globe, color: "blue", keywords: "apache http2 keep-alive gzip headers php-fpm pool workers" },
+      { key: "webStatus", to: "/services", hash: "webstatus", icon: Gauge, color: "green", keywords: "apache requests workers traffic top sites mod_status" },
+      { key: "logRotation", to: "/settings", hash: "logs", icon: ScrollText, color: "slate", keywords: "logrotate journal logs retention" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

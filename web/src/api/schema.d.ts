@@ -1383,6 +1383,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/web/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Web server status and the sites with the most traffic
+         * @description Admins only (ADM-WEB-07). Apache's numbers come from mod_status, through a location only xcp-agent can read (available is false without it). top_sites: the 10 domains with the most web bytes over the last days, today included.
+         */
+        get: operations["getWebStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/logs/rotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Log rotation settings
+         * @description Admins only (ADM-WEB-08). The sites' logs, the FTP transfer log, the mail logs (mail.log and mail.err) and the journal, where the panel, the agent and the services log.
+         */
+        get: operations["getLogRotation"];
+        /**
+         * Change the log rotation
+         * @description Written to XCP's files in /etc/logrotate.d (the mail logs move out of rsyslog's) and a journald drop-in; journald restarts when its limits change.
+         */
+        put: operations["putLogRotation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/resolvers": {
         parameters: {
             query?: never;
@@ -4759,6 +4803,54 @@ export interface components {
             max_requests: number;
             /** @description 0: no limit */
             terminate_timeout: number;
+        };
+        WebStatus: {
+            apache: {
+                available: boolean;
+                mpm: string;
+                /** Format: int64 */
+                uptime_seconds: number;
+                /** Format: int64 */
+                total_accesses: number;
+                /** Format: int64 */
+                total_bytes: number;
+                req_per_sec: number;
+                bytes_per_sec: number;
+                busy_workers: number;
+                idle_workers: number;
+                connections: number;
+                /** @description Scoreboard slots */
+                slots: number;
+                /** @description Workers per state: reading, writing, keepalive, closing, waiting, starting, logging, graceful, other */
+                states: {
+                    [key: string]: number;
+                };
+            };
+            days: number;
+            top_sites: {
+                domain: string;
+                username: string;
+                /** Format: int64 */
+                bytes: number;
+            }[];
+        };
+        LogRotate: {
+            /** @enum {string} */
+            frequency: "daily" | "weekly" | "monthly";
+            /** @description Rotated copies kept */
+            keep: number;
+            compress: boolean;
+            /** @description Rotate sooner once bigger; 0: no limit */
+            max_size_mb: number;
+        };
+        LogRotation: {
+            web: components["schemas"]["LogRotate"];
+            ftp: components["schemas"]["LogRotate"];
+            mail: components["schemas"]["LogRotate"];
+            /** @description 0: journald's default; else at least 50 */
+            journal_max_mb: number;
+            /** @description 0: no age limit */
+            journal_days: number;
         };
         Resolvers: {
             configured: string[];
@@ -8523,6 +8615,77 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getWebStatus: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebStatus"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getLogRotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogRotation"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putLogRotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogRotation"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogRotation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getResolvers: {

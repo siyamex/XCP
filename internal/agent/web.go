@@ -253,6 +253,7 @@ type Web struct {
 	SuspendedDir string // /var/www/xcp-suspended
 	LogDir       string // /var/log/apache2/xcp
 	WebUser      string // www-data
+	StatusURL    string // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
 	// Check validates the written configuration; nil runs "apachectl -t"
 	// and "php-fpmX.Y -t" for every installed version.
 	Check func(ctx context.Context, phpVersions []string) error

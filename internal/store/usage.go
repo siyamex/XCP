@@ -96,3 +96,31 @@ func SetLogOffset(ctx context.Context, q querier, o LogOffset) error {
 		o.Source, int64(o.Inode), o.Offset, o.Cursor) //nolint:gosec // G115: inodes fit
 	return err
 }
+
+// SiteTraffic is one domain's web bytes over some days.
+type SiteTraffic struct {
+	Domain   string
+	Username string
+	Bytes    int64
+}
+
+// TopSites returns the domains with the most web traffic on days from
+// first to last (inclusive), most first.
+func TopSites(ctx context.Context, q querier, first, last string, limit int) ([]SiteTraffic, error) {
+	rows, err := q.QueryContext(ctx, `SELECT u.domain, a.username, SUM(u.bytes_web) AS b FROM usage_bandwidth u
+		JOIN accounts a ON a.id = u.account_id
+		WHERE u.day >= ? AND u.day <= ? GROUP BY u.account_id, u.domain HAVING b > 0 ORDER BY b DESC, u.domain LIMIT ?`, first, last, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SiteTraffic
+	for rows.Next() {
+		var s SiteTraffic
+		if err := rows.Scan(&s.Domain, &s.Username, &s.Bytes); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

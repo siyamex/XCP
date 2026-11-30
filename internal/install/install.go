@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -394,6 +395,24 @@ func (in *installer) config(context.Context) error {
 	return err
 }
 
+// apacheStatus writes the status page's location with a new secret, once;
+// root only, as the secret lets a local client read it.
+func (in *installer) apacheStatus() error {
+	if err := in.makeDirs([]dirSpec{{path.Dir(ApacheStatusConf), 0o755, rootRoot}}); err != nil {
+		return err
+	}
+	if _, err := os.Stat(in.path(ApacheStatusConf)); err == nil {
+		_, err := in.writeFile(ApacheStatusConf, nil, 0o600, rootRoot, true) // fix mode/owner only
+		return err
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return err
+	}
+	_, err := in.writeFile(ApacheStatusConf, []byte(agent.RenderApacheStatusConf(hex.EncodeToString(b))), 0o600, rootRoot, true)
+	return err
+}
+
 func (in *installer) masterKey(context.Context) error {
 	p := SecretsDir + "/master.key"
 	if _, err := os.Stat(in.path(p)); err == nil {
@@ -468,37 +487,8 @@ const (
 	LogGroup      = "adm"
 )
 
-const siteLogrotate = `# Managed by XCP (xcp-install; ADR-0012). Changes are overwritten.
-` + SiteLogDir + `/*.log {
-	daily
-	missingok
-	rotate 14
-	compress
-	delaycompress
-	notifempty
-	create 640 root adm
-	sharedscripts
-	postrotate
-		if pgrep -f ^/usr/sbin/apache2 > /dev/null; then
-			invoke-rc.d apache2 reload 2>&1 | logger -t apache2.logrotate
-		fi
-	endscript
-}
-`
-
-// ftpLogrotate rotates the xferlog in place: restarting Pure-FTPd would end
-// its sessions.
-const ftpLogrotate = `# Managed by XCP (xcp-install; ADR-0012). Changes are overwritten.
-` + agent.FTPXferLog + ` {
-	weekly
-	missingok
-	rotate 8
-	compress
-	delaycompress
-	notifempty
-	copytruncate
-}
-`
+// ApacheStatusConf holds the secret of the status page xcp-agent reads.
+const ApacheStatusConf = "/etc/apache2/xcp/" + agent.ApacheStatusConf
 
 // ApacheConf includes the per-account virtual hosts the agent writes. It is
 // a site, not a conf: Apache reads sites-enabled after conf-enabled and in
@@ -529,6 +519,8 @@ func apacheConf(hostname string) string {
 	return "# Managed by XCP: per-account virtual hosts written by xcp-agent.\n" +
 		"# Server-wide settings from the panel (ADM-WEB-02).\n" +
 		"IncludeOptional /etc/apache2/xcp/global.conf\n" +
+		"# The status page, for xcp-agent only (ADM-WEB-07).\n" +
+		"IncludeOptional " + ApacheStatusConf + "\n" +
 		"# Certificates are validated over HTTP for every host name (ADR-0005).\n" +
 		"Alias /.well-known/acme-challenge/ " + ChallengeDir + "/\n" +
 		"# Mail apps find their settings on every site (USR-MAIL-12, ADR-0050).\n" +
@@ -653,7 +645,11 @@ func (in *installer) web(ctx context.Context) error {
 	if err := in.makeDirs([]dirSpec{{SiteLogDir, 0o750, rootAdm}}); err != nil {
 		return err
 	}
-	if _, err := in.writeFile(SiteLogrotate, []byte(siteLogrotate), 0o644, rootRoot, false); err != nil {
+	// Kept once written: the admin sets the rotation in the panel (ADM-WEB-08).
+	if _, err := in.writeFile(SiteLogrotate, []byte(agent.RenderSiteLogrotate(agent.DefaultLogRotation.Web)), 0o644, rootRoot, true); err != nil {
+		return err
+	}
+	if err := in.apacheStatus(); err != nil {
 		return err
 	}
 	if wrote || installed {

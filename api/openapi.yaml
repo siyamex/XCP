@@ -1964,6 +1964,46 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/web/status:
+    get:
+      tags: [system]
+      summary: Web server status and the sites with the most traffic
+      description: "Admins only (ADM-WEB-07). Apache's numbers come from mod_status, through a location only xcp-agent can read (available is false without it). top_sites: the 10 domains with the most web bytes over the last days, today included."
+      operationId: getWebStatus
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 1 } }
+      responses:
+        "200": { description: The status., content: { application/json: { schema: { $ref: "#/components/schemas/WebStatus" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/logs/rotation:
+    get:
+      tags: [system]
+      summary: Log rotation settings
+      description: "Admins only (ADM-WEB-08). The sites' logs, the FTP transfer log, the mail logs (mail.log and mail.err) and the journal, where the panel, the agent and the services log."
+      operationId: getLogRotation
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/LogRotation" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Change the log rotation
+      description: "Written to XCP's files in /etc/logrotate.d (the mail logs move out of rsyslog's) and a journald drop-in; journald restarts when its limits change."
+      operationId: putLogRotation
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogRotation" }
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/LogRotation" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/resolvers:
     get:
       tags: [system]
@@ -5921,6 +5961,58 @@ components:
         idle_timeout: { type: integer, minimum: 1, maximum: 3600 }
         max_requests: { type: integer, minimum: 1, maximum: 100000 }
         terminate_timeout: { type: integer, minimum: 0, maximum: 3600, description: "0: no limit" }
+
+    WebStatus:
+      type: object
+      required: [apache, days, top_sites]
+      properties:
+        apache:
+          type: object
+          required: [available, mpm, uptime_seconds, total_accesses, total_bytes, req_per_sec, bytes_per_sec, busy_workers, idle_workers, connections, slots, states]
+          properties:
+            available: { type: boolean }
+            mpm: { type: string }
+            uptime_seconds: { type: integer, format: int64 }
+            total_accesses: { type: integer, format: int64 }
+            total_bytes: { type: integer, format: int64 }
+            req_per_sec: { type: number }
+            bytes_per_sec: { type: number }
+            busy_workers: { type: integer }
+            idle_workers: { type: integer }
+            connections: { type: integer }
+            slots: { type: integer, description: Scoreboard slots, open ones included }
+            states: { type: object, additionalProperties: { type: integer }, description: "Workers per state: reading, writing, keepalive, closing, waiting, starting, logging, graceful, other" }
+        days: { type: integer }
+        top_sites:
+          type: array
+          items:
+            type: object
+            required: [domain, username, bytes]
+            properties:
+              domain: { type: string }
+              username: { type: string }
+              bytes: { type: integer, format: int64 }
+
+    LogRotate:
+      type: object
+      additionalProperties: false
+      required: [frequency, keep, compress, max_size_mb]
+      properties:
+        frequency: { type: string, enum: [daily, weekly, monthly] }
+        keep: { type: integer, minimum: 1, maximum: 365, description: Rotated copies kept }
+        compress: { type: boolean }
+        max_size_mb: { type: integer, minimum: 0, maximum: 100000, description: "Rotate sooner once bigger; 0: no limit" }
+
+    LogRotation:
+      type: object
+      additionalProperties: false
+      required: [web, ftp, mail, journal_max_mb, journal_days]
+      properties:
+        web: { $ref: "#/components/schemas/LogRotate" }
+        ftp: { $ref: "#/components/schemas/LogRotate" }
+        mail: { $ref: "#/components/schemas/LogRotate" }
+        journal_max_mb: { type: integer, minimum: 0, maximum: 100000, description: "0: journald's default; else at least 50" }
+        journal_days: { type: integer, minimum: 0, maximum: 3650, description: "0: no age limit" }
 
     Resolvers:
       type: object

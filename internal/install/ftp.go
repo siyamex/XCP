@@ -100,7 +100,7 @@ func (in *installer) ftp(ctx context.Context) error {
 	if _, err := in.writeFile(agent.FTPXferLog, nil, 0o640, rootAdm, true); err != nil {
 		return err
 	}
-	if _, err := in.writeFile(FTPLogrotate, []byte(ftpLogrotate), 0o644, rootRoot, false); err != nil {
+	if _, err := in.writeFile(FTPLogrotate, []byte(agent.RenderFTPLogrotate(agent.DefaultLogRotation.FTP)), 0o644, rootRoot, true); err != nil {
 		return err
 	}
 	conf, err := in.writeFile(agent.FTPConfFile, []byte(agent.FTPConfig(cert, key)), 0o644, rootRoot, false)

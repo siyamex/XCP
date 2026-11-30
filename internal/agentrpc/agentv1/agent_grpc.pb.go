@@ -40,6 +40,8 @@ const (
 	AgentService_SiteRemove_FullMethodName             = "/xcp.agent.v1.AgentService/SiteRemove"
 	AgentService_UserDirSet_FullMethodName             = "/xcp.agent.v1.AgentService/UserDirSet"
 	AgentService_WebGlobalSet_FullMethodName           = "/xcp.agent.v1.AgentService/WebGlobalSet"
+	AgentService_ApacheStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ApacheStatus"
+	AgentService_LogRotationSet_FullMethodName         = "/xcp.agent.v1.AgentService/LogRotationSet"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
 	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
 	AgentService_PHPGlobalIniSet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniSet"
@@ -154,6 +156,11 @@ type AgentServiceClient interface {
 	// WebGlobalSet writes the server-wide web server settings (ADM-WEB-02),
 	// checks Apache's configuration and reloads it, rolling back on failure.
 	WebGlobalSet(ctx context.Context, in *WebGlobalSetRequest, opts ...grpc.CallOption) (*WebGlobalSetResponse, error)
+	// ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
+	ApacheStatus(ctx context.Context, in *ApacheStatusRequest, opts ...grpc.CallOption) (*ApacheStatusResponse, error)
+	// LogRotationSet writes the logrotate files of the sites', FTP and mail
+	// logs and the journal's limits (ADM-WEB-08).
+	LogRotationSet(ctx context.Context, in *LogRotationSetRequest, opts ...grpc.CallOption) (*LogRotationSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(ctx context.Context, in *PHPVersionsRequest, opts ...grpc.CallOption) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -471,6 +478,26 @@ func (c *agentServiceClient) WebGlobalSet(ctx context.Context, in *WebGlobalSetR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WebGlobalSetResponse)
 	err := c.cc.Invoke(ctx, AgentService_WebGlobalSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ApacheStatus(ctx context.Context, in *ApacheStatusRequest, opts ...grpc.CallOption) (*ApacheStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApacheStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_ApacheStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) LogRotationSet(ctx context.Context, in *LogRotationSetRequest, opts ...grpc.CallOption) (*LogRotationSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LogRotationSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_LogRotationSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1255,6 +1282,11 @@ type AgentServiceServer interface {
 	// WebGlobalSet writes the server-wide web server settings (ADM-WEB-02),
 	// checks Apache's configuration and reloads it, rolling back on failure.
 	WebGlobalSet(context.Context, *WebGlobalSetRequest) (*WebGlobalSetResponse, error)
+	// ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
+	ApacheStatus(context.Context, *ApacheStatusRequest) (*ApacheStatusResponse, error)
+	// LogRotationSet writes the logrotate files of the sites', FTP and mail
+	// logs and the journal's limits (ADM-WEB-08).
+	LogRotationSet(context.Context, *LogRotationSetRequest) (*LogRotationSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -1493,6 +1525,12 @@ func (UnimplementedAgentServiceServer) UserDirSet(context.Context, *UserDirSetRe
 }
 func (UnimplementedAgentServiceServer) WebGlobalSet(context.Context, *WebGlobalSetRequest) (*WebGlobalSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebGlobalSet not implemented")
+}
+func (UnimplementedAgentServiceServer) ApacheStatus(context.Context, *ApacheStatusRequest) (*ApacheStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApacheStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) LogRotationSet(context.Context, *LogRotationSetRequest) (*LogRotationSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LogRotationSet not implemented")
 }
 func (UnimplementedAgentServiceServer) PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPVersions not implemented")
@@ -1949,6 +1987,42 @@ func _AgentService_WebGlobalSet_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).WebGlobalSet(ctx, req.(*WebGlobalSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ApacheStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApacheStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ApacheStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ApacheStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ApacheStatus(ctx, req.(*ApacheStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_LogRotationSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogRotationSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).LogRotationSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_LogRotationSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).LogRotationSet(ctx, req.(*LogRotationSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3339,6 +3413,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WebGlobalSet",
 			Handler:    _AgentService_WebGlobalSet_Handler,
+		},
+		{
+			MethodName: "ApacheStatus",
+			Handler:    _AgentService_ApacheStatus_Handler,
+		},
+		{
+			MethodName: "LogRotationSet",
+			Handler:    _AgentService_LogRotationSet_Handler,
 		},
 		{
 			MethodName: "PHPVersions",

@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
+import { WebStatusCard } from "./WebStatusCard";
 
 type Status = components["schemas"]["ServerStatus"];
 type Service = components["schemas"]["ServiceState"];
@@ -163,6 +164,7 @@ export function ServicesPage() {
           </table>
         </Card>
       )}
+      <WebStatusCard />
       {status.data && <Info s={status.data} />}
     </div>
   );
