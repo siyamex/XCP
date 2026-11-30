@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -24,7 +25,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 	s := agent.Site{
 		Username: req.GetUsername(), UID: req.GetUid(),
 		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), UserDir: req.GetUserdir(),
-		PM: req.GetPm(), IdleTimeout: req.GetIdleTimeout(), MaxRequests: req.GetMaxRequests(), TerminateTimeout: req.GetTerminateTimeout(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
+		PM: req.GetPm(), IdleTimeout: req.GetIdleTimeout(), MaxRequests: req.GetMaxRequests(), TerminateTimeout: req.GetTerminateTimeout(), Include: req.GetInclude(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
 		Addresses: req.GetAddresses(),
 	}
 	for _, v := range req.GetVhosts() {
@@ -32,7 +33,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 		if !ok {
 			c = "unknown" // refused by agent.CheckSite
 		}
-		vh := agent.Vhost{Name: v.GetName(), DocRoot: v.GetDocRoot(), Canonical: c, ForceHTTPS: v.GetForceHttps(), PHPVersion: v.GetPhpVersion(), PHPIni: v.GetPhpIni()}
+		vh := agent.Vhost{Name: v.GetName(), DocRoot: v.GetDocRoot(), Canonical: c, ForceHTTPS: v.GetForceHttps(), PHPVersion: v.GetPhpVersion(), PHPIni: v.GetPhpIni(), Include: v.GetInclude()}
 		if t := v.GetTls(); t != nil {
 			vh.TLS = &agent.TLS{CertPEM: t.GetCertPem(), KeyPEM: t.GetKeyPem()}
 		}
@@ -122,6 +123,15 @@ func ApacheStatusTo(st agent.ApacheStatus) *agentv1.ApacheStatusResponse {
 	}
 }
 
+// WebIncludeSet implements agentv1.AgentServiceServer.
+func (s *Server) WebIncludeSet(ctx context.Context, req *agentv1.WebIncludeSetRequest) (*agentv1.WebIncludeSetResponse, error) {
+	changed, err := s.Web.SetWebInclude(ctx, req.GetContent())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.WebIncludeSetResponse{Changed: changed}, nil
+}
+
 // ApacheStatus implements agentv1.AgentServiceServer.
 func (s *Server) ApacheStatus(ctx context.Context, _ *agentv1.ApacheStatusRequest) (*agentv1.ApacheStatusResponse, error) {
 	st, err := s.Web.ApacheStatus(ctx)
@@ -209,6 +219,9 @@ func (f *Fake) SiteApply(_ context.Context, req *agentv1.SiteApplyRequest, _ ...
 	if err := agent.CheckSite(site); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
+	if strings.Contains(site.Include, "Bogus") || slices.ContainsFunc(site.Vhosts, func(v agent.Vhost) bool { return strings.Contains(v.Include, "Bogus") }) {
+		return nil, status.Error(codes.FailedPrecondition, "apachectl -t: Invalid command 'Bogus'")
+	}
 	if site.PHPVersion == "" {
 		site.PHPVersion = FakePHPVersions[len(FakePHPVersions)-1]
 	}
@@ -245,6 +258,20 @@ func (f *Fake) WebGlobalSet(_ context.Context, req *agentv1.WebGlobalSetRequest,
 	defer f.mu.Unlock()
 	f.record("WebGlobalSet http2=%v workers=%d", req.GetHttp2(), req.GetMaxRequestWorkers())
 	return &agentv1.WebGlobalSetResponse{Changed: true}, nil
+}
+
+// WebIncludeSet implements Client: "Bogus" stands for directives Apache refuses.
+func (f *Fake) WebIncludeSet(_ context.Context, req *agentv1.WebIncludeSetRequest, _ ...grpc.CallOption) (*agentv1.WebIncludeSetResponse, error) {
+	if err := agent.CheckWebInclude(req.GetContent()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	if strings.Contains(req.GetContent(), "Bogus") {
+		return nil, status.Error(codes.FailedPrecondition, "apachectl -t: Invalid command 'Bogus'")
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("WebIncludeSet %d bytes", len(req.GetContent()))
+	return &agentv1.WebIncludeSetResponse{Changed: true}, nil
 }
 
 // ApacheStatus implements Client: a quiet server with two busy workers.

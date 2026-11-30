@@ -14,6 +14,7 @@ import { DomainsPanel } from "./DomainsPage";
 import { usePackages } from "./PackagesPage";
 import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
+import { AccountIncludeCard } from "./CustomDirectives";
 
 type Account = components["schemas"]["Account"];
 type Status = Account["status"];
@@ -242,6 +243,7 @@ export function AccountDetailPage() {
   const { accountId = "" } = useParams({ strict: false }) as { accountId?: string };
   const initialJob = new URLSearchParams(window.location.search).get("job") ?? undefined;
   const [jobId, setJobId] = useState<string | undefined>(initialJob);
+  const isAdminHere = useMe().data?.role === "admin";
   const account = useQuery({
     queryKey: ["accounts", accountId],
     queryFn: () => unwrap(api.GET("/accounts/{id}", { params: { path: { id: accountId } } })),
@@ -314,6 +316,7 @@ export function AccountDetailPage() {
         </div>
       )}
       {(a.status === "active" || a.status === "suspended") && <AccountSSL accountId={a.id} />}
+      {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountIncludeCard accountId={a.id} />}
 
       <Card>
         <CardTitle>{t("accounts.change")}</CardTitle>

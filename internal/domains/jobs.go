@@ -65,6 +65,12 @@ var canonicals = map[string]agentv1.Canonical{
 // websites: one virtual host per domain, aliases showing their domain's
 // document root. The account job (package accounts) uses it too.
 func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.Limits) (*agentv1.SiteApplyRequest, error) {
+	return s.siteRequest(ctx, a, lim, nil)
+}
+
+// siteRequest builds the request; patch, when set, changes the custom
+// directives before they go in (to try new ones before saving them).
+func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.Limits, patch func(acct *string, domains map[string]string)) (*agentv1.SiteApplyRequest, error) {
 	ds, err := s.db.ListDomains(ctx, a.ID)
 	if err != nil {
 		return nil, err
@@ -84,6 +90,13 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 	if err != nil {
 		return nil, err
 	}
+	acctInc, domInc, err := store.AccountWebIncludes(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	if patch != nil {
+		patch(&acctInc, domInc)
+	}
 	byID := index(ds)
 	phpVersion, uploadMB := a.PHPVersion, 0
 	if s.defaults != nil {
@@ -96,7 +109,7 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 	req := &agentv1.SiteApplyRequest{
 		Username: a.Username, Uid: uint32(a.UID), PhpVersion: phpVersion, //nolint:gosec // G115: UID is 10000..59999 by schema
 		Suspended: a.Status == store.AccountSuspended, MaxChildren: lim.PHPWorkers(), UploadMaxMb: uint32(max(uploadMB, 0)), //nolint:gosec // G115: 1..2048
-		Userdir: s.userDir != nil && s.userDir(ctx),
+		Userdir: s.userDir != nil && s.userDir(ctx), Include: acctInc,
 	}
 	if s.pool != nil {
 		pm, children, idle, maxReq, term := s.pool(ctx)
@@ -120,6 +133,7 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 		if ph, ok := phps[wid]; ok {
 			v.PhpVersion, v.PhpIni = ph.Version, ph.Ini
 		}
+		v.Include = domInc[wid]
 		if s.certs != nil {
 			if v.Tls, v.ForceHttps, err = s.certs.SiteTLS(ctx, d); err != nil {
 				return nil, err

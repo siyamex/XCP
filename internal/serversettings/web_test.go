@@ -72,3 +72,40 @@ func TestWebSettings(t *testing.T) {
 		t.Errorf("pool defaults: %s %d %d %d %d", pm, children, idle, maxReq, term)
 	}
 }
+
+func TestWebIncludeSettings(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	fake := agentrpc.NewFake()
+	s := NewService(db, audit.NewRecorder(db), fake, nil, nil, nil, "dev")
+	admin := &auth.Principal{Login: &store.Login{ID: "a1", Role: store.RoleAdmin}, Session: &store.Session{}}
+	reseller := &auth.Principal{Login: &store.Login{ID: "r1", Role: store.RoleReseller}, Session: &store.Session{}}
+	c := auth.Client{}
+	if _, err := s.SetWebInclude(ctx, c, reseller, WebInclude{Content: "Header set A 1"}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller: %v", err)
+	}
+	var ve *validate.Error
+	if _, err := s.SetWebInclude(ctx, c, admin, WebInclude{Content: "<VirtualHost *:80>"}); !errors.As(err, &ve) {
+		t.Errorf("a vhost tag: %v", err)
+	}
+	var conflict *apperr.Conflict
+	if _, err := s.SetWebInclude(ctx, c, admin, WebInclude{Content: "Bogus"}); !errors.As(err, &conflict) || conflict.Code != "check_failed" {
+		t.Errorf("refused by Apache: %v", err)
+	}
+	if got, _ := s.GetWebInclude(ctx, admin); got.Content != "" {
+		t.Errorf("a refused include was saved: %q", got.Content)
+	}
+	if _, err := s.SetWebInclude(ctx, c, admin, WebInclude{Content: "Header set X-Global 1\r\n"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetWebInclude(ctx, admin); got.Content != "Header set X-Global 1" {
+		t.Errorf("saved: %q", got.Content)
+	}
+	if !slices.Contains(fake.Calls(), "WebIncludeSet 21 bytes") {
+		t.Errorf("calls: %v", fake.Calls())
+	}
+}

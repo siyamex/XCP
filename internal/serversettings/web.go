@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
@@ -120,6 +124,51 @@ func (s *Service) SetWeb(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if _, err := s.applyAll(ctx, p.Login.ID); err != nil {
 			return WebGlobal{}, err
 		}
+	}
+	return in, nil
+}
+
+const webIncludeKey = "web.include"
+
+// WebInclude are the admin's custom Apache directives for every website
+// (ADM-WEB-03).
+type WebInclude struct {
+	Content string `json:"content"`
+}
+
+// GetWebInclude returns the global custom directives (admins).
+func (s *Service) GetWebInclude(ctx context.Context, p *auth.Principal) (WebInclude, error) {
+	if err := admin(p); err != nil {
+		return WebInclude{}, err
+	}
+	var v WebInclude
+	if err := s.db.GetSetting(ctx, webIncludeKey, &v); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return WebInclude{}, err
+	}
+	return v, nil
+}
+
+// SetWebInclude writes the global custom directives; Apache must accept
+// them or nothing changes.
+func (s *Service) SetWebInclude(ctx context.Context, c auth.Client, p *auth.Principal, in WebInclude) (WebInclude, error) {
+	if err := admin(p); err != nil {
+		return WebInclude{}, err
+	}
+	in.Content = strings.TrimSpace(strings.ReplaceAll(in.Content, "\r\n", "\n"))
+	if err := agent.CheckWebInclude(in.Content); err != nil {
+		return WebInclude{}, badField("content", err.Error())
+	}
+	if _, err := s.agent.WebIncludeSet(ctx, &agentv1.WebIncludeSetRequest{Content: in.Content}); err != nil {
+		if status.Code(err) == codes.InvalidArgument {
+			return WebInclude{}, badField("content", status.Convert(err).Message())
+		}
+		return WebInclude{}, agentErr(err)
+	}
+	if err := s.db.SetSetting(ctx, webIncludeKey, in); err != nil {
+		return WebInclude{}, err
+	}
+	if err := s.audit.Record(ctx, event(c, p, "server.web_include", "", map[string]any{"bytes": len(in.Content)})); err != nil {
+		return WebInclude{}, err
 	}
 	return in, nil
 }

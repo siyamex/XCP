@@ -81,6 +81,9 @@ type Site struct {
 	IdleTimeout      uint32 // seconds
 	MaxRequests      uint32
 	TerminateTimeout uint32 // seconds; 0: none
+	// Include: the admin's custom directives for every vhost of the
+	// account (ADM-WEB-03).
+	Include string
 }
 
 // MaxSiteAddresses bounds a site's dedicated addresses (one per family).
@@ -97,6 +100,7 @@ type Vhost struct {
 	Web        WebOptions
 	PHPVersion string            // "" = the site's
 	PHPIni     map[string]string // php.ini values (PHPIniKeys)
+	Include    string            // the admin's custom directives for this domain (ADM-WEB-03)
 }
 
 // TLS is a certificate (followed by its chain) and its private key, PEM.
@@ -167,6 +171,14 @@ func CheckSite(s Site) error {
 	}
 	if s.MaxChildren > 200 {
 		return invalid("max_children above 200")
+	}
+	if err := CheckWebInclude(s.Include); err != nil {
+		return err
+	}
+	for _, v := range s.Vhosts {
+		if err := CheckWebInclude(v.Include); err != nil {
+			return fmt.Errorf("%s: %w", v.Name, err)
+		}
 	}
 	if err := checkPool(s); err != nil {
 		return err
@@ -350,6 +362,13 @@ var (
 {{- range .Redirects}}
     {{.}}
 {{- end}}
+    IncludeOptional {{.S.GlobalInclude}}
+{{- with .S.AccountInclude}}
+{{.}}
+{{- end}}
+{{- with .Include}}
+{{.}}
+{{- end}}
 {{- end}}
     ErrorLog {{.S.LogDir}}/{{.S.Username}}.error.log
     CustomLog {{.S.LogDir}}/{{.S.Username}}.access.log vhost_combined
@@ -441,6 +460,8 @@ type siteData struct {
 	Vhosts                                      []vhostData
 	Pools                                       []phpPool // all pools, the site's first
 	UserDirUser                                 string    // "": no ~user URL for this account
+	GlobalInclude                               string    // the file of the global custom directives
+	AccountInclude                              string    // the account's, indented
 }
 
 type vhostData struct {
@@ -456,6 +477,7 @@ type vhostData struct {
 	Blocked                    []string // addresses refused
 	CertFile, KeyFile          string   // set when also served over HTTPS
 	HTTPSOnly                  bool     // HTTP only redirects to HTTPS
+	Include                    string   // the domain's custom directives, indented
 }
 
 // canonicalRule redirects hosts matching the regex From to the host To.
@@ -482,6 +504,7 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 		Site: s, Home: path.Join(w.HomesRoot, s.Username),
 		Socket:       "/run/php/xcp-" + s.Username + "-" + s.PHPVersion + ".sock",
 		SuspendedDir: w.SuspendedDir, LogDir: w.LogDir, WebUser: w.WebUser,
+		GlobalInclude: w.includeConf(), AccountInclude: indentInclude(s.Include),
 	}
 	if d.MaxChildren == 0 {
 		d.MaxChildren = 10
@@ -575,7 +598,7 @@ func (w *Web) poolOf(s Site, v Vhost) (phpPool, bool) {
 }
 
 func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
-	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot}
+	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include)}
 	p, _ := w.poolOf(s.Site, v)
 	d.Socket = p.Socket
 	if v.TLS != nil {

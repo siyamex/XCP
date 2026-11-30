@@ -62,6 +62,10 @@ service AgentService {
   // ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
   rpc ApacheStatus(ApacheStatusRequest) returns (ApacheStatusResponse);
 
+  // WebIncludeSet writes the admin's custom directives that every served
+  // virtual host includes (ADM-WEB-03), checked and reloaded with rollback.
+  rpc WebIncludeSet(WebIncludeSetRequest) returns (WebIncludeSetResponse);
+
   // LogRotationSet writes the logrotate files of the sites', FTP and mail
   // logs and the journal's limits (ADM-WEB-08).
   rpc LogRotationSet(LogRotationSetRequest) returns (LogRotationSetResponse);
@@ -486,6 +490,8 @@ message SiteApplyRequest {
   uint32 idle_timeout = 12;
   uint32 max_requests = 13;
   uint32 terminate_timeout = 14;
+  // The admin's custom directives for every vhost of the account (ADM-WEB-03).
+  string include = 15;
 }
 
 message WebGlobalSetRequest {
@@ -503,6 +509,14 @@ message WebGlobalSetRequest {
 }
 
 message WebGlobalSetResponse {
+  bool changed = 1;
+}
+
+message WebIncludeSetRequest {
+  string content = 1; // "" removes the file
+}
+
+message WebIncludeSetResponse {
   bool changed = 1;
 }
 
@@ -555,6 +569,7 @@ message VirtualHost {
   WebOptions web = 7;
   string php_version = 8;           // "" = the site's
   map<string, string> php_ini = 9;  // php.ini values of this domain (agent.PHPIniKeys)
+  string include = 10;              // the admin's custom directives for this domain (ADM-WEB-03)
 }
 
 // WebOptions are the per-domain web settings of a user.

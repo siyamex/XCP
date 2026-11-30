@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { GlobalIncludeCard } from "./CustomDirectives";
 import { LogRotationCard } from "./LogRotationCard";
 import { WebServerCard } from "./WebServerCard";
 
@@ -25,6 +26,7 @@ export function SettingsPage() {
       <HostNetCard />
       <RootAccessCard />
       <WebServerCard />
+      <GlobalIncludeCard />
       <PHPIniCard />
       <LogRotationCard />
       <UpdatesCard />

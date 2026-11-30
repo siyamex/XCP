@@ -71,6 +71,7 @@ func TestVhostGolden(t *testing.T) {
     RewriteRule ^ %{REQUEST_SCHEME}://demo1.example%{REQUEST_URI} [R=301,L]
     RedirectMatch 302 "^/old/promo(/.*)?$" "https://shop.example/?ref=promo"
     Redirect 301 "/old" "https://demo1.example/new"
+    IncludeOptional /etc/apache2/xcp/include.conf
     ErrorLog /var/log/apache2/xcp/demo1.error.log
     CustomLog /var/log/apache2/xcp/demo1.access.log vhost_combined
 </VirtualHost>
@@ -93,6 +94,7 @@ func TestVhostGolden(t *testing.T) {
     <FilesMatch "\.(php|phtml)$">
         SetHandler "proxy:unix:/run/php/xcp-demo1-8.3.sock|fcgi://localhost"
     </FilesMatch>
+    IncludeOptional /etc/apache2/xcp/include.conf
     ErrorLog /var/log/apache2/xcp/demo1.error.log
     CustomLog /var/log/apache2/xcp/demo1.access.log vhost_combined
 </VirtualHost>

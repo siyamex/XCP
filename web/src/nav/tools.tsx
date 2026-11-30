@@ -146,6 +146,7 @@ const admin: ToolGroup[] = [
       { key: "webServer", to: "/settings", hash: "webserver", icon: Globe, color: "blue", keywords: "apache http2 keep-alive gzip headers php-fpm pool workers" },
       { key: "webStatus", to: "/services", hash: "webstatus", icon: Gauge, color: "green", keywords: "apache requests workers traffic top sites mod_status" },
       { key: "logRotation", to: "/settings", hash: "logs", icon: ScrollText, color: "slate", keywords: "logrotate journal logs retention" },
+      { key: "customDirectives", to: "/settings", hash: "includes", icon: Code2, color: "violet", keywords: "apache include directives template override vhost" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

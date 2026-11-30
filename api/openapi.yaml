@@ -1978,6 +1978,97 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/web/include:
+    get:
+      tags: [system]
+      summary: "Custom Apache directives of every website"
+      description: "Admins only (ADM-WEB-03). Custom Apache directives at the end of every served virtual host (/etc/apache2/xcp/include.conf); empty: none."
+      operationId: getGlobalInclude
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The directives., content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: "Set the custom Apache directives of every website"
+      description: "At most 16 KiB of text without <VirtualHost> sections, written to include.conf; Apache's configuration is checked and reloaded, and the old file is kept if Apache refuses them (409 check_failed)."
+      operationId: putGlobalInclude
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebInclude" }
+      responses:
+        "200": { description: "The directives saved (job_id: the websites applied again from them).", content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/web-include:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [accounts]
+      summary: "Custom Apache directives of an account"
+      description: "Admins only (ADM-WEB-03). Custom Apache directives at the end of each of the account's virtual hosts; empty: none."
+      operationId: getAccountInclude
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The directives., content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [accounts]
+      summary: "Set the custom Apache directives of an account"
+      description: "At most 16 KiB of text without <VirtualHost> sections. They are tried on the account's websites first: when Apache refuses them (409 check_failed, with its message) nothing is saved. Suspended sites leave them out."
+      operationId: putAccountInclude
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebInclude" }
+      responses:
+        "200": { description: "The directives saved (job_id: the websites applied again from them).", content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /domains/{id}/web-include:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: "Custom Apache directives of a domain"
+      description: "Admins only (ADM-WEB-03). Custom Apache directives at the end of the domain's virtual hosts (its aliases too); empty: none."
+      operationId: getDomainInclude
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The directives., content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [domains]
+      summary: "Set the custom Apache directives of a domain"
+      description: "At most 16 KiB of text without <VirtualHost> sections. They are tried on the account's websites first: when Apache refuses them (409 check_failed, with its message) nothing is saved. Suspended sites leave them out."
+      operationId: putDomainInclude
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebInclude" }
+      responses:
+        "200": { description: "The directives saved (job_id: the websites applied again from them).", content: { application/json: { schema: { $ref: "#/components/schemas/WebInclude" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/logs/rotation:
     get:
       tags: [system]
@@ -5992,6 +6083,14 @@ components:
               domain: { type: string }
               username: { type: string }
               bytes: { type: integer, format: int64 }
+
+    WebInclude:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: { type: string, maxLength: 16384 }
+        job_id: { type: string, readOnly: true }
 
     LogRotate:
       type: object

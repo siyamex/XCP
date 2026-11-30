@@ -61,3 +61,55 @@ func (s *Server) putLogRotation(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+// getGlobalInclude returns the custom directives of every website (ADM-WEB-03).
+func (s *Server) getGlobalInclude(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Settings.GetWebInclude(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putGlobalInclude(w http.ResponseWriter, r *http.Request) error {
+	var in serversettings.WebInclude
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Settings.SetWebInclude(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+// getInclude returns the custom directives of an account or a domain.
+func (s *Server) getInclude(scope string) handlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		v, err := s.Domains.GetWebInclude(r.Context(), principal(r), scope, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, v)
+		return nil
+	}
+}
+
+func (s *Server) putInclude(scope string) handlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		var in struct {
+			Content string `json:"content"`
+		}
+		if err := decodeJSON(w, r, &in); err != nil {
+			return err
+		}
+		v, err := s.Domains.SetWebInclude(r.Context(), client(r), principal(r), scope, r.PathValue("id"), in.Content)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, v)
+		return nil
+	}
+}

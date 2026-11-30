@@ -41,6 +41,7 @@ const (
 	AgentService_UserDirSet_FullMethodName             = "/xcp.agent.v1.AgentService/UserDirSet"
 	AgentService_WebGlobalSet_FullMethodName           = "/xcp.agent.v1.AgentService/WebGlobalSet"
 	AgentService_ApacheStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ApacheStatus"
+	AgentService_WebIncludeSet_FullMethodName          = "/xcp.agent.v1.AgentService/WebIncludeSet"
 	AgentService_LogRotationSet_FullMethodName         = "/xcp.agent.v1.AgentService/LogRotationSet"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
 	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
@@ -158,6 +159,9 @@ type AgentServiceClient interface {
 	WebGlobalSet(ctx context.Context, in *WebGlobalSetRequest, opts ...grpc.CallOption) (*WebGlobalSetResponse, error)
 	// ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
 	ApacheStatus(ctx context.Context, in *ApacheStatusRequest, opts ...grpc.CallOption) (*ApacheStatusResponse, error)
+	// WebIncludeSet writes the admin's custom directives that every served
+	// virtual host includes (ADM-WEB-03), checked and reloaded with rollback.
+	WebIncludeSet(ctx context.Context, in *WebIncludeSetRequest, opts ...grpc.CallOption) (*WebIncludeSetResponse, error)
 	// LogRotationSet writes the logrotate files of the sites', FTP and mail
 	// logs and the journal's limits (ADM-WEB-08).
 	LogRotationSet(ctx context.Context, in *LogRotationSetRequest, opts ...grpc.CallOption) (*LogRotationSetResponse, error)
@@ -488,6 +492,16 @@ func (c *agentServiceClient) ApacheStatus(ctx context.Context, in *ApacheStatusR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ApacheStatusResponse)
 	err := c.cc.Invoke(ctx, AgentService_ApacheStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebIncludeSet(ctx context.Context, in *WebIncludeSetRequest, opts ...grpc.CallOption) (*WebIncludeSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebIncludeSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebIncludeSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1284,6 +1298,9 @@ type AgentServiceServer interface {
 	WebGlobalSet(context.Context, *WebGlobalSetRequest) (*WebGlobalSetResponse, error)
 	// ApacheStatus reads the web server's status from mod_status (ADM-WEB-07).
 	ApacheStatus(context.Context, *ApacheStatusRequest) (*ApacheStatusResponse, error)
+	// WebIncludeSet writes the admin's custom directives that every served
+	// virtual host includes (ADM-WEB-03), checked and reloaded with rollback.
+	WebIncludeSet(context.Context, *WebIncludeSetRequest) (*WebIncludeSetResponse, error)
 	// LogRotationSet writes the logrotate files of the sites', FTP and mail
 	// logs and the journal's limits (ADM-WEB-08).
 	LogRotationSet(context.Context, *LogRotationSetRequest) (*LogRotationSetResponse, error)
@@ -1528,6 +1545,9 @@ func (UnimplementedAgentServiceServer) WebGlobalSet(context.Context, *WebGlobalS
 }
 func (UnimplementedAgentServiceServer) ApacheStatus(context.Context, *ApacheStatusRequest) (*ApacheStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApacheStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) WebIncludeSet(context.Context, *WebIncludeSetRequest) (*WebIncludeSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebIncludeSet not implemented")
 }
 func (UnimplementedAgentServiceServer) LogRotationSet(context.Context, *LogRotationSetRequest) (*LogRotationSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LogRotationSet not implemented")
@@ -2005,6 +2025,24 @@ func _AgentService_ApacheStatus_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ApacheStatus(ctx, req.(*ApacheStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebIncludeSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebIncludeSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebIncludeSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebIncludeSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebIncludeSet(ctx, req.(*WebIncludeSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3417,6 +3455,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApacheStatus",
 			Handler:    _AgentService_ApacheStatus_Handler,
+		},
+		{
+			MethodName: "WebIncludeSet",
+			Handler:    _AgentService_WebIncludeSet_Handler,
 		},
 		{
 			MethodName: "LogRotationSet",

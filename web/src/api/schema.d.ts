@@ -1403,6 +1403,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/web/include": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custom Apache directives of every website
+         * @description Admins only (ADM-WEB-03). Custom Apache directives at the end of every served virtual host (/etc/apache2/xcp/include.conf); empty: none.
+         */
+        get: operations["getGlobalInclude"];
+        /**
+         * Set the custom Apache directives of every website
+         * @description At most 16 KiB of text without <VirtualHost> sections, written to include.conf; Apache's configuration is checked and reloaded, and the old file is kept if Apache refuses them (409 check_failed).
+         */
+        put: operations["putGlobalInclude"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/web-include": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Custom Apache directives of an account
+         * @description Admins only (ADM-WEB-03). Custom Apache directives at the end of each of the account's virtual hosts; empty: none.
+         */
+        get: operations["getAccountInclude"];
+        /**
+         * Set the custom Apache directives of an account
+         * @description At most 16 KiB of text without <VirtualHost> sections. They are tried on the account's websites first: when Apache refuses them (409 check_failed, with its message) nothing is saved. Suspended sites leave them out.
+         */
+        put: operations["putAccountInclude"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{id}/web-include": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Custom Apache directives of a domain
+         * @description Admins only (ADM-WEB-03). Custom Apache directives at the end of the domain's virtual hosts (its aliases too); empty: none.
+         */
+        get: operations["getDomainInclude"];
+        /**
+         * Set the custom Apache directives of a domain
+         * @description At most 16 KiB of text without <VirtualHost> sections. They are tried on the account's websites first: when Apache refuses them (409 check_failed, with its message) nothing is saved. Suspended sites leave them out.
+         */
+        put: operations["putDomainInclude"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/logs/rotation": {
         parameters: {
             query?: never;
@@ -4833,6 +4909,10 @@ export interface components {
                 /** Format: int64 */
                 bytes: number;
             }[];
+        };
+        WebInclude: {
+            content: string;
+            readonly job_id?: string;
         };
         LogRotate: {
             /** @enum {string} */
@@ -8639,6 +8719,164 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getGlobalInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The directives. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putGlobalInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebInclude"];
+            };
+        };
+        responses: {
+            /** @description The directives saved (job_id: the websites applied again from them). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getAccountInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The directives. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putAccountInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebInclude"];
+            };
+        };
+        responses: {
+            /** @description The directives saved (job_id: the websites applied again from them). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getDomainInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The directives. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putDomainInclude: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebInclude"];
+            };
+        };
+        responses: {
+            /** @description The directives saved (job_id: the websites applied again from them). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebInclude"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getLogRotation: {

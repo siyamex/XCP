@@ -1119,6 +1119,18 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "includes": {
+    "title": "Custom Apache directives",
+    "editor": "Apache directives",
+    "globalHelp": "Added at the end of every website's virtual host, so they can override XCP's settings. Apache must accept them, or nothing changes. Suspended sites leave them out.",
+    "accountHelp": "Added at the end of this account's virtual hosts (after the server's own), for all its sites or one domain and its aliases. They are tried on the account's websites first: if Apache refuses them, nothing is saved.",
+    "target": "Applies to",
+    "allSites": "All of the account's websites",
+    "size": "{{used}} of {{max}} bytes",
+    "check": "Check and save",
+    "checking": "Checking…",
+    "saved": "Saved. Apache was reloaded."
+  },
   "logRotation": {
     "title": "Log rotation",
     "log": "Log",
@@ -1299,6 +1311,7 @@
       "webServer": "Web server",
       "webStatus": "Web server status",
       "logRotation": "Log rotation",
+      "customDirectives": "Custom Apache directives",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",
       "updates": "Updates",
