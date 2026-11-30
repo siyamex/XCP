@@ -38,6 +38,7 @@ var Catalog = []Feature{
 	{"terminal", "advanced"},
 	{"git", "advanced"},
 	{"apps", "advanced"},
+	{"compilers", "advanced"}, // may run the compilers when the server restricts them (ADM-SEC-09)
 	{"stats", "stats"},
 	{"logs", "stats"},
 }

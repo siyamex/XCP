@@ -57,11 +57,13 @@ function ConfigCard({ o }: { o: Overview }) {
     brute: c.brute.enabled, threshold: String(c.brute.threshold), window: String(c.brute.window_minutes),
     banMinutes: String(c.brute.ban_minutes), permanentAfter: String(c.brute.permanent_after), sources: c.brute.sources,
     smtp: c.smtp_only_mta ?? false,
+    geoMode: c.geo?.mode ?? "", geoCountries: (c.geo?.countries ?? []).join(", ").toUpperCase(), geoPorts: (c.geo?.ports ?? []).join(", "),
   });
   const save = useMutation({
     mutationFn: () => {
       const body: Config = {
         enabled: f.enabled, policy: f.policy, ssh_port: Number(f.ssh_port), smtp_only_mta: f.smtp,
+        geo: { mode: f.geoMode, countries: words(f.geoCountries).map((x) => x.toLowerCase()), ports: words(f.geoPorts) },
         ports: textToPorts(f.ports), allow: textToEntries(f.allow), deny: textToEntries(f.deny),
         restrict: Object.fromEntries(SERVICES.map((s) => [s, words(f.restrict[s] ?? "")] as const).filter(([, v]) => v.length > 0)),
         rate_limit: { enabled: f.rate, per_minute: Number(f.perMinute), ports: words(f.ratePorts) },
@@ -112,6 +114,27 @@ function ConfigCard({ o }: { o: Overview }) {
             ))}
           </div>
         </fieldset>
+        <fieldset id="countries" className="scroll-mt-24 space-y-3">
+          <legend className="text-sm font-semibold">{t("firewall.geo.title")}</legend>
+          <p className="text-sm text-slate-500">{t("firewall.geo.hint")}</p>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field id="fw-geo-mode" label={t("firewall.geo.mode")}>
+              <select id="fw-geo-mode" className={`${selectClass} w-full`} value={f.geoMode} onChange={(e) => set("geoMode", e.target.value as NonNullable<Config["geo"]>["mode"])}>
+                <option value="">{t("firewall.geo.off")}</option>
+                <option value="block">{t("firewall.geo.block")}</option>
+                <option value="allow">{t("firewall.geo.allow")}</option>
+              </select>
+            </Field>
+            <Field id="fw-geo-c" label={t("firewall.geo.countries")}>
+              <Input id="fw-geo-c" placeholder="CN, RU, KP" value={f.geoCountries} onChange={(e) => set("geoCountries", e.target.value.toUpperCase())} />
+            </Field>
+            <Field id="fw-geo-p" label={t("firewall.geo.ports")}>
+              <Input id="fw-geo-p" placeholder="22, 2083" value={f.geoPorts} onChange={(e) => set("geoPorts", e.target.value)} />
+            </Field>
+          </div>
+          <CountryChips codes={words(f.geoCountries)} stored={o.geo ?? []} />
+          {f.geoMode === "allow" && words(f.geoPorts).length === 0 && <Alert kind="info">{t("firewall.geo.allowAllPorts")}</Alert>}
+        </fieldset>
         <fieldset className="space-y-3">
           <legend className="text-sm font-semibold">{t("firewall.rate")}</legend>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.rate} onChange={(e) => set("rate", e.target.checked)} />{t("firewall.rateEnabled")}</label>
@@ -141,6 +164,29 @@ function ConfigCard({ o }: { o: Overview }) {
         <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
       </form>
     </Card>
+  );
+}
+
+/** The chosen countries by name, with the networks stored for each. */
+function CountryChips({ codes, stored }: { codes: string[]; stored: NonNullable<Overview["geo"]> }) {
+  const { t, i18n } = useTranslation();
+  let names: Intl.DisplayNames | undefined;
+  try { names = new Intl.DisplayNames([i18n.language], { type: "region" }); } catch { names = undefined; }
+  if (codes.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-2 text-xs">
+      {codes.map((c) => {
+        const code = c.toUpperCase();
+        const s = stored.find((g) => g.country === c.toLowerCase());
+        let name = code;
+        try { name = names?.of(code) ?? code; } catch { name = code; }
+        return (
+          <li key={code} className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800" title={s ? new Date(s.fetched_at).toLocaleString(i18n.language) : ""}>
+            <span className="font-medium">{name}</span> <span className="text-slate-500">{s ? t("firewall.geo.networks", { v4: s.ipv4, v6: s.ipv6 }) : t("firewall.geo.notYet")}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

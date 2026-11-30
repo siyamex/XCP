@@ -68,7 +68,21 @@ type FirewallRules struct {
 	// the firewall is off. SMTPUIDs are those users (Apply fills them in).
 	SMTPOnlyMTA bool
 	SMTPUIDs    []int
+	// Country blocking (ADM-SEC-02): GeoMode "block" refuses new
+	// connections from Geo4/Geo6, "allow" from everywhere else (private
+	// networks excepted); to GeoPorts (TCP) or, with none, to all ports.
+	GeoMode    string
+	Geo4, Geo6 []string
+	GeoPorts   []FWPort
 }
+
+// MaxGeoNetworks bounds the country networks.
+const MaxGeoNetworks = 300000
+
+var (
+	privateNets4 = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16"
+	privateNets6 = "fc00::/7, fe80::/10"
+)
 
 // MTAUser is the user Postfix sends mail as.
 const MTAUser = "postfix"
@@ -108,7 +122,18 @@ func (r FirewallRules) Check() error {
 	if len(r.Allow)+len(r.Deny) > fwMaxEntries || len(r.Bans) > fwMaxBans {
 		return invalid("too many firewall entries")
 	}
-	for _, list := range [][]string{r.Allow, r.Deny} {
+	switch {
+	case r.GeoMode != "" && r.GeoMode != "block" && r.GeoMode != "allow":
+		return invalid("country blocking is block, allow or off")
+	case len(r.Geo4)+len(r.Geo6) > MaxGeoNetworks:
+		return invalid("more than %d country networks", MaxGeoNetworks)
+	}
+	for _, p := range r.GeoPorts {
+		if err := checkFWPort(p); err != nil {
+			return err
+		}
+	}
+	for _, list := range [][]string{r.Allow, r.Deny, r.Geo4, r.Geo6} {
 		for _, s := range list {
 			if _, err := checkPrefix(s); err != nil {
 				return err
@@ -206,6 +231,10 @@ func (r FirewallRules) Render() string {
 	fwSet(&s, "deny6", "ipv6_addr", "interval", d6)
 	fwSet(&s, "ban4", "ipv4_addr", "timeout", b4)
 	fwSet(&s, "ban6", "ipv6_addr", "timeout", b6)
+	if r.Enabled && r.GeoMode != "" {
+		fwSet(&s, "geo4", "ipv4_addr", "interval", r.Geo4)
+		fwSet(&s, "geo6", "ipv6_addr", "interval", r.Geo6)
+	}
 	if r.SMTPOnlyMTA {
 		uids := []string{"0"}
 		for _, u := range r.SMTPUIDs {
@@ -226,6 +255,7 @@ func (r FirewallRules) Render() string {
 	s.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n")
 	s.WriteString("\t\tip saddr @deny4 drop\n\t\tip6 saddr @deny6 drop\n\t\tip saddr @ban4 drop\n\t\tip6 saddr @ban6 drop\n")
 	s.WriteString("\t\tct state established,related accept\n")
+	r.renderGeo(&s)
 	for _, rs := range r.Restrictions {
 		al4, al6 := split(rs.Allowed)
 		for _, proto := range []string{"tcp", "udp"} {
@@ -330,4 +360,21 @@ func (f *Firewall) Apply(ctx context.Context, r FirewallRules) (bool, error) {
 		return true, err
 	}
 	return true, nil
+}
+
+// renderGeo renders the country rules, after what is already connected.
+func (r FirewallRules) renderGeo(s *strings.Builder) {
+	if r.GeoMode == "" {
+		return
+	}
+	match := "meta l4proto { tcp, udp }"
+	if ports := portList(r.GeoPorts, "tcp"); ports != "" {
+		match = "tcp dport { " + ports + " }"
+	}
+	if r.GeoMode == "block" {
+		fmt.Fprintf(s, "\t\t%s ip saddr @geo4 drop\n\t\t%s ip6 saddr @geo6 drop\n", match, match)
+		return
+	}
+	fmt.Fprintf(s, "\t\t%s ip saddr != @geo4 ip saddr != { %s } drop\n", match, privateNets4)
+	fmt.Fprintf(s, "\t\t%s ip6 saddr != @geo6 ip6 saddr != { %s } drop\n", match, privateNets6)
 }

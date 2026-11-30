@@ -36,6 +36,9 @@ func (s *Server) AccountEnsure(ctx context.Context, req *agentv1.AccountEnsureRe
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
+	if err := s.Accounts.SetCompilerMember(ctx, req.GetUsername(), req.GetCompilers()); err != nil {
+		return nil, s.toStatus(err)
+	}
 	return &agentv1.AccountEnsureResponse{Created: res.Created, QuotaApplied: res.QuotaApplied, Home: res.Home}, nil
 }
 
@@ -102,6 +105,7 @@ type FakeUser struct {
 	Suspended bool
 	Limits    agent.Limits
 	Skeleton  []byte // what its home was created with
+	Compilers bool   // in xcp-compilers
 }
 
 // User returns the fake Linux user, for tests.
@@ -136,7 +140,7 @@ func (f *Fake) AccountEnsure(_ context.Context, req *agentv1.AccountEnsureReques
 			return nil, notOurs()
 		}
 	}
-	u.UID, u.Shell, u.Limits = req.GetUid(), req.GetShell(), limitsFrom(req.GetLimits())
+	u.UID, u.Shell, u.Limits, u.Compilers = req.GetUid(), req.GetShell(), limitsFrom(req.GetLimits()), req.GetCompilers()
 	if !exists {
 		u.Skeleton = slices.Clone(req.GetSkeleton())
 	}

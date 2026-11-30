@@ -23,6 +23,7 @@ func firewallRulesFrom(req *agentv1.FirewallApplyRequest) agent.FirewallRules {
 		Enabled: req.GetEnabled(), Closed: req.GetClosed(), OpenPorts: fwPorts(req.GetOpenPorts()), Allow: req.GetAllow(), Deny: req.GetDeny(),
 		RateEnabled: req.GetRateLimit(), RatePerMin: int(req.GetRatePerMinute()), RatePorts: fwPorts(req.GetRatePorts()),
 		SMTPOnlyMTA: req.GetSmtpOnlyMta(),
+		GeoMode:     req.GetGeoMode(), Geo4: req.GetGeo4(), Geo6: req.GetGeo6(), GeoPorts: fwPorts(req.GetGeoPorts()),
 	}
 	for _, b := range req.GetBans() {
 		r.Bans = append(r.Bans, agent.FWBan{IP: b.GetIp(), Seconds: b.GetSeconds()})

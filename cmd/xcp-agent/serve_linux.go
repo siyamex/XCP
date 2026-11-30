@@ -34,7 +34,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath}
+	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath}
 	allowed = append(allowed, agent.PHPFPMPaths()...)
 	for _, c := range agent.ValidatorCommands {
 		allowed = append(allowed, c.Path)
@@ -71,6 +71,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	gs := grpc.NewServer(
 		grpc.Creds(agentrpc.PeerCredentials(allowedUIDs)),
 		grpc.UnaryInterceptor(agentrpc.ServerInterceptor(log, allowedUIDs)),
+		grpc.MaxRecvMsgSize(16<<20), // the firewall's country networks
 	)
 	crons := &agent.Cron{
 		Run: runner, FragmentDir: agent.CronFragmentDir, StateDir: agent.CronStateDir,

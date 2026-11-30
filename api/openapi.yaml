@@ -6559,6 +6559,14 @@ components:
             ban_minutes: { type: integer }
             permanent_after: { type: integer }
             sources: { type: array, items: { type: string, enum: [ssh, mail, ftp, panel] } }
+        geo:
+          type: object
+          description: "Country blocking (ADM-SEC-02): new connections from the countries are refused (block) or from every other country, private networks excepted (allow); to the TCP ports, or to every port when none are given. The networks come from ipdeny.com, refreshed weekly; in allow mode the rule waits until every country has its networks."
+          required: [mode, countries, ports]
+          properties:
+            mode: { type: string, enum: ["", block, allow] }
+            countries: { type: array, maxItems: 60, items: { type: string, pattern: "^[A-Za-z]{2}$" } }
+            ports: { type: array, items: { type: string } }
     FirewallBan:
       type: object
       required: [id, ip, reason, source, created_at, expires_at, released_at, released_by, active]
@@ -6581,6 +6589,17 @@ components:
         history: { type: array, items: { $ref: "#/components/schemas/FirewallBan" } }
         your_ip: { type: string }
         panel_port: { type: integer }
+        geo:
+          type: array
+          description: The chosen countries' networks as stored
+          items:
+            type: object
+            required: [country, ipv4, ipv6, fetched_at]
+            properties:
+              country: { type: string }
+              ipv4: { type: integer }
+              ipv6: { type: integer }
+              fetched_at: { type: string, format: date-time }
     WebSettings:
       type: object
       required: [error_pages, hotlink, blocked, compress, cache_rules, protected_dirs]

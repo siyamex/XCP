@@ -52,6 +52,7 @@ const (
 	AgentService_HostCertificateInstall_FullMethodName = "/xcp.agent.v1.AgentService/HostCertificateInstall"
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
+	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
 	AgentService_MySQLAccountApply_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLAccountApply"
@@ -195,6 +196,9 @@ type AgentServiceClient interface {
 	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
 	// once the first signatures came, when ClamAV is on.
 	ClamAVStatus(ctx context.Context, in *ClamAVStatusRequest, opts ...grpc.CallOption) (*ClamAVStatusResponse, error)
+	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
+	// gives them back to everyone (ADM-SEC-09).
+	CompilerAccessSet(ctx context.Context, in *CompilerAccessSetRequest, opts ...grpc.CallOption) (*CompilerAccessSetResponse, error)
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error)
@@ -613,6 +617,16 @@ func (c *agentServiceClient) ClamAVStatus(ctx context.Context, in *ClamAVStatusR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClamAVStatusResponse)
 	err := c.cc.Invoke(ctx, AgentService_ClamAVStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CompilerAccessSet(ctx context.Context, in *CompilerAccessSetRequest, opts ...grpc.CallOption) (*CompilerAccessSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompilerAccessSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_CompilerAccessSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1372,6 +1386,9 @@ type AgentServiceServer interface {
 	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
 	// once the first signatures came, when ClamAV is on.
 	ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error)
+	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
+	// gives them back to everyone (ADM-SEC-09).
+	CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error)
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error)
@@ -1627,6 +1644,9 @@ func (UnimplementedAgentServiceServer) MySQLStatus(context.Context, *MySQLStatus
 }
 func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClamAVStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompilerAccessSet not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLTuningSet not implemented")
@@ -2281,6 +2301,24 @@ func _AgentService_ClamAVStatus_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ClamAVStatus(ctx, req.(*ClamAVStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CompilerAccessSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompilerAccessSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CompilerAccessSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CompilerAccessSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CompilerAccessSet(ctx, req.(*CompilerAccessSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3611,6 +3649,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClamAVStatus",
 			Handler:    _AgentService_ClamAVStatus_Handler,
+		},
+		{
+			MethodName: "CompilerAccessSet",
+			Handler:    _AgentService_CompilerAccessSet_Handler,
 		},
 		{
 			MethodName: "MySQLTuningSet",

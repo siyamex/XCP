@@ -96,6 +96,8 @@ var defs = []def{
 	{Key: "auth.require_2fa", Group: "panel", Type: "enum", Default: "none", Options: []string{"none", "admins", "resellers", "all"}},
 	{Key: "security.password_min_length", Group: "security", Type: "int", Default: 10, Min: 10, Max: 128},
 	{Key: "security.password_classes", Group: "security", Type: "int", Default: 1, Min: 0, Max: 4},
+	{Key: "security.max_processes", Group: "security", Type: "int", Default: 1000, Min: 0, Max: 100000},
+	{Key: "security.restrict_compilers", Group: "security", Type: "bool", Default: false},
 	{Key: "notices.enabled", Group: "notices", Type: "bool", Default: true},
 	{Key: "notices.percent", Group: "notices", Type: "int", Default: 80, Min: 50, Max: 99},
 	{Key: "ssh.password_auth", Group: "ssh", Type: "bool", Default: true},
@@ -157,6 +159,16 @@ func (s *Service) Int(ctx context.Context, key string) int {
 		return 0
 	}
 	v, _ := s.value(ctx, d).(int)
+	return v
+}
+
+// Bool returns a true/false setting (its default until saved).
+func (s *Service) Bool(ctx context.Context, key string) bool {
+	d, ok := find(key)
+	if !ok {
+		return false
+	}
+	v, _ := s.value(ctx, d).(bool)
 	return v
 }
 
@@ -268,6 +280,15 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		}
 		php = true // every site is applied again
 	}
+	if v, ok := changed["security.restrict_compilers"].(bool); ok {
+		if _, err := s.agent.CompilerAccessSet(ctx, &agentv1.CompilerAccessSetRequest{Restricted: v}); err != nil {
+			return nil, fmt.Errorf("compiler access: %w", err)
+		}
+		php = true // accounts get their group membership again
+	}
+	if _, ok := changed["security.max_processes"]; ok {
+		php = true // every account's limits are applied again
+	}
 	for k := range changed {
 		php = php || strings.HasPrefix(k, "php.")
 		authChanged = authChanged || strings.HasPrefix(k, "auth.") || strings.HasPrefix(k, "security.")
@@ -300,8 +321,14 @@ func (s *Service) applySessionLimits(ctx context.Context) {
 	}
 }
 
-// Start gives the panel its saved session limits.
-func (s *Service) Start(ctx context.Context) { s.applySessionLimits(ctx) }
+// Start gives the panel its saved session limits, and restricts compilers
+// installed since (when restricted).
+func (s *Service) Start(ctx context.Context) {
+	s.applySessionLimits(ctx)
+	if s.Bool(ctx, "security.restrict_compilers") {
+		_, _ = s.agent.CompilerAccessSet(ctx, &agentv1.CompilerAccessSetRequest{Restricted: true})
+	}
+}
 
 // --- Setup and host name ---
 

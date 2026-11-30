@@ -81,6 +81,9 @@ type Service struct {
 	extras  []extra
 	// skeleton returns the files a new account of an owner starts with.
 	skeleton func(ctx context.Context, ownerID string) ([]byte, error)
+	// defaultTasks is the server's process limit for accounts whose package
+	// has none (fork-bomb protection, ADM-SEC-09); 0: none.
+	defaultTasks func(ctx context.Context) int
 
 	onActivated func(ctx context.Context, a *store.Account)
 	onStatus    func(ctx context.Context, a *store.Account, kind, reason string)
@@ -112,6 +115,9 @@ func NewService(db *store.DB, rec *audit.Recorder, a *auth.Service, pl *plans.Se
 func (s *Service) UseSkeletons(f func(ctx context.Context, ownerID string) ([]byte, error)) {
 	s.skeleton = f
 }
+
+// UseDefaultTasks sets the server's process limit for packages without one.
+func (s *Service) UseDefaultTasks(f func(ctx context.Context) int) { s.defaultTasks = f }
 
 // OnActivated sets a function called once when a new account becomes active.
 func (s *Service) OnActivated(f func(ctx context.Context, a *store.Account)) { s.onActivated = f }

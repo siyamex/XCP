@@ -196,6 +196,7 @@ func serve(args []string) error {
 		return u.Latest, u.Available, nil
 	}
 	setts.SetHooks(accts.ApplyAll, a.Auth.SetSessionLimits, a.Auth.SetMFAPolicy)
+	accts.UseDefaultTasks(func(ctx context.Context) int { return setts.Int(ctx, "security.max_processes") })
 	setts.Start(ctx)
 	doms.SetDefaults(setts.PHPDefaults)
 	doms.SetUserDir(setts.UserDir)

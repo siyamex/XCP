@@ -99,6 +99,8 @@ type Accounts struct {
 	UnitDir   string // usually /etc/systemd/system
 	WebGroup  string // group the web server runs as (www-data); "" uses the user's own group
 	Services  ServiceManager
+	BinDir    string // /usr/bin, where the compilers are; tests change it
+	GroupFile string // /etc/group; tests change it
 }
 
 // AccountResult reports what AccountEnsure did.

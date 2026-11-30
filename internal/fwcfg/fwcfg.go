@@ -69,7 +69,25 @@ type Config struct {
 	// SMTPOnlyMTA: only the mail server may connect to port 25 elsewhere
 	// (ADM-MAIL-12), whether the rest of the firewall is on or not.
 	SMTPOnlyMTA bool `json:"smtp_only_mta"`
+	Geo         Geo  `json:"geo"`
 }
+
+// Geo is country blocking (ADM-SEC-02): new connections from the listed
+// countries are refused (block), or from every other country (allow); to
+// some TCP ports, or to all ports when none are given.
+type Geo struct {
+	Mode      string   `json:"mode"` // "": off; block or allow
+	Countries []string `json:"countries"`
+	Ports     []string `json:"ports"`
+}
+
+// JobGeoIP fetches the countries' networks, then applies the firewall.
+const JobGeoIP = "firewall.geoip"
+
+// MaxGeoCountries bounds the countries of country blocking.
+const MaxGeoCountries = 60
+
+var countryRe = regexp.MustCompile(`^[a-z]{2}$`)
 
 // Services whose access can be restricted to some networks (ADM-SEC-03).
 var Services = []string{"panel", "ssh", "ftp"}
@@ -136,6 +154,12 @@ func (c *Config) fill(panelPort int) {
 	}
 	if c.Restrict == nil {
 		c.Restrict = map[string][]string{}
+	}
+	if c.Geo.Countries == nil {
+		c.Geo.Countries = []string{}
+	}
+	if c.Geo.Ports == nil {
+		c.Geo.Ports = []string{}
 	}
 	if c.Rate.Ports == nil {
 		c.Rate.Ports = []string{}
@@ -308,6 +332,9 @@ func (c *Config) Normalize(panelPort int) error {
 			return err
 		}
 	}
+	if err := c.Geo.normalize(); err != nil {
+		return err
+	}
 	b := &c.Brute
 	switch {
 	case b.Threshold < 3 || b.Threshold > 1000:
@@ -345,4 +372,40 @@ func EnqueueApply(ctx context.Context, q *jobs.Queue, createdBy string) (string,
 		return "", nil
 	}
 	return id, err
+}
+
+func (g *Geo) normalize() error {
+	if g.Mode != "" && g.Mode != "block" && g.Mode != "allow" {
+		return bad("geo", "the mode is block, allow or off")
+	}
+	var cs []string
+	for _, c := range g.Countries {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if !countryRe.MatchString(c) {
+			return bad("geo", fmt.Sprintf("%q is not a two-letter country code", c))
+		}
+		if !slices.Contains(cs, c) {
+			cs = append(cs, c)
+		}
+	}
+	slices.Sort(cs)
+	if len(cs) > MaxGeoCountries {
+		return bad("geo", fmt.Sprintf("at most %d countries", MaxGeoCountries))
+	}
+	if g.Mode != "" && len(cs) == 0 {
+		return bad("geo", "choose at least one country")
+	}
+	if cs == nil {
+		cs = []string{}
+	}
+	g.Countries = cs
+	if len(g.Ports) > MaxPorts {
+		return bad("geo", "too many ports")
+	}
+	for _, p := range g.Ports {
+		if err := checkPort("geo", p); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -96,10 +97,17 @@ func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 		return map[string]string{"skipped": "account is being terminated"}, nil
 	}
 	// The package of a reseller's customer is not the admins' to "get": read its limits directly.
-	limits, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	limits, features, err := s.plans.Entitlements(ctx, a.PackageID)
 	pk := struct{ Limits plans.Limits }{limits}
 	if err != nil {
 		return nil, s.fail(ctx, j, a, fmt.Errorf("package: %w", err))
+	}
+	lim := agentLimits(pk.Limits)
+	if lim.Tasks == nil && s.defaultTasks != nil {
+		if n := s.defaultTasks(ctx); n > 0 {
+			t := uint32(n) //nolint:gosec // G115: 1..100000 by the setting
+			lim.Tasks = &t
+		}
 	}
 	// A new account's home starts from its owner's skeleton (ADM-ACC-15);
 	// the agent uses it only when it creates the home.
@@ -112,7 +120,7 @@ func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 	r.Logf("creating or updating Linux user %s (uid %d)", a.Username, a.UID)
 	res, err := s.agent.AccountEnsure(ctx, &agentv1.AccountEnsureRequest{
 		Username: a.Username, Uid: uint32(a.UID), Shell: shellOf(pk.Limits), //nolint:gosec // G115: UID is 10000..59999 by schema
-		Limits: agentLimits(pk.Limits), PrimaryDomain: a.PrimaryDomain, Skeleton: skeleton,
+		Limits: lim, PrimaryDomain: a.PrimaryDomain, Skeleton: skeleton, Compilers: slices.Contains(features, "compilers"),
 	})
 	if err != nil {
 		return nil, s.fail(ctx, j, a, err)

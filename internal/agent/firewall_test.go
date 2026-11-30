@@ -81,3 +81,32 @@ func TestFirewallSMTPOnlyMTA(t *testing.T) {
 		t.Errorf("no smtp rule asked:\n%s", got)
 	}
 }
+
+func TestFirewallGeo(t *testing.T) {
+	r := FirewallRules{Enabled: true, GeoMode: "block", Geo4: []string{"192.0.2.0/24"}, Geo6: []string{"2001:db8::/32"}}
+	if err := r.Check(); err != nil {
+		t.Fatal(err)
+	}
+	got := r.Render()
+	for _, want := range []string{
+		"\tset geo4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\tauto-merge\n\t\telements = { 192.0.2.0/24 }\n",
+		"\t\tct state established,related accept\n\t\tmeta l4proto { tcp, udp } ip saddr @geo4 drop\n\t\tmeta l4proto { tcp, udp } ip6 saddr @geo6 drop\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("block: missing %q in\n%s", want, got)
+		}
+	}
+	r.GeoMode, r.GeoPorts = "allow", []FWPort{{Port: "22", Proto: "tcp"}, {Port: "2083", Proto: "tcp"}}
+	got = r.Render()
+	if !strings.Contains(got, "\t\ttcp dport { 22, 2083 } ip saddr != @geo4 ip saddr != { 10.0.0.0/8,") || !strings.Contains(got, "ip6 saddr != @geo6 ip6 saddr != { fc00::/7, fe80::/10 } drop") {
+		t.Errorf("allow:\n%s", got)
+	}
+	for _, bad := range []FirewallRules{{GeoMode: "deny"}, {GeoMode: "block", Geo4: []string{"192.0.2.0/24\ndrop"}}} {
+		if err := bad.Check(); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	if strings.Contains((FirewallRules{Enabled: true}).Render(), "geo4") {
+		t.Error("geo sets without country blocking")
+	}
+}

@@ -5316,6 +5316,13 @@ export interface components {
                 permanent_after: number;
                 sources: ("ssh" | "mail" | "ftp" | "panel")[];
             };
+            /** @description Country blocking (ADM-SEC-02): new connections from the countries are refused (block) or from every other country, private networks excepted (allow); to the TCP ports, or to every port when none are given. The networks come from ipdeny.com, refreshed weekly; in allow mode the rule waits until every country has its networks. */
+            geo?: {
+                /** @enum {string} */
+                mode: "" | "block" | "allow";
+                countries: string[];
+                ports: string[];
+            };
         };
         FirewallBan: {
             id: string;
@@ -5338,6 +5345,14 @@ export interface components {
             history: components["schemas"]["FirewallBan"][];
             your_ip: string;
             panel_port: number;
+            /** @description The chosen countries' networks as stored */
+            geo?: {
+                country: string;
+                ipv4: number;
+                ipv6: number;
+                /** Format: date-time */
+                fetched_at: string;
+            }[];
         };
         WebSettings: {
             /** @description Status code (400, 401, 403, 404, 500, 502, 503) to the URL path of the page, like /errors/404.html */

@@ -479,3 +479,31 @@ func TestApplyAfterUpgrade(t *testing.T) {
 		t.Fatalf("a second start: %d %v", n, err)
 	}
 }
+
+func TestDefaultTasksAndCompilers(t *testing.T) {
+	e := newEnv(t)
+	e.svc.UseDefaultTasks(func(context.Context) int { return 777 })
+	fls, _ := e.plans.ListFeatureLists(ctx, e.admin)
+	fl := fls[0]
+	if _, err := e.plans.SaveFeatureList(ctx, client, e.admin, fl.ID, plans.FeatureListInput{Name: fl.Name, Features: append(fl.Features, "compilers")}); err != nil {
+		t.Fatal(err)
+	}
+	pk, err := e.plans.SavePackage(ctx, client, e.admin, "", plans.PackageInput{Name: "No limits", FeatureListID: fl.ID, Limits: plans.Limits{Shell: "none"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: "free", Domain: "free.example", PackageID: pk.ID, Password: pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitStatus(t, a.ID, store.AccountActive)
+	u, _ := e.fake.User("free")
+	if u.Limits.Tasks == nil || *u.Limits.Tasks != 777 || !u.Compilers {
+		t.Errorf("no package limit: %+v", u)
+	}
+	b := e.create(t, "boxed", "boxed.example") // the Default package: 100 processes
+	e.waitStatus(t, b.ID, store.AccountActive)
+	if u, _ := e.fake.User("boxed"); u.Limits.Tasks == nil || *u.Limits.Tasks != 100 {
+		t.Errorf("the package's limit: %+v", u.Limits)
+	}
+}

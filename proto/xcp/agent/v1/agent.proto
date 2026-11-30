@@ -110,6 +110,10 @@ service AgentService {
   // once the first signatures came, when ClamAV is on.
   rpc ClamAVStatus(ClamAVStatusRequest) returns (ClamAVStatusResponse);
 
+  // CompilerAccessSet restricts the compilers to the group xcp-compilers or
+  // gives them back to everyone (ADM-SEC-09).
+  rpc CompilerAccessSet(CompilerAccessSetRequest) returns (CompilerAccessSetResponse);
+
   // MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
   // restarts MariaDB, putting the old ones back if it does not start.
   rpc MySQLTuningSet(MySQLTuningSetRequest) returns (MySQLTuningSetResponse);
@@ -452,6 +456,15 @@ message AccountEnsureRequest {
   ResourceLimits limits = 4;
   string primary_domain = 5;  // shown on the default index page
   bytes skeleton = 6;         // files for a home created now (ADM-ACC-15): canonical tar.gz, at most 4 MB
+  bool compilers = 7;         // in xcp-compilers: may run the compilers when they are restricted (ADM-SEC-09)
+}
+
+message CompilerAccessSetRequest {
+  bool restricted = 1; // the compilers only for xcp-compilers
+}
+
+message CompilerAccessSetResponse {
+  repeated string binaries = 1; // the files changed
 }
 
 message AccountEnsureResponse {
@@ -1615,6 +1628,12 @@ message FirewallApplyRequest {
   // Only the mail server (and root) may connect to port 25 elsewhere
   // (ADM-MAIL-12); it holds when enabled is false too.
   bool smtp_only_mta = 11;
+  // Country blocking (ADM-SEC-02): "", block or allow, the countries'
+  // networks, and the TCP ports it applies to (none: all ports).
+  string geo_mode = 12;
+  repeated string geo4 = 13;
+  repeated string geo6 = 14;
+  repeated FirewallPort geo_ports = 15;
 }
 
 message FirewallApplyResponse {

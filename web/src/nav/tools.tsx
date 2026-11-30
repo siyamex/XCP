@@ -170,6 +170,7 @@ const admin: ToolGroup[] = [
   {
     key: "security", icon: ShieldCheck, color: "red", tools: [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
+      { key: "countryBlocking", to: "/firewall", hash: "countries", icon: Globe, color: "orange", keywords: "geoip country block allow nations" },
       { key: "smtpRestrict", to: "/firewall", hash: "smtp", icon: Mails, color: "pink", keywords: "port 25 smtp outgoing spam block scripts" },
       { key: "alerts", to: "/alerts", icon: Bell, color: "amber", keywords: "notifications warnings" },
       { key: "audit", to: "/audit", icon: ScrollText, color: "slate", keywords: "log history who" },

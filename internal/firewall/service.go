@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -34,6 +35,8 @@ type Service struct {
 	agent     agentrpc.Client
 	PanelPort int // the port the panel listens on
 	Now       func() time.Time
+	// Fetch downloads a country's networks; nil: HTTP (tests set it).
+	Fetch func(ctx context.Context, url string) ([]byte, error)
 }
 
 // NewService returns a firewall service.
@@ -83,6 +86,7 @@ type Overview struct {
 	History   []Ban        `json:"history"` // the latest 100, in force or not
 	YourIP    string       `json:"your_ip"`
 	PanelPort int          `json:"panel_port"`
+	Geo       []GeoCountry `json:"geo"` // the chosen countries' networks as stored
 }
 
 // Get returns the firewall.
@@ -95,6 +99,9 @@ func (s *Service) Get(ctx context.Context, c auth.Client, p *auth.Principal) (Ov
 		return Overview{}, err
 	}
 	o := Overview{Config: cfg, Bans: []Ban{}, History: []Ban{}, YourIP: c.IP, PanelPort: s.PanelPort}
+	if o.Geo, err = s.geoCountries(ctx, cfg.Geo.Countries); err != nil {
+		return o, err
+	}
 	active, err := store.ActiveBans(ctx, s.db.R, s.Now())
 	if err != nil {
 		return o, err
@@ -128,6 +135,8 @@ func lockedOut(cfg fwcfg.Config, ip netip.Addr, panelPort int) bool {
 	switch {
 	case fwcfg.Contains(fwcfg.Cidrs(cfg.Deny), ip):
 		return true
+	case cfg.Geo.Mode != "" && !ip.IsPrivate():
+		return true // whether the admin's country is let in is not known here
 	case cfg.Policy == "closed" && !cfg.PortOpen(panelPort, "tcp"):
 		return true
 	}
@@ -156,7 +165,12 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 		return SaveResult{}, err
 	}
 	var err error
-	if res.JobID, err = fwcfg.EnqueueApply(ctx, s.jobs, p.Login.ID); err != nil {
+	if in.Enabled && in.Geo.Mode != "" {
+		// The networks first; that job then applies the rules.
+		if res.JobID, err = s.EnqueueGeo(ctx, p.Login.ID, false); err != nil {
+			return SaveResult{}, err
+		}
+	} else if res.JobID, err = fwcfg.EnqueueApply(ctx, s.jobs, p.Login.ID); err != nil {
 		return SaveResult{}, err
 	}
 	res.Config = in
@@ -164,6 +178,7 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 		"enabled": in.Enabled, "policy": in.Policy, "ports": len(in.Ports), "allow": len(in.Allow), "deny": len(in.Deny),
 		"restricted": len(in.Restrict), "rate_limit": in.Rate.Enabled, "brute": in.Brute.Enabled, "added_your_ip": res.AddedYourIP,
 		"smtp_only_mta": in.SMTPOnlyMTA,
+		"geo_mode":      in.Geo.Mode, "geo_countries": in.Geo.Countries,
 	}))
 }
 
@@ -248,11 +263,15 @@ const JobExpire = "firewall.expire"
 func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(fwcfg.JobApply, 1, s.applyJob)
 	w.Register(JobExpire, 1, s.expireJob)
+	w.Register(fwcfg.JobGeoIP, 1, s.geoJob)
 }
 
 // Schedule adds the expiry of bans to a scheduler.
 func (s *Service) Schedule(sched *jobs.Scheduler) error {
-	return sched.Every("*/5 * * * *", JobExpire, struct{}{})
+	if err := sched.Every("*/5 * * * *", JobExpire, struct{}{}); err != nil {
+		return err
+	}
+	return sched.Every("23 4 * * 1", fwcfg.JobGeoIP, map[string]bool{"refresh": false}) // weekly
 }
 
 func ownAddresses() []netip.Addr {
@@ -289,6 +308,12 @@ func (s *Service) Request(ctx context.Context) (*agentv1.FirewallApplyRequest, e
 		Allow: fwcfg.Cidrs(cfg.Allow), Deny: fwcfg.Cidrs(cfg.Deny),
 		RateLimit: cfg.Rate.Enabled, RatePerMinute: int32(cfg.Rate.PerMinute), //nolint:gosec // G115: 5..100000
 		SmtpOnlyMta: cfg.SMTPOnlyMTA,
+	}
+	if req.GeoMode, req.Geo4, req.Geo6, err = s.geoRequest(ctx, cfg); err != nil {
+		return nil, err
+	}
+	for _, p := range cfg.Geo.Ports {
+		req.GeoPorts = append(req.GeoPorts, &agentv1.FirewallPort{Port: p, Proto: "tcp"})
 	}
 	for _, p := range cfg.Rate.Ports {
 		req.RatePorts = append(req.RatePorts, &agentv1.FirewallPort{Port: p, Proto: "tcp"})
@@ -348,7 +373,7 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.agent.FirewallApply(ctx, req)
+	_, err = s.agent.FirewallApply(ctx, req, grpc.MaxCallSendMsgSize(16<<20))
 	switch {
 	case status.Code(err) == codes.NotFound:
 		return map[string]string{"skipped": "nftables is not installed"}, nil
@@ -361,6 +386,9 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 	}
 	if req.GetEnabled() {
 		state = fmt.Sprintf("on: %d ban(s), %d allowed, %d denied", len(req.GetBans()), len(req.GetAllow()), len(req.GetDeny()))
+		if req.GetGeoMode() != "" {
+			state += fmt.Sprintf(", countries %s (%d networks)", req.GetGeoMode(), len(req.GetGeo4())+len(req.GetGeo6()))
+		}
 	}
 	r.Logf("firewall %s", state)
 	return map[string]string{"firewall": state}, nil
