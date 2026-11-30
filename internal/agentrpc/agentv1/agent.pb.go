@@ -1342,8 +1342,13 @@ type WebGlobalSetRequest struct {
 	FrameOptions         string                 `protobuf:"bytes,9,opt,name=frame_options,json=frameOptions,proto3" json:"frame_options,omitempty"`
 	ReferrerPolicy       string                 `protobuf:"bytes,10,opt,name=referrer_policy,json=referrerPolicy,proto3" json:"referrer_policy,omitempty"`
 	HideVersion          bool                   `protobuf:"varint,11,opt,name=hide_version,json=hideVersion,proto3" json:"hide_version,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// TLS of the websites (ADM-SSL-04).
+	TlsProfile     string `protobuf:"bytes,12,opt,name=tls_profile,json=tlsProfile,proto3" json:"tls_profile,omitempty"` // "", intermediate or modern
+	OcspStapling   bool   `protobuf:"varint,13,opt,name=ocsp_stapling,json=ocspStapling,proto3" json:"ocsp_stapling,omitempty"`
+	HstsMaxAgeDays int32  `protobuf:"varint,14,opt,name=hsts_max_age_days,json=hstsMaxAgeDays,proto3" json:"hsts_max_age_days,omitempty"`
+	HstsSubdomains bool   `protobuf:"varint,15,opt,name=hsts_subdomains,json=hstsSubdomains,proto3" json:"hsts_subdomains,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WebGlobalSetRequest) Reset() {
@@ -1449,6 +1454,34 @@ func (x *WebGlobalSetRequest) GetReferrerPolicy() string {
 func (x *WebGlobalSetRequest) GetHideVersion() bool {
 	if x != nil {
 		return x.HideVersion
+	}
+	return false
+}
+
+func (x *WebGlobalSetRequest) GetTlsProfile() string {
+	if x != nil {
+		return x.TlsProfile
+	}
+	return ""
+}
+
+func (x *WebGlobalSetRequest) GetOcspStapling() bool {
+	if x != nil {
+		return x.OcspStapling
+	}
+	return false
+}
+
+func (x *WebGlobalSetRequest) GetHstsMaxAgeDays() int32 {
+	if x != nil {
+		return x.HstsMaxAgeDays
+	}
+	return 0
+}
+
+func (x *WebGlobalSetRequest) GetHstsSubdomains() bool {
+	if x != nil {
+		return x.HstsSubdomains
 	}
 	return false
 }
@@ -12427,7 +12460,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\fidle_timeout\x18\f \x01(\rR\vidleTimeout\x12!\n" +
 	"\fmax_requests\x18\r \x01(\rR\vmaxRequests\x12+\n" +
 	"\x11terminate_timeout\x18\x0e \x01(\rR\x10terminateTimeout\x12\x18\n" +
-	"\ainclude\x18\x0f \x01(\tR\aincludeJ\x04\b\x03\x10\x04R\adomains\"\xa6\x03\n" +
+	"\ainclude\x18\x0f \x01(\tR\aincludeJ\x04\b\x03\x10\x04R\adomains\"\xc0\x04\n" +
 	"\x13WebGlobalSetRequest\x12\x18\n" +
 	"\atimeout\x18\x01 \x01(\x05R\atimeout\x12\x1d\n" +
 	"\n" +
@@ -12441,7 +12474,12 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\rframe_options\x18\t \x01(\tR\fframeOptions\x12'\n" +
 	"\x0freferrer_policy\x18\n" +
 	" \x01(\tR\x0ereferrerPolicy\x12!\n" +
-	"\fhide_version\x18\v \x01(\bR\vhideVersion\"0\n" +
+	"\fhide_version\x18\v \x01(\bR\vhideVersion\x12\x1f\n" +
+	"\vtls_profile\x18\f \x01(\tR\n" +
+	"tlsProfile\x12#\n" +
+	"\rocsp_stapling\x18\r \x01(\bR\focspStapling\x12)\n" +
+	"\x11hsts_max_age_days\x18\x0e \x01(\x05R\x0ehstsMaxAgeDays\x12'\n" +
+	"\x0fhsts_subdomains\x18\x0f \x01(\bR\x0ehstsSubdomains\"0\n" +
 	"\x14WebGlobalSetResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x01(\bR\achanged\"0\n" +
 	"\x14WebIncludeSetRequest\x12\x18\n" +

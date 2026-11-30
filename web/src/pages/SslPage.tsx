@@ -8,6 +8,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { SslStorageCard, TLSCard } from "./SslStorage";
 
 type DomainSSL = components["schemas"]["DomainSSL"];
 type Cert = components["schemas"]["Certificate"];
@@ -43,6 +44,8 @@ export function SslPage() {
       <h1 className="text-2xl font-bold">{t("ssl.title")}</h1>
       {me.data?.role === "admin" ? <>
         <SettingsCard />
+        <TLSCard />
+        <SslStorageCard />
         <CertificateList />
       </> : me.data?.account_id ? <AccountSSL accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>

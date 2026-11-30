@@ -109,3 +109,35 @@ func TestWebIncludeSettings(t *testing.T) {
 		t.Errorf("calls: %v", fake.Calls())
 	}
 }
+
+func TestTLSSettings(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := NewService(db, audit.NewRecorder(db), agentrpc.NewFake(), nil, nil, nil, "dev")
+	admin := &auth.Principal{Login: &store.Login{ID: "a1", Role: store.RoleAdmin}, Session: &store.Session{}}
+	reseller := &auth.Principal{Login: &store.Login{ID: "r1", Role: store.RoleReseller}, Session: &store.Session{}}
+	c := auth.Client{}
+	if _, err := s.GetTLS(ctx, reseller); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller: %v", err)
+	}
+	if got, _ := s.GetTLS(ctx, admin); got != (TLS{}) {
+		t.Errorf("defaults: %+v", got)
+	}
+	var ve *validate.Error
+	for _, bad := range []TLS{{Profile: "old"}, {HSTSMaxAgeDays: 9999}} {
+		if _, err := s.SetTLS(ctx, c, admin, bad); !errors.As(err, &ve) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	in := TLS{Profile: "intermediate", OCSPStapling: true, HSTSMaxAgeDays: 180}
+	if _, err := s.SetTLS(ctx, c, admin, in); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetTLS(ctx, admin); got != in {
+		t.Errorf("saved: %+v", got)
+	}
+}

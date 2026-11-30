@@ -24,7 +24,23 @@ type ApacheGlobal struct {
 	FrameOptions         string // X-Frame-Options: "", SAMEORIGIN or DENY
 	ReferrerPolicy       string // "", or a value of Referrer-Policy
 	HideVersion          bool   // ServerTokens Prod, ServerSignature Off
+	// TLS of the websites (ADM-SSL-04).
+	TLSProfile     string // "": Ubuntu's; TLSIntermediate or TLSModern (Mozilla's profiles)
+	OCSPStapling   bool
+	HSTSMaxAgeDays int  // 0: no default; else sent over HTTPS where a site sends none
+	HSTSSubdomains bool // includeSubDomains in the default
 }
+
+// TLS profiles, after Mozilla's server-side TLS recommendations.
+const (
+	TLSIntermediate = "intermediate" // TLS 1.2 and 1.3, forward-secret AEAD ciphers
+	TLSModern       = "modern"       // TLS 1.3 only
+	// IntermediateCiphers are Mozilla's intermediate TLS 1.2 ciphers.
+	IntermediateCiphers = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:" +
+		"ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:" +
+		"DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-CHACHA20-POLY1305"
+	maxHSTSDays = 730
+)
 
 // Bounds and fixed values of the global settings.
 const (
@@ -56,6 +72,10 @@ func CheckApacheGlobal(g ApacheGlobal) error {
 		return invalid("X-Frame-Options is SAMEORIGIN, DENY or none")
 	case g.ReferrerPolicy != "" && !slices.Contains(referrerPolicies, g.ReferrerPolicy):
 		return invalid("%q is not a Referrer-Policy value", g.ReferrerPolicy)
+	case g.TLSProfile != "" && g.TLSProfile != TLSIntermediate && g.TLSProfile != TLSModern:
+		return invalid("the TLS profile is intermediate, modern or Ubuntu's")
+	case g.HSTSMaxAgeDays < 0 || g.HSTSMaxAgeDays > maxHSTSDays:
+		return invalid("the default HSTS lasts 0 (none) to %d days", maxHSTSDays)
 	}
 	return nil
 }
@@ -103,6 +123,7 @@ func renderApacheGlobal(g ApacheGlobal) string {
 	if g.HideVersion {
 		b.WriteString("ServerTokens Prod\nServerSignature Off\n")
 	}
+	renderTLS(&b, g)
 	return b.String()
 }
 
@@ -141,4 +162,33 @@ func checkPool(s Site) error {
 		return invalid("a PHP request takes at most 3600 seconds")
 	}
 	return nil
+}
+
+// renderTLS renders the websites' TLS settings (ADM-SSL-04): they apply to
+// every HTTPS virtual host, none of which sets its own.
+func renderTLS(b *strings.Builder, g ApacheGlobal) {
+	var lines []string
+	switch g.TLSProfile {
+	case TLSIntermediate:
+		lines = append(lines, "SSLProtocol -all +TLSv1.2 +TLSv1.3", "SSLCipherSuite "+IntermediateCiphers, "SSLHonorCipherOrder off", "SSLSessionTickets off")
+	case TLSModern:
+		lines = append(lines, "SSLProtocol -all +TLSv1.3", "SSLHonorCipherOrder off", "SSLSessionTickets off")
+	}
+	if g.OCSPStapling {
+		lines = append(lines, "SSLUseStapling On", `SSLStaplingCache "shmcb:${APACHE_RUN_DIR}/ssl_stapling(131072)"`, "SSLStaplingReturnResponderErrors off")
+	}
+	if len(lines) > 0 {
+		b.WriteString("<IfModule mod_ssl.c>\n")
+		for _, l := range lines {
+			b.WriteString("    " + l + "\n")
+		}
+		b.WriteString("</IfModule>\n")
+	}
+	if g.HSTSMaxAgeDays > 0 {
+		v := fmt.Sprintf("max-age=%d", g.HSTSMaxAgeDays*86400)
+		if g.HSTSSubdomains {
+			v += "; includeSubDomains"
+		}
+		fmt.Fprintf(b, "<IfModule mod_headers.c>\n    <If \"%%{HTTPS} == 'on'\">\n        Header always setifempty Strict-Transport-Security \"%s\"\n    </If>\n</IfModule>\n", v)
+	}
 }

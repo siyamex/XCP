@@ -112,3 +112,36 @@ func TestPoolSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestTLSSettings(t *testing.T) {
+	for name, g := range map[string]ApacheGlobal{
+		"profile": {TLSProfile: "legacy"},
+		"hsts":    {HSTSMaxAgeDays: 1000},
+	} {
+		x := DefaultApacheGlobal
+		x.TLSProfile, x.HSTSMaxAgeDays = g.TLSProfile, g.HSTSMaxAgeDays
+		if err := CheckApacheGlobal(x); !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	g := DefaultApacheGlobal
+	g.TLSProfile, g.OCSPStapling, g.HSTSMaxAgeDays, g.HSTSSubdomains = TLSIntermediate, true, 365, true
+	out := renderApacheGlobal(g)
+	for _, want := range []string{
+		"<IfModule mod_ssl.c>\n    SSLProtocol -all +TLSv1.2 +TLSv1.3\n    SSLCipherSuite " + IntermediateCiphers + "\n",
+		"    SSLUseStapling On\n", "${APACHE_RUN_DIR}/ssl_stapling",
+		"<If \"%{HTTPS} == 'on'\">\n        Header always setifempty Strict-Transport-Security \"max-age=31536000; includeSubDomains\"\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	g.TLSProfile, g.OCSPStapling, g.HSTSMaxAgeDays = TLSModern, false, 0
+	out = renderApacheGlobal(g)
+	if !strings.Contains(out, "SSLProtocol -all +TLSv1.3\n") || strings.Contains(out, "SSLCipherSuite") || strings.Contains(out, "Stapling") || strings.Contains(out, "Strict-Transport") {
+		t.Errorf("modern:\n%s", out)
+	}
+	if strings.Contains(renderApacheGlobal(DefaultApacheGlobal), "mod_ssl") {
+		t.Error("the defaults change TLS")
+	}
+}

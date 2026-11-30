@@ -159,6 +159,8 @@ const admin: ToolGroup[] = [
       { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
       { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
       { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "certificates letsencrypt" },
+      { key: "sslStorage", to: "/ssl", hash: "storage", icon: KeyRound, color: "amber", keywords: "certificate store wildcard install any domain" },
+      { key: "tlsSettings", to: "/ssl", hash: "tls", icon: ShieldCheck, color: "green", keywords: "tls protocol cipher hsts ocsp stapling" },
       { key: "databaseServer", to: "/databases", icon: Database, color: "orange", keywords: "mariadb mysql" },
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
     ],

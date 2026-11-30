@@ -1099,6 +1099,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/ssl/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The SSL storage
+         * @description Admins only (ADM-SSL-03). Certificates kept to install on any domain, soonest to expire first; matches are the server's domains each covers. Keys are never shown.
+         */
+        get: operations["listStoredCerts"];
+        put?: never;
+        /**
+         * Add a certificate to the SSL storage
+         * @description The key must belong to the certificate (RSA of 2048 bits or more, or ECDSA); expired certificates are refused. The key is stored encrypted with the master key.
+         */
+        post: operations["storeCert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/ssl/store/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a certificate from the SSL storage
+         * @description Domains it was installed on keep their copy.
+         */
+        delete: operations["deleteStoredCert"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/ssl/store/{id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a stored certificate on domains
+         * @description On domains of any account, each covered by the certificate (checked for all before any is changed); it replaces the domain's certificate, as an upload, and each account's websites are applied again.
+         */
+        post: operations["installStoredCert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/tls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The websites' TLS settings
+         * @description Admins only (ADM-SSL-04). profile: "" keeps Ubuntu's; intermediate is TLS 1.2 and 1.3 with Mozilla's intermediate ciphers; modern is TLS 1.3 only. The HSTS default is sent over HTTPS where a site sends none.
+         */
+        get: operations["getTLS"];
+        /**
+         * Change the websites' TLS settings
+         * @description Written with the web server settings to /etc/apache2/xcp/global.conf, checked and reloaded (kept as they were if Apache refuses them).
+         */
+        put: operations["putTLS"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/ssl": {
         parameters: {
             query?: never;
@@ -6094,6 +6186,23 @@ export interface components {
             not_after: string;
             days_left: number;
         };
+        StoredCertificate: components["schemas"]["Certificate"] & {
+            label: string;
+            /** @description The server's domains it covers */
+            matches: {
+                domain_id: string;
+                domain: string;
+                account: string;
+            }[];
+        };
+        TLSSettings: {
+            /** @enum {string} */
+            profile: "" | "intermediate" | "modern";
+            ocsp_stapling: boolean;
+            /** @description 0: no default HSTS */
+            hsts_max_age_days: number;
+            hsts_subdomains: boolean;
+        };
         DomainSSL: {
             domain_id: string;
             domain: string;
@@ -8212,6 +8321,167 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    listStoredCerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoredCertificate"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    storeCert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    /** @description PEM, the certificate first; it may carry its chain */
+                    certificate: string;
+                    /** @description The intermediate certificates */
+                    chain?: string;
+                    key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredCertificate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteStoredCert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    installStoredCert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Installed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        installed: components["schemas"]["DomainSSL"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TLSSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TLSSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TLSSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getSSLSettings: {

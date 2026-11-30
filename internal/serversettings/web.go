@@ -106,13 +106,8 @@ func (s *Service) SetWeb(ctx context.Context, c auth.Client, p *auth.Principal, 
 		return WebGlobal{}, badField("terminate_timeout", "0 (no limit) to 3600 seconds")
 	}
 	old := s.Web(ctx)
-	a := in.apache()
-	if _, err := s.agent.WebGlobalSet(ctx, &agentv1.WebGlobalSetRequest{
-		Timeout: int32(a.Timeout), KeepAlive: a.KeepAlive, KeepAliveTimeout: int32(a.KeepAliveTimeout), //nolint:gosec // G115: validated small
-		MaxKeepAliveRequests: int32(a.MaxKeepAliveRequests), MaxRequestWorkers: int32(a.MaxRequestWorkers), Http2: a.HTTP2, //nolint:gosec // G115: validated small
-		Compression: a.Compression, Nosniff: a.Nosniff, FrameOptions: a.FrameOptions, ReferrerPolicy: a.ReferrerPolicy, HideVersion: a.HideVersion,
-	}); err != nil {
-		return WebGlobal{}, agentErr(err)
+	if err := s.pushApache(ctx, in, s.TLSSettings(ctx)); err != nil {
+		return WebGlobal{}, err
 	}
 	if err := s.db.SetSetting(ctx, webGlobalKey, in); err != nil {
 		return WebGlobal{}, err

@@ -506,6 +506,11 @@ message WebGlobalSetRequest {
   string frame_options = 9;
   string referrer_policy = 10;
   bool hide_version = 11;
+  // TLS of the websites (ADM-SSL-04).
+  string tls_profile = 12; // "", intermediate or modern
+  bool ocsp_stapling = 13;
+  int32 hsts_max_age_days = 14;
+  bool hsts_subdomains = 15;
 }
 
 message WebGlobalSetResponse {

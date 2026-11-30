@@ -96,7 +96,8 @@ func WebGlobalFrom(r *agentv1.WebGlobalSetRequest) agent.ApacheGlobal {
 		Timeout: int(r.GetTimeout()), KeepAlive: r.GetKeepAlive(), KeepAliveTimeout: int(r.GetKeepAliveTimeout()),
 		MaxKeepAliveRequests: int(r.GetMaxKeepAliveRequests()), MaxRequestWorkers: int(r.GetMaxRequestWorkers()), HTTP2: r.GetHttp2(),
 		Compression: r.GetCompression(), Nosniff: r.GetNosniff(), FrameOptions: r.GetFrameOptions(), ReferrerPolicy: r.GetReferrerPolicy(),
-		HideVersion: r.GetHideVersion(),
+		HideVersion: r.GetHideVersion(), TLSProfile: r.GetTlsProfile(), OCSPStapling: r.GetOcspStapling(),
+		HSTSMaxAgeDays: int(r.GetHstsMaxAgeDays()), HSTSSubdomains: r.GetHstsSubdomains(),
 	}
 }
 

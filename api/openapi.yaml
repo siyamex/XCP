@@ -1618,6 +1618,124 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/ssl/store:
+    get:
+      tags: [system]
+      summary: The SSL storage
+      description: "Admins only (ADM-SSL-03). Certificates kept to install on any domain, soonest to expire first; matches are the server's domains each covers. Keys are never shown."
+      operationId: listStoredCerts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The certificates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/StoredCertificate" } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Add a certificate to the SSL storage
+      description: "The key must belong to the certificate (RSA of 2048 bits or more, or ECDSA); expired certificates are refused. The key is stored encrypted with the master key."
+      operationId: storeCert
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label, certificate, key]
+              properties:
+                label: { type: string, maxLength: 100 }
+                certificate: { type: string, description: "PEM, the certificate first; it may carry its chain" }
+                chain: { type: string, description: The intermediate certificates, if not in certificate }
+                key: { type: string, writeOnly: true }
+      responses:
+        "201": { description: Stored., content: { application/json: { schema: { $ref: "#/components/schemas/StoredCertificate" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/ssl/store/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [system]
+      summary: Remove a certificate from the SSL storage
+      description: Domains it was installed on keep their copy.
+      operationId: deleteStoredCert
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /server/ssl/store/{id}/install:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [system]
+      summary: Install a stored certificate on domains
+      description: "On domains of any account, each covered by the certificate (checked for all before any is changed); it replaces the domain's certificate, as an upload, and each account's websites are applied again."
+      operationId: installStoredCert
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [domain_ids]
+              properties:
+                domain_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+      responses:
+        "200":
+          description: Installed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [installed]
+                properties:
+                  installed: { type: array, items: { $ref: "#/components/schemas/DomainSSL" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/tls:
+    get:
+      tags: [system]
+      summary: The websites' TLS settings
+      description: "Admins only (ADM-SSL-04). profile: \"\" keeps Ubuntu's; intermediate is TLS 1.2 and 1.3 with Mozilla's intermediate ciphers; modern is TLS 1.3 only. The HSTS default is sent over HTTPS where a site sends none."
+      operationId: getTLS
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/TLSSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Change the websites' TLS settings
+      description: Written with the web server settings to /etc/apache2/xcp/global.conf, checked and reloaded (kept as they were if Apache refuses them).
+      operationId: putTLS
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TLSSettings" }
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/TLSSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/ssl:
     get:
       tags: [ssl]
@@ -7317,6 +7435,34 @@ components:
         not_before: { type: string, format: date-time }
         not_after: { type: string, format: date-time }
         days_left: { type: integer }
+
+    StoredCertificate:
+      allOf:
+        - { $ref: "#/components/schemas/Certificate" }
+        - type: object
+          required: [label, matches]
+          properties:
+            label: { type: string }
+            matches:
+              type: array
+              description: "The server's domains it covers"
+              items:
+                type: object
+                required: [domain_id, domain, account]
+                properties:
+                  domain_id: { type: string }
+                  domain: { type: string }
+                  account: { type: string }
+
+    TLSSettings:
+      type: object
+      additionalProperties: false
+      required: [profile, ocsp_stapling, hsts_max_age_days, hsts_subdomains]
+      properties:
+        profile: { type: string, enum: ["", intermediate, modern] }
+        ocsp_stapling: { type: boolean }
+        hsts_max_age_days: { type: integer, minimum: 0, maximum: 730, description: "0: no default HSTS" }
+        hsts_subdomains: { type: boolean }
 
     DomainSSL:
       type: object

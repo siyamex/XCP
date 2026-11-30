@@ -1119,6 +1119,39 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "sslStore": {
+    "title": "SSL storage",
+    "help": "Certificates you keep, such as a wildcard bought once, to install on any domain of any account they cover. Keys are stored encrypted and never shown again.",
+    "add": "Add certificate",
+    "label": "Name",
+    "labelHint": "Wildcard example.com 2026",
+    "store": "Store",
+    "empty": "No certificates stored.",
+    "until": "until {{date}} ({{count}} days)",
+    "matches": "Domains it covers",
+    "noMatches": "It covers none of the server's domains.",
+    "install_one": "Install on {{count}} domain",
+    "install_other": "Install on {{count}} domains",
+    "all": "All / none",
+    "installed_one": "Installed on {{count}} domain; its websites are being updated.",
+    "installed_other": "Installed on {{count}} domains; their websites are being updated.",
+    "confirmRemove": "Remove \"{{label}}\" from the storage? Domains keep the copy installed on them."
+  },
+  "tls": {
+    "title": "TLS settings",
+    "profile": "Protocols and ciphers",
+    "profiles": { "system": "Ubuntu's defaults", "intermediate": "Intermediate (TLS 1.2 and 1.3)", "modern": "Modern (TLS 1.3 only)" },
+    "profileHelp": {
+      "system": "Apache's settings from Ubuntu: TLS 1.2 and 1.3 with its default ciphers.",
+      "intermediate": "Mozilla's intermediate profile: TLS 1.2 and 1.3, forward-secret AEAD ciphers only. Works with nearly every client.",
+      "modern": "Mozilla's modern profile: TLS 1.3 only. Old clients (Android before 10, Windows before 11 with old browsers) cannot connect."
+    },
+    "hsts": "Default HSTS (days, 0: none)",
+    "ocsp": "OCSP stapling",
+    "subdomains": "HSTS includes subdomains",
+    "help": "These apply to every HTTPS website. The default HSTS header is sent only where a site sends none of its own. Let's Encrypt has no OCSP any more, so stapling only helps with other CAs' certificates.",
+    "saved": "Saved. Apache was reloaded."
+  },
   "includes": {
     "title": "Custom Apache directives",
     "editor": "Apache directives",
@@ -1312,6 +1345,8 @@
       "webStatus": "Web server status",
       "logRotation": "Log rotation",
       "customDirectives": "Custom Apache directives",
+      "sslStorage": "SSL storage",
+      "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",
       "updates": "Updates",
