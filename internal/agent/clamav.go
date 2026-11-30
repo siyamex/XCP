@@ -25,7 +25,7 @@ const (
 	ClamdUnit       = "clamav-daemon.service"
 	FreshclamUnit   = "clamav-freshclam.service"
 	ClamdPathUnit   = "xcp-clamd.path" // starts clamd once the signatures are there
-	clamMinMemoryMB = 1900 // clamd holds about 1 GB of signatures
+	clamMinMemoryMB = 1900             // clamd holds about 1 GB of signatures
 )
 
 // RenderAntivirus renders Rspamd's antivirus.conf.
