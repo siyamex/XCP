@@ -336,3 +336,30 @@ func TestReauthSessionsAndCreateLogin(t *testing.T) {
 		t.Fatalf("audit chain: %d entries, %v", n, err)
 	}
 }
+
+func TestConfirmSecondFactor(t *testing.T) {
+	e := newEnv(t)
+	e.createAdmin(t, "root", pw)
+	p := e.principal(t, e.login(t, "root", pw).Token)
+	if err := e.svc.ConfirmSecondFactor(ctx, client, p, pw, "123456"); !errors.Is(err, ErrTOTPState) {
+		t.Errorf("without two-factor sign-in: %v", err)
+	}
+	secret, _ := setupTOTP(t, e, p)
+	e.now = e.now.Add(time.Minute)
+	code := hotp(secret, uint64(totpStep(e.now)), totpDigits)
+	if err := e.svc.ConfirmSecondFactor(ctx, client, p, "wrong password", code); !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("bad password: %v", err)
+	}
+	if err := e.svc.ConfirmSecondFactor(ctx, client, p, pw, "000000"); !errors.Is(err, ErrInvalidCode) {
+		t.Errorf("bad code: %v", err)
+	}
+	if err := e.svc.ConfirmSecondFactor(ctx, client, p, pw, code); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.ConfirmSecondFactor(ctx, client, p, pw, code); !errors.Is(err, ErrInvalidCode) {
+		t.Errorf("the same code again: %v", err)
+	}
+	if err := e.svc.RequireReauth(p, time.Minute); err != nil {
+		t.Errorf("reauth not recorded: %v", err)
+	}
+}

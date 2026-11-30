@@ -4361,6 +4361,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/terminal/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the password and a second factor for the root terminal
+         * @description Admins only, not while impersonating (ADM-SRV-10). The password and a current authenticator code (or a recovery code) allow this session one root terminal in the next 5 minutes. Logins without two-factor sign-in get 409.
+         */
+        post: operations["unlockRootTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the root terminal (WebSocket)
+         * @description Admins only, after /server/terminal/unlock (one terminal per unlock, within 5 minutes; else 409
+         *     unlock_required). root's login shell (ADR-0055), with the protocol and closes of the accounts'
+         *     terminals; it closes when the session ends or the login is no longer an admin.
+         */
+        get: operations["openRootTerminal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ssh-keys/{id}": {
         parameters: {
             query?: never;
@@ -14040,6 +14082,64 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    unlockRootTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: password */
+                    password: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Allowed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        expires_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    openRootTerminal: {
+        parameters: {
+            query: {
+                cols: number;
+                rows: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched to the WebSocket protocol. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

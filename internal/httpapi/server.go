@@ -394,6 +394,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys/generate", access: authed, roles: adminOrUser, h: s.generateSSHKey},
 		{method: "DELETE", path: "/api/v1/ssh-keys/{id}", access: authed, roles: adminOrUser, h: s.deleteSSHKey},
 		{method: "GET", path: "/api/v1/accounts/{id}/terminal", access: authed, roles: adminOrUser, h: s.openTerminal},
+		{method: "POST", path: "/api/v1/server/terminal/unlock", access: authed, roles: adminOnly, h: s.unlockRootTerminal},
+		{method: "GET", path: "/api/v1/server/terminal", access: authed, roles: adminOnly, h: s.openRootTerminal},
 		{method: "POST", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.createCronJob},
 		{method: "PUT", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.updateCronJob},
 		{method: "DELETE", path: "/api/v1/cron/{id}", access: authed, roles: adminOrUser, h: s.deleteCronJob},

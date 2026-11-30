@@ -33,7 +33,7 @@ function endOf(code: number): TerminalEnd {
 }
 
 /** A web terminal: the account's login shell over a WebSocket (USR-ADV-03). Loaded only when opened. */
-export default function WebTerminal({ accountId, onEnd }: { accountId: string; onEnd: (why: TerminalEnd) => void }) {
+export default function WebTerminal({ accountId, url, onEnd }: { accountId?: string; url?: string; onEnd: (why: TerminalEnd) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ended = useRef(onEnd);
   ended.current = onEnd;
@@ -47,7 +47,8 @@ export default function WebTerminal({ accountId, onEnd }: { accountId: string; o
     term.open(el);
     fit.fit();
     const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${scheme}//${location.host}/api/v1/accounts/${encodeURIComponent(accountId)}/terminal?cols=${term.cols}&rows=${term.rows}`);
+    const path = url ?? `/api/v1/accounts/${encodeURIComponent(accountId ?? "")}/terminal`;
+    const ws = new WebSocket(`${scheme}//${location.host}${path}?cols=${term.cols}&rows=${term.rows}`);
     ws.binaryType = "arraybuffer";
     let closedHere = false;
     const enc = new TextEncoder();
@@ -69,6 +70,6 @@ export default function WebTerminal({ accountId, onEnd }: { accountId: string; o
       ws.close();
       term.dispose();
     };
-  }, [accountId]);
+  }, [accountId, url]);
   return <div ref={box} className="h-[60vh] w-full overflow-hidden rounded bg-slate-900 p-2" />;
 }

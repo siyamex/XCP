@@ -1,0 +1,14 @@
+[Unit]
+Description=XCP root web terminal (ADM-SRV-10)
+Documentation=https://github.com/siyamex/XCP/blob/main/docs/adr/0055-root-terminal.md
+Requires=xcp-term-root.socket
+
+# root's login shell on a pseudo terminal, for admins who confirmed their
+# password and a second factor in the panel. Exits a while after the last
+# terminal closed; what the terminals left running stops with it.
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/sbin/xcp-userd --terminal --root --home /root
+UMask=0022
+KillMode=control-group

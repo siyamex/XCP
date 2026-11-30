@@ -5473,6 +5473,54 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/terminal/unlock:
+    post:
+      tags: [system]
+      summary: Confirm the password and a second factor for the root terminal
+      description: "Admins only, not while impersonating (ADM-SRV-10). The password and a current authenticator code (or a recovery code) allow this session one root terminal in the next 5 minutes. Logins without two-factor sign-in get 409."
+      operationId: unlockRootTerminal
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password, code]
+              properties:
+                password: { type: string, format: password }
+                code: { type: string }
+      responses:
+        "200":
+          description: Allowed.
+          content:
+            application/json:
+              schema: { type: object, required: [expires_at], properties: { expires_at: { type: string, format: date-time } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /server/terminal:
+    get:
+      tags: [system]
+      summary: Open the root terminal (WebSocket)
+      description: |
+        Admins only, after /server/terminal/unlock (one terminal per unlock, within 5 minutes; else 409
+        unlock_required). root's login shell (ADR-0055), with the protocol and closes of the accounts'
+        terminals; it closes when the session ends or the login is no longer an admin.
+      operationId: openRootTerminal
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: cols, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: rows, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 300 } }
+      responses:
+        "101":
+          description: Switched to the WebSocket protocol.
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /ssh-keys/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

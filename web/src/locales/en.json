@@ -1130,6 +1130,15 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "rootTerminal": {
+    "title": "Root terminal",
+    "warning": "A shell as root on this server: anything typed here can change or break the server. Opening and closing it are recorded in the audit log; what is typed is not.",
+    "unlock": "Confirm it is you",
+    "unlockHelp": "Every root terminal needs your password and a code from your authenticator app (or a recovery code). Logins without two-factor sign-in cannot open one.",
+    "password": "Your password",
+    "code": "Authenticator code",
+    "open": "Open the root terminal"
+  },
   "antivirus": {
     "title": "Antivirus",
     "enable": "Scan mail for viruses with ClamAV",
@@ -1407,6 +1416,7 @@
       "smtpRestrict": "SMTP restriction",
       "countryBlocking": "Country blocking",
       "autoRestarts": "Service monitor",
+      "rootTerminal": "Root terminal",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",

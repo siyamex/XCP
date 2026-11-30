@@ -1,0 +1,14 @@
+[Unit]
+Description=XCP root web terminal socket (ADM-SRV-10)
+Documentation=https://github.com/siyamex/XCP/blob/main/docs/adr/0055-root-terminal.md
+
+# Started by xcp-agent when an admin who confirmed their password and a
+# second factor opens the root terminal. In /run/xcp-userd: only root and
+# the xcp group (xcp-api) can reach it.
+[Socket]
+ListenStream=/run/xcp-userd/root.term
+SocketUser=root
+SocketGroup=xcp
+SocketMode=0660
+Accept=no
+RemoveOnStop=yes

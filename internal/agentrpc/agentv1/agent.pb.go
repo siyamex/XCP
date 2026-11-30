@@ -7515,7 +7515,10 @@ type UserHelperStartRequest struct {
 	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	// terminal starts the account's web terminal socket instead
 	// (xcp-term@<user>.socket, ADR-0042).
-	Terminal      bool `protobuf:"varint,2,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	Terminal bool `protobuf:"varint,2,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	// root starts the server's root terminal socket (xcp-term-root.socket,
+	// ADM-SRV-10); username is then empty.
+	Root          bool `protobuf:"varint,3,opt,name=root,proto3" json:"root,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7560,6 +7563,13 @@ func (x *UserHelperStartRequest) GetUsername() string {
 func (x *UserHelperStartRequest) GetTerminal() bool {
 	if x != nil {
 		return x.Terminal
+	}
+	return false
+}
+
+func (x *UserHelperStartRequest) GetRoot() bool {
+	if x != nil {
+		return x.Root
 	}
 	return false
 }
@@ -13374,10 +13384,11 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x19MailWebmailSignonResponse\x12\x16\n" +
 	"\x06ticket\x18\x01 \x01(\tR\x06ticket\"\x1a\n" +
 	"\x18MailWebmailExpireRequest\"\x1b\n" +
-	"\x19MailWebmailExpireResponse\"P\n" +
+	"\x19MailWebmailExpireResponse\"d\n" +
 	"\x16UserHelperStartRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
-	"\bterminal\x18\x02 \x01(\bR\bterminal\"1\n" +
+	"\bterminal\x18\x02 \x01(\bR\bterminal\x12\x12\n" +
+	"\x04root\x18\x03 \x01(\bR\x04root\"1\n" +
 	"\x17UserHelperStartResponse\x12\x16\n" +
 	"\x06socket\x18\x01 \x01(\tR\x06socket\"\x93\x01\n" +
 	"\bFTPLogin\x12\x14\n" +

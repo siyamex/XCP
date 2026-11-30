@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Archive, BarChart3, Bell, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, Globe, HardDrive, History, Inbox, KeyRound,
-  ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, Network, Package, Palette, PlusCircle, RefreshCw,
+  ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
   Terminal, Timer, Upload, UserCog, UserPlus, Users, Wifi, Wrench,
 } from "lucide-react";
@@ -143,6 +143,7 @@ const admin: ToolGroup[] = [
     key: "server", icon: Server, color: "indigo", tools: [
       { key: "serverSettings", to: "/settings", icon: Settings, color: "slate", keywords: "hostname setup global" },
       { key: "services", to: "/services", icon: ServerCog, color: "indigo", keywords: "restart apache postfix dovecot mariadb" },
+      { key: "rootTerminal", to: "/server/terminal", icon: SquareTerminal, color: "slate", keywords: "root shell console ssh bash" },
       { key: "autoRestarts", to: "/services", hash: "restarts", icon: RefreshCw, color: "teal", keywords: "service monitor chkservd auto restart watchdog" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated" },
       { key: "webServer", to: "/settings", hash: "webserver", icon: Globe, color: "blue", keywords: "apache http2 keep-alive gzip headers php-fpm pool workers" },

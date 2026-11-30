@@ -49,11 +49,15 @@ func run() error {
 	home := flag.String("home", "", "the account's home folder")
 	idle := flag.Duration("idle", 10*time.Minute, "exit after this long without requests")
 	terminal := flag.Bool("terminal", false, "serve web terminals (the account's login shell) instead of files")
+	root := flag.Bool("root", false, "the server's root terminal (ADM-SRV-10): with --terminal, as root only")
 	flag.Parse()
 	if *home == "" {
 		return errors.New("--home is required")
 	}
-	if os.Geteuid() == 0 {
+	switch {
+	case *root && (!*terminal || os.Geteuid() != 0):
+		return errors.New("--root is the root terminal: --terminal, as root")
+	case !*root && os.Geteuid() == 0:
 		return errors.New("must not run as root: it runs as the account's user")
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))

@@ -47,11 +47,14 @@ type Service struct {
 	// Socket returns where an account's terminal helper listens (tests
 	// point it elsewhere).
 	Socket func(username string) string
+	// RootSocket is where the root terminal's helper listens.
+	RootSocket string
+	roots      grants
 }
 
 // NewService returns a terminal service.
 func NewService(db *store.DB, rec *audit.Recorder, pl *plans.Service, ag agentrpc.Client, socket func(string) string) *Service {
-	return &Service{db: db, audit: rec, plans: pl, agent: ag, Socket: socket}
+	return &Service{db: db, audit: rec, plans: pl, agent: ag, Socket: socket, RootSocket: "/run/xcp-userd/root.term"}
 }
 
 // Access loads an account whose terminal the caller may open: admins the
@@ -143,6 +146,9 @@ func (s *Service) Open(ctx context.Context, c auth.Client, p *auth.Principal, ac
 func (sess *Session) Closed(ctx context.Context, why string) {
 	e := sess.event
 	e.Action = "terminal.close"
+	if sess.event.Action == "terminal.root_open" {
+		e.Action = "terminal.root_close"
+	}
 	e.Details = map[string]any{"username": sess.Account.Username, "reason": why, "seconds": int(time.Since(sess.opened).Seconds())}
 	_ = sess.s.audit.Record(context.WithoutCancel(ctx), e)
 }
@@ -156,7 +162,10 @@ func noHelper(err error) bool {
 }
 
 func (s *Service) dial(ctx context.Context, username string, cols, rows int) (*websocket.Conn, error) {
-	socket := s.Socket(username)
+	return s.dialSocket(ctx, s.Socket(username), cols, rows)
+}
+
+func (s *Service) dialSocket(ctx context.Context, socket string, cols, rows int) (*websocket.Conn, error) {
 	// The context stays the request's: the connection lives as long as it.
 	hc := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {

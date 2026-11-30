@@ -29,6 +29,27 @@ func userHelperUnits(username string, terminal bool) (socket, service, path stri
 	return "xcp-userd@" + username + ".socket", "xcp-userd@" + username + ".service", UserHelperSocket(username)
 }
 
+// Root terminal (ADM-SRV-10, ADR-0055).
+const (
+	RootTerminalSocket = UserHelperDir + "/root.term"
+	rootTerminalUnit   = "xcp-term-root.socket"
+)
+
+// StartRootTerminal starts the root terminal's socket; systemd starts the
+// helper, as root, on the first connection.
+func (a *Accounts) StartRootTerminal(ctx context.Context) error {
+	helperMu.Lock()
+	defer helperMu.Unlock()
+	if st, err := a.Services.Status(ctx, rootTerminalUnit); err == nil && (st.ActiveState == "inactive" || st.ActiveState == "failed") {
+		if fi, err := os.Lstat(RootTerminalSocket); err == nil && fi.Mode()&fs.ModeSocket != 0 {
+			if err := os.Remove(RootTerminalSocket); err != nil {
+				return err
+			}
+		}
+	}
+	return a.Services.Do(ctx, rootTerminalUnit, ActionStart)
+}
+
 // StartUserHelper starts an account's file helper socket, or with terminal
 // its web terminal socket; systemd starts the helper, as the account's
 // user, on the first connection.

@@ -341,6 +341,38 @@ func (s *Service) Reauth(ctx context.Context, c Client, p *Principal, password s
 	return s.audit.Record(ctx, s.event(c, p, "auth.reauth", nil))
 }
 
+// ConfirmSecondFactor checks the password and a second factor (a TOTP code
+// or a recovery code) again, for the most sensitive actions (the root
+// terminal, ADM-SRV-10). Logins without two-factor sign-in cannot.
+func (s *Service) ConfirmSecondFactor(ctx context.Context, c Client, p *Principal, password, code string) error {
+	if !p.Login.TOTPEnabled() && !s.HasPasskeys(ctx, p.Login.ID) {
+		return ErrTOTPState
+	}
+	if err := s.checkPassword(ctx, c, p.Login, password, "auth.reauth_2fa"); err != nil {
+		return err
+	}
+	key := "mfa:" + p.Login.ID
+	if ok, wait := s.userLimit.Allowed(key); !ok {
+		return &RateLimitedError{RetryAfter: wait}
+	}
+	method, ok, err := s.checkSecondFactor(ctx, p.Login, code)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.userLimit.Fail(key)
+		s.record(ctx, c, p.Login, "auth.reauth_2fa", audit.ResultDenied, map[string]any{"reason": "bad_mfa_code"})
+		return ErrInvalidCode
+	}
+	s.userLimit.Reset(key)
+	now := s.now()
+	p.Session.ReauthAt = &now
+	if err := s.db.SetSessionReauth(ctx, p.Session.IDHash, now); err != nil {
+		return err
+	}
+	return s.audit.Record(ctx, s.event(c, p, "auth.reauth_2fa", map[string]any{"mfa": method}))
+}
+
 // RequireReauth fails unless the password was confirmed within the last `within`.
 func (s *Service) RequireReauth(p *Principal, within time.Duration) error {
 	if p.Session.ReauthAt == nil || s.now().Sub(*p.Session.ReauthAt) > within {

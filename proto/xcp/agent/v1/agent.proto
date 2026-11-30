@@ -1121,6 +1121,9 @@ message UserHelperStartRequest {
   // terminal starts the account's web terminal socket instead
   // (xcp-term@<user>.socket, ADR-0042).
   bool terminal = 2;
+  // root starts the server's root terminal socket (xcp-term-root.socket,
+  // ADM-SRV-10); username is then empty.
+  bool root = 3;
 }
 
 message UserHelperStartResponse {
