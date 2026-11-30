@@ -17,6 +17,7 @@ import (
 	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/announcements"
 	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/apptools"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
@@ -56,6 +57,7 @@ type Deps struct {
 	Files         *files.Service
 	FTP           *ftp.Service
 	Cron          *cronjobs.Service
+	Tools         *apptools.Service
 	SSH           *sshkeys.Service
 	Terminal      *terminal.Service
 	IPs           *ips.Service
@@ -394,6 +396,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/ssh-keys/generate", access: authed, roles: adminOrUser, h: s.generateSSHKey},
 		{method: "DELETE", path: "/api/v1/ssh-keys/{id}", access: authed, roles: adminOrUser, h: s.deleteSSHKey},
 		{method: "GET", path: "/api/v1/accounts/{id}/terminal", access: authed, roles: adminOrUser, h: s.openTerminal},
+		{method: "GET", path: "/api/v1/tools/actions", access: authed, roles: adminOrUser, h: s.toolActions},
+		{method: "POST", path: "/api/v1/accounts/{id}/tools/run", access: authed, roles: adminOrUser, h: s.runTool},
 		{method: "POST", path: "/api/v1/server/terminal/unlock", access: authed, roles: adminOnly, h: s.unlockRootTerminal},
 		{method: "GET", path: "/api/v1/server/terminal", access: authed, roles: adminOnly, h: s.openRootTerminal},
 		{method: "POST", path: "/api/v1/accounts/{id}/cron", access: authed, roles: adminOrUser, h: s.createCronJob},

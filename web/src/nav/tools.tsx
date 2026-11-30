@@ -83,6 +83,7 @@ const user: ToolGroup[] = [
       { key: "cron", to: "/cron", icon: Clock, color: "violet", keywords: "schedule task crontab" },
       { key: "sshKeys", to: "/ssh", hash: "keys", icon: KeyRound, color: "amber", keywords: "ssh key authorized" },
       { key: "terminal", to: "/ssh", hash: "terminal", icon: Terminal, color: "slate", keywords: "shell console command line" },
+      { key: "devtools", to: "/devtools", icon: Code2, color: "green", keywords: "composer wp-cli wordpress php dependencies update" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],
   },

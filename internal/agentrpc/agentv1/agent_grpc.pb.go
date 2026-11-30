@@ -52,6 +52,7 @@ const (
 	AgentService_HostCertificateInstall_FullMethodName = "/xcp.agent.v1.AgentService/HostCertificateInstall"
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
+	AgentService_ToolRun_FullMethodName                = "/xcp.agent.v1.AgentService/ToolRun"
 	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
@@ -196,6 +197,9 @@ type AgentServiceClient interface {
 	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
 	// once the first signatures came, when ClamAV is on.
 	ClamAVStatus(ctx context.Context, in *ClamAVStatusRequest, opts ...grpc.CallOption) (*ClamAVStatusResponse, error)
+	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
+	// its home (USR-APP-07).
+	ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
 	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
 	// gives them back to everyone (ADM-SEC-09).
 	CompilerAccessSet(ctx context.Context, in *CompilerAccessSetRequest, opts ...grpc.CallOption) (*CompilerAccessSetResponse, error)
@@ -617,6 +621,16 @@ func (c *agentServiceClient) ClamAVStatus(ctx context.Context, in *ClamAVStatusR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ClamAVStatusResponse)
 	err := c.cc.Invoke(ctx, AgentService_ClamAVStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToolRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_ToolRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1386,6 +1400,9 @@ type AgentServiceServer interface {
 	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
 	// once the first signatures came, when ClamAV is on.
 	ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error)
+	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
+	// its home (USR-APP-07).
+	ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error)
 	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
 	// gives them back to everyone (ADM-SEC-09).
 	CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error)
@@ -1644,6 +1661,9 @@ func (UnimplementedAgentServiceServer) MySQLStatus(context.Context, *MySQLStatus
 }
 func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClamAVStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ToolRun not implemented")
 }
 func (UnimplementedAgentServiceServer) CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompilerAccessSet not implemented")
@@ -2301,6 +2321,24 @@ func _AgentService_ClamAVStatus_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ClamAVStatus(ctx, req.(*ClamAVStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ToolRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ToolRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ToolRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ToolRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ToolRun(ctx, req.(*ToolRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3649,6 +3687,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClamAVStatus",
 			Handler:    _AgentService_ClamAVStatus_Handler,
+		},
+		{
+			MethodName: "ToolRun",
+			Handler:    _AgentService_ToolRun_Handler,
 		},
 		{
 			MethodName: "CompilerAccessSet",

@@ -5473,6 +5473,48 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /tools/actions:
+    get:
+      tags: [ssh]
+      summary: The Composer and WP-CLI actions
+      description: "USR-APP-07. By tool (composer, wp), the actions that can be run."
+      operationId: toolActions
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The actions.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: { type: array, items: { type: string } } }
+
+  /accounts/{id}/tools/run:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssh]
+      summary: Run a Composer or WP-CLI action
+      description: "USR-APP-07. Runs as the account's user, in its limits, in a folder of its home, for at most 10 minutes; needs the apps feature. The job's result has tool, action, folder, exit_code and output (the last 64 KB)."
+      operationId: runTool
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tool, action, folder]
+              properties:
+                tool: { type: string, enum: [composer, wp] }
+                action: { type: string }
+                folder: { type: string, description: "Below the home folder, like public_html; empty: the home folder" }
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/terminal/unlock:
     post:
       tags: [system]

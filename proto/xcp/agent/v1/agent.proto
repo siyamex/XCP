@@ -110,6 +110,10 @@ service AgentService {
   // once the first signatures came, when ClamAV is on.
   rpc ClamAVStatus(ClamAVStatusRequest) returns (ClamAVStatusResponse);
 
+  // ToolRun runs a Composer or WP-CLI action as an account in a folder of
+  // its home (USR-APP-07).
+  rpc ToolRun(ToolRunRequest) returns (ToolRunResponse);
+
   // CompilerAccessSet restricts the compilers to the group xcp-compilers or
   // gives them back to everyone (ADM-SEC-09).
   rpc CompilerAccessSet(CompilerAccessSetRequest) returns (CompilerAccessSetResponse);
@@ -565,6 +569,18 @@ message MySQLVariablesResponse {
   // What MariaDB uses now for agent.MySQLTunables; sizes in MB.
   map<string, int64> values = 1;
   int64 memory_mb = 2; // the server's memory
+}
+
+message ToolRunRequest {
+  string username = 1;
+  string folder = 2;   // below the home folder; "" = the home folder
+  string tool = 3;     // composer or wp
+  string action = 4;   // one of agent.ToolActions
+}
+
+message ToolRunResponse {
+  int32 exit_code = 1;
+  string output = 2;   // the end of stdout and stderr
 }
 
 message ApacheStatusRequest {}

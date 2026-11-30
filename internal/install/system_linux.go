@@ -172,6 +172,7 @@ func (s *LinuxSystem) InstallWebStack(ctx context.Context) (bool, error) {
 		}
 		installed = true
 	}
+	s.installDevTools(ctx)
 	if _, err := s.run.Run(ctx, execx.Cmd{Path: a2enmodPath, Args: []string{"-q", "proxy_fcgi", "setenvif", "rewrite", "headers", "ssl", "deflate", "expires", "proxy_http", "status"}}); err != nil {
 		return installed, fmt.Errorf("a2enmod: %w", err)
 	}

@@ -1130,6 +1130,38 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "devtools": {
+    "title": "Composer and WP-CLI",
+    "help": "Run Composer or WP-CLI in a folder of your home, as your user and within your limits, for at most 10 minutes. Both are also there in SSH and the web terminal (composer, wp).",
+    "tool": "Tool",
+    "action": "Action",
+    "folder": "Folder",
+    "run": "Run",
+    "running": "Running…",
+    "ok": "Done.",
+    "failed": "It ended with exit code {{code}}.",
+    "noOutput": "(no output)",
+    "actions": {
+      "composer": {
+        "install": "install (from composer.lock)",
+        "update": "update the dependencies",
+        "dump-autoload": "dump-autoload (optimised)",
+        "validate": "validate composer.json",
+        "version": "show Composer's version"
+      },
+      "wp": {
+        "core-version": "WordPress version",
+        "core-update": "update WordPress",
+        "core-update-db": "update the database",
+        "plugin-update": "update all plugins",
+        "theme-update": "update all themes",
+        "plugin-list": "list plugins",
+        "verify": "verify core files",
+        "cache-flush": "flush the object cache",
+        "version": "show WP-CLI's version"
+      }
+    }
+  },
   "rootTerminal": {
     "title": "Root terminal",
     "warning": "A shell as root on this server: anything typed here can change or break the server. Opening and closing it are recorded in the audit log; what is typed is not.",
@@ -1417,6 +1449,7 @@
       "countryBlocking": "Country blocking",
       "autoRestarts": "Service monitor",
       "rootTerminal": "Root terminal",
+      "devtools": "Composer and WP-CLI",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",
