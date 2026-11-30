@@ -30,6 +30,7 @@ type Limits struct {
 	MemoryMB     *int64   `json:"memory_mb"`
 	Processes    *int64   `json:"processes"`
 	IOMBps       *int64   `json:"io_mbps"`
+	PHPWorkersN  *int64   `json:"php_workers"`  // PHP-FPM max children (ADM-WEB-06); empty: the server's default
 	Shell        string   `json:"shell"`        // none, jailed, full
 	PHPVersions  []string `json:"php_versions"` // empty: every version installed on the server
 	DedicatedIP  bool     `json:"dedicated_ip"`
@@ -62,6 +63,9 @@ func (l *Limits) Normalize() error {
 			return field("limits."+name, validate.CodeOutOfRange, fmt.Sprintf("must be between 0 and %d, or empty for unlimited", int64(MaxLimit)))
 		}
 	}
+	if l.PHPWorkersN != nil && (*l.PHPWorkersN < 1 || *l.PHPWorkersN > 200) {
+		return field("limits.php_workers", validate.CodeOutOfRange, "PHP workers are 1 to 200, or empty for the server's default")
+	}
 	if l.CPUPercent != nil && *l.CPUPercent > 0 && *l.CPUPercent < 5 {
 		return field("limits.cpu_percent", validate.CodeOutOfRange, "below 5% a site cannot even start; use 0 to block or at least 5")
 	}
@@ -91,9 +95,16 @@ func field(name, code, msg string) error {
 
 func ptr(v int64) *int64 { return &v }
 
-// PHPWorkers derives an account's PHP worker processes from its process
-// limit: a quarter of it, between 2 and 50 (10 when unlimited).
-func (l Limits) PHPWorkers() uint32 {
+// PHPWorkers is an account's PHP worker processes: the package's own
+// number, else a quarter of its process limit, between 2 and 50 (10 when
+// unlimited). serverDefault (0: none) replaces the derived number.
+func (l Limits) PHPWorkers(serverDefault ...uint32) uint32 {
+	if l.PHPWorkersN != nil {
+		return uint32(min(max(*l.PHPWorkersN, 1), 200)) //nolint:gosec // G115: clamped to 1..200
+	}
+	if len(serverDefault) > 0 && serverDefault[0] > 0 {
+		return min(serverDefault[0], 200)
+	}
 	if l.Processes == nil {
 		return 10
 	}

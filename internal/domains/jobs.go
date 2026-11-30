@@ -98,6 +98,11 @@ func (s *Service) SiteRequest(ctx context.Context, a *store.Account, lim plans.L
 		Suspended: a.Status == store.AccountSuspended, MaxChildren: lim.PHPWorkers(), UploadMaxMb: uint32(max(uploadMB, 0)), //nolint:gosec // G115: 1..2048
 		Userdir: s.userDir != nil && s.userDir(ctx),
 	}
+	if s.pool != nil {
+		pm, children, idle, maxReq, term := s.pool(ctx)
+		req.Pm, req.IdleTimeout, req.MaxRequests, req.TerminateTimeout = pm, idle, maxReq, term
+		req.MaxChildren = lim.PHPWorkers(children)
+	}
 	for _, d := range ds {
 		root := d.DocRoot
 		if d.Kind == store.DomainAlias {

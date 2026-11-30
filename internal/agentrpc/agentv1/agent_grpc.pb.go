@@ -39,6 +39,7 @@ const (
 	AgentService_SiteApply_FullMethodName              = "/xcp.agent.v1.AgentService/SiteApply"
 	AgentService_SiteRemove_FullMethodName             = "/xcp.agent.v1.AgentService/SiteRemove"
 	AgentService_UserDirSet_FullMethodName             = "/xcp.agent.v1.AgentService/UserDirSet"
+	AgentService_WebGlobalSet_FullMethodName           = "/xcp.agent.v1.AgentService/WebGlobalSet"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
 	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
 	AgentService_PHPGlobalIniSet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniSet"
@@ -150,6 +151,9 @@ type AgentServiceClient interface {
 	// UserDirSet turns ~user URLs on or off for the server (ADM-WEB-10); the
 	// panel then applies every site again.
 	UserDirSet(ctx context.Context, in *UserDirSetRequest, opts ...grpc.CallOption) (*UserDirSetResponse, error)
+	// WebGlobalSet writes the server-wide web server settings (ADM-WEB-02),
+	// checks Apache's configuration and reloads it, rolling back on failure.
+	WebGlobalSet(ctx context.Context, in *WebGlobalSetRequest, opts ...grpc.CallOption) (*WebGlobalSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(ctx context.Context, in *PHPVersionsRequest, opts ...grpc.CallOption) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -457,6 +461,16 @@ func (c *agentServiceClient) UserDirSet(ctx context.Context, in *UserDirSetReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UserDirSetResponse)
 	err := c.cc.Invoke(ctx, AgentService_UserDirSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebGlobalSet(ctx context.Context, in *WebGlobalSetRequest, opts ...grpc.CallOption) (*WebGlobalSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebGlobalSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebGlobalSet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1238,6 +1252,9 @@ type AgentServiceServer interface {
 	// UserDirSet turns ~user URLs on or off for the server (ADM-WEB-10); the
 	// panel then applies every site again.
 	UserDirSet(context.Context, *UserDirSetRequest) (*UserDirSetResponse, error)
+	// WebGlobalSet writes the server-wide web server settings (ADM-WEB-02),
+	// checks Apache's configuration and reloads it, rolling back on failure.
+	WebGlobalSet(context.Context, *WebGlobalSetRequest) (*WebGlobalSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
@@ -1473,6 +1490,9 @@ func (UnimplementedAgentServiceServer) SiteRemove(context.Context, *SiteRemoveRe
 }
 func (UnimplementedAgentServiceServer) UserDirSet(context.Context, *UserDirSetRequest) (*UserDirSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UserDirSet not implemented")
+}
+func (UnimplementedAgentServiceServer) WebGlobalSet(context.Context, *WebGlobalSetRequest) (*WebGlobalSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebGlobalSet not implemented")
 }
 func (UnimplementedAgentServiceServer) PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPVersions not implemented")
@@ -1911,6 +1931,24 @@ func _AgentService_UserDirSet_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).UserDirSet(ctx, req.(*UserDirSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebGlobalSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebGlobalSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebGlobalSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebGlobalSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebGlobalSet(ctx, req.(*WebGlobalSetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3297,6 +3335,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UserDirSet",
 			Handler:    _AgentService_UserDirSet_Handler,
+		},
+		{
+			MethodName: "WebGlobalSet",
+			Handler:    _AgentService_WebGlobalSet_Handler,
 		},
 		{
 			MethodName: "PHPVersions",

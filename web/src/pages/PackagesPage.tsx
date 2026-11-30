@@ -16,7 +16,7 @@ const groups: Record<string, NumericLimit[]> = {
   domains: ["addon_domains", "subdomains", "aliases"],
   email: ["mailboxes", "mailbox_mb", "forwarders", "mail_per_hour"],
   databases: ["databases", "db_users", "ftp_accounts", "cron_jobs"],
-  resources: ["cpu_percent", "memory_mb", "processes", "io_mbps"],
+  resources: ["cpu_percent", "memory_mb", "processes", "io_mbps", "php_workers"],
 };
 
 export function usePackages() {
@@ -237,7 +237,7 @@ export function PackageEditPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {keys.map((k) => (
               <Field key={k} id={k} label={t(`packages.limits.${k}`)}>
-                <Input id={k} type="number" min={0} inputMode="numeric" placeholder={t("common.unlimited")}
+                <Input id={k} type="number" min={0} inputMode="numeric" placeholder={k === "php_workers" ? t("packages.serverDefault") : t("common.unlimited")}
                   value={nums[k] ?? ""} onChange={(e) => setNums({ ...nums, [k]: e.target.value })} />
               </Field>
             ))}

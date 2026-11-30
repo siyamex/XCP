@@ -1938,6 +1938,32 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/web:
+    get:
+      tags: [system]
+      summary: Web server settings and PHP-FPM pool defaults
+      description: "Admins only (ADM-WEB-02, ADM-WEB-06). Apache: timeouts, keep-alive, simultaneous requests, HTTP/2, compression, security headers (set only where a site sets none), hiding the version. Pools: process manager and its numbers; a package's php_workers wins over max_children."
+      operationId: getWeb
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/ServerWebSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Change the web server settings and pool defaults
+      description: "Apache's are written to /etc/apache2/xcp/global.conf, checked and reloaded (the old file is kept if Apache refuses them). Changed pool defaults apply every site again."
+      operationId: putWeb
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServerWebSettings" }
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/ServerWebSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/resolvers:
     get:
       tags: [system]
@@ -5831,6 +5857,7 @@ components:
         memory_mb: { type: [integer, "null"], minimum: 0, description: "Memory in MB" }
         processes: { type: [integer, "null"], minimum: 0, description: "Processes" }
         io_mbps: { type: [integer, "null"], minimum: 0, description: "Disk I/O in MB/s" }
+        php_workers: { type: [integer, "null"], minimum: 1, maximum: 200, description: "PHP-FPM max children of the account (ADM-WEB-06); null: the server's default" }
         shell: { type: string, enum: [none, jailed, full] }
         php_versions:
           type: array
@@ -5872,6 +5899,28 @@ components:
               comment: { type: string }
               fingerprint: { type: string }
               options: { type: boolean }
+
+    ServerWebSettings:
+      type: object
+      additionalProperties: false
+      required: [timeout, keep_alive, keep_alive_timeout, max_keep_alive_requests, max_request_workers, http2, compression, nosniff, frame_options, referrer_policy, hide_version, pm, max_children, idle_timeout, max_requests, terminate_timeout]
+      properties:
+        timeout: { type: integer, minimum: 10, maximum: 3600 }
+        keep_alive: { type: boolean }
+        keep_alive_timeout: { type: integer, minimum: 1, maximum: 300 }
+        max_keep_alive_requests: { type: integer, minimum: 0, maximum: 100000, description: "0: no limit" }
+        max_request_workers: { type: integer, minimum: 25, maximum: 4000, description: Simultaneous requests (rounded up to whole servers of 25) }
+        http2: { type: boolean }
+        compression: { type: boolean }
+        nosniff: { type: boolean }
+        frame_options: { type: string, enum: ["", SAMEORIGIN, DENY] }
+        referrer_policy: { type: string, enum: ["", no-referrer, no-referrer-when-downgrade, origin, origin-when-cross-origin, same-origin, strict-origin, strict-origin-when-cross-origin] }
+        hide_version: { type: boolean }
+        pm: { type: string, enum: [ondemand, dynamic, static] }
+        max_children: { type: integer, minimum: 0, maximum: 200, description: "0: from each package's process limit" }
+        idle_timeout: { type: integer, minimum: 1, maximum: 3600 }
+        max_requests: { type: integer, minimum: 1, maximum: 100000 }
+        terminate_timeout: { type: integer, minimum: 0, maximum: 3600, description: "0: no limit" }
 
     Resolvers:
       type: object

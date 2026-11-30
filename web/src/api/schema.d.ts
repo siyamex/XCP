@@ -1359,6 +1359,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Web server settings and PHP-FPM pool defaults
+         * @description Admins only (ADM-WEB-02, ADM-WEB-06). Apache: timeouts, keep-alive, simultaneous requests, HTTP/2, compression, security headers (set only where a site sets none), hiding the version. Pools: process manager and its numbers; a package's php_workers wins over max_children.
+         */
+        get: operations["getWeb"];
+        /**
+         * Change the web server settings and pool defaults
+         * @description Apache's are written to /etc/apache2/xcp/global.conf, checked and reloaded (the old file is kept if Apache refuses them). Changed pool defaults apply every site again.
+         */
+        put: operations["putWeb"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/resolvers": {
         parameters: {
             query?: never;
@@ -4680,6 +4704,8 @@ export interface components {
             processes?: number | null;
             /** @description Disk I/O in MB/s */
             io_mbps?: number | null;
+            /** @description PHP-FPM max children of the account (ADM-WEB-06); null: the server's default */
+            php_workers?: number | null;
             /** @enum {string} */
             shell?: "none" | "jailed" | "full";
             /** @description Allowed PHP versions; empty means all installed. */
@@ -4708,6 +4734,31 @@ export interface components {
                 fingerprint: string;
                 options: boolean;
             }[];
+        };
+        ServerWebSettings: {
+            timeout: number;
+            keep_alive: boolean;
+            keep_alive_timeout: number;
+            /** @description 0: no limit */
+            max_keep_alive_requests: number;
+            /** @description Simultaneous requests (rounded up to whole servers of 25) */
+            max_request_workers: number;
+            http2: boolean;
+            compression: boolean;
+            nosniff: boolean;
+            /** @enum {string} */
+            frame_options: "" | "SAMEORIGIN" | "DENY";
+            /** @enum {string} */
+            referrer_policy: "" | "no-referrer" | "no-referrer-when-downgrade" | "origin" | "origin-when-cross-origin" | "same-origin" | "strict-origin" | "strict-origin-when-cross-origin";
+            hide_version: boolean;
+            /** @enum {string} */
+            pm: "ondemand" | "dynamic" | "static";
+            /** @description 0: from each package's process limit */
+            max_children: number;
+            idle_timeout: number;
+            max_requests: number;
+            /** @description 0: no limit */
+            terminate_timeout: number;
         };
         Resolvers: {
             configured: string[];
@@ -8424,6 +8475,54 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getWeb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerWebSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putWeb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerWebSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerWebSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getResolvers: {

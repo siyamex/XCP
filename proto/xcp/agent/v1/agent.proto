@@ -55,6 +55,10 @@ service AgentService {
   // panel then applies every site again.
   rpc UserDirSet(UserDirSetRequest) returns (UserDirSetResponse);
 
+  // WebGlobalSet writes the server-wide web server settings (ADM-WEB-02),
+  // checks Apache's configuration and reloads it, rolling back on failure.
+  rpc WebGlobalSet(WebGlobalSetRequest) returns (WebGlobalSetResponse);
+
   // PHPVersions lists the installed PHP-FPM versions, oldest first.
   rpc PHPVersions(PHPVersionsRequest) returns (PHPVersionsResponse);
 
@@ -469,6 +473,30 @@ message SiteApplyRequest {
   // virtual hosts turn them off for themselves, and the account gets
   // http(s)://<server name>/~user/ when nothing in public_html is protected.
   bool userdir = 10;
+  // PHP-FPM pool settings (ADM-WEB-06); zero: the defaults (ondemand, 30 s
+  // idle, 500 requests per worker, no request time limit).
+  string pm = 11;
+  uint32 idle_timeout = 12;
+  uint32 max_requests = 13;
+  uint32 terminate_timeout = 14;
+}
+
+message WebGlobalSetRequest {
+  int32 timeout = 1;
+  bool keep_alive = 2;
+  int32 keep_alive_timeout = 3;
+  int32 max_keep_alive_requests = 4;
+  int32 max_request_workers = 5;
+  bool http2 = 6;
+  bool compression = 7;
+  bool nosniff = 8;
+  string frame_options = 9;
+  string referrer_policy = 10;
+  bool hide_version = 11;
+}
+
+message WebGlobalSetResponse {
+  bool changed = 1;
 }
 
 // VirtualHost is the website of one domain.

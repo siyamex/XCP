@@ -143,6 +143,7 @@ const admin: ToolGroup[] = [
       { key: "serverSettings", to: "/settings", icon: Settings, color: "slate", keywords: "hostname setup global" },
       { key: "services", to: "/services", icon: ServerCog, color: "indigo", keywords: "restart apache postfix dovecot mariadb" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated" },
+      { key: "webServer", to: "/settings", hash: "webserver", icon: Globe, color: "blue", keywords: "apache http2 keep-alive gzip headers php-fpm pool workers" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

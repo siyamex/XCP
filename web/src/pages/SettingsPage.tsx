@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { WebServerCard } from "./WebServerCard";
 
 type Setup = components["schemas"]["ServerSetup"];
 type SettingItem = components["schemas"]["SettingItem"];
@@ -22,6 +23,7 @@ export function SettingsPage() {
       <GlobalSettings />
       <HostNetCard />
       <RootAccessCard />
+      <WebServerCard />
       <PHPIniCard />
       <UpdatesCard />
       <PowerCard />

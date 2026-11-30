@@ -75,6 +75,12 @@ type Site struct {
 	Addresses []string
 	// UserDir: ~user URLs are on for the server (ADM-WEB-10, ADR-0051).
 	UserDir bool
+	// PHP-FPM pool settings (ADM-WEB-06); zero values are the defaults:
+	// ondemand, 30 s idle, 500 requests per worker, no request time limit.
+	PM               string
+	IdleTimeout      uint32 // seconds
+	MaxRequests      uint32
+	TerminateTimeout uint32 // seconds; 0: none
 }
 
 // MaxSiteAddresses bounds a site's dedicated addresses (one per family).
@@ -161,6 +167,9 @@ func CheckSite(s Site) error {
 	}
 	if s.MaxChildren > 200 {
 		return invalid("max_children above 200")
+	}
+	if err := checkPool(s); err != nil {
+		return err
 	}
 	if s.UploadMB > 2048 {
 		return invalid("upload_max_mb above 2048")
@@ -391,10 +400,19 @@ listen = {{.Socket}}
 listen.owner = {{$.WebUser}}
 listen.group = {{$.WebUser}}
 listen.mode = 0660
-pm = ondemand
+pm = {{$.PM}}
 pm.max_children = {{$.MaxChildren}}
-pm.process_idle_timeout = 30s
-pm.max_requests = 500
+{{- if eq $.PM "ondemand"}}
+pm.process_idle_timeout = {{$.IdleTimeout}}s
+{{- else if eq $.PM "dynamic"}}
+pm.start_servers = {{$.StartServers}}
+pm.min_spare_servers = {{$.MinSpare}}
+pm.max_spare_servers = {{$.MaxSpare}}
+{{- end}}
+pm.max_requests = {{$.MaxRequests}}
+{{- if $.TerminateTimeout}}
+request_terminate_timeout = {{$.TerminateTimeout}}s
+{{- end}}
 chdir = /
 security.limit_extensions = .php .phtml
 php_admin_value[open_basedir] = {{$.Home}}/:/usr/share/php/
@@ -417,6 +435,7 @@ type siteData struct {
 	Site
 	Home, Socket, SuspendedDir, LogDir, WebUser string
 	PostMB                                      uint32 // the upload limit plus room for the other fields
+	StartServers, MinSpare, MaxSpare            uint32 // dynamic process manager
 	SlowlogTimeout                              string // PHP-FPM's request_slowlog_timeout
 	Vhosts                                      []vhostData
 	Pools                                       []phpPool // all pools, the site's first
@@ -466,6 +485,18 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 	if d.MaxChildren == 0 {
 		d.MaxChildren = 10
 	}
+	if d.PM == "" {
+		d.PM = PMOndemand
+	}
+	if d.IdleTimeout == 0 {
+		d.IdleTimeout = 30
+	}
+	if d.MaxRequests == 0 {
+		d.MaxRequests = 500
+	}
+	d.MinSpare = 1
+	d.MaxSpare = max(2, d.MaxChildren/2)
+	d.StartServers = max(1, min(d.MaxSpare, d.MaxChildren/4))
 	if d.UploadMB == 0 {
 		d.UploadMB = 64
 	}

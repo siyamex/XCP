@@ -409,6 +409,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/root/keys", access: authed, roles: adminOnly, h: s.addRootKey},
 		{method: "POST", path: "/api/v1/server/root/keys/remove", access: authed, roles: adminOnly, h: s.removeRootKey},
 		{method: "PUT", path: "/api/v1/server/root/password", access: authed, roles: adminOnly, h: s.setRootPassword},
+		{method: "GET", path: "/api/v1/server/web", access: authed, roles: adminOnly, h: s.getWeb},
+		{method: "PUT", path: "/api/v1/server/web", access: authed, roles: adminOnly, h: s.putWeb},
 		{method: "GET", path: "/api/v1/server/resolvers", access: authed, roles: adminOnly, h: s.getResolvers},
 		{method: "PUT", path: "/api/v1/server/resolvers", access: authed, roles: adminOnly, h: s.putResolvers},
 		{method: "GET", path: "/api/v1/server/time", access: authed, roles: adminOnly, h: s.getTimeSync},

@@ -527,6 +527,8 @@ const (
 // origin of its own, and nothing else.
 func apacheConf(hostname string) string {
 	return "# Managed by XCP: per-account virtual hosts written by xcp-agent.\n" +
+		"# Server-wide settings from the panel (ADM-WEB-02).\n" +
+		"IncludeOptional /etc/apache2/xcp/global.conf\n" +
 		"# Certificates are validated over HTTP for every host name (ADR-0005).\n" +
 		"Alias /.well-known/acme-challenge/ " + ChallengeDir + "/\n" +
 		"# Mail apps find their settings on every site (USR-MAIL-12, ADR-0050).\n" +

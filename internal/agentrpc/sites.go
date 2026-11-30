@@ -23,7 +23,8 @@ var canonicals = map[agentv1.Canonical]string{
 func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 	s := agent.Site{
 		Username: req.GetUsername(), UID: req.GetUid(),
-		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), UserDir: req.GetUserdir(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
+		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), UserDir: req.GetUserdir(),
+		PM: req.GetPm(), IdleTimeout: req.GetIdleTimeout(), MaxRequests: req.GetMaxRequests(), TerminateTimeout: req.GetTerminateTimeout(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
 		Addresses: req.GetAddresses(),
 	}
 	for _, v := range req.GetVhosts() {
@@ -86,6 +87,25 @@ func (s *Server) SiteRemove(ctx context.Context, req *agentv1.SiteRemoveRequest)
 // PHPVersions implements agentv1.AgentServiceServer.
 func (s *Server) PHPVersions(context.Context, *agentv1.PHPVersionsRequest) (*agentv1.PHPVersionsResponse, error) {
 	return &agentv1.PHPVersionsResponse{Versions: s.Web.PHPVersions()}, nil
+}
+
+// WebGlobalFrom converts the global web settings from the agent protocol.
+func WebGlobalFrom(r *agentv1.WebGlobalSetRequest) agent.ApacheGlobal {
+	return agent.ApacheGlobal{
+		Timeout: int(r.GetTimeout()), KeepAlive: r.GetKeepAlive(), KeepAliveTimeout: int(r.GetKeepAliveTimeout()),
+		MaxKeepAliveRequests: int(r.GetMaxKeepAliveRequests()), MaxRequestWorkers: int(r.GetMaxRequestWorkers()), HTTP2: r.GetHttp2(),
+		Compression: r.GetCompression(), Nosniff: r.GetNosniff(), FrameOptions: r.GetFrameOptions(), ReferrerPolicy: r.GetReferrerPolicy(),
+		HideVersion: r.GetHideVersion(),
+	}
+}
+
+// WebGlobalSet implements agentv1.AgentServiceServer.
+func (s *Server) WebGlobalSet(ctx context.Context, req *agentv1.WebGlobalSetRequest) (*agentv1.WebGlobalSetResponse, error) {
+	changed, err := s.Web.SetApacheGlobal(ctx, WebGlobalFrom(req))
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.WebGlobalSetResponse{Changed: changed}, nil
 }
 
 // UserDirSet implements agentv1.AgentServiceServer.
@@ -170,6 +190,17 @@ func (f *Fake) SiteRemove(_ context.Context, req *agentv1.SiteRemoveRequest, _ .
 	_, ok := f.sites.sites[req.GetUsername()]
 	delete(f.sites.sites, req.GetUsername())
 	return &agentv1.SiteRemoveResponse{Changed: ok}, nil
+}
+
+// WebGlobalSet implements Client.
+func (f *Fake) WebGlobalSet(_ context.Context, req *agentv1.WebGlobalSetRequest, _ ...grpc.CallOption) (*agentv1.WebGlobalSetResponse, error) {
+	if err := agent.CheckApacheGlobal(WebGlobalFrom(req)); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("WebGlobalSet http2=%v workers=%d", req.GetHttp2(), req.GetMaxRequestWorkers())
+	return &agentv1.WebGlobalSetResponse{Changed: true}, nil
 }
 
 // UserDirSet implements Client.
