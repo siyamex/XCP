@@ -217,12 +217,12 @@ func TestCheckAccount(t *testing.T) {
 
 func TestSliceBodyAndIndexPage(t *testing.T) {
 	cpu, mem, tasks := uint32(150), uint64(512), uint32(64)
-	got := sliceBody(Limits{CPUPercent: &cpu, MemoryMB: &mem, Tasks: &tasks})
+	got := sliceBody(Limits{CPUPercent: &cpu, MemoryMB: &mem, Tasks: &tasks}, "/home")
 	want := "[Slice]\nCPUQuota=150%\nMemoryMax=512M\nTasksMax=64\n"
 	if got != want {
 		t.Fatalf("sliceBody =\n%s\nwant\n%s", got, want)
 	}
-	if got := sliceBody(Limits{}); got != "[Slice]\n" {
+	if got := sliceBody(Limits{}, "/home"); got != "[Slice]\n" {
 		t.Fatalf("unlimited slice = %q", got)
 	}
 	if p := indexPage("<b>x</b>", "domains/<i>"); strings.Contains(p, "<b>x</b>") || strings.Contains(p, "<i>") {
@@ -236,5 +236,17 @@ func TestSliceBodyAndIndexPage(t *testing.T) {
 	}
 	if SliceName("alice") != "xcp-u-alice.slice" {
 		t.Fatal("slice name")
+	}
+}
+
+func TestSliceIOLimit(t *testing.T) {
+	io := uint64(25)
+	got := sliceBody(Limits{IOMBps: &io}, "/home")
+	if got != "[Slice]\nIOReadBandwidthMax=/home 25M\nIOWriteBandwidthMax=/home 25M\n" {
+		t.Errorf("io:\n%s", got)
+	}
+	zero := uint64(0)
+	if got := sliceBody(Limits{IOMBps: &zero}, "/home"); got != "[Slice]\n" {
+		t.Errorf("zero:\n%s", got)
 	}
 }

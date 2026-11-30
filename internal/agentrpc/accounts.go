@@ -27,7 +27,7 @@ func limitsFrom(l *agentv1.ResourceLimits) agent.Limits {
 	if l == nil {
 		return agent.Limits{}
 	}
-	return agent.Limits{CPUPercent: l.CpuPercent, MemoryMB: l.MemoryMb, Tasks: l.Tasks, DiskMB: l.DiskMb, Inodes: l.Inodes}
+	return agent.Limits{CPUPercent: l.CpuPercent, MemoryMB: l.MemoryMb, Tasks: l.Tasks, DiskMB: l.DiskMb, Inodes: l.Inodes, IOMBps: l.IoMbps}
 }
 
 // AccountEnsure implements agentv1.AgentServiceServer.

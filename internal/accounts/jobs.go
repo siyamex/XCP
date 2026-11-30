@@ -75,7 +75,7 @@ func u64(v *int64) *uint64 {
 func agentLimits(l plans.Limits) *agentv1.ResourceLimits {
 	return &agentv1.ResourceLimits{
 		CpuPercent: u32(l.CPUPercent), MemoryMb: u64(l.MemoryMB), Tasks: u32(l.Processes),
-		DiskMb: u64(l.DiskMB), Inodes: u64(l.Inodes),
+		DiskMb: u64(l.DiskMB), Inodes: u64(l.Inodes), IoMbps: u64(l.IOMBps),
 	}
 }
 

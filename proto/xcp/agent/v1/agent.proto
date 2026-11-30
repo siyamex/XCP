@@ -447,6 +447,7 @@ message ResourceLimits {
   optional uint32 tasks = 3;        // processes and threads
   optional uint64 disk_mb = 4;      // filesystem quota, where supported
   optional uint64 inodes = 5;
+  optional uint64 io_mbps = 6;      // read and write bandwidth each, MB/s, on the homes' disk
 }
 
 message AccountEnsureRequest {

@@ -73,6 +73,7 @@ type Limits struct {
 	Tasks      *uint32
 	DiskMB     *uint64
 	Inodes     *uint64
+	IOMBps     *uint64 // read and write, each, on the homes' disk (ADM-PKG-03)
 }
 
 // CheckAccount validates the fields every account operation receives. The
@@ -270,8 +271,9 @@ func indexPage(domain, docRoot string) string {
 func SliceName(username string) string { return "xcp-u-" + username + ".slice" }
 
 // sliceBody renders the [Slice] limits shared by the account slice and the
-// drop-in for the user's login sessions (user-<uid>.slice).
-func sliceBody(lim Limits) string {
+// drop-in for the user's login sessions (user-<uid>.slice). The I/O limit
+// names the homes' folder: systemd finds the disk behind it.
+func sliceBody(lim Limits, homes string) string {
 	var b strings.Builder
 	b.WriteString("[Slice]\n")
 	if lim.CPUPercent != nil {
@@ -282,6 +284,9 @@ func sliceBody(lim Limits) string {
 	}
 	if lim.Tasks != nil {
 		fmt.Fprintf(&b, "TasksMax=%d\n", *lim.Tasks)
+	}
+	if lim.IOMBps != nil && *lim.IOMBps > 0 && homes != "" {
+		fmt.Fprintf(&b, "IOReadBandwidthMax=%s %dM\nIOWriteBandwidthMax=%s %dM\n", homes, *lim.IOMBps, homes, *lim.IOMBps)
 	}
 	return b.String()
 }
@@ -294,7 +299,7 @@ func (a *Accounts) slices(ctx context.Context, username string, uid uint32, lim 
 		return err
 	}
 	defer root.Close()
-	body := sliceBody(lim)
+	body := sliceBody(lim, a.HomesRoot)
 	files := map[string]string{
 		SliceName(username):                             "# Managed by XCP. Do not edit.\n[Unit]\nDescription=XCP account " + username + "\n\n" + body,
 		fmt.Sprintf("user-%d.slice.d/50-xcp.conf", uid): "# Managed by XCP. Do not edit.\n" + body,

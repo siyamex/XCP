@@ -774,6 +774,7 @@ type ResourceLimits struct {
 	Tasks         *uint32                `protobuf:"varint,3,opt,name=tasks,proto3,oneof" json:"tasks,omitempty"`                 // processes and threads
 	DiskMb        *uint64                `protobuf:"varint,4,opt,name=disk_mb,json=diskMb,proto3,oneof" json:"disk_mb,omitempty"` // filesystem quota, where supported
 	Inodes        *uint64                `protobuf:"varint,5,opt,name=inodes,proto3,oneof" json:"inodes,omitempty"`
+	IoMbps        *uint64                `protobuf:"varint,6,opt,name=io_mbps,json=ioMbps,proto3,oneof" json:"io_mbps,omitempty"` // read and write bandwidth each, MB/s, on the homes' disk
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -839,6 +840,13 @@ func (x *ResourceLimits) GetDiskMb() uint64 {
 func (x *ResourceLimits) GetInodes() uint64 {
 	if x != nil && x.Inodes != nil {
 		return *x.Inodes
+	}
+	return 0
+}
+
+func (x *ResourceLimits) GetIoMbps() uint64 {
+	if x != nil && x.IoMbps != nil {
+		return *x.IoMbps
 	}
 	return 0
 }
@@ -12863,21 +12871,24 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x125\n" +
 	"\tvalidator\x18\x02 \x01(\x0e2\x17.xcp.agent.v1.ValidatorR\tvalidator\"5\n" +
 	"\x19FileRemoveManagedResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\bR\achanged\"\xed\x01\n" +
+	"\achanged\x18\x01 \x01(\bR\achanged\"\x97\x02\n" +
 	"\x0eResourceLimits\x12$\n" +
 	"\vcpu_percent\x18\x01 \x01(\rH\x00R\n" +
 	"cpuPercent\x88\x01\x01\x12 \n" +
 	"\tmemory_mb\x18\x02 \x01(\x04H\x01R\bmemoryMb\x88\x01\x01\x12\x19\n" +
 	"\x05tasks\x18\x03 \x01(\rH\x02R\x05tasks\x88\x01\x01\x12\x1c\n" +
 	"\adisk_mb\x18\x04 \x01(\x04H\x03R\x06diskMb\x88\x01\x01\x12\x1b\n" +
-	"\x06inodes\x18\x05 \x01(\x04H\x04R\x06inodes\x88\x01\x01B\x0e\n" +
+	"\x06inodes\x18\x05 \x01(\x04H\x04R\x06inodes\x88\x01\x01\x12\x1c\n" +
+	"\aio_mbps\x18\x06 \x01(\x04H\x05R\x06ioMbps\x88\x01\x01B\x0e\n" +
 	"\f_cpu_percentB\f\n" +
 	"\n" +
 	"_memory_mbB\b\n" +
 	"\x06_tasksB\n" +
 	"\n" +
 	"\b_disk_mbB\t\n" +
-	"\a_inodes\"\x86\x02\n" +
+	"\a_inodesB\n" +
+	"\n" +
+	"\b_io_mbps\"\x86\x02\n" +
 	"\x14AccountEnsureRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12)\n" +
