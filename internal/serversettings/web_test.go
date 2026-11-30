@@ -141,3 +141,39 @@ func TestTLSSettings(t *testing.T) {
 		t.Errorf("saved: %+v", got)
 	}
 }
+
+func TestMySQLSettings(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s := NewService(db, audit.NewRecorder(db), agentrpc.NewFake(), nil, nil, nil, "dev")
+	admin := &auth.Principal{Login: &store.Login{ID: "a1", Role: store.RoleAdmin}, Session: &store.Session{}}
+	reseller := &auth.Principal{Login: &store.Login{ID: "r1", Role: store.RoleReseller}, Session: &store.Session{}}
+	c := auth.Client{}
+	if _, err := s.GetMySQL(ctx, reseller); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller: %v", err)
+	}
+	v, err := s.GetMySQL(ctx, admin)
+	if err != nil || v.Preset != "" || len(v.Effective) != 0 || v.Running["max_connections"] != 151 || v.Recommended != "medium" || len(v.Keys) < 10 {
+		t.Fatalf("defaults: %+v %v", v, err)
+	}
+	var ve *validate.Error
+	for _, bad := range []MySQLSettings{{Preset: "huge"}, {Custom: map[string]int64{"skip_grant_tables": 1}}, {Custom: map[string]int64{"max_connections": 1}}} {
+		if _, err := s.SetMySQL(ctx, c, admin, bad); !errors.As(err, &ve) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	v, err = s.SetMySQL(ctx, c, admin, MySQLSettings{Preset: "medium", Custom: map[string]int64{"max_connections": 300, "slow_query_log": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Effective["innodb_buffer_pool_size"] != 1024 || v.Effective["max_connections"] != 300 || v.Running["max_connections"] != 300 || v.Running["slow_query_log"] != 1 {
+		t.Errorf("saved: %+v", v)
+	}
+	if got, _ := s.GetMySQL(ctx, admin); got.Preset != "medium" || got.Custom["max_connections"] != 300 {
+		t.Errorf("stored: %+v", got.MySQLSettings)
+	}
+}

@@ -162,6 +162,7 @@ const admin: ToolGroup[] = [
       { key: "sslStorage", to: "/ssl", hash: "storage", icon: KeyRound, color: "amber", keywords: "certificate store wildcard install any domain" },
       { key: "tlsSettings", to: "/ssl", hash: "tls", icon: ShieldCheck, color: "green", keywords: "tls protocol cipher hsts ocsp stapling" },
       { key: "databaseServer", to: "/databases", icon: Database, color: "orange", keywords: "mariadb mysql" },
+      { key: "mariadbSettings", to: "/databases", hash: "tuning", icon: SlidersHorizontal, color: "orange", keywords: "mariadb mysql my.cnf tuning buffer pool connections" },
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
     ],
   },

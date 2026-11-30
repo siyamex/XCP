@@ -46,10 +46,12 @@ var SystemBackupPaths = []string{
 	"/etc/rspamd/local.d",
 	"/etc/powerdns/pdns.d/xcp.conf", "/var/lib/powerdns/xcp.sqlite3", // zones and their DNSSEC keys
 	"/etc/pure-ftpd/xcp.conf",
-	"/etc/mysql/mariadb.conf.d/90-xcp.cnf", "/etc/mysql/mariadb.conf.d/91-xcp-remote.cnf",
+	"/etc/mysql/mariadb.conf.d/90-xcp.cnf", "/etc/mysql/mariadb.conf.d/91-xcp-remote.cnf", "/etc/mysql/mariadb.conf.d/92-xcp-tuning.cnf",
 	"/etc/php/*/fpm/pool.d/xcp-*.conf", "/etc/php/*/fpm/conf.d/99-xcp.ini",
 	"/etc/ssh/sshd_config.d/00-xcp.conf",
 	"/etc/systemd/resolved.conf.d/xcp.conf", "/etc/systemd/timesyncd.conf.d/xcp.conf",
+	"/etc/systemd/journald.conf.d/xcp.conf", "/etc/logrotate.d/xcp-*",
+	"/etc/apache2/xcp/global.conf", "/etc/apache2/xcp/include.conf", "/etc/apache2/xcp/status.conf",
 	"/etc/systemd/system/xcp-*",
 	"/etc/logrotate.d/xcp-*",
 	"/var/lib/xcp-roundcube/db", // webmail address books and settings

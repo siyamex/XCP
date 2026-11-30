@@ -7,6 +7,7 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice, useJob } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { MariaDBSettingsCard } from "./MariaDBSettings";
 import { generatePassword } from "../lib/password";
 
 type Overview = components["schemas"]["DatabaseOverview"];
@@ -30,7 +31,7 @@ export function DatabasesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("databases.title")}</h1>
-      {me.data?.role === "admin" ? <><ServerCard /><DatabaseMap /></>
+      {me.data?.role === "admin" ? <><ServerCard /><MariaDBSettingsCard /><DatabaseMap /></>
         : me.data?.account_id ? <AccountDatabases accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );

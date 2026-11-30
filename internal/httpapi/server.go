@@ -238,6 +238,8 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/server/ssl/store/{id}", access: authed, roles: adminOnly, h: s.deleteStoredCert},
 		{method: "POST", path: "/api/v1/server/ssl/store/{id}/install", access: authed, roles: adminOnly, h: s.installStoredCert},
 		{method: "GET", path: "/api/v1/server/tls", access: authed, roles: adminOnly, h: s.getTLS},
+		{method: "GET", path: "/api/v1/server/mysql/settings", access: authed, roles: adminOnly, h: s.getMySQL},
+		{method: "PUT", path: "/api/v1/server/mysql/settings", access: authed, roles: adminOnly, h: s.putMySQL},
 		{method: "PUT", path: "/api/v1/server/tls", access: authed, roles: adminOnly, h: s.putTLS},
 		{method: "GET", path: "/api/v1/ssl/certificates", access: authed, roles: adminOrUser, h: s.listCertificates},
 		{method: "GET", path: "/api/v1/accounts/{id}/ssl", access: authed, roles: adminOrUser, h: s.accountSSL},

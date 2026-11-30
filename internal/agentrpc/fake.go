@@ -27,7 +27,8 @@ type Fake struct {
 	states    map[string]string // unit -> active state
 	registry  *agent.ServiceRegistry
 	dirs      []string
-	failCheck string // non-empty: validated writes fail with this output
+	failCheck string           // non-empty: validated writes fail with this output
+	mysqlVars map[string]int64 // MySQLTuningSet's values
 	accounts  fakeUsers
 	sites     fakeSites
 	zones     fakeZones

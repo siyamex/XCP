@@ -35,6 +35,7 @@ type MySQL struct {
 	TicketUser  string // the user phpMyAdmin runs as, who reads and deletes tickets
 	VersionFile string // the installed phpMyAdmin version
 	RemoteConf  string // MySQLRemoteConf; tests change it
+	TuningConf  string // MySQLTuningConf; tests change it
 	Services    ServiceManager
 	Now         func() time.Time
 	mu          sync.Mutex

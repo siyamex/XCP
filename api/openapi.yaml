@@ -1709,6 +1709,33 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/mysql/settings:
+    get:
+      tags: [system]
+      summary: MariaDB server settings
+      description: "Admins only (ADM-DB-01). A preset for the server's memory and the admin's values over it (sizes in MB); running is what MariaDB uses now (empty when it is not reachable)."
+      operationId: getMySQL
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/MySQLView" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Change the MariaDB server settings
+      description: "Written to /etc/mysql/mariadb.conf.d/92-xcp-tuning.cnf; MariaDB restarts, which ends open connections for a few seconds. If it does not start, the old settings come back (409 check_failed). The InnoDB buffer pool may take at most 80% of the memory."
+      operationId: putMySQL
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MySQLSettings" }
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/MySQLView" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/tls:
     get:
       tags: [system]
@@ -7453,6 +7480,27 @@ components:
                   domain_id: { type: string }
                   domain: { type: string }
                   account: { type: string }
+
+    MySQLSettings:
+      type: object
+      additionalProperties: false
+      required: [preset, custom]
+      properties:
+        preset: { type: string, enum: ["", small, medium, large] }
+        custom: { type: object, additionalProperties: { type: integer, format: int64 } }
+
+    MySQLView:
+      type: object
+      required: [preset, custom, effective, running, memory_mb, recommended, presets, keys]
+      properties:
+        preset: { type: string, enum: ["", small, medium, large] }
+        custom: { type: object, additionalProperties: { type: integer, format: int64 } }
+        effective: { type: object, additionalProperties: { type: integer, format: int64 } }
+        running: { type: object, additionalProperties: { type: integer, format: int64 } }
+        memory_mb: { type: integer, format: int64 }
+        recommended: { type: string }
+        presets: { type: object, additionalProperties: { type: object, additionalProperties: { type: integer, format: int64 } } }
+        keys: { type: array, items: { type: string } }
 
     TLSSettings:
       type: object

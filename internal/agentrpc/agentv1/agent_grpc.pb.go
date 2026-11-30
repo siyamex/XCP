@@ -51,6 +51,8 @@ const (
 	AgentService_DNSZoneList_FullMethodName            = "/xcp.agent.v1.AgentService/DNSZoneList"
 	AgentService_HostCertificateInstall_FullMethodName = "/xcp.agent.v1.AgentService/HostCertificateInstall"
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
+	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
+	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
 	AgentService_MySQLAccountApply_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLAccountApply"
 	AgentService_MySQLAccountRemove_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLAccountRemove"
 	AgentService_MySQLDatabaseSizes_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLDatabaseSizes"
@@ -189,6 +191,11 @@ type AgentServiceClient interface {
 	HostCertificateInstall(ctx context.Context, in *HostCertificateInstallRequest, opts ...grpc.CallOption) (*HostCertificateInstallResponse, error)
 	// MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
 	MySQLStatus(ctx context.Context, in *MySQLStatusRequest, opts ...grpc.CallOption) (*MySQLStatusResponse, error)
+	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
+	// restarts MariaDB, putting the old ones back if it does not start.
+	MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error)
+	// MySQLVariables reads what MariaDB uses now for those settings.
+	MySQLVariables(ctx context.Context, in *MySQLVariablesRequest, opts ...grpc.CallOption) (*MySQLVariablesResponse, error)
 	// MySQLAccountApply makes the account's users, password hashes, grants
 	// and lock state exactly as given, and creates missing databases. It
 	// never drops a database.
@@ -592,6 +599,26 @@ func (c *agentServiceClient) MySQLStatus(ctx context.Context, in *MySQLStatusReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLStatusResponse)
 	err := c.cc.Invoke(ctx, AgentService_MySQLStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLTuningSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLTuningSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLVariables(ctx context.Context, in *MySQLVariablesRequest, opts ...grpc.CallOption) (*MySQLVariablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLVariablesResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLVariables_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1328,6 +1355,11 @@ type AgentServiceServer interface {
 	HostCertificateInstall(context.Context, *HostCertificateInstallRequest) (*HostCertificateInstallResponse, error)
 	// MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
 	MySQLStatus(context.Context, *MySQLStatusRequest) (*MySQLStatusResponse, error)
+	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
+	// restarts MariaDB, putting the old ones back if it does not start.
+	MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error)
+	// MySQLVariables reads what MariaDB uses now for those settings.
+	MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error)
 	// MySQLAccountApply makes the account's users, password hashes, grants
 	// and lock state exactly as given, and creates missing databases. It
 	// never drops a database.
@@ -1575,6 +1607,12 @@ func (UnimplementedAgentServiceServer) HostCertificateInstall(context.Context, *
 }
 func (UnimplementedAgentServiceServer) MySQLStatus(context.Context, *MySQLStatusRequest) (*MySQLStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLTuningSet not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLVariables not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLAccountApply(context.Context, *MySQLAccountApplyRequest) (*MySQLAccountApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLAccountApply not implemented")
@@ -2205,6 +2243,42 @@ func _AgentService_MySQLStatus_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MySQLStatus(ctx, req.(*MySQLStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLTuningSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLTuningSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLTuningSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLTuningSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLTuningSet(ctx, req.(*MySQLTuningSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLVariables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLVariablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLVariables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLVariables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLVariables(ctx, req.(*MySQLVariablesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3495,6 +3569,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLStatus",
 			Handler:    _AgentService_MySQLStatus_Handler,
+		},
+		{
+			MethodName: "MySQLTuningSet",
+			Handler:    _AgentService_MySQLTuningSet_Handler,
+		},
+		{
+			MethodName: "MySQLVariables",
+			Handler:    _AgentService_MySQLVariables_Handler,
 		},
 		{
 			MethodName: "MySQLAccountApply",

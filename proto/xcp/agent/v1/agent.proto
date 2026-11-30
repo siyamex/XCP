@@ -106,6 +106,13 @@ service AgentService {
   // MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
   rpc MySQLStatus(MySQLStatusRequest) returns (MySQLStatusResponse);
 
+  // MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
+  // restarts MariaDB, putting the old ones back if it does not start.
+  rpc MySQLTuningSet(MySQLTuningSetRequest) returns (MySQLTuningSetResponse);
+
+  // MySQLVariables reads what MariaDB uses now for those settings.
+  rpc MySQLVariables(MySQLVariablesRequest) returns (MySQLVariablesResponse);
+
   // MySQLAccountApply makes the account's users, password hashes, grants
   // and lock state exactly as given, and creates missing databases. It
   // never drops a database.
@@ -523,6 +530,23 @@ message WebIncludeSetRequest {
 
 message WebIncludeSetResponse {
   bool changed = 1;
+}
+
+message MySQLTuningSetRequest {
+  // Settings of agent.MySQLTunables; sizes in MB. Empty removes the file.
+  map<string, int64> values = 1;
+}
+
+message MySQLTuningSetResponse {
+  bool changed = 1;
+}
+
+message MySQLVariablesRequest {}
+
+message MySQLVariablesResponse {
+  // What MariaDB uses now for agent.MySQLTunables; sizes in MB.
+  map<string, int64> values = 1;
+  int64 memory_mb = 2; // the server's memory
 }
 
 message ApacheStatusRequest {}

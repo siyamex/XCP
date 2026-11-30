@@ -1167,6 +1167,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mysql/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MariaDB server settings
+         * @description Admins only (ADM-DB-01). A preset for the server's memory and the admin's values over it (sizes in MB); running is what MariaDB uses now (empty when it is not reachable).
+         */
+        get: operations["getMySQL"];
+        /**
+         * Change the MariaDB server settings
+         * @description Written to /etc/mysql/mariadb.conf.d/92-xcp-tuning.cnf; MariaDB restarts, which ends open connections for a few seconds. If it does not start, the old settings come back (409 check_failed). The InnoDB buffer pool may take at most 80% of the memory.
+         */
+        put: operations["putMySQL"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/tls": {
         parameters: {
             query?: never;
@@ -6195,6 +6219,35 @@ export interface components {
                 account: string;
             }[];
         };
+        MySQLSettings: {
+            /** @enum {string} */
+            preset: "" | "small" | "medium" | "large";
+            custom: {
+                [key: string]: number;
+            };
+        };
+        MySQLView: {
+            /** @enum {string} */
+            preset: "" | "small" | "medium" | "large";
+            custom: {
+                [key: string]: number;
+            };
+            effective: {
+                [key: string]: number;
+            };
+            running: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            memory_mb: number;
+            recommended: string;
+            presets: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            keys: string[];
+        };
         TLSSettings: {
             /** @enum {string} */
             profile: "" | "intermediate" | "modern";
@@ -8433,6 +8486,54 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMySQL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySQLView"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putMySQL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySQLSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySQLView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

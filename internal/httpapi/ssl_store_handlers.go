@@ -75,3 +75,26 @@ func (s *Server) putTLS(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+// getMySQL returns the MariaDB server settings (ADM-DB-01).
+func (s *Server) getMySQL(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Settings.GetMySQL(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putMySQL(w http.ResponseWriter, r *http.Request) error {
+	var in serversettings.MySQLSettings
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Settings.SetMySQL(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
