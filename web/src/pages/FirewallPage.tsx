@@ -56,11 +56,12 @@ function ConfigCard({ o }: { o: Overview }) {
     rate: c.rate_limit.enabled, perMinute: String(c.rate_limit.per_minute), ratePorts: c.rate_limit.ports.join(", "),
     brute: c.brute.enabled, threshold: String(c.brute.threshold), window: String(c.brute.window_minutes),
     banMinutes: String(c.brute.ban_minutes), permanentAfter: String(c.brute.permanent_after), sources: c.brute.sources,
+    smtp: c.smtp_only_mta ?? false,
   });
   const save = useMutation({
     mutationFn: () => {
       const body: Config = {
-        enabled: f.enabled, policy: f.policy, ssh_port: Number(f.ssh_port),
+        enabled: f.enabled, policy: f.policy, ssh_port: Number(f.ssh_port), smtp_only_mta: f.smtp,
         ports: textToPorts(f.ports), allow: textToEntries(f.allow), deny: textToEntries(f.deny),
         restrict: Object.fromEntries(SERVICES.map((s) => [s, words(f.restrict[s] ?? "")] as const).filter(([, v]) => v.length > 0)),
         rate_limit: { enabled: f.rate, per_minute: Number(f.perMinute), ports: words(f.ratePorts) },
@@ -82,6 +83,10 @@ function ConfigCard({ o }: { o: Overview }) {
       <p className="mb-3 text-sm text-slate-500">{t("firewall.hint", { ip: o.your_ip, port: o.panel_port })}</p>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.enabled} onChange={(e) => set("enabled", e.target.checked)} />{t("firewall.enabled")}</label>
+        <div id="smtp" className="scroll-mt-24">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.smtp} onChange={(e) => set("smtp", e.target.checked)} />{t("firewall.smtpOnlyMTA")}</label>
+          <p className="ml-6 text-xs text-slate-500">{t("firewall.smtpHint")}</p>
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field id="fw-policy" label={t("firewall.policy")}>
             <select id="fw-policy" className={selectClass} value={f.policy} onChange={(e) => set("policy", e.target.value as Config["policy"])}>

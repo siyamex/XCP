@@ -64,3 +64,20 @@ func TestFirewallCheckRefuses(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewallSMTPOnlyMTA(t *testing.T) {
+	// The firewall off: only the SMTP rule.
+	r := FirewallRules{SMTPOnlyMTA: true, SMTPUIDs: []int{108}}
+	got := r.Render()
+	if !strings.Contains(got, "\tchain output {\n\t\ttype filter hook output priority 0; policy accept;\n\t\toifname \"lo\" accept\n\t\ttcp dport 25 meta skuid != { 0, 108 } counter name smtp_blocked reject with tcp reset\n") ||
+		strings.Contains(got, "chain input") {
+		t.Errorf("smtp only:\n%s", got)
+	}
+	r.Enabled = true
+	if got := r.Render(); !strings.Contains(got, "chain output") || !strings.Contains(got, "chain input") {
+		t.Errorf("both:\n%s", got)
+	}
+	if got := (FirewallRules{Enabled: true}).Render(); strings.Contains(got, "chain output") {
+		t.Errorf("no smtp rule asked:\n%s", got)
+	}
+}

@@ -45,6 +45,8 @@ type Mail struct {
 	WebmailState   string        // /etc/xcp/mail/webmail.json
 	WebmailTickets string        // /var/lib/xcp-roundcube/tickets; missing means no webmail
 	WebmailUser    string        // the user Roundcube runs as
+	ClamdBin       string        // ClamdBin; tests change it
+	ClamDBDir      string        // ClamDBDir; tests change it
 	Now            func() time.Time
 	mu             sync.Mutex
 }
@@ -400,6 +402,8 @@ type MailSettings struct {
 	SpamBlock     []string `json:"spam_block"`     // addresses and domains whose mail is spam
 	// PlusAddressing delivers name+tag@domain to name@domain (USR-MAIL-18).
 	PlusAddressing bool `json:"plus_addressing"`
+	// Antivirus: ClamAV scans mail through Rspamd (ADM-MAIL-06).
+	Antivirus bool `json:"antivirus"`
 }
 
 var relayRe = regexp.MustCompile(`^[a-z0-9.-]+(:[0-9]{1,5})?$`)
@@ -792,6 +796,9 @@ func (m *Mail) ApplySettings(ctx context.Context, s MailSettings) (bool, error) 
 	if err := m.installed(); err != nil {
 		return false, err
 	}
+	if err := m.checkClamAV(s); err != nil {
+		return false, err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b, err := json.Marshal(s)
@@ -861,7 +868,14 @@ func (m *Mail) render(ctx context.Context, s MailSettings) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	rHdr = rHdr || rSpam
+	rAV, err := writeFile(filepath.Join(m.RspamdDir, "local.d"), "antivirus.conf", RenderAntivirus(s.Antivirus), 0o644, "")
+	if err != nil {
+		return false, err
+	}
+	if err := m.clamServices(ctx, s.Antivirus); err != nil {
+		return false, err
+	}
+	rHdr = rHdr || rSpam || rAV
 	for _, r := range []struct {
 		changed bool
 		unit    string

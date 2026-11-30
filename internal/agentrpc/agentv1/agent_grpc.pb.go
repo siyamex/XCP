@@ -51,6 +51,7 @@ const (
 	AgentService_DNSZoneList_FullMethodName            = "/xcp.agent.v1.AgentService/DNSZoneList"
 	AgentService_HostCertificateInstall_FullMethodName = "/xcp.agent.v1.AgentService/HostCertificateInstall"
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
+	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
 	AgentService_MySQLAccountApply_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLAccountApply"
@@ -191,6 +192,9 @@ type AgentServiceClient interface {
 	HostCertificateInstall(ctx context.Context, in *HostCertificateInstallRequest, opts ...grpc.CallOption) (*HostCertificateInstallResponse, error)
 	// MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
 	MySQLStatus(ctx context.Context, in *MySQLStatusRequest, opts ...grpc.CallOption) (*MySQLStatusResponse, error)
+	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
+	// once the first signatures came, when ClamAV is on.
+	ClamAVStatus(ctx context.Context, in *ClamAVStatusRequest, opts ...grpc.CallOption) (*ClamAVStatusResponse, error)
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error)
@@ -599,6 +603,16 @@ func (c *agentServiceClient) MySQLStatus(ctx context.Context, in *MySQLStatusReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLStatusResponse)
 	err := c.cc.Invoke(ctx, AgentService_MySQLStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ClamAVStatus(ctx context.Context, in *ClamAVStatusRequest, opts ...grpc.CallOption) (*ClamAVStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClamAVStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_ClamAVStatus_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1355,6 +1369,9 @@ type AgentServiceServer interface {
 	HostCertificateInstall(context.Context, *HostCertificateInstallRequest) (*HostCertificateInstallResponse, error)
 	// MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
 	MySQLStatus(context.Context, *MySQLStatusRequest) (*MySQLStatusResponse, error)
+	// ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
+	// once the first signatures came, when ClamAV is on.
+	ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error)
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error)
@@ -1607,6 +1624,9 @@ func (UnimplementedAgentServiceServer) HostCertificateInstall(context.Context, *
 }
 func (UnimplementedAgentServiceServer) MySQLStatus(context.Context, *MySQLStatusRequest) (*MySQLStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStatusRequest) (*ClamAVStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClamAVStatus not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLTuningSet not implemented")
@@ -2243,6 +2263,24 @@ func _AgentService_MySQLStatus_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MySQLStatus(ctx, req.(*MySQLStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ClamAVStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClamAVStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ClamAVStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ClamAVStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ClamAVStatus(ctx, req.(*ClamAVStatusRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3569,6 +3607,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLStatus",
 			Handler:    _AgentService_MySQLStatus_Handler,
+		},
+		{
+			MethodName: "ClamAVStatus",
+			Handler:    _AgentService_ClamAVStatus_Handler,
 		},
 		{
 			MethodName: "MySQLTuningSet",

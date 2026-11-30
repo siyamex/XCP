@@ -11,6 +11,7 @@ import { FiltersCard } from "./FiltersCard";
 import { SpamCard } from "./SpamCard";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { AntivirusStatus } from "./AntivirusStatus";
 import { generatePassword } from "../lib/password";
 
 type Overview = components["schemas"]["MailOverview"];
@@ -737,6 +738,12 @@ function SettingsCard() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.greylisting} onChange={(e) => setForm({ ...form, greylisting: e.target.checked })} /> {t("email.greylisting")}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.plus_addressing ?? false} onChange={(e) => setForm({ ...form, plus_addressing: e.target.checked })} /> {t("email.plusAddressing")}</label>
         </div>
+        <fieldset className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <legend id="antivirus" className="scroll-mt-24 text-sm font-semibold">{t("antivirus.title")}</legend>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.antivirus ?? false} onChange={(e) => setForm({ ...form, antivirus: e.target.checked })} /> {t("antivirus.enable")}</label>
+          <p className="text-xs text-slate-500">{t("antivirus.hint")}</p>
+          <AntivirusStatus />
+        </fieldset>
         <fieldset className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
           <legend className="text-sm font-semibold">{t("email.serverSpam.title")}</legend>
           <p className="text-sm text-slate-500">{t("email.serverSpam.hint")}</p>

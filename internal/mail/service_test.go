@@ -382,6 +382,25 @@ func TestSettings(t *testing.T) {
 	if _, _, err := e.svc.SaveSettings(ctx, client, e.admin, in); !field(err, "settings") {
 		t.Errorf("bad settings: %v", err)
 	}
+
+	// ClamAV (ADM-MAIL-06).
+	if _, err := e.svc.ClamAV(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("user reads ClamAV: %v", err)
+	}
+	if av, err := e.svc.ClamAV(ctx, e.admin); err != nil || av.Enabled || !av.Installed || av.Running {
+		t.Errorf("off: %+v %v", av, err)
+	}
+	in.MaxMessageMB, in.Antivirus = 25, true
+	if _, jobID, err = e.svc.SaveSettings(ctx, client, e.admin, in); err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, jobID)
+	if s := e.fake.MailSettings(); !s.Antivirus {
+		t.Error("the agent did not get antivirus")
+	}
+	if av, _ := e.svc.ClamAV(ctx, e.admin); !av.Enabled || !av.Running || av.Version == 0 || av.Updated == nil {
+		t.Errorf("on: %+v", av)
+	}
 }
 
 func TestAutoresponderPipeWebmail(t *testing.T) {

@@ -1,0 +1,13 @@
+[Unit]
+Description=Start ClamAV once freshclam has its first signatures (ADM-MAIL-06)
+Documentation=https://github.com/siyamex/XCP
+
+# clamav-daemon skips its start until the signatures exist; freshclam fetches
+# main last. While the admin has ClamAV on (xcp-agent enables this unit), it
+# starts clamd when main appears, and again if clamd stops while it is there.
+[Path]
+PathExistsGlob=/var/lib/clamav/main.c[vl]d
+Unit=clamav-daemon.service
+
+[Install]
+WantedBy=multi-user.target

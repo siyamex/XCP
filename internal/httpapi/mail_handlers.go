@@ -313,3 +313,13 @@ func (s *Server) mailboxProfile(w http.ResponseWriter, r *http.Request) error {
 	_, _ = w.Write(data) //nolint:gosec // G705: an attachment of a non-HTML type (and nosniff)
 	return nil
 }
+
+// mailAntivirus reports ClamAV (ADM-MAIL-06).
+func (s *Server) mailAntivirus(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Mail.ClamAV(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

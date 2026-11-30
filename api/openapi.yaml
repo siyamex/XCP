@@ -4133,6 +4133,32 @@ paths:
                   failed: { type: array, items: { type: string } }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/mail/antivirus:
+    get:
+      tags: [mail]
+      summary: The virus scanner
+      description: "Admins only (ADM-MAIL-06). ClamAV's state: clamd, freshclam and the daily signatures. clamd starts once freshclam has the first signatures; until then Rspamd lets mail through unscanned."
+      operationId: getMailAntivirus
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, installed, running, updater, version, signatures, memory_mb]
+                properties:
+                  enabled: { type: boolean }
+                  installed: { type: boolean }
+                  running: { type: boolean }
+                  updater: { type: boolean }
+                  version: { type: integer }
+                  signatures: { type: integer }
+                  updated_at: { type: string, format: date-time }
+                  memory_mb: { type: integer, format: int64 }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/mail:
     get:
       tags: [mail]
@@ -4168,6 +4194,7 @@ paths:
                 helo_checks: { type: boolean }
                 greylisting: { type: boolean }
                 plus_addressing: { type: boolean, description: "name+tag@domain reaches name@domain" }
+                antivirus: { type: boolean, description: "ClamAV scans mail and Rspamd refuses mail with a virus (ADM-MAIL-06); refused where ClamAV is missing or the server has under 2 GB of memory" }
                 spam_reject: { type: integer, minimum: 0, maximum: 100, description: "Rspamd refuses mail scoring this much; 0: 15" }
                 spam_allow: { type: array, items: { type: string }, description: Domains whose mail is trusted when it is signed or passes SPF }
                 spam_block: { type: array, items: { type: string }, description: Addresses and domains whose mail is spam }
@@ -6507,6 +6534,7 @@ components:
       type: object
       required: [enabled, policy, ssh_port, ports, allow, deny, restrict, rate_limit, brute]
       properties:
+        smtp_only_mta: { type: boolean, description: "Only the mail server (and root) may connect to port 25 of other servers (ADM-MAIL-12); holds when the firewall is off too" }
         enabled: { type: boolean }
         policy: { type: string, enum: [open, closed] }
         ssh_port: { type: integer }
@@ -7274,6 +7302,7 @@ components:
         helo_checks: { type: boolean }
         greylisting: { type: boolean }
         plus_addressing: { type: boolean }
+        antivirus: { type: boolean }
         spam_reject: { type: integer, description: Rspamd refuses mail scoring this much }
         spam_allow: { type: array, items: { type: string } }
         spam_block: { type: array, items: { type: string } }

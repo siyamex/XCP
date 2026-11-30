@@ -1119,6 +1119,19 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "antivirus": {
+    "title": "Antivirus",
+    "enable": "Scan mail for viruses with ClamAV",
+    "hint": "Rspamd has ClamAV scan every message and refuses mail with a virus. ClamAV uses about 1 GB of memory. The first signatures take a few minutes to download; until then mail is delivered unscanned.",
+    "notInstalled": "ClamAV is not installed: run xcp-install again.",
+    "lowMemory": "This server has {{mb}} MB of memory: ClamAV needs about 2 GB in all.",
+    "scanning": "Scanning",
+    "starting": "Starting (waiting for the signatures)",
+    "updater": "Signature updates",
+    "signatures_one": "Signatures version {{version}} ({{count}} signature), updated {{date}}",
+    "signatures_other": "Signatures version {{version}} ({{count}} signatures), updated {{date}}",
+    "downloading": "Downloading the first signatures…"
+  },
   "mariadb": {
     "title": "MariaDB settings",
     "preset": "Preset",
@@ -1379,6 +1392,8 @@
       "customDirectives": "Custom Apache directives",
       "sslStorage": "SSL storage",
       "mariadbSettings": "MariaDB settings",
+      "antivirus": "Antivirus",
+      "smtpRestrict": "SMTP restriction",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",
       "jobs": "Task queue",
@@ -2032,6 +2047,8 @@
     "restoreConflicts": "Not put back, because something is there already: {{names}}"
   },
   "firewall": {
+    "smtpOnlyMTA": "Only the mail server may send mail out on port 25",
+    "smtpHint": "Blocks scripts and programs of the accounts from talking to other mail servers directly, so they cannot get around the sending limits and spam checks. They still send through this server (PHP mail(), SMTP on port 587). Applies even when the firewall is off.",
     "title": "Firewall",
     "rules": "Rules",
     "hint": "Your address is {{ip}}; the panel listens on port {{port}}. A change that would shut you out puts your address on the allow list.",

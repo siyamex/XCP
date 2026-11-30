@@ -96,8 +96,38 @@ func mailSettingsFrom(req *agentv1.MailSettingsApplyRequest) agent.MailSettings 
 		RelayUser: req.GetRelayUser(), RelayPassword: req.GetRelayPassword(), RBLs: req.GetRbls(),
 		HeloChecks: req.GetHeloChecks(), Greylisting: req.GetGreylisting(),
 		SpamReject: int(req.GetSpamReject()), SpamAllow: req.GetSpamAllow(), SpamBlock: req.GetSpamBlock(),
-		PlusAddressing: req.GetPlusAddressing(),
+		PlusAddressing: req.GetPlusAddressing(), Antivirus: req.GetAntivirus(),
 	}
+}
+
+// ClamAVStatus implements agentv1.AgentServiceServer.
+func (s *Server) ClamAVStatus(ctx context.Context, _ *agentv1.ClamAVStatusRequest) (*agentv1.ClamAVStatusResponse, error) {
+	st, err := s.Mail.ClamAVStatus(ctx)
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	r := &agentv1.ClamAVStatusResponse{
+		Installed: st.Installed, Running: st.Running, Updater: st.Updater,
+		Version: int32(st.Version), Signatures: int32(st.Signatures), //nolint:gosec // G115: small counts
+		MemoryMb: agent.MemTotalMB(),
+	}
+	if !st.Updated.IsZero() {
+		r.UpdatedUnix = st.Updated.Unix()
+	}
+	return r, nil
+}
+
+// ClamAVStatus implements Client: installed, and running once mail
+// settings turned it on.
+func (f *Fake) ClamAVStatus(_ context.Context, _ *agentv1.ClamAVStatusRequest, _ ...grpc.CallOption) (*agentv1.ClamAVStatusResponse, error) {
+	f.mail.mu.Lock()
+	defer f.mail.mu.Unlock()
+	on := f.mail.settings != nil && f.mail.settings.Antivirus
+	r := &agentv1.ClamAVStatusResponse{Installed: true, Running: on, Updater: on, MemoryMb: 8192}
+	if on {
+		r.Version, r.Signatures, r.UpdatedUnix = 27500, 2070000, 1764460800
+	}
+	return r, nil
 }
 
 // MailAccountApply implements agentv1.AgentServiceServer.

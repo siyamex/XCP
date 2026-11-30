@@ -163,6 +163,7 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 	return res, s.audit.Record(ctx, event(c, p, "firewall.config", "", map[string]any{
 		"enabled": in.Enabled, "policy": in.Policy, "ports": len(in.Ports), "allow": len(in.Allow), "deny": len(in.Deny),
 		"restricted": len(in.Restrict), "rate_limit": in.Rate.Enabled, "brute": in.Brute.Enabled, "added_your_ip": res.AddedYourIP,
+		"smtp_only_mta": in.SMTPOnlyMTA,
 	}))
 }
 
@@ -287,6 +288,7 @@ func (s *Service) Request(ctx context.Context) (*agentv1.FirewallApplyRequest, e
 		Enabled: cfg.Enabled, Closed: cfg.Policy == "closed", OpenPorts: ports(cfg.Ports),
 		Allow: fwcfg.Cidrs(cfg.Allow), Deny: fwcfg.Cidrs(cfg.Deny),
 		RateLimit: cfg.Rate.Enabled, RatePerMinute: int32(cfg.Rate.PerMinute), //nolint:gosec // G115: 5..100000
+		SmtpOnlyMta: cfg.SMTPOnlyMTA,
 	}
 	for _, p := range cfg.Rate.Ports {
 		req.RatePorts = append(req.RatePorts, &agentv1.FirewallPort{Port: p, Proto: "tcp"})
@@ -354,6 +356,9 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 		return nil, permanentIfRefused(err)
 	}
 	state := "off"
+	if req.GetSmtpOnlyMta() {
+		state = "off, port 25 for the mail server only"
+	}
 	if req.GetEnabled() {
 		state = fmt.Sprintf("on: %d ban(s), %d allowed, %d denied", len(req.GetBans()), len(req.GetAllow()), len(req.GetDeny()))
 	}

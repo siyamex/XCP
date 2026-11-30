@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -62,7 +63,15 @@ type FirewallRules struct {
 	RateEnabled  bool
 	RatePerMin   int
 	RatePorts    []FWPort
+	// SMTPOnlyMTA lets only the mail server (and root) open connections to
+	// port 25 of other servers (ADM-MAIL-12); it holds when the rest of
+	// the firewall is off. SMTPUIDs are those users (Apply fills them in).
+	SMTPOnlyMTA bool
+	SMTPUIDs    []int
 }
+
+// MTAUser is the user Postfix sends mail as.
+const MTAUser = "postfix"
 
 var fwPortRe = regexp.MustCompile(`^[0-9]{1,5}(-[0-9]{1,5})?$`)
 
@@ -197,6 +206,21 @@ func (r FirewallRules) Render() string {
 	fwSet(&s, "deny6", "ipv6_addr", "interval", d6)
 	fwSet(&s, "ban4", "ipv4_addr", "timeout", b4)
 	fwSet(&s, "ban6", "ipv6_addr", "timeout", b6)
+	if r.SMTPOnlyMTA {
+		uids := []string{"0"}
+		for _, u := range r.SMTPUIDs {
+			if u != 0 {
+				uids = append(uids, strconv.Itoa(u))
+			}
+		}
+		s.WriteString("\tcounter smtp_blocked {\n\t}\n")
+		s.WriteString("\tchain output {\n\t\ttype filter hook output priority 0; policy accept;\n\t\toifname \"lo\" accept\n")
+		fmt.Fprintf(&s, "\t\ttcp dport 25 meta skuid != { %s } counter name smtp_blocked reject with tcp reset\n\t}\n", strings.Join(uids, ", "))
+	}
+	if !r.Enabled {
+		s.WriteString("}\n")
+		return s.String()
+	}
 	s.WriteString("\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n")
 	s.WriteString("\t\tiifname \"lo\" accept\n")
 	s.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n")
@@ -274,7 +298,14 @@ func (f *Firewall) Apply(ctx context.Context, r FirewallRules) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	dir, name := filepath.Dir(f.File), filepath.Base(f.File)
-	if !r.Enabled {
+	if r.SMTPOnlyMTA && len(r.SMTPUIDs) == 0 {
+		if u, err := user.Lookup(MTAUser); err == nil {
+			if id, err := strconv.Atoi(u.Uid); err == nil {
+				r.SMTPUIDs = []int{id}
+			}
+		}
+	}
+	if !r.Enabled && !r.SMTPOnlyMTA {
 		existed := f.tableExists(ctx)
 		if existed {
 			if _, err := f.run(ctx, "", "delete", "table", "inet", "xcp"); err != nil {

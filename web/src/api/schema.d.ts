@@ -3224,6 +3224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mail/antivirus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The virus scanner
+         * @description Admins only (ADM-MAIL-06). ClamAV's state: clamd, freshclam and the daily signatures. clamd starts once freshclam has the first signatures; until then Rspamd lets mail through unscanned.
+         */
+        get: operations["getMailAntivirus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mail": {
         parameters: {
             query?: never;
@@ -5270,6 +5290,8 @@ export interface components {
             comment: string;
         };
         FirewallConfig: {
+            /** @description Only the mail server (and root) may connect to port 25 of other servers (ADM-MAIL-12); holds when the firewall is off too */
+            smtp_only_mta?: boolean;
             enabled: boolean;
             /** @enum {string} */
             policy: "open" | "closed";
@@ -6011,6 +6033,7 @@ export interface components {
             helo_checks: boolean;
             greylisting: boolean;
             plus_addressing?: boolean;
+            antivirus?: boolean;
             /** @description Rspamd refuses mail scoring this much */
             spam_reject: number;
             spam_allow: string[];
@@ -12010,6 +12033,38 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    getMailAntivirus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        installed: boolean;
+                        running: boolean;
+                        updater: boolean;
+                        version: number;
+                        signatures: number;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        /** Format: int64 */
+                        memory_mb: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
     getMailSettings: {
         parameters: {
             query?: never;
@@ -12056,6 +12111,8 @@ export interface operations {
                     greylisting?: boolean;
                     /** @description name+tag@domain reaches name@domain */
                     plus_addressing?: boolean;
+                    /** @description ClamAV scans mail and Rspamd refuses mail with a virus (ADM-MAIL-06); refused where ClamAV is missing or the server has under 2 GB of memory */
+                    antivirus?: boolean;
                     /** @description Rspamd refuses mail scoring this much; 0: 15 */
                     spam_reject?: number;
                     /** @description Domains whose mail is trusted when it is signed or passes SPF */

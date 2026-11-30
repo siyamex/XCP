@@ -164,11 +164,13 @@ const admin: ToolGroup[] = [
       { key: "databaseServer", to: "/databases", icon: Database, color: "orange", keywords: "mariadb mysql" },
       { key: "mariadbSettings", to: "/databases", hash: "tuning", icon: SlidersHorizontal, color: "orange", keywords: "mariadb mysql my.cnf tuning buffer pool connections" },
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
+      { key: "antivirus", to: "/email", hash: "antivirus", icon: ShieldAlert, color: "red", keywords: "clamav virus malware scan freshclam" },
     ],
   },
   {
     key: "security", icon: ShieldCheck, color: "red", tools: [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
+      { key: "smtpRestrict", to: "/firewall", hash: "smtp", icon: Mails, color: "pink", keywords: "port 25 smtp outgoing spam block scripts" },
       { key: "alerts", to: "/alerts", icon: Bell, color: "amber", keywords: "notifications warnings" },
       { key: "audit", to: "/audit", icon: ScrollText, color: "slate", keywords: "log history who" },
       { key: "rootAccess", to: "/settings", hash: "root", icon: KeyRound, color: "orange", keywords: "root password ssh keys" },

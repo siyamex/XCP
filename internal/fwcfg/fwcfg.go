@@ -66,6 +66,9 @@ type Config struct {
 	Restrict map[string][]string `json:"restrict"` // panel, ssh, ftp: only these networks may reach the service
 	Rate     RateLimit           `json:"rate_limit"`
 	Brute    Brute               `json:"brute"`
+	// SMTPOnlyMTA: only the mail server may connect to port 25 elsewhere
+	// (ADM-MAIL-12), whether the rest of the firewall is on or not.
+	SMTPOnlyMTA bool `json:"smtp_only_mta"`
 }
 
 // Services whose access can be restricted to some networks (ADM-SEC-03).

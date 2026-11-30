@@ -274,6 +274,11 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat("/usr/bin/rclone"); err != nil {
 		pkgs = append(pkgs, "rclone") // FTP, Google Drive and Dropbox backup destinations (ADR-0052)
 	}
+	newClam := false
+	if _, err := os.Stat(agent.ClamdBin); err != nil {
+		pkgs = append(pkgs, "clamav-daemon", "clamav-freshclam") // mail antivirus, off until the admin turns it on (ADM-MAIL-06)
+		newClam = true
+	}
 	if len(pkgs) > 0 {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
 		lock := []string{"-o", "DPkg::Lock::Timeout=600"}
@@ -288,6 +293,12 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 			return false, fmt.Errorf("apt-get install %v: %w", pkgs, err)
 		}
 		installed = true
+		if newClam {
+			// The packages start ClamAV; it stays off until the mail settings turn it on.
+			if err := s.Systemctl(ctx, "disable", "--now", agent.ClamdUnit, agent.FreshclamUnit); err != nil {
+				return true, err
+			}
+		}
 	}
 	return installed, s.Systemctl(ctx, "start", "dbus.socket", "dbus.service")
 }

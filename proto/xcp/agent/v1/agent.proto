@@ -106,6 +106,10 @@ service AgentService {
   // MySQLStatus reports MariaDB's version and the installed phpMyAdmin.
   rpc MySQLStatus(MySQLStatusRequest) returns (MySQLStatusResponse);
 
+  // ClamAVStatus reports the virus scanner (ADM-MAIL-06); it starts clamd
+  // once the first signatures came, when ClamAV is on.
+  rpc ClamAVStatus(ClamAVStatusRequest) returns (ClamAVStatusResponse);
+
   // MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
   // restarts MariaDB, putting the old ones back if it does not start.
   rpc MySQLTuningSet(MySQLTuningSetRequest) returns (MySQLTuningSetResponse);
@@ -1066,6 +1070,19 @@ message MailSettingsApplyRequest {
   repeated string spam_allow = 10;
   repeated string spam_block = 11;
   bool plus_addressing = 12;  // name+tag@domain reaches name@domain
+  bool antivirus = 13;        // ClamAV scans mail (ADM-MAIL-06)
+}
+
+message ClamAVStatusRequest {}
+
+message ClamAVStatusResponse {
+  bool installed = 1;
+  bool running = 2;            // clamd
+  bool updater = 3;            // freshclam
+  int32 version = 4;           // of the daily signatures; 0: none yet
+  int32 signatures = 5;
+  int64 updated_unix = 6;      // when they were last written; 0: never
+  int64 memory_mb = 7;         // the server's memory
 }
 
 message MailSettingsApplyResponse {
@@ -1595,6 +1612,9 @@ message FirewallApplyRequest {
   bool rate_limit = 8;
   int32 rate_per_minute = 9;                // new connections per source
   repeated FirewallPort rate_ports = 10;
+  // Only the mail server (and root) may connect to port 25 elsewhere
+  // (ADM-MAIL-12); it holds when enabled is false too.
+  bool smtp_only_mta = 11;
 }
 
 message FirewallApplyResponse {

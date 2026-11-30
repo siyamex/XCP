@@ -301,6 +301,7 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/accounts/{id}/mail-hold", access: authed, roles: adminOnly, h: s.releaseAccountMail},
 		{method: "POST", path: "/api/v1/server/mail/repair-all", access: authed, roles: adminOnly, h: s.repairAllMailDNS},
 		{method: "GET", path: "/api/v1/server/mail", access: authed, roles: adminOnly, h: s.getMailSettings},
+		{method: "GET", path: "/api/v1/server/mail/antivirus", access: authed, roles: adminOnly, h: s.mailAntivirus},
 		{method: "PUT", path: "/api/v1/server/mail", access: authed, roles: adminOnly, h: s.putMailSettings},
 		{method: "GET", path: "/api/v1/server/firewall", access: authed, roles: adminOnly, h: s.getFirewall},
 		{method: "PUT", path: "/api/v1/server/firewall", access: authed, roles: adminOnly, h: s.putFirewall},

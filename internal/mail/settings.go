@@ -32,6 +32,7 @@ type Settings struct {
 	SpamBlock    []string `json:"spam_block"`  // addresses and domains whose mail is spam
 	// PlusAddressing delivers name+tag@domain to name@domain (USR-MAIL-18).
 	PlusAddressing bool `json:"plus_addressing"`
+	Antivirus      bool `json:"antivirus"` // ClamAV scans mail (ADM-MAIL-06)
 }
 
 // SettingsInput changes them; an empty relay password keeps the stored one.
@@ -48,6 +49,7 @@ type SettingsInput struct {
 	SpamAllow      []string `json:"spam_allow"`
 	SpamBlock      []string `json:"spam_block"`
 	PlusAddressing bool     `json:"plus_addressing"`
+	Antivirus      bool     `json:"antivirus"`
 }
 
 // stored is the settings as kept in the database.
@@ -64,6 +66,7 @@ type stored struct {
 	SpamAllow      []string `json:"spam_allow,omitempty"`
 	SpamBlock      []string `json:"spam_block,omitempty"`
 	PlusAddressing bool     `json:"plus_addressing,omitempty"`
+	Antivirus      bool     `json:"antivirus,omitempty"`
 }
 
 const relayAD = "mail-relay-password"
@@ -99,7 +102,7 @@ func view(st stored) Settings {
 		Hostname: st.Hostname, MaxMessageMB: st.MaxMessageMB, RelayHost: st.RelayHost, RelayUser: st.RelayUser,
 		HasRelayPass: len(st.RelayPassEnc) > 0, RBLs: st.RBLs, HeloChecks: st.HeloChecks, Greylisting: st.Greylisting,
 		SpamReject: reject(st.SpamReject), SpamAllow: nonNil(st.SpamAllow), SpamBlock: nonNil(st.SpamBlock),
-		PlusAddressing: st.PlusAddressing,
+		PlusAddressing: st.PlusAddressing, Antivirus: st.Antivirus,
 	}
 }
 
@@ -125,7 +128,7 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		Hostname: strings.ToLower(strings.TrimSpace(in.Hostname)), MaxMessageMB: in.MaxMessageMB,
 		RelayHost: strings.ToLower(strings.TrimSpace(in.RelayHost)), RelayUser: strings.TrimSpace(in.RelayUser),
 		RBLs: []string{}, HeloChecks: in.HeloChecks, Greylisting: in.Greylisting, RelayPassEnc: old.RelayPassEnc,
-		SpamReject: in.SpamReject, PlusAddressing: in.PlusAddressing,
+		SpamReject: in.SpamReject, PlusAddressing: in.PlusAddressing, Antivirus: in.Antivirus,
 	}
 	var lerr error
 	if st.SpamAllow, lerr = cleanServerList("spam_allow", in.SpamAllow, true); lerr != nil {
@@ -149,6 +152,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	if err != nil {
 		return Settings{}, "", err
 	}
+	if st.Antivirus && !old.Antivirus {
+		if err := s.clamAVReady(ctx); err != nil {
+			return Settings{}, "", err
+		}
+	}
 	// The agent checks the same rules; checking here gives a clear answer now.
 	if err := agent.CheckMailSettings(req); err != nil {
 		msg := strings.TrimPrefix(err.Error(), agent.ErrInvalidRequest.Error()+": ")
@@ -165,6 +173,7 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		"hostname": st.Hostname, "max_message_mb": st.MaxMessageMB, "relay_host": st.RelayHost, "rbls": st.RBLs,
 		"helo_checks": st.HeloChecks, "greylisting": st.Greylisting, "spam_reject": st.SpamReject,
 		"spam_allow": len(st.SpamAllow), "spam_block": len(st.SpamBlock), "plus_addressing": st.PlusAddressing,
+		"antivirus": st.Antivirus,
 	}))
 	return view(st), jobID, nil
 }
@@ -174,7 +183,7 @@ func (s *Service) agentSettings(st stored) (agent.MailSettings, error) {
 		Hostname: st.Hostname, MaxMessageMB: st.MaxMessageMB, RelayHost: st.RelayHost, RelayUser: st.RelayUser,
 		RBLs: st.RBLs, HeloChecks: st.HeloChecks, Greylisting: st.Greylisting,
 		SpamReject: st.SpamReject, SpamAllow: st.SpamAllow, SpamBlock: st.SpamBlock,
-		PlusAddressing: st.PlusAddressing,
+		PlusAddressing: st.PlusAddressing, Antivirus: st.Antivirus,
 	}
 	if len(st.RelayPassEnc) > 0 {
 		pw, err := s.box.Open(st.RelayPassEnc, []byte(relayAD))
