@@ -80,6 +80,7 @@ type IP struct {
 	Note     string      `json:"note"`
 	OnServer bool        `json:"on_server"` // on one of the interfaces now
 	Account  *AccountRef `json:"account"`   // nil = free
+	Reseller *AccountRef `json:"reseller"`  // delegated to (ADM-RSL-04); nil = the admins'
 	Created  time.Time   `json:"created_at"`
 }
 
@@ -117,22 +118,32 @@ func badField(field, code, msg string) error {
 	return &validate.Error{Field: field, Code: code, Message: msg}
 }
 
-// List returns the pool.
+// List returns the pool; a reseller sees the addresses delegated to them
+// (RSL-IP-01).
 func (s *Service) List(ctx context.Context, p *auth.Principal) (Overview, error) {
-	if err := admin(p); err != nil {
+	reseller := p != nil && p.Login.Role == store.RoleReseller
+	if err := admin(p); err != nil && !reseller {
 		return Overview{}, err
 	}
 	set, err := s.zones.Settings(ctx)
 	if err != nil {
 		return Overview{}, err
 	}
-	pool, err := store.ListServerIPs(ctx, s.db.R)
+	var pool []store.ServerIP
+	if reseller {
+		pool, err = store.ResellerServerIPs(ctx, s.db.R, p.Login.ID)
+	} else {
+		pool, err = store.ListServerIPs(ctx, s.db.R)
+	}
 	if err != nil {
 		return Overview{}, err
 	}
 	o := Overview{Main: Main{IPv4: set.IPv4, IPv6: set.IPv6}, Items: make([]IP, 0, len(pool)), Unused: []string{}}
-	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM accounts
-		WHERE id NOT IN (SELECT account_id FROM server_ips WHERE account_id IS NOT NULL)`).Scan(&o.Main.Accounts); err != nil {
+	countQ, args := `SELECT COUNT(*) FROM accounts WHERE id NOT IN (SELECT account_id FROM server_ips WHERE account_id IS NOT NULL)`, []any{}
+	if reseller {
+		countQ, args = countQ+` AND owner_id = ?`, []any{p.Login.ID}
+	}
+	if err := s.db.R.QueryRowContext(ctx, countQ, args...).Scan(&o.Main.Accounts); err != nil {
 		return Overview{}, err
 	}
 	have := s.Interfaces()
@@ -145,7 +156,17 @@ func (s *Service) List(ctx context.Context, p *auth.Principal) (Overview, error)
 			}
 			v.Account = &AccountRef{ID: a.ID, Username: a.Username}
 		}
+		if ip.Reseller != "" {
+			l, err := s.db.LoginByID(ctx, ip.Reseller)
+			if err != nil {
+				return Overview{}, err
+			}
+			v.Reseller = &AccountRef{ID: l.ID, Username: l.Username}
+		}
 		o.Items = append(o.Items, v)
+	}
+	if reseller {
+		return o, nil
 	}
 	main := s.mainAddresses(set)
 	for _, a := range have {
@@ -289,12 +310,16 @@ type AssignResult struct {
 // back): its websites listen there too, and the address records of its
 // website names move from the old address to the new one.
 func (s *Service) Assign(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in AssignInput) (AssignResult, error) {
-	if err := admin(p); err != nil {
+	reseller := p != nil && p.Login.Role == store.RoleReseller
+	if err := admin(p); err != nil && !reseller {
 		return AssignResult{}, err
 	}
 	a, err := s.db.AccountByID(ctx, accountID)
 	if err != nil {
 		return AssignResult{}, err
+	}
+	if reseller && a.OwnerID != p.Login.ID {
+		return AssignResult{}, store.ErrNotFound
 	}
 	if a.Status != store.AccountActive && a.Status != store.AccountSuspended {
 		return AssignResult{}, apperr.NewConflict("bad_status", "not possible while the account is "+a.Status)
@@ -346,6 +371,10 @@ func (s *Service) Assign(ctx context.Context, c auth.Client, p *auth.Principal, 
 					return badField(f.field, validate.CodeFormat, "not an IPv"+map[int]string{4: "4", 6: "6"}[f.family]+" address")
 				case ip.AccountID != "" && ip.AccountID != a.ID:
 					return badField(f.field, "taken", "the address is dedicated to another account")
+				case reseller && ip.Reseller != p.Login.ID:
+					return badField(f.field, validate.CodeFormat, "no such address in the list")
+				case ip.Reseller != "" && ip.Reseller != a.OwnerID:
+					return badField(f.field, "delegated", "the address is delegated to a reseller: only their customers can have it")
 				case !slices.Contains(s.Interfaces(), ip.Address):
 					return badField(f.field, "not_on_server", "the address is not on the server's network interfaces now")
 				}
@@ -374,4 +403,55 @@ func (s *Service) Assign(ctx context.Context, c auth.Client, p *auth.Principal, 
 		return s.audit.RecordTx(ctx, tx, event(c, p, "account.ips", a.ID, a.ID, details))
 	})
 	return res, err
+}
+
+// Delegate gives an address to a reseller for their customers, or takes it
+// back (resellerID ""). An address dedicated to an account that is not the
+// reseller's must be freed first.
+func (s *Service) Delegate(ctx context.Context, c auth.Client, p *auth.Principal, id, resellerID string) (IP, error) {
+	if err := admin(p); err != nil {
+		return IP{}, err
+	}
+	ip, err := store.ServerIPByID(ctx, s.db.R, id)
+	if err != nil {
+		return IP{}, err
+	}
+	name := ""
+	if resellerID != "" {
+		l, err := s.db.LoginByID(ctx, resellerID)
+		if errors.Is(err, store.ErrNotFound) || err == nil && l.Role != store.RoleReseller {
+			return IP{}, badField("reseller_id", validate.CodeFormat, "not a reseller")
+		} else if err != nil {
+			return IP{}, err
+		}
+		name = l.Username
+	}
+	if ip.AccountID != "" {
+		a, err := s.db.AccountByID(ctx, ip.AccountID)
+		if err != nil {
+			return IP{}, err
+		}
+		if a.OwnerID != resellerID {
+			return IP{}, apperr.NewConflict("in_use", "the address is dedicated to "+a.Username+", who is not a customer of that reseller; give the account another address first")
+		}
+	}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetServerIPReseller(ctx, tx, id, resellerID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "server.ip_delegate", "", id, map[string]any{"address": ip.Address, "reseller": name}))
+	})
+	if err != nil {
+		return IP{}, err
+	}
+	o, err := s.List(ctx, p)
+	if err != nil {
+		return IP{}, err
+	}
+	for _, v := range o.Items {
+		if v.ID == id {
+			return v, nil
+		}
+	}
+	return IP{}, store.ErrNotFound
 }

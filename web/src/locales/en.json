@@ -1558,6 +1558,10 @@
     }
   },
   "ips": {
+    "reseller": "Reseller",
+    "notDelegated": "Not delegated",
+    "noneDelegated": "The admin has delegated no address to you yet.",
+    "resellerHelp": "Addresses the admin delegated to you. Give one to a customer on their account page; their websites then answer there and their website names point there.",
     "title": "IP addresses",
     "main": "Main addresses (shared)",
     "mainHelp": "From the DNS settings. Shared by every account without a dedicated address ({{count}} now); mail is always sent from here.",

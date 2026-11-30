@@ -40,6 +40,7 @@ type env struct {
 	fake  *agentrpc.Fake
 	admin *auth.Principal
 	pkg   string
+	au    *auth.Service
 }
 
 func newEnv(t *testing.T) *env {
@@ -91,7 +92,7 @@ func newEnv(t *testing.T) *env {
 	// 10.0.0.7 and 2001:db8::20 are extra; 10.0.0.9 is not registered.
 	svc.Interfaces = func() []string { return []string{"10.0.0.5", "10.0.0.6", "10.0.0.7", "10.0.0.9", "2001:db8::20"} }
 	svc.Primary = func() []string { return []string{"10.0.0.5"} }
-	return &env{svc: svc, accts: accts, doms: doms, db: db, q: q, fake: fake, admin: admin, pkg: pkgs[0].ID}
+	return &env{svc: svc, accts: accts, doms: doms, db: db, q: q, fake: fake, admin: admin, pkg: pkgs[0].ID, au: au}
 }
 
 func (e *env) account(t *testing.T, user string) accounts.Account {
@@ -275,4 +276,72 @@ func TestAssign(t *testing.T) {
 	if err := e.svc.Remove(ctx, client, e.admin, v4.ID); err != nil {
 		t.Errorf("remove: %v", err)
 	}
+}
+
+func TestDelegation(t *testing.T) {
+	e := newEnv(t)
+	rl, err := e.au.CreateLogin(ctx, client, e.admin, auth.NewLogin{Username: "resell", Password: pw, Role: store.RoleReseller})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := &auth.Principal{Login: rl, Session: &store.Session{}}
+	mine, other := e.account(t, "mine"), e.account(t, "other")
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET owner_id = ? WHERE id = ?`, rl.ID, mine.ID); err != nil {
+		t.Fatal(err)
+	}
+	a6, _ := e.svc.Add(ctx, client, e.admin, ips.AddInput{Address: "10.0.0.6", Public: "198.51.100.6"})
+	a7, _ := e.svc.Add(ctx, client, e.admin, ips.AddInput{Address: "10.0.0.7", Public: "198.51.100.7"})
+
+	// Not the reseller's yet: they see nothing and cannot use it.
+	if o, err := e.svc.List(ctx, res); err != nil || len(o.Items) != 0 || len(o.Unused) != 0 {
+		t.Errorf("before: %+v %v", o, err)
+	}
+	var ve *validate.Error
+	if _, err := e.svc.Assign(ctx, client, res, mine.ID, ips.AssignInput{IPv4: a6.ID}); !errors.As(err, &ve) {
+		t.Errorf("an address not delegated: %v", err)
+	}
+	if _, err := e.svc.Delegate(ctx, client, res, a6.ID, rl.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller delegates: %v", err)
+	}
+	if _, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, e.admin.Login.ID); !errors.As(err, &ve) {
+		t.Errorf("to an admin: %v", err)
+	}
+	v, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, rl.ID)
+	if err != nil || v.Reseller == nil || v.Reseller.Username != "resell" {
+		t.Fatalf("delegate: %+v %v", v, err)
+	}
+	o, _ := e.svc.List(ctx, res)
+	if len(o.Items) != 1 || o.Items[0].ID != a6.ID || o.Main.Accounts != 1 {
+		t.Errorf("the reseller's list: %+v", o)
+	}
+	// The reseller dedicates it to their customer; not to someone else's, nor another address.
+	if _, err := e.svc.Assign(ctx, client, res, other.ID, ips.AssignInput{IPv4: a6.ID}); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another's account: %v", err)
+	}
+	if _, err := e.svc.Assign(ctx, client, res, mine.ID, ips.AssignInput{IPv4: a7.ID}); !errors.As(err, &ve) {
+		t.Errorf("an address not theirs: %v", err)
+	}
+	r, err := e.svc.Assign(ctx, client, res, mine.ID, ips.AssignInput{IPv4: a6.ID})
+	if err != nil || r.JobID == "" {
+		t.Fatalf("assign: %+v %v", r, err)
+	}
+	// The admin cannot give a delegated address to another reseller's (or their own) account.
+	if _, err := e.svc.Assign(ctx, client, e.admin, other.ID, ips.AssignInput{IPv4: a6.ID}); !errors.As(err, &ve) {
+		t.Errorf("admin, delegated to another: %v", err)
+	}
+	// Taking it back while a customer of the reseller has it: refused unless it stays theirs.
+	if _, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, ""); !conflict(err, "in_use") {
+		t.Errorf("take back in use: %v", err)
+	}
+	if _, err := e.svc.Assign(ctx, client, res, mine.ID, ips.AssignInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, ""); err != nil || v.Reseller != nil {
+		t.Errorf("take back: %+v %v", v, err)
+	}
+}
+
+func conflict(err error, code string) bool {
+	var c *apperr.Conflict
+	return errors.As(err, &c) && c.Code == code
 }

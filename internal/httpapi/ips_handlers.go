@@ -48,3 +48,19 @@ func (s *Server) assignAccountIPs(w http.ResponseWriter, r *http.Request) error 
 	writeJSON(w, http.StatusOK, res)
 	return nil
 }
+
+// delegateServerIP gives an address to a reseller or takes it back (ADM-RSL-04).
+func (s *Server) delegateServerIP(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		ResellerID string `json:"reseller_id"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.IPs.Delegate(r.Context(), client(r), principal(r), r.PathValue("id"), in.ResellerID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

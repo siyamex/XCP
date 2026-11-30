@@ -2602,6 +2602,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/ips/{id}/reseller": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Delegate an address to a reseller, or take it back
+         * @description Admins only (ADM-RSL-04). A delegated address can be dedicated to that reseller's customers only, by the reseller (RSL-IP-01) or an admin; reseller_id "" takes it back. An address dedicated to an account that is not the reseller's must be freed first (409 in_use).
+         */
+        put: operations["delegateServerIP"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/ips": {
         parameters: {
             query?: never;
@@ -4877,6 +4899,11 @@ export interface components {
             /** @description On one of the server's interfaces now */
             on_server: boolean;
             account: null | {
+                id: string;
+                username: string;
+            };
+            /** @description The reseller it is delegated to (ADM-RSL-04); null = the admins' */
+            reseller?: null | {
                 id: string;
                 username: string;
             };
@@ -11062,6 +11089,38 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    delegateServerIP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reseller_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerIP"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];

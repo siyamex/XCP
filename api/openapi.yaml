@@ -3348,6 +3348,32 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/ips/{id}/reseller:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [server]
+      summary: Delegate an address to a reseller, or take it back
+      description: "Admins only (ADM-RSL-04). A delegated address can be dedicated to that reseller's customers only, by the reseller (RSL-IP-01) or an admin; reseller_id \"\" takes it back. An address dedicated to an account that is not the reseller's must be freed first (409 in_use)."
+      operationId: delegateServerIP
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reseller_id]
+              properties:
+                reseller_id: { type: string }
+      responses:
+        "200": { description: The address., content: { application/json: { schema: { $ref: "#/components/schemas/ServerIP" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/ips:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -6080,6 +6106,15 @@ components:
         note: { type: string }
         on_server: { type: boolean, description: On one of the server's interfaces now }
         account:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, username]
+              properties:
+                id: { type: string }
+                username: { type: string }
+        reseller:
+          description: The reseller it is delegated to (ADM-RSL-04); null = the admins'
           oneOf:
             - type: "null"
             - type: object

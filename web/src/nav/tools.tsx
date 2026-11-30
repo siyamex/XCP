@@ -110,6 +110,7 @@ const reseller: ToolGroup[] = [
       { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
+      { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
     ],
   },
   {

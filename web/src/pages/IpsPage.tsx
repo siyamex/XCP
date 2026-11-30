@@ -19,6 +19,12 @@ export function IpsPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useServerIPs();
+  const isAdmin = useMe().data?.role === "admin";
+  const resellers = useQuery({ queryKey: ["resellers"], queryFn: () => unwrap(api.GET("/resellers")), enabled: isAdmin, retry: false });
+  const delegate = useMutation({
+    mutationFn: ({ id, reseller }: { id: string; reseller: string }) => unwrap(api.PUT("/server/ips/{id}/reseller", { params: { path: { id } }, body: { reseller_id: reseller } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["server-ips"] }),
+  });
   const [form, setForm] = useState({ address: "", public: "", note: "" });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["server-ips"] });
   const add = useMutation({
@@ -41,7 +47,7 @@ export function IpsPage() {
         <div className="px-4 pt-4"><CardTitle>{t("ips.extra")}</CardTitle></div>
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-            <tr>{["ips.address", "ips.public", "ips.usedBy", "ips.note", ""].map((k, i) => <th key={i} className="px-4 py-2 font-medium">{k && t(k)}</th>)}</tr>
+            <tr>{["ips.address", "ips.public", "ips.usedBy", ...(isAdmin ? ["ips.reseller"] : []), "ips.note", ""].map((k, i) => <th key={i} className="px-4 py-2 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
             {o.items.map((ip) => (
@@ -56,16 +62,27 @@ export function IpsPage() {
                     ? <Link to="/accounts/$accountId" params={{ accountId: ip.account.id }} className="text-blue-600 hover:underline dark:text-blue-400">{ip.account.username}</Link>
                     : <span className="text-slate-500">{t("ips.free")}</span>}
                 </td>
+                {isAdmin && (
+                  <td className="px-4 py-2">
+                    <select aria-label={t("ips.reseller")} className={selectClass} value={ip.reseller?.id ?? ""} disabled={delegate.isPending}
+                      onChange={(e) => delegate.mutate({ id: ip.id, reseller: e.target.value })}>
+                      <option value="">{t("ips.notDelegated")}</option>
+                      {(resellers.data?.items ?? []).map((r) => <option key={r.id} value={r.id}>{r.username}</option>)}
+                    </select>
+                  </td>
+                )}
                 <td className="px-4 py-2">{ip.note}</td>
                 <td className="px-4 py-2 text-right">
-                  {!ip.account && <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("ips.confirmRemove", { ip: ip.address })) && remove.mutate(ip.id)}>{t("common.delete")}</Button>}
+                  {isAdmin && !ip.account && <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("ips.confirmRemove", { ip: ip.address })) && remove.mutate(ip.id)}>{t("common.delete")}</Button>}
                 </td>
               </tr>
             ))}
-            {o.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("ips.none")}</td></tr>}
+            {o.items.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t(isAdmin ? "ips.none" : "ips.noneDelegated")}</td></tr>}
           </tbody>
         </table>
-        <form onSubmit={(e) => { e.preventDefault(); add.mutate(); }} className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
+        {delegate.error && <div className="px-4 pb-2"><ErrorAlert error={delegate.error} /></div>}
+        {!isAdmin && <p className="px-4 pb-4 text-sm text-slate-500">{t("ips.resellerHelp")}</p>}
+        {isAdmin && <form onSubmit={(e) => { e.preventDefault(); add.mutate(); }} className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
           <p className="text-sm text-slate-500">{t("ips.addHelp")}</p>
           <div className="flex flex-wrap items-end gap-2">
             <Field id="ip-address" label={t("ips.address")}>
@@ -83,7 +100,7 @@ export function IpsPage() {
             <Button type="submit" disabled={add.isPending}>{t("ips.add")}</Button>
           </div>
           <ErrorAlert error={add.error ?? remove.error} />
-        </form>
+        </form>}
       </Card>
     </div>
   );
@@ -93,7 +110,7 @@ export function IpsPage() {
 export function AccountIPsCard({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const me = useMe();
-  const isAdmin = me.data?.role === "admin";
+  const isAdmin = me.data?.role === "admin" || me.data?.role === "reseller";
   const qc = useQueryClient();
   const q = useServerIPs(isAdmin);
   const mine = (family: number) => q.data?.items.find((ip) => ip.family === family && ip.account?.id === accountId)?.id ?? "";

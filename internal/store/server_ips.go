@@ -14,6 +14,7 @@ type ServerIP struct {
 	Public    string // what the world sees ('' = Address)
 	Family    int    // 4 or 6
 	AccountID string // "" = not dedicated
+	Reseller  string // "" = the admins'; a reseller's login ID: theirs to dedicate
 	Note      string
 	CreatedAt time.Time
 }
@@ -26,12 +27,12 @@ func (ip ServerIP) Seen() string {
 	return ip.Address
 }
 
-const serverIPColumns = `id, address, public, family, COALESCE(account_id, ''), note, created_at`
+const serverIPColumns = `id, address, public, family, COALESCE(account_id, ''), COALESCE(reseller_id, ''), note, created_at`
 
 func scanServerIP(sc interface{ Scan(...any) error }) (*ServerIP, error) {
 	var ip ServerIP
 	var at string
-	err := sc.Scan(&ip.ID, &ip.Address, &ip.Public, &ip.Family, &ip.AccountID, &ip.Note, &at)
+	err := sc.Scan(&ip.ID, &ip.Address, &ip.Public, &ip.Family, &ip.AccountID, &ip.Reseller, &ip.Note, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -108,4 +109,26 @@ func SetServerIPAccount(ctx context.Context, q querier, id, accountID string) er
 		return ErrConflict
 	}
 	return err
+}
+
+// SetServerIPReseller delegates an address to a reseller, or takes it back
+// (resellerID "").
+func SetServerIPReseller(ctx context.Context, q querier, id, resellerID string) error {
+	var r any
+	if resellerID != "" {
+		r = resellerID
+	}
+	res, err := q.ExecContext(ctx, `UPDATE server_ips SET reseller_id = ? WHERE id = ?`, r, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ResellerServerIPs returns the addresses delegated to a reseller.
+func ResellerServerIPs(ctx context.Context, q querier, resellerID string) ([]ServerIP, error) {
+	return queryServerIPs(ctx, q, `SELECT `+serverIPColumns+` FROM server_ips WHERE reseller_id = ? ORDER BY family, address`, resellerID)
 }
