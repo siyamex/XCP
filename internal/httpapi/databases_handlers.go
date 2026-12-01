@@ -27,11 +27,14 @@ func (s *Server) databasesOverview(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Server) createDatabase(w http.ResponseWriter, r *http.Request) error {
-	var in nameInput
+	var in struct {
+		Engine string `json:"engine"`
+		Name   string `json:"name"`
+	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	d, err := s.Databases.CreateDatabase(r.Context(), client(r), principal(r), r.PathValue("id"), in.Name)
+	d, err := s.Databases.CreateDatabase(r.Context(), client(r), principal(r), r.PathValue("id"), in.Engine, in.Name)
 	if err != nil {
 		return err
 	}
@@ -179,13 +182,14 @@ func (s *Server) repairMissingDatabases(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) createDBUser(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
+		Engine   string `json:"engine"`
 		Name     string `json:"name"`
 		Password string `json:"password"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	u, err := s.Databases.CreateUser(r.Context(), client(r), principal(r), r.PathValue("id"), in.Name, in.Password)
+	u, err := s.Databases.CreateUser(r.Context(), client(r), principal(r), r.PathValue("id"), in.Engine, in.Name, in.Password)
 	if err != nil {
 		return err
 	}

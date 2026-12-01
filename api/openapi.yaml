@@ -2123,6 +2123,32 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/postgresql:
+    get:
+      tags: [databases]
+      summary: PostgreSQL on this server
+      description: "ADM-DB-07, ADR-0058. Installed by xcp-install switched off."
+      operationId: getPostgreSQL
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/PGStatus" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [databases]
+      summary: Turn PostgreSQL on or off
+      description: "On writes XCP's pg_hba.conf (password logins from this server only) and starts it; off stops it and keeps the data. Customers' PostgreSQL databases cannot be reached while it is off."
+      operationId: putPostgreSQL
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/PGStatus" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /dns/zones/{id}/dnssec:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -2418,7 +2444,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/NameInput" }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string }
+                engine: { type: string, enum: [mysql, pgsql], description: "MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)" }
       responses:
         "202":
           description: Created; the job in `job_id` creates it in MariaDB.
@@ -2447,10 +2479,11 @@ paths:
               additionalProperties: false
               required: [database, user, password]
               properties:
+                engine: { type: string, enum: [mysql, pgsql], description: "MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)" }
                 database: { type: string }
                 user: { type: string }
                 password: { type: string, format: password }
-                privileges: { type: array, items: { type: string }, description: Empty means ALL }
+                privileges: { type: array, items: { type: string }, description: "Empty means ALL; PostgreSQL takes ALL or SELECT (read-only)" }
       responses:
         "202":
           description: Created; the job in `job_id` applies it.
@@ -2646,6 +2679,7 @@ paths:
               additionalProperties: false
               required: [name, password]
               properties:
+                engine: { type: string, enum: [mysql, pgsql], description: "MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)" }
                 name: { type: string }
                 password: { type: string, format: password }
       responses:
@@ -6869,10 +6903,11 @@ components:
 
     Database:
       type: object
-      required: [id, account_id, name, size_bytes, users, created_at]
+      required: [id, account_id, engine, name, size_bytes, users, created_at]
       properties:
         id: { type: string }
         account_id: { type: string }
+        engine: { type: string, enum: [mysql, pgsql] }
         name: { type: string, description: Full name with the account's prefix }
         size_bytes: { type: [integer, "null"], description: Data and indexes; null when the server did not say }
         users: { type: array, items: { $ref: "#/components/schemas/DatabaseAccess" } }
@@ -6881,10 +6916,11 @@ components:
 
     DatabaseUser:
       type: object
-      required: [id, account_id, name, databases, created_at, updated_at]
+      required: [id, account_id, engine, name, databases, created_at, updated_at]
       properties:
         id: { type: string }
         account_id: { type: string }
+        engine: { type: string, enum: [mysql, pgsql] }
         name: { type: string }
         databases: { type: array, items: { $ref: "#/components/schemas/DatabaseAccess" } }
         created_at: { type: string, format: date-time }
@@ -6900,7 +6936,7 @@ components:
 
     DatabaseOverview:
       type: object
-      required: [prefix, databases, users, privileges, max_databases, max_users, server, host, phpmyadmin]
+      required: [prefix, databases, users, privileges, max_databases, max_users, server, host, phpmyadmin, postgresql, pg_host]
       properties:
         prefix: { type: string }
         databases: { type: array, items: { $ref: "#/components/schemas/Database" } }
@@ -6911,6 +6947,17 @@ components:
         server: { type: string, description: ok, or why sizes are missing }
         host: { type: string }
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
+        postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
+        pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    PGStatus:
+      type: object
+      required: [installed, enabled, running]
+      properties:
+        installed: { type: boolean }
+        enabled: { type: boolean, description: The admin turned it on }
+        running: { type: boolean }
+        version: { type: string, description: Major version of the cluster }
 
     MailDomain:
       type: object

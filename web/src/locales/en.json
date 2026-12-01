@@ -1790,6 +1790,20 @@
     }
   },
   "databases": {
+    "engine": "Database server",
+    "engines": { "mysql": "MariaDB", "pgsql": "PostgreSQL" },
+    "readOnly": "Read-only",
+    "pg": {
+      "title": "PostgreSQL",
+      "hint": "Off, customers have only MariaDB. On, they can also make PostgreSQL databases, reached with a password from this server only. Backups, dumps and a web admin are MariaDB only for now.",
+      "notInstalled": "PostgreSQL is not installed. Run xcp-install again to add it.",
+      "off": "Off",
+      "running": "On, running version {{version}}",
+      "stopped": "On, but not running",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "confirmOff": "Turn PostgreSQL off? Customers' PostgreSQL databases stay, but nothing can reach them until it is on again."
+    },
     "title": "Databases",
     "intro": "Database and user names start with {{prefix}}. Applications on this server connect to {{host}}.",
     "phpmyadmin": "phpMyAdmin",

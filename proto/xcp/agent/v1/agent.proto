@@ -117,6 +117,15 @@ service AgentService {
   // DNSSECKeys lists a zone's DNSSEC keys with their DS records (ADM-DNS-05).
   rpc DNSSECKeys(DNSSECKeysRequest) returns (DNSSECKeysResponse);
 
+  // PostgreSQL (ADM-DB-07, USR-DB-08, ADR-0058). NOT_FOUND: not installed or off.
+  rpc PGStatus(PGStatusRequest) returns (PGStatusResponse);
+  rpc PGSetEnabled(PGSetEnabledRequest) returns (PGStatusResponse);
+  rpc PGAccountApply(PGAccountApplyRequest) returns (PGAccountApplyResponse);
+  rpc PGAccountRemove(PGAccountRemoveRequest) returns (MySQLAccountRemoveResponse);
+  rpc PGDatabaseSizes(PGDatabaseSizesRequest) returns (MySQLDatabaseSizesResponse);
+  rpc PGDatabaseDrop(PGDatabaseDropRequest) returns (MySQLDatabaseDropResponse);
+  rpc PGDatabaseRename(PGDatabaseRenameRequest) returns (MySQLDatabaseRenameResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -1719,4 +1728,57 @@ message FirewallApplyRequest {
 
 message FirewallApplyResponse {
   bool changed = 1;
+}
+
+message PGStatusRequest {}
+
+message PGStatusResponse {
+  bool installed = 1;
+  bool enabled = 2;  // the admin turned it on
+  bool running = 3;
+  string version = 4; // major version of the cluster
+}
+
+message PGSetEnabledRequest {
+  bool enabled = 1;
+}
+
+message PGGrant {
+  string database = 1;
+  bool read_only = 2; // SELECT only; otherwise everything
+}
+
+message PGUser {
+  string name = 1;
+  string verifier = 2; // SCRAM-SHA-256 verifier
+  repeated PGGrant grants = 3;
+}
+
+message PGAccountApplyRequest {
+  string username = 1;
+  repeated string databases = 2;
+  repeated PGUser users = 3;
+  bool locked = 4; // suspended: no logins
+  map<string, string> database_ids = 5; // name -> the panel's ID, marked on the database
+}
+
+message PGAccountApplyResponse {}
+
+message PGAccountRemoveRequest {
+  string username = 1;
+}
+
+message PGDatabaseSizesRequest {
+  string username = 1;
+}
+
+message PGDatabaseDropRequest {
+  string username = 1;
+  string database = 2;
+}
+
+message PGDatabaseRenameRequest {
+  string username = 1;
+  string from = 2;
+  string to = 3;
 }

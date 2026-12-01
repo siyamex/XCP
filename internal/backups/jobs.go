@@ -127,7 +127,9 @@ func (s *Service) make(ctx context.Context, a *store.Account, stored string) (*a
 	}
 	if slices.Contains(parts, agent.PartDatabases) {
 		for _, d := range dbs {
-			req.Databases = append(req.Databases, d.Name)
+			if d.Engine == store.EngineMySQL { // PostgreSQL's are not backed up yet (ADR-0058)
+				req.Databases = append(req.Databases, d.Name)
+			}
 		}
 	}
 	return s.agent.BackupCreate(ctx, req)

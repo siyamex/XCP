@@ -13,6 +13,37 @@ import { generatePassword } from "../lib/password";
 type Overview = components["schemas"]["DatabaseOverview"];
 type Database = components["schemas"]["Database"];
 type DBUser = components["schemas"]["DatabaseUser"];
+type Engine = "mysql" | "pgsql";
+
+/** The engines the account may pick from: PostgreSQL once the admin turned it on (ADR-0058). */
+function useEngines(o: Overview): Engine[] {
+  return o.postgresql ? ["mysql", "pgsql"] : ["mysql"];
+}
+
+function EngineSelect({ id, o, value, onChange }: { id: string; o: Overview; value: Engine; onChange: (e: Engine) => void }) {
+  const { t } = useTranslation();
+  const engines = useEngines(o);
+  if (engines.length < 2) return null;
+  return (
+    <select id={id} aria-label={t("databases.engine")} className={selectClass} value={value} onChange={(e) => onChange(e.target.value as Engine)}>
+      {engines.map((e) => <option key={e} value={e}>{t(`databases.engines.${e}`)}</option>)}
+    </select>
+  );
+}
+
+/** A small label for PostgreSQL items; MariaDB is the usual one and has none. */
+function EngineBadge({ engine }: { engine: string }) {
+  const { t } = useTranslation();
+  if (engine !== "pgsql") return null;
+  return <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{t("databases.engines.pgsql")}</span>;
+}
+
+/** How a grant reads: everything, read-only (PostgreSQL) or the privileges. */
+function grantLabel(t: (k: string) => string, privileges: string[], engine: string) {
+  if (privileges.includes("ALL")) return t("databases.all");
+  if (engine === "pgsql") return t("databases.readOnly");
+  return privileges.join(", ");
+}
 
 const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
@@ -31,7 +62,7 @@ export function DatabasesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("databases.title")}</h1>
-      {me.data?.role === "admin" ? <><ServerCard /><MariaDBSettingsCard /><DatabaseMap /></>
+      {me.data?.role === "admin" ? <><ServerCard /><MariaDBSettingsCard /><PostgreSQLCard /><DatabaseMap /></>
         : me.data?.account_id ? <AccountDatabases accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
@@ -104,11 +135,12 @@ function Usage({ used, max }: { used: number; max: number | null | undefined }) 
 function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({ database: "", user: "", password: "" });
-  const [shown, setShown] = useState<{ database: string; user: string; password: string }>();
+  const [engine, setEngine] = useState<Engine>("mysql");
+  const [shown, setShown] = useState<{ database: string; user: string; password: string; host: string; engine: Engine }>();
   const run = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/database-wizard", { params: { path: { id: accountId } }, body: form })),
+    mutationFn: () => unwrap(api.POST("/accounts/{id}/database-wizard", { params: { path: { id: accountId } }, body: { ...form, engine } })),
     onSuccess: (r) => {
-      setShown({ database: r.database.name, user: r.user.name, password: form.password });
+      setShown({ database: r.database.name, user: r.user.name, password: form.password, host: r.host, engine });
       setForm({ database: "", user: "", password: "" });
       onStarted(r);
     },
@@ -117,6 +149,7 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
     <Card>
       <CardTitle id="wizard" className="scroll-mt-24">{t("databases.wizard")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("databases.wizardHint")}</p>
+      {o.postgresql && <div className="mb-3"><EngineSelect id="wz-engine" o={o} value={engine} onChange={setEngine} /></div>}
       <form onSubmit={(e) => { e.preventDefault(); run.mutate(); }} className="grid items-end gap-3 md:grid-cols-4">
         <Field id="wz-db" label={t("databases.database")}>
           <div className="flex items-center gap-1 text-sm"><span className="text-slate-500">{o.prefix}</span>
@@ -138,7 +171,7 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
       {shown && (
         <div className="mt-3 rounded-md bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
           <p className="mb-1 font-sans text-xs text-slate-500">{t("databases.connectionInfo")}</p>
-          <div>DB_HOST={o.host}</div><div>DB_NAME={shown.database}</div><div>DB_USER={shown.user}</div><div>DB_PASSWORD={shown.password}</div>
+          <div>DB_HOST={shown.host}</div>{shown.engine === "pgsql" && <div>DB_PORT=5432</div>}<div>DB_NAME={shown.database}</div><div>DB_USER={shown.user}</div><div>DB_PASSWORD={shown.password}</div>
         </div>
       )}
     </Card>
@@ -148,8 +181,9 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
 function DatabaseList({ accountId, o, onStarted }: { accountId: string; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
+  const [engine, setEngine] = useState<Engine>("mysql");
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/databases", { params: { path: { id: accountId } }, body: { name } })),
+    mutationFn: () => unwrap(api.POST("/accounts/{id}/databases", { params: { path: { id: accountId } }, body: { name, engine } })),
     onSuccess: (r) => { setName(""); onStarted(r); },
   });
   return (
@@ -170,6 +204,7 @@ function DatabaseList({ accountId, o, onStarted }: { accountId: string; o: Overv
       <form onSubmit={(e) => { e.preventDefault(); create.mutate(); }} className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-4 text-sm dark:border-slate-800">
         <label htmlFor="new-db" className="text-slate-500">{o.prefix}</label>
         <Input id="new-db" className="max-w-xs" required placeholder={t("databases.newDatabase")} value={name} onChange={(e) => setName(e.target.value)} />
+        <EngineSelect id="new-db-engine" o={o} value={engine} onChange={setEngine} />
         <Button type="submit" variant="secondary" disabled={create.isPending}>{t("databases.createDatabase")}</Button>
         <div className="w-full"><ErrorAlert error={create.error} /></div>
       </form>
@@ -211,6 +246,7 @@ function DatabaseRow({ d, prefix, onStarted }: { d: Database; prefix: string; on
             <Button type="submit" variant="secondary" disabled={rename.isPending}>{t("common.save")}</Button>
           </form>
         ) : d.name}
+        <EngineBadge engine={d.engine} />
         <ErrorAlert error={rename.error ?? remove.error ?? maintain.error} />
         {job && job.status !== "succeeded" && job.status !== "failed" && <p className="text-xs font-normal text-slate-500">{t("job.running")}</p>}
         {job?.status === "failed" && <p className="text-xs font-normal text-red-700 dark:text-red-400">{t("job.failed", { error: job.error ?? "" })}</p>}
@@ -241,13 +277,15 @@ function DatabaseRow({ d, prefix, onStarted }: { d: Database; prefix: string; on
       <td className="px-4 py-3">{formatSize(d.size_bytes)}</td>
       <td className="px-4 py-3">{d.users.length ? d.users.map((u) => u.name).join(", ") : <span className="text-slate-500">{t("common.none")}</span>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
-        <select aria-label={t("databases.maintain.action")} value={action} onChange={(e) => setAction(e.target.value as typeof action)}
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900">
-          {(["check", "repair", "optimize"] as const).map((a) => <option key={a} value={a}>{t(`databases.maintain.${a}`)}</option>)}
-        </select>
-        <Button variant="ghost" disabled={maintain.isPending || (!!job && job.status !== "succeeded" && job.status !== "failed")} onClick={() => maintain.mutate()}>{t("databases.maintain.run")}</Button>
-        <Button variant="ghost" disabled={exportDb.isPending || busy(exportJob)} onClick={() => exportDb.mutate()}>{t("databases.dump.export")}</Button>
-        <Button variant="ghost" disabled={busy(importJob)} onClick={() => setImporting(!importing)}>{importing ? t("common.cancel") : t("databases.dump.import")}</Button>
+        {d.engine === "mysql" && <>
+          <select aria-label={t("databases.maintain.action")} value={action} onChange={(e) => setAction(e.target.value as typeof action)}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900">
+            {(["check", "repair", "optimize"] as const).map((a) => <option key={a} value={a}>{t(`databases.maintain.${a}`)}</option>)}
+          </select>
+          <Button variant="ghost" disabled={maintain.isPending || (!!job && job.status !== "succeeded" && job.status !== "failed")} onClick={() => maintain.mutate()}>{t("databases.maintain.run")}</Button>
+          <Button variant="ghost" disabled={exportDb.isPending || busy(exportJob)} onClick={() => exportDb.mutate()}>{t("databases.dump.export")}</Button>
+          <Button variant="ghost" disabled={busy(importJob)} onClick={() => setImporting(!importing)}>{importing ? t("common.cancel") : t("databases.dump.import")}</Button>
+        </>}
         <Button variant="ghost" onClick={() => setRenaming(!renaming)}>{renaming ? t("common.cancel") : t("databases.rename")}</Button>
         <Button variant="ghost" disabled={remove.isPending}
           onClick={() => window.confirm(t("databases.confirmDelete", { name: d.name })) && remove.mutate()}>{t("common.delete")}</Button>
@@ -259,8 +297,9 @@ function DatabaseRow({ d, prefix, onStarted }: { d: Database; prefix: string; on
 function UserList({ accountId, o, onStarted }: { accountId: string; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({ name: "", password: "" });
+  const [engine, setEngine] = useState<Engine>("mysql");
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/database-users", { params: { path: { id: accountId } }, body: form })),
+    mutationFn: () => unwrap(api.POST("/accounts/{id}/database-users", { params: { path: { id: accountId } }, body: { ...form, engine } })),
     onSuccess: (r) => { setForm({ name: "", password: "" }); onStarted(r); },
   });
   return (
@@ -284,6 +323,7 @@ function UserList({ accountId, o, onStarted }: { accountId: string; o: Overview;
         <Input aria-label={t("databases.password")} className="max-w-xs" required autoComplete="new-password" placeholder={t("databases.password")}
           value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <Button type="button" variant="ghost" onClick={() => setForm({ ...form, password: generatePassword() })}>{t("databases.generate")}</Button>
+        <EngineSelect id="new-user-engine" o={o} value={engine} onChange={setEngine} />
         <Button type="submit" variant="secondary" disabled={create.isPending}>{t("databases.createUser")}</Button>
         <div className="w-full"><ErrorAlert error={create.error} /></div>
       </form>
@@ -308,12 +348,12 @@ function UserRow({ u, o, onStarted }: { u: DBUser; o: Overview; onStarted: (r: {
   return (
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
-        <td className="px-4 py-3 font-medium">{u.name}</td>
+        <td className="px-4 py-3 font-medium">{u.name}<EngineBadge engine={u.engine} /></td>
         <td className="px-4 py-3">
           {u.databases.map((d) => (
             <div key={d.id} className="flex items-center gap-2">
               <span>{d.name}</span>
-              <span className="text-xs text-slate-500">{d.privileges.includes("ALL") ? t("databases.all") : d.privileges.join(", ")}</span>
+              <span className="text-xs text-slate-500">{grantLabel(t, d.privileges, u.engine)}</span>
               <button type="button" className="text-xs text-red-700 hover:underline dark:text-red-400" onClick={() => revoke.mutate(d.id)}>{t("databases.revoke")}</button>
             </div>
           ))}
@@ -347,27 +387,29 @@ function UserRow({ u, o, onStarted }: { u: DBUser; o: Overview; onStarted: (r: {
 /** Gives a user all or some privileges on one of the account's databases. */
 function GrantForm({ u, o, onStarted }: { u: DBUser; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
-  const [dbId, setDbId] = useState(o.databases[0]?.id ?? "");
+  const dbs = o.databases.filter((d) => d.engine === u.engine);
+  const pg = u.engine === "pgsql";
+  const [dbId, setDbId] = useState(dbs[0]?.id ?? "");
   const [all, setAll] = useState(true);
   const [privs, setPrivs] = useState<string[]>(["SELECT"]);
   const grant = useMutation({
     mutationFn: () => unwrap(api.PUT("/database-users/{id}/grants/{database_id}", {
-      params: { path: { id: u.id, database_id: dbId } }, body: { privileges: all ? ["ALL"] : privs },
+      params: { path: { id: u.id, database_id: dbId } }, body: { privileges: all ? ["ALL"] : pg ? ["SELECT"] : privs },
     })),
     onSuccess: onStarted,
   });
-  if (o.databases.length === 0) return <p className="text-sm text-slate-500">{t("databases.noDatabases")}</p>;
+  if (dbs.length === 0) return <p className="text-sm text-slate-500">{t("databases.noDatabases")}</p>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); grant.mutate(); }} className="space-y-3">
       <p className="text-sm font-medium">{t("databases.grant")}</p>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <select aria-label={t("databases.database")} className={selectClass} value={dbId} onChange={(e) => setDbId(e.target.value)}>
-          {o.databases.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          {dbs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
         <label className="flex items-center gap-2"><input type="radio" checked={all} onChange={() => setAll(true)} /> {t("databases.all")}</label>
-        <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} /> {t("databases.some")}</label>
+        <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} /> {pg ? t("databases.readOnly") : t("databases.some")}</label>
       </div>
-      {!all && (
+      {!all && !pg && (
         <div className="grid gap-1 text-xs sm:grid-cols-3 lg:grid-cols-4">
           {o.privileges.map((p) => (
             <label key={p} className="flex items-center gap-2">
@@ -379,6 +421,37 @@ function GrantForm({ u, o, onStarted }: { u: DBUser; o: Overview; onStarted: (r:
       <ErrorAlert error={grant.error} />
       <Button type="submit" variant="secondary" disabled={grant.isPending || (!all && privs.length === 0)}>{t("databases.saveGrant")}</Button>
     </form>
+  );
+}
+
+/** PostgreSQL on or off for admins (ADM-DB-07, ADR-0058). */
+function PostgreSQLCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["postgresql"], queryFn: () => unwrap(api.GET("/server/postgresql")), retry: false });
+  const set = useMutation({
+    mutationFn: (enabled: boolean) => unwrap(api.PUT("/server/postgresql", { body: { enabled } })),
+    onSuccess: (r) => qc.setQueryData(["postgresql"], r),
+  });
+  const s = q.data;
+  return (
+    <Card>
+      <CardTitle id="postgresql" className="scroll-mt-24">{t("databases.pg.title")}</CardTitle>
+      <p className="mb-3 text-sm text-slate-500">{t("databases.pg.hint")}</p>
+      {q.isPending && <Spinner />}
+      <ErrorAlert error={q.error ?? set.error} />
+      {s && !s.installed && <Alert kind="info">{t("databases.pg.notInstalled")}</Alert>}
+      {s?.installed && (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <span>{s.enabled ? (s.running ? t("databases.pg.running", { version: s.version ?? "" }) : t("databases.pg.stopped")) : t("databases.pg.off")}</span>
+          <Button variant={s.enabled ? "secondary" : "primary"} disabled={set.isPending}
+            onClick={() => (!s.enabled || window.confirm(t("databases.pg.confirmOff"))) && set.mutate(!s.enabled)}>
+            {s.enabled ? t("databases.pg.turnOff") : t("databases.pg.turnOn")}
+          </Button>
+          {set.isPending && <Spinner />}
+        </div>
+      )}
+    </Card>
   );
 }
 

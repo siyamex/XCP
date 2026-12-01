@@ -1,6 +1,7 @@
-// Package databases manages the MariaDB databases and users of accounts
-// (USR-DB-01..04, ADM-DB-08, 09; ADR-0006). The panel database is the
-// source of truth; jobs make MariaDB match it through the agent (jobs.go).
+// Package databases manages the MariaDB and PostgreSQL databases and users
+// of accounts (USR-DB-01..04, 08, ADM-DB-07..09; ADR-0006, ADR-0058). The
+// panel database is the source of truth; jobs make the servers match it
+// through the agent (jobs.go).
 package databases
 
 import (
@@ -33,7 +34,11 @@ import (
 const (
 	FeatureMySQL      = "mysql"
 	FeaturePHPMyAdmin = "phpmyadmin"
+	FeaturePostgreSQL = "postgresql"
 )
+
+// PrivilegeSelect is PostgreSQL's read-only grant; ALL is the other one.
+const PrivilegeSelect = "SELECT"
 
 // Access is one user's privileges on one database.
 type Access struct {
@@ -46,6 +51,7 @@ type Access struct {
 type Database struct {
 	ID        string    `json:"id"`
 	AccountID string    `json:"account_id"`
+	Engine    string    `json:"engine"` // mysql or pgsql
 	Name      string    `json:"name"`
 	SizeBytes *int64    `json:"size_bytes"` // nil: the database server did not say
 	Users     []Access  `json:"users"`
@@ -57,6 +63,7 @@ type Database struct {
 type User struct {
 	ID        string    `json:"id"`
 	AccountID string    `json:"account_id"`
+	Engine    string    `json:"engine"`
 	Name      string    `json:"name"`
 	Databases []Access  `json:"databases"`
 	CreatedAt time.Time `json:"created_at"`
@@ -75,6 +82,8 @@ type Overview struct {
 	Server     string     `json:"server"` // "ok", or why sizes are missing
 	Host       string     `json:"host"`   // what applications connect to
 	PHPMyAdmin bool       `json:"phpmyadmin"`
+	PostgreSQL bool       `json:"postgresql"` // the account may make PostgreSQL databases
+	PGHost     string     `json:"pg_host"`
 }
 
 // GrantInput sets a user's privileges on a database.
@@ -84,6 +93,7 @@ type GrantInput struct {
 
 // WizardInput creates a database and a user with privileges on it in one step (USR-DB-03).
 type WizardInput struct {
+	Engine     string   `json:"engine"` // mysql (default) or pgsql
 	Database   string   `json:"database"`
 	User       string   `json:"user"`
 	Password   string   `json:"password"`
@@ -107,8 +117,12 @@ type Status struct {
 	Remote     bool   `json:"remote"` // MariaDB listens on every address
 }
 
-// ConnectHost is where applications on this server reach MariaDB.
-const ConnectHost = "localhost"
+// ConnectHost is where applications on this server reach MariaDB;
+// PGConnectHost PostgreSQL (by password on the loopback).
+const (
+	ConnectHost   = "localhost"
+	PGConnectHost = "127.0.0.1"
+)
 
 // Service manages databases and database users.
 type Service struct {
@@ -178,12 +192,62 @@ func changeable(a *store.Account) error {
 	return nil
 }
 
-func (s *Service) forChange(ctx context.Context, p *auth.Principal, accountID string) (*store.Account, plans.Limits, error) {
-	a, lim, err := s.access(ctx, p, accountID, FeatureMySQL)
+func featureOf(engine string) string {
+	if engine == store.EnginePG {
+		return FeaturePostgreSQL
+	}
+	return FeatureMySQL
+}
+
+func (s *Service) forChange(ctx context.Context, p *auth.Principal, accountID, engine string) (*store.Account, plans.Limits, error) {
+	a, lim, err := s.access(ctx, p, accountID, featureOf(engine))
 	if err != nil {
 		return nil, lim, err
 	}
 	return a, lim, changeable(a)
+}
+
+// engineOf checks an engine given by the caller; empty is MariaDB.
+func engineOf(in string) (string, error) {
+	switch in {
+	case "", store.EngineMySQL:
+		return store.EngineMySQL, nil
+	case store.EnginePG:
+		return store.EnginePG, nil
+	}
+	return "", badField("engine", validate.CodeFormat, "engine must be mysql or pgsql")
+}
+
+// pgOn reports whether the admin turned PostgreSQL on.
+func (s *Service) pgOn(ctx context.Context) bool {
+	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	st, err := s.agent.PGStatus(sctx, &agentv1.PGStatusRequest{})
+	return err == nil && st.GetEnabled()
+}
+
+// forCreate is forChange for making something of an engine, which for
+// PostgreSQL must be on.
+func (s *Service) forCreate(ctx context.Context, p *auth.Principal, accountID, in string) (*store.Account, plans.Limits, string, error) {
+	engine, err := engineOf(in)
+	if err != nil {
+		return nil, plans.Limits{}, "", err
+	}
+	a, lim, err := s.forChange(ctx, p, accountID, engine)
+	if err != nil {
+		return nil, lim, "", err
+	}
+	if engine == store.EnginePG && !s.pgOn(ctx) {
+		return nil, lim, "", apperr.NewConflict("pg_off", "PostgreSQL is off on this server")
+	}
+	return a, lim, engine, nil
+}
+
+func maxNames(engine string) (dbName, userName int) {
+	if engine == store.EnginePG {
+		return agent.MaxPGDatabase, agent.MaxPGUserName
+	}
+	return agent.MaxDatabaseName, agent.MaxDBUserName
 }
 
 // fullName turns what the user typed ("shop", or "alice_shop") into the
@@ -203,10 +267,20 @@ func fullName(username, in, field string, maxLen int) (string, error) {
 	return n, nil
 }
 
-// privileges checks a privilege list; empty means ALL.
-func privileges(in []string) ([]string, error) {
+// privileges checks a privilege list of an engine; empty means ALL.
+// PostgreSQL has ALL or SELECT (read-only).
+func privileges(engine string, in []string) ([]string, error) {
 	if len(in) == 0 {
 		return []string{agent.PrivilegeAll}, nil
+	}
+	if engine == store.EnginePG {
+		if len(in) == 1 {
+			switch p := strings.ToUpper(strings.TrimSpace(in[0])); p {
+			case agent.PrivilegeAll, PrivilegeSelect:
+				return []string{p}, nil
+			}
+		}
+		return nil, badField("privileges", validate.CodeFormat, "PostgreSQL takes ALL or SELECT (read-only)")
 	}
 	all := agent.MySQLPrivileges()
 	out := make([]string, 0, len(in))
@@ -230,8 +304,12 @@ func privileges(in []string) ([]string, error) {
 	return out, nil
 }
 
-func (s *Service) sealHash(userID, password string) []byte {
-	return s.box.Seal([]byte(agent.NativePasswordHash(password)), []byte("db-user:"+userID))
+func (s *Service) sealHash(engine, userID, password string) []byte {
+	h := agent.NativePasswordHash(password)
+	if engine == store.EnginePG {
+		h = agent.ScramVerifier(password)
+	}
+	return s.box.Seal([]byte(h), []byte("db-user:"+userID))
 }
 
 // checkLimit refuses one more when the account has n and the package allows limit.
@@ -254,13 +332,16 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	}
 	o := Overview{
 		Prefix: a.Username + "_", Privileges: agent.MySQLPrivileges(), MaxDBs: lim.Databases, MaxUsers: lim.DBUsers,
-		Host: ConnectHost, Server: "ok",
+		Host: ConnectHost, PGHost: PGConnectHost, Server: "ok",
 	}
+	pgFeature := true
 	if p.Login.Role == store.RoleAdmin {
 		o.PHPMyAdmin = true
 	} else if _, features, err := s.plans.Entitlements(ctx, a.PackageID); err == nil {
 		o.PHPMyAdmin = slices.Contains(features, FeaturePHPMyAdmin)
+		pgFeature = slices.Contains(features, FeaturePostgreSQL)
 	}
+	o.PostgreSQL = pgFeature && s.pgOn(ctx)
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
 	if err != nil {
 		return o, err
@@ -282,6 +363,17 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	case err != nil:
 		o.Server = "the database server did not answer: " + status.Convert(err).Message()
 	}
+	all := map[string]int64{} // "<engine>:<name>"
+	for n, v := range sizes.GetSizes() {
+		all[store.EngineMySQL+":"+n] = v
+	}
+	if slices.ContainsFunc(dbs, func(d store.Database) bool { return d.Engine == store.EnginePG }) {
+		if pg, err := s.agent.PGDatabaseSizes(sctx, &agentv1.PGDatabaseSizesRequest{Username: a.Username}); err == nil {
+			for n, v := range pg.GetSizes() {
+				all[store.EnginePG+":"+n] = v
+			}
+		}
+	}
 	dbName, userName := map[string]string{}, map[string]string{}
 	for _, d := range dbs {
 		dbName[d.ID] = d.Name
@@ -297,7 +389,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	o.Databases = make([]Database, 0, len(dbs))
 	for _, d := range dbs {
 		v := dbView(d, byDB[d.ID])
-		if size, ok := sizes.GetSizes()[d.Name]; ok {
+		if size, ok := all[d.Engine+":"+d.Name]; ok {
 			v.SizeBytes = &size
 		}
 		o.Databases = append(o.Databases, v)
@@ -314,7 +406,7 @@ func dbView(d store.Database, users []Access) Database {
 		users = []Access{}
 	}
 	slices.SortFunc(users, func(a, b Access) int { return strings.Compare(a.Name, b.Name) })
-	return Database{ID: d.ID, AccountID: d.AccountID, Name: d.Name, Users: users, CreatedAt: d.CreatedAt}
+	return Database{ID: d.ID, AccountID: d.AccountID, Engine: d.Engine, Name: d.Name, Users: users, CreatedAt: d.CreatedAt}
 }
 
 func userView(u store.DBUser, dbs []Access) User {
@@ -322,7 +414,7 @@ func userView(u store.DBUser, dbs []Access) User {
 		dbs = []Access{}
 	}
 	slices.SortFunc(dbs, func(a, b Access) int { return strings.Compare(a.Name, b.Name) })
-	return User{ID: u.ID, AccountID: u.AccountID, Name: u.Name, Databases: dbs, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt}
+	return User{ID: u.ID, AccountID: u.AccountID, Engine: u.Engine, Name: u.Name, Databases: dbs, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt}
 }
 
 // insertDatabase adds a database row inside tx, within the package limit.
@@ -339,14 +431,15 @@ func insertDatabase(ctx context.Context, tx *sql.Tx, a *store.Account, lim plans
 	return nil
 }
 
-// CreateDatabase adds a database.
-func (s *Service) CreateDatabase(ctx context.Context, c auth.Client, p *auth.Principal, accountID, name string) (Database, error) {
-	a, lim, err := s.forChange(ctx, p, accountID)
+// CreateDatabase adds a database of an engine ("" is MariaDB).
+func (s *Service) CreateDatabase(ctx context.Context, c auth.Client, p *auth.Principal, accountID, engine, name string) (Database, error) {
+	a, lim, engine, err := s.forCreate(ctx, p, accountID, engine)
 	if err != nil {
 		return Database{}, err
 	}
-	d := &store.Database{ID: ids.New(), AccountID: a.ID}
-	if d.Name, err = fullName(a.Username, name, "name", agent.MaxDatabaseName); err != nil {
+	d := &store.Database{ID: ids.New(), AccountID: a.ID, Engine: engine}
+	maxDB, _ := maxNames(engine)
+	if d.Name, err = fullName(a.Username, name, "name", maxDB); err != nil {
 		return Database{}, err
 	}
 	var jobID string
@@ -357,7 +450,7 @@ func (s *Service) CreateDatabase(ctx context.Context, c auth.Client, p *auth.Pri
 		if jobID, err = s.enqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "database.create", a.ID, "database", d.ID, map[string]any{"name": d.Name}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "database.create", a.ID, "database", d.ID, map[string]any{"name": d.Name, "engine": engine}))
 	})
 	if err != nil {
 		return Database{}, err
@@ -372,8 +465,16 @@ func (s *Service) ownDatabase(ctx context.Context, p *auth.Principal, id string)
 	if err != nil {
 		return nil, nil, plans.Limits{}, err
 	}
-	a, lim, err := s.forChange(ctx, p, d.AccountID)
+	a, lim, err := s.forChange(ctx, p, d.AccountID, d.Engine)
 	return d, a, lim, err
+}
+
+// mysqlOnly refuses what only MariaDB databases have yet (ADR-0058).
+func mysqlOnly(d *store.Database) error {
+	if d.Engine != store.EngineMySQL {
+		return apperr.NewConflict("not_supported", "not available for PostgreSQL databases yet")
+	}
+	return nil
 }
 
 // RenameDatabase gives a database a new name. MariaDB moves the tables
@@ -384,22 +485,27 @@ func (s *Service) RenameDatabase(ctx context.Context, c auth.Client, p *auth.Pri
 	if err != nil {
 		return Database{}, err
 	}
-	to, err := fullName(a.Username, name, "name", agent.MaxDatabaseName)
+	maxDB, _ := maxNames(d.Engine)
+	to, err := fullName(a.Username, name, "name", maxDB)
 	if err != nil {
 		return Database{}, err
 	}
 	if to == d.Name {
 		return dbView(*d, nil), nil
 	}
-	if _, err := s.db.DatabaseByName(ctx, to); err == nil {
+	if _, err := s.db.DatabaseByName(ctx, d.Engine, to); err == nil {
 		return Database{}, apperr.NewConflict("name_taken", "the account has a database "+to+" already")
 	}
-	_, err = s.agent.MySQLDatabaseRename(ctx, &agentv1.MySQLDatabaseRenameRequest{Username: a.Username, From: d.Name, To: to})
+	if d.Engine == store.EnginePG {
+		_, err = s.agent.PGDatabaseRename(ctx, &agentv1.PGDatabaseRenameRequest{Username: a.Username, From: d.Name, To: to})
+	} else {
+		_, err = s.agent.MySQLDatabaseRename(ctx, &agentv1.MySQLDatabaseRenameRequest{Username: a.Username, From: d.Name, To: to})
+	}
 	switch {
 	case status.Code(err) == codes.InvalidArgument:
 		return Database{}, apperr.NewConflict("rename_refused", status.Convert(err).Message())
 	case status.Code(err) == codes.NotFound:
-		return Database{}, apperr.NewConflict("no_server", "MariaDB is not installed on this server")
+		return Database{}, apperr.NewConflict("no_server", "the database server is not installed or is off: "+status.Convert(err).Message())
 	case err != nil:
 		return Database{}, err
 	}
@@ -434,7 +540,7 @@ func (s *Service) DeleteDatabase(ctx context.Context, c auth.Client, p *auth.Pri
 		if err := store.DeleteDatabase(ctx, tx, d.ID); err != nil { // its grants go with it
 			return err
 		}
-		if _, err := s.enqueueDrop(ctx, tx, p.Login.ID, a.ID, d.Name); err != nil {
+		if _, err := s.enqueueDrop(ctx, tx, p.Login.ID, a.ID, d.Engine, d.Name); err != nil {
 			return err
 		}
 		// The apply runs after the drop (same lock key): its end is the end.
@@ -460,26 +566,27 @@ func (s *Service) insertUser(ctx context.Context, tx *sql.Tx, a *store.Account, 
 	return nil
 }
 
-func (s *Service) newUser(a *store.Account, name, password, field string) (*store.DBUser, error) {
-	u := &store.DBUser{ID: ids.New(), AccountID: a.ID}
+func (s *Service) newUser(a *store.Account, engine, name, password, field string) (*store.DBUser, error) {
+	u := &store.DBUser{ID: ids.New(), AccountID: a.ID, Engine: engine}
+	_, maxUser := maxNames(engine)
 	var err error
-	if u.Name, err = fullName(a.Username, name, field, agent.MaxDBUserName); err != nil {
+	if u.Name, err = fullName(a.Username, name, field, maxUser); err != nil {
 		return nil, err
 	}
 	if err := validate.Password(password); err != nil {
 		return nil, validate.WithField(err, "password")
 	}
-	u.PasswordEnc = s.sealHash(u.ID, password)
+	u.PasswordEnc = s.sealHash(engine, u.ID, password)
 	return u, nil
 }
 
-// CreateUser adds a database user.
-func (s *Service) CreateUser(ctx context.Context, c auth.Client, p *auth.Principal, accountID, name, password string) (User, error) {
-	a, lim, err := s.forChange(ctx, p, accountID)
+// CreateUser adds a database user of an engine ("" is MariaDB).
+func (s *Service) CreateUser(ctx context.Context, c auth.Client, p *auth.Principal, accountID, engine, name, password string) (User, error) {
+	a, lim, engine, err := s.forCreate(ctx, p, accountID, engine)
 	if err != nil {
 		return User{}, err
 	}
-	u, err := s.newUser(a, name, password, "name")
+	u, err := s.newUser(a, engine, name, password, "name")
 	if err != nil {
 		return User{}, err
 	}
@@ -491,7 +598,7 @@ func (s *Service) CreateUser(ctx context.Context, c auth.Client, p *auth.Princip
 		if jobID, err = s.enqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "dbuser.create", a.ID, "db_user", u.ID, map[string]any{"name": u.Name}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "dbuser.create", a.ID, "db_user", u.ID, map[string]any{"name": u.Name, "engine": engine}))
 	})
 	if err != nil {
 		return User{}, err
@@ -506,7 +613,7 @@ func (s *Service) ownUser(ctx context.Context, p *auth.Principal, id string) (*s
 	if err != nil {
 		return nil, nil, err
 	}
-	a, _, err := s.forChange(ctx, p, u.AccountID)
+	a, _, err := s.forChange(ctx, p, u.AccountID, u.Engine)
 	return u, a, err
 }
 
@@ -521,7 +628,7 @@ func (s *Service) SetPassword(ctx context.Context, c auth.Client, p *auth.Princi
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if err := store.SetDBUserPassword(ctx, tx, u.ID, s.sealHash(u.ID, password)); err != nil {
+		if err := store.SetDBUserPassword(ctx, tx, u.ID, s.sealHash(u.Engine, u.ID, password)); err != nil {
 			return err
 		}
 		if jobID, err = s.enqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
@@ -562,7 +669,10 @@ func (s *Service) SetGrant(ctx context.Context, c auth.Client, p *auth.Principal
 	if err != nil || d.AccountID != a.ID {
 		return "", store.ErrNotFound
 	}
-	privs, err := privileges(in.Privileges)
+	if d.Engine != u.Engine {
+		return "", apperr.NewConflict("engine_mismatch", u.Name+" is a user of the other database server")
+	}
+	privs, err := privileges(d.Engine, in.Privileges)
 	if err != nil {
 		return "", err
 	}
@@ -606,19 +716,20 @@ func (s *Service) RevokeGrant(ctx context.Context, c auth.Client, p *auth.Princi
 
 // Wizard creates a database, a user and the user's privileges on it in one step.
 func (s *Service) Wizard(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in WizardInput) (WizardResult, error) {
-	a, lim, err := s.forChange(ctx, p, accountID)
+	a, lim, engine, err := s.forCreate(ctx, p, accountID, in.Engine)
 	if err != nil {
 		return WizardResult{}, err
 	}
-	d := &store.Database{ID: ids.New(), AccountID: a.ID}
-	if d.Name, err = fullName(a.Username, in.Database, "database", agent.MaxDatabaseName); err != nil {
+	d := &store.Database{ID: ids.New(), AccountID: a.ID, Engine: engine}
+	maxDB, _ := maxNames(engine)
+	if d.Name, err = fullName(a.Username, in.Database, "database", maxDB); err != nil {
 		return WizardResult{}, err
 	}
-	u, err := s.newUser(a, in.User, in.Password, "user")
+	u, err := s.newUser(a, engine, in.User, in.Password, "user")
 	if err != nil {
 		return WizardResult{}, err
 	}
-	privs, err := privileges(in.Privileges)
+	privs, err := privileges(engine, in.Privileges)
 	if err != nil {
 		return WizardResult{}, err
 	}
@@ -637,16 +748,20 @@ func (s *Service) Wizard(ctx context.Context, c auth.Client, p *auth.Principal, 
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "database.wizard", a.ID, "database", d.ID, map[string]any{
-			"database": d.Name, "user": u.Name, "privileges": privs,
+			"database": d.Name, "user": u.Name, "privileges": privs, "engine": engine,
 		}))
 	})
 	if err != nil {
 		return WizardResult{}, err
 	}
+	host := ConnectHost
+	if engine == store.EnginePG {
+		host = PGConnectHost
+	}
 	return WizardResult{
 		Database: dbView(*d, []Access{{ID: u.ID, Name: u.Name, Privileges: privs}}),
 		User:     userView(*u, []Access{{ID: d.ID, Name: d.Name, Privileges: privs}}),
-		Host:     ConnectHost, JobID: jobID,
+		Host:     host, JobID: jobID,
 	}, nil
 }
 
@@ -671,7 +786,9 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	names := make([]string, 0, len(dbs))
 	for _, d := range dbs {
-		names = append(names, d.Name)
+		if d.Engine == store.EngineMySQL {
+			names = append(names, d.Name)
+		}
 	}
 	res, err := s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, Databases: names})
 	if status.Code(err) == codes.NotFound {
@@ -735,6 +852,9 @@ func (s *Service) Maintain(ctx context.Context, c auth.Client, p *auth.Principal
 	if err != nil {
 		return "", err
 	}
+	if err := mysqlOnly(d); err != nil {
+		return "", err
+	}
 	if err := agent.CheckMaintainAction(action); err != nil {
 		return "", badField("action", validate.CodeFormat, "action must be check, repair or optimize")
 	}
@@ -778,6 +898,9 @@ func (s *Service) Export(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return "", err
 	}
+	if err := mysqlOnly(d); err != nil {
+		return "", err
+	}
 	return s.enqueueDump(ctx, c, p, JobExport, "database.export", a, d, "")
 }
 
@@ -789,7 +912,7 @@ func (s *Service) Import(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return "", err
 	}
-	if err := changeable(a); err != nil {
+	if err := errors.Join(changeable(a), mysqlOnly(d)); err != nil {
 		return "", err
 	}
 	clean, err := agent.CheckDumpPath(path)

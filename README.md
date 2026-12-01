@@ -168,7 +168,7 @@ drive it the way customers do.
 |---|---|
 | 🌐 **Domains** | Addon domains, subdomains, wildcards, aliases, redirects, canonical host, HTTPS only, HSTS, error pages, caching, IP blocks, password-protected folders, PHP settings per domain |
 | ✉️ **Email** | Mailboxes with quotas, forwarders, catch-all, autoresponders, spam filter with allow/block lists, **mail filters** (rules builder or raw Sieve), webmail single sign-on, Thunderbird/Outlook autoconfig, Apple profiles, delivery search |
-| 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard |
+| 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard; PostgreSQL databases and users (opt-in, read-only or full grants) |
 | 📁 **Files** | Web file manager with editor, archives, permissions, trash, search and disk usage; FTP/FTPS logins with FileZilla export |
 | ⏰ **Tools** | Cron jobs, SSH keys, an in-browser terminal (jailed), Git deployment with webhooks, Composer and WP-CLI, visitor statistics, PHP error and slow logs |
 | 💾 **Backups** | Full or partial backups, download, **restore single files, folders or databases** |

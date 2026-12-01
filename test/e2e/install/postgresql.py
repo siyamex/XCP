@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""End-to-end test of PostgreSQL (ADM-DB-07, USR-DB-08, ADR-0058), run as
+root on a server where XCP is installed: it is installed off; customers
+cannot make PostgreSQL databases until the admin turns it on; a customer's
+database and users then work with passwords from this server, users with
+everything share the tables, a read-only user only reads, another account
+cannot get in, suspension locks the users, and deleting and terminating
+remove everything."""
+import os, subprocess, time
+
+from xcpe2e import Session, admin, check, finish
+
+admin_session = admin()
+api, wait_job = admin_session.call, admin_session.wait_job
+PW = "postgresql test password 1234"
+UPW = "pg user password 5678"
+
+
+def psql(user, db, sql, password=UPW):
+    env = dict(os.environ, PGPASSWORD=password, PGCONNECT_TIMEOUT="5")
+    r = subprocess.run(["psql", "-X", "-q", "-A", "-t", "-h", "127.0.0.1", "-U", user, "-d", db, "-v", "ON_ERROR_STOP=1", "-c", sql],
+                       capture_output=True, text=True, env=env, timeout=30)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def su(sql, db="postgres"):
+    return subprocess.run(["runuser", "-u", "postgres", "--", "psql", "-X", "-A", "-t", "-d", db, "-c", sql],
+                          capture_output=True, text=True, cwd="/", timeout=30).stdout.strip()
+
+
+st, existing = api("GET", "/accounts")
+for a in existing["items"]:  # an earlier run's, removed while PostgreSQL is on if it was left on
+    if a["username"] in ("pg1", "pg2"):
+        st, t = api("POST", f"/accounts/{a['id']}/terminate", {"confirm": a["username"]})
+        wait_job(t["job_id"])
+st, pg = api("GET", "/server/postgresql")
+check(st == 200 and pg["installed"], "PostgreSQL is installed", str(pg))
+if pg["enabled"]:
+    api("PUT", "/server/postgresql", {"enabled": False})
+st, pg = api("GET", "/server/postgresql")
+check(not pg["enabled"] and not pg["running"], "it is off", str(pg))
+st, pk = api("GET", "/packages")
+default = next(p for p in pk["items"] if p["name"] == "Default")["id"]
+accts = {}
+for user in ("pg1", "pg2"):
+    st, a = api("POST", "/accounts", {"username": user, "domain": f"{user}.xcp.test", "package_id": default, "password": PW})
+    wait_job(a["job_id"])
+    accts[user] = a["id"]
+u1, u2 = Session(), Session()
+u1.login("pg1", PW)
+u2.login("pg2", PW)
+A1 = accts["pg1"]
+
+st, r = u1.call("POST", f"/accounts/{A1}/databases", {"name": "shop", "engine": "pgsql"})
+check(st == 409 and r.get("code") == "pg_off", "off: a customer cannot make a PostgreSQL database", f"{st} {r}")
+st, o = u1.call("GET", f"/accounts/{A1}/databases")
+check(o["postgresql"] is False, "and the page does not offer it")
+st, r = u1.call("PUT", "/server/postgresql", {"enabled": True})
+check(st == 403, "a customer cannot turn it on", str(st))
+
+st, pg = api("PUT", "/server/postgresql", {"enabled": True})
+check(st == 200 and pg["enabled"] and pg["running"], "the admin turns it on", f"{st} {pg}")
+hba = su("SHOW hba_file")
+check("Managed by XCP" in open(hba).read(), "XCP's pg_hba.conf is in use", hba)
+check(su("SHOW listen_addresses") == "localhost", "it listens on this server only")
+
+st, w = u1.call("POST", f"/accounts/{A1}/database-wizard", {"engine": "pgsql", "database": "shop", "user": "app", "password": UPW})
+check(st == 202 and w["host"] == "127.0.0.1" and w["database"]["engine"] == "pgsql", "the wizard makes a PostgreSQL database", f"{st} {w}")
+u1.wait_job(w["job_id"])
+rc, out = psql("pg1_app", "pg1_shop", "CREATE TABLE items (id serial PRIMARY KEY, name text); INSERT INTO items (name) VALUES ('one'); SELECT count(*) FROM items;")
+check(rc == 0 and out.endswith("1"), "the user logs in with its password and makes a table", out)
+check(su("SELECT tableowner FROM pg_tables WHERE tablename = 'items'", "pg1_shop") == "xcp:pg1_shop", "the table belongs to the database, not the user")
+rc, out = psql("pg1_app", "pg1_shop", "SELECT 1", password="wrong password")
+check(rc != 0 and "password authentication failed" in out, "a wrong password is refused", out)
+
+# A second user with everything shares the table; a read-only one only reads.
+st, app2 = u1.call("POST", f"/accounts/{A1}/database-users", {"engine": "pgsql", "name": "app2", "password": UPW})
+st, ro = u1.call("POST", f"/accounts/{A1}/database-users", {"engine": "pgsql", "name": "reader", "password": UPW})
+st, r = u1.call("PUT", f"/database-users/{app2['id']}/grants/{w['database']['id']}", {"privileges": ["ALL"]})
+u1.wait_job(r["job_id"])
+st, r = u1.call("PUT", f"/database-users/{ro['id']}/grants/{w['database']['id']}", {"privileges": ["SELECT"]})
+check(st == 202, "a read-only grant", f"{st} {r}")
+u1.wait_job(r["job_id"])
+rc, out = psql("pg1_app2", "pg1_shop", "INSERT INTO items (name) VALUES ('two'); SELECT count(*) FROM items;")
+check(rc == 0 and out.endswith("2"), "another user with everything uses the same table", out)
+rc, out = psql("pg1_reader", "pg1_shop", "SELECT count(*) FROM items;")
+check(rc == 0 and out == "2", "the read-only user reads", out)
+rc, out = psql("pg1_reader", "pg1_shop", "INSERT INTO items (name) VALUES ('x');")
+check(rc != 0 and "permission denied" in out, "but cannot write", out)
+psql("pg1_app", "pg1_shop", "CREATE TABLE later (id int); INSERT INTO later VALUES (7);")
+rc, out = psql("pg1_reader", "pg1_shop", "SELECT id FROM later;")
+check(rc == 0 and out == "7", "and reads tables made after the grant", out)
+
+# Another account cannot get in; a user with no grant cannot either.
+st, w2 = u2.call("POST", f"/accounts/{accts['pg2']}/database-wizard", {"engine": "pgsql", "database": "db", "user": "x", "password": UPW})
+u2.wait_job(w2["job_id"])
+rc, out = psql("pg2_x", "pg1_shop", "SELECT 1")
+check(rc != 0 and "permission denied" in out, "another account's user cannot connect", out)
+st, lone = u1.call("POST", f"/accounts/{A1}/database-users", {"engine": "pgsql", "name": "lone", "password": UPW})
+u1.wait_job(lone["job_id"])
+rc, out = psql("pg1_lone", "pg1_shop", "SELECT 1")
+check(rc != 0 and "permission denied" in out, "a user without a grant cannot connect", out)
+st, r = u2.call("PUT", f"/database-users/{lone['id']}/grants/{w['database']['id']}", {"privileges": ["ALL"]})
+check(st in (403, 404), "another customer cannot grant on it", str(st))
+
+st, o = u1.call("GET", f"/accounts/{A1}/databases")
+db = next(d for d in o["databases"] if d["name"] == "pg1_shop")
+check(o["postgresql"] and db["engine"] == "pgsql" and (db["size_bytes"] or 0) > 0, "the page shows the database with its size", str(db))
+st, r = u1.call("POST", f"/databases/{db['id']}/export")
+check(st == 409, "dumps are MariaDB only for now", str(st))
+
+# Rename: the users keep working on the new name.
+st, r = u1.call("PUT", f"/databases/{db['id']}", {"name": "store"})
+check(st == 202, "rename", f"{st} {r}")
+u1.wait_job(r["job_id"])
+rc, out = psql("pg1_app", "pg1_store", "INSERT INTO items (name) VALUES ('three'); SELECT count(*) FROM items;")
+check(rc == 0 and out.endswith("3"), "after a rename the user works on the new name", out)
+check(su("SELECT tableowner FROM pg_tables WHERE tablename = 'items'", "pg1_store") == "xcp:pg1_store", "and objects still belong to the database")
+
+# Suspension locks the users.
+st, r = api("POST", f"/accounts/{A1}/suspend", {"reason": "e2e"})
+wait_job(r["job_id"])
+rc, out = psql("pg1_app", "pg1_store", "SELECT 1")
+check(rc != 0 and "not permitted to log in" in out, "a suspended account's users cannot log in", out)
+st, r = api("POST", f"/accounts/{A1}/unsuspend")
+wait_job(r["job_id"])
+rc, out = psql("pg1_app", "pg1_store", "SELECT 1")
+check(rc == 0, "unsuspended, they can again", out)
+u1 = Session()  # suspension ended the customer's panel session
+u1.login("pg1", PW)
+
+# Deleting a user and a database removes them from PostgreSQL.
+st, r = u1.call("DELETE", f"/database-users/{ro['id']}")
+u1.wait_job(r["job_id"])
+check(su("SELECT count(*) FROM pg_roles WHERE rolname = 'pg1_reader'") == "0", "a deleted user is gone")
+st, r = u1.call("DELETE", f"/databases/{db['id']}")
+u1.wait_job(r["job_id"])
+for _ in range(20):
+    if su("SELECT count(*) FROM pg_database WHERE datname = 'pg1_store'") == "0":
+        break
+    time.sleep(0.5)
+check(su("SELECT count(*) FROM pg_database WHERE datname = 'pg1_store'") == "0" and su("SELECT count(*) FROM pg_roles WHERE rolname = 'xcp:pg1_store'") == "0",
+      "a deleted database is dropped with its owner role")
+
+for user, aid in accts.items():
+    st, t = api("POST", f"/accounts/{aid}/terminate", {"confirm": user})
+    wait_job(t["job_id"])
+left = su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'pg1\\_%' OR rolname LIKE 'pg2\\_%' OR rolname LIKE 'xcp:pg_\\_%'") + "/" + \
+    su("SELECT count(*) FROM pg_database WHERE datname LIKE 'pg2\\_%'")
+check(left == "0/0", "terminating removes the accounts' databases and roles", left)
+st, r = api("GET", "/audit?action=postgresql.set&limit=5")
+check(len(r["items"]) >= 1, "turning it on is audited")
+
+st, pg = api("PUT", "/server/postgresql", {"enabled": False})
+check(st == 200 and not pg["enabled"] and not pg["running"], "the admin turns it off again", str(pg))
+finish()

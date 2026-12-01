@@ -272,7 +272,7 @@ func TestExportImport(t *testing.T) {
 	e := newEnv(t)
 	a, alice := e.account(t, "alice")
 	_, bob := e.account(t, "bob")
-	d, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "shop")
+	d, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "shop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,12 +318,12 @@ func TestMaintain(t *testing.T) {
 	e := newEnv(t)
 	a, alice := e.account(t, "alice")
 	_, bob := e.account(t, "bob")
-	good, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "shop")
+	good, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "shop")
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.waitJob(t, good.JobID)
-	bad, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "old_broken")
+	bad, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "old_broken")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,17 +388,17 @@ func TestDatabaseLifecycle(t *testing.T) {
 	}
 
 	// A typed prefix is accepted; bad names are refused.
-	d2, err := e.svc.CreateDatabase(ctx, client, user, a.ID, "alice_blog")
+	d2, err := e.svc.CreateDatabase(ctx, client, user, a.ID, "", "alice_blog")
 	if err != nil || d2.Name != "alice_blog" {
 		t.Fatalf("create with prefix: %+v %v", d2, err)
 	}
 	e.waitJob(t, d2.JobID)
 	for _, bad := range []string{"", "bad-name", "x;drop", "a" + string(make([]byte, 60))} {
-		if _, err := e.svc.CreateDatabase(ctx, client, user, a.ID, bad); !field(err, "name") {
+		if _, err := e.svc.CreateDatabase(ctx, client, user, a.ID, "", bad); !field(err, "name") {
 			t.Errorf("%q: want a name error, got %v", bad, err)
 		}
 	}
-	if _, err := e.svc.CreateDatabase(ctx, client, user, a.ID, "shop"); !conflict(err, "name_taken") {
+	if _, err := e.svc.CreateDatabase(ctx, client, user, a.ID, "", "shop"); !conflict(err, "name_taken") {
 		t.Errorf("duplicate: %v", err)
 	}
 
@@ -493,11 +493,11 @@ func TestLimitsAndIsolation(t *testing.T) {
 	a, alice := e.account(t, "alice")
 	b, bob := e.account(t, "bob")
 
-	d, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "one")
+	d, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := e.svc.CreateUser(ctx, client, bob, b.ID, "app", pw)
+	u, err := e.svc.CreateUser(ctx, client, bob, b.ID, "", "app", pw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -511,10 +511,10 @@ func TestLimitsAndIsolation(t *testing.T) {
 	if _, err := e.svc.SetGrant(ctx, client, bob, u.ID, d.ID, databases.GrantInput{}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("bob grants on alice's database: %v", err)
 	}
-	if _, err := e.svc.CreateUser(ctx, client, alice, a.ID, "short", "short"); !field(err, "password") {
+	if _, err := e.svc.CreateUser(ctx, client, alice, a.ID, "", "short", "short"); !field(err, "password") {
 		t.Errorf("short password: %v", err)
 	}
-	if _, err := e.svc.CreateUser(ctx, client, alice, a.ID, "averyveryverylongusername12", pw); !field(err, "name") {
+	if _, err := e.svc.CreateUser(ctx, client, alice, a.ID, "", "averyveryverylongusername12", pw); !field(err, "name") {
 		t.Errorf("33-character user: %v", err)
 	}
 
@@ -531,7 +531,7 @@ func TestLimitsAndIsolation(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "two"); !conflict(err, "limit_reached") {
+	if _, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "two"); !conflict(err, "limit_reached") {
 		t.Errorf("over the limit: %v", err)
 	}
 

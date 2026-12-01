@@ -54,6 +54,13 @@ const (
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
 	AgentService_ToolRun_FullMethodName                = "/xcp.agent.v1.AgentService/ToolRun"
 	AgentService_DNSSECKeys_FullMethodName             = "/xcp.agent.v1.AgentService/DNSSECKeys"
+	AgentService_PGStatus_FullMethodName               = "/xcp.agent.v1.AgentService/PGStatus"
+	AgentService_PGSetEnabled_FullMethodName           = "/xcp.agent.v1.AgentService/PGSetEnabled"
+	AgentService_PGAccountApply_FullMethodName         = "/xcp.agent.v1.AgentService/PGAccountApply"
+	AgentService_PGAccountRemove_FullMethodName        = "/xcp.agent.v1.AgentService/PGAccountRemove"
+	AgentService_PGDatabaseSizes_FullMethodName        = "/xcp.agent.v1.AgentService/PGDatabaseSizes"
+	AgentService_PGDatabaseDrop_FullMethodName         = "/xcp.agent.v1.AgentService/PGDatabaseDrop"
+	AgentService_PGDatabaseRename_FullMethodName       = "/xcp.agent.v1.AgentService/PGDatabaseRename"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -206,6 +213,14 @@ type AgentServiceClient interface {
 	ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
 	// DNSSECKeys lists a zone's DNSSEC keys with their DS records (ADM-DNS-05).
 	DNSSECKeys(ctx context.Context, in *DNSSECKeysRequest, opts ...grpc.CallOption) (*DNSSECKeysResponse, error)
+	// PostgreSQL (ADM-DB-07, USR-DB-08, ADR-0058). NOT_FOUND: not installed or off.
+	PGStatus(ctx context.Context, in *PGStatusRequest, opts ...grpc.CallOption) (*PGStatusResponse, error)
+	PGSetEnabled(ctx context.Context, in *PGSetEnabledRequest, opts ...grpc.CallOption) (*PGStatusResponse, error)
+	PGAccountApply(ctx context.Context, in *PGAccountApplyRequest, opts ...grpc.CallOption) (*PGAccountApplyResponse, error)
+	PGAccountRemove(ctx context.Context, in *PGAccountRemoveRequest, opts ...grpc.CallOption) (*MySQLAccountRemoveResponse, error)
+	PGDatabaseSizes(ctx context.Context, in *PGDatabaseSizesRequest, opts ...grpc.CallOption) (*MySQLDatabaseSizesResponse, error)
+	PGDatabaseDrop(ctx context.Context, in *PGDatabaseDropRequest, opts ...grpc.CallOption) (*MySQLDatabaseDropResponse, error)
+	PGDatabaseRename(ctx context.Context, in *PGDatabaseRenameRequest, opts ...grpc.CallOption) (*MySQLDatabaseRenameResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -653,6 +668,76 @@ func (c *agentServiceClient) DNSSECKeys(ctx context.Context, in *DNSSECKeysReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DNSSECKeysResponse)
 	err := c.cc.Invoke(ctx, AgentService_DNSSECKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGStatus(ctx context.Context, in *PGStatusRequest, opts ...grpc.CallOption) (*PGStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PGStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGSetEnabled(ctx context.Context, in *PGSetEnabledRequest, opts ...grpc.CallOption) (*PGStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PGStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGSetEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGAccountApply(ctx context.Context, in *PGAccountApplyRequest, opts ...grpc.CallOption) (*PGAccountApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PGAccountApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGAccountApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGAccountRemove(ctx context.Context, in *PGAccountRemoveRequest, opts ...grpc.CallOption) (*MySQLAccountRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLAccountRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGAccountRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGDatabaseSizes(ctx context.Context, in *PGDatabaseSizesRequest, opts ...grpc.CallOption) (*MySQLDatabaseSizesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLDatabaseSizesResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGDatabaseSizes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGDatabaseDrop(ctx context.Context, in *PGDatabaseDropRequest, opts ...grpc.CallOption) (*MySQLDatabaseDropResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLDatabaseDropResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGDatabaseDrop_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGDatabaseRename(ctx context.Context, in *PGDatabaseRenameRequest, opts ...grpc.CallOption) (*MySQLDatabaseRenameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLDatabaseRenameResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGDatabaseRename_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1457,6 +1542,14 @@ type AgentServiceServer interface {
 	ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error)
 	// DNSSECKeys lists a zone's DNSSEC keys with their DS records (ADM-DNS-05).
 	DNSSECKeys(context.Context, *DNSSECKeysRequest) (*DNSSECKeysResponse, error)
+	// PostgreSQL (ADM-DB-07, USR-DB-08, ADR-0058). NOT_FOUND: not installed or off.
+	PGStatus(context.Context, *PGStatusRequest) (*PGStatusResponse, error)
+	PGSetEnabled(context.Context, *PGSetEnabledRequest) (*PGStatusResponse, error)
+	PGAccountApply(context.Context, *PGAccountApplyRequest) (*PGAccountApplyResponse, error)
+	PGAccountRemove(context.Context, *PGAccountRemoveRequest) (*MySQLAccountRemoveResponse, error)
+	PGDatabaseSizes(context.Context, *PGDatabaseSizesRequest) (*MySQLDatabaseSizesResponse, error)
+	PGDatabaseDrop(context.Context, *PGDatabaseDropRequest) (*MySQLDatabaseDropResponse, error)
+	PGDatabaseRename(context.Context, *PGDatabaseRenameRequest) (*MySQLDatabaseRenameResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -1727,6 +1820,27 @@ func (UnimplementedAgentServiceServer) ToolRun(context.Context, *ToolRunRequest)
 }
 func (UnimplementedAgentServiceServer) DNSSECKeys(context.Context, *DNSSECKeysRequest) (*DNSSECKeysResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DNSSECKeys not implemented")
+}
+func (UnimplementedAgentServiceServer) PGStatus(context.Context, *PGStatusRequest) (*PGStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) PGSetEnabled(context.Context, *PGSetEnabledRequest) (*PGStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGSetEnabled not implemented")
+}
+func (UnimplementedAgentServiceServer) PGAccountApply(context.Context, *PGAccountApplyRequest) (*PGAccountApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGAccountApply not implemented")
+}
+func (UnimplementedAgentServiceServer) PGAccountRemove(context.Context, *PGAccountRemoveRequest) (*MySQLAccountRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGAccountRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) PGDatabaseSizes(context.Context, *PGDatabaseSizesRequest) (*MySQLDatabaseSizesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGDatabaseSizes not implemented")
+}
+func (UnimplementedAgentServiceServer) PGDatabaseDrop(context.Context, *PGDatabaseDropRequest) (*MySQLDatabaseDropResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGDatabaseDrop not implemented")
+}
+func (UnimplementedAgentServiceServer) PGDatabaseRename(context.Context, *PGDatabaseRenameRequest) (*MySQLDatabaseRenameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGDatabaseRename not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -2429,6 +2543,132 @@ func _AgentService_DNSSECKeys_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).DNSSECKeys(ctx, req.(*DNSSECKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGStatus(ctx, req.(*PGStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGSetEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGSetEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGSetEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGSetEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGSetEnabled(ctx, req.(*PGSetEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGAccountApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGAccountApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGAccountApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGAccountApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGAccountApply(ctx, req.(*PGAccountApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGAccountRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGAccountRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGAccountRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGAccountRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGAccountRemove(ctx, req.(*PGAccountRemoveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGDatabaseSizes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGDatabaseSizesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGDatabaseSizes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGDatabaseSizes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGDatabaseSizes(ctx, req.(*PGDatabaseSizesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGDatabaseDrop_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGDatabaseDropRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGDatabaseDrop(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGDatabaseDrop_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGDatabaseDrop(ctx, req.(*PGDatabaseDropRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGDatabaseRename_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGDatabaseRenameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGDatabaseRename(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGDatabaseRename_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGDatabaseRename(ctx, req.(*PGDatabaseRenameRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3839,6 +4079,34 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DNSSECKeys",
 			Handler:    _AgentService_DNSSECKeys_Handler,
+		},
+		{
+			MethodName: "PGStatus",
+			Handler:    _AgentService_PGStatus_Handler,
+		},
+		{
+			MethodName: "PGSetEnabled",
+			Handler:    _AgentService_PGSetEnabled_Handler,
+		},
+		{
+			MethodName: "PGAccountApply",
+			Handler:    _AgentService_PGAccountApply_Handler,
+		},
+		{
+			MethodName: "PGAccountRemove",
+			Handler:    _AgentService_PGAccountRemove_Handler,
+		},
+		{
+			MethodName: "PGDatabaseSizes",
+			Handler:    _AgentService_PGDatabaseSizes_Handler,
+		},
+		{
+			MethodName: "PGDatabaseDrop",
+			Handler:    _AgentService_PGDatabaseDrop_Handler,
+		},
+		{
+			MethodName: "PGDatabaseRename",
+			Handler:    _AgentService_PGDatabaseRename_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

@@ -1519,6 +1519,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/postgresql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PostgreSQL on this server
+         * @description ADM-DB-07, ADR-0058. Installed by xcp-install switched off.
+         */
+        get: operations["getPostgreSQL"];
+        /**
+         * Turn PostgreSQL on or off
+         * @description On writes XCP's pg_hba.conf (password logins from this server only) and starts it; off stops it and keeps the data. Customers' PostgreSQL databases cannot be reached while it is off.
+         */
+        put: operations["putPostgreSQL"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/zones/{id}/dnssec": {
         parameters: {
             query?: never;
@@ -5577,6 +5601,8 @@ export interface components {
         Database: {
             id: string;
             account_id: string;
+            /** @enum {string} */
+            engine: "mysql" | "pgsql";
             /** @description Full name with the account's prefix */
             name: string;
             /** @description Data and indexes; null when the server did not say */
@@ -5589,6 +5615,8 @@ export interface components {
         DatabaseUser: {
             id: string;
             account_id: string;
+            /** @enum {string} */
+            engine: "mysql" | "pgsql";
             name: string;
             databases: components["schemas"]["DatabaseAccess"][];
             /** Format: date-time */
@@ -5615,6 +5643,18 @@ export interface components {
             host: string;
             /** @description The caller may open phpMyAdmin */
             phpmyadmin: boolean;
+            /** @description The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on */
+            postgresql: boolean;
+            /** @description What applications on this server connect to for PostgreSQL */
+            pg_host: string;
+        };
+        PGStatus: {
+            installed: boolean;
+            /** @description The admin turned it on */
+            enabled: boolean;
+            running: boolean;
+            /** @description Major version of the cluster */
+            version?: string;
         };
         MailDomain: {
             id: string;
@@ -9521,6 +9561,55 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    getPostgreSQL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PGStatus"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putPostgreSQL: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PGStatus"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getDNSSEC: {
         parameters: {
             query?: never;
@@ -10022,7 +10111,14 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NameInput"];
+                "application/json": {
+                    name: string;
+                    /**
+                     * @description MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)
+                     * @enum {string}
+                     */
+                    engine?: "mysql" | "pgsql";
+                };
             };
         };
         responses: {
@@ -10053,11 +10149,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)
+                     * @enum {string}
+                     */
+                    engine?: "mysql" | "pgsql";
                     database: string;
                     user: string;
                     /** Format: password */
                     password: string;
-                    /** @description Empty means ALL */
+                    /** @description Empty means ALL; PostgreSQL takes ALL or SELECT (read-only) */
                     privileges?: string[];
                 };
             };
@@ -10293,6 +10394,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /**
+                     * @description MariaDB (default) or PostgreSQL, which the admin must have turned on (409 pg_off)
+                     * @enum {string}
+                     */
+                    engine?: "mysql" | "pgsql";
                     name: string;
                     /** Format: password */
                     password: string;

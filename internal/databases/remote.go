@@ -87,7 +87,7 @@ func (s *Service) Remote(ctx context.Context, p *auth.Principal, accountID strin
 // SetRemote replaces the hosts every database user of the account may also
 // connect from, and queues the job that applies them in MariaDB.
 func (s *Service) SetRemote(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in []string) (Remote, string, error) {
-	a, _, err := s.forChange(ctx, p, accountID)
+	a, _, err := s.forChange(ctx, p, accountID, store.EngineMySQL)
 	if err != nil {
 		return Remote{}, "", err
 	}

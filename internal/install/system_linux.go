@@ -283,6 +283,11 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		pkgs = append(pkgs, "nginx") // Nginx in front of Apache, off until the admin turns it on (ADM-WEB-01)
 		newNginx = true
 	}
+	newPG := false
+	if _, err := os.Stat(agent.PsqlPath); err != nil {
+		pkgs = append(pkgs, "postgresql") // PostgreSQL, off until the admin turns it on (ADR-0058)
+		newPG = true
+	}
 	newClam := false
 	if _, err := os.Stat(agent.ClamdBin); err != nil {
 		pkgs = append(pkgs, "clamav-daemon", "clamav-freshclam") // mail antivirus, off until the admin turns it on (ADM-MAIL-06)
@@ -300,7 +305,7 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		// keep packages from starting services while they install.
 		policy := "/usr/sbin/policy-rc.d"
 		ownPolicy := false
-		if _, err := os.Stat(policy); newNginx && errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(policy); (newNginx || newPG) && errors.Is(err, os.ErrNotExist) {
 			if err := os.WriteFile(policy, []byte("#!/bin/sh\n# Written by xcp-install for one apt-get run.\nexit 101\n"), 0o755); err != nil { //nolint:forbidigo,gosec // G306: a script apt runs
 				return false, err
 			}
@@ -319,6 +324,12 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		if newNginx {
 			_ = os.Remove("/etc/nginx/sites-enabled/default") // XCP writes its own when it is turned on
 			if err := s.Systemctl(ctx, "disable", "--now", agent.NginxUnit); err != nil {
+				return true, err
+			}
+		}
+		if newPG {
+			// The package makes the main cluster; it stays off until the database settings turn it on.
+			if err := s.Systemctl(ctx, "disable", "--now", agent.PGUnit); err != nil {
 				return true, err
 			}
 		}

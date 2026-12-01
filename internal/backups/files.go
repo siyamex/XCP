@@ -127,7 +127,7 @@ func (s *Service) RestoreFiles(ctx context.Context, c auth.Client, p *auth.Princ
 			return "", err
 		}
 		for _, d := range in.Databases {
-			if !slices.ContainsFunc(dbs, func(x store.Database) bool { return x.Name == d }) {
+			if !slices.ContainsFunc(dbs, func(x store.Database) bool { return x.Engine == store.EngineMySQL && x.Name == d }) {
 				return "", &validate.Error{Field: "databases", Code: validate.CodeFormat, Message: d + " is not a database of this account any more: make it again first"}
 			}
 		}

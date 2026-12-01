@@ -78,6 +78,9 @@ func (s *Service) Map(ctx context.Context, p *auth.Principal) (ServerMap, error)
 	m := ServerMap{Databases: []MapDatabase{}, Users: []MapUser{}}
 	known := map[string]bool{}
 	for _, o := range dbOwners {
+		if o.Engine != store.EngineMySQL {
+			continue
+		}
 		known[o.Name] = true
 		d := MapDatabase{Name: o.Name, AccountID: o.AccountID, Account: o.Username, State: MapMissing}
 		if size, ok := inv.GetDatabases()[o.Name]; ok {
@@ -96,6 +99,9 @@ func (s *Service) Map(ctx context.Context, p *auth.Principal) (ServerMap, error)
 	}
 	knownUser := map[string]bool{}
 	for _, o := range userOwners {
+		if o.Engine != store.EngineMySQL {
+			continue
+		}
 		knownUser[o.Name] = true
 		u := MapUser{Name: o.Name, Hosts: []string{}, AccountID: o.AccountID, Account: o.Username, State: MapMissing}
 		if h, ok := hosts[o.Name]; ok {

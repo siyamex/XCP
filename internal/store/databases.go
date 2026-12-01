@@ -8,20 +8,29 @@ import (
 	"time"
 )
 
-// Database is a MariaDB database of an account; Name is its full name on
-// the server ("<username>_<name>").
+// Database engines.
+const (
+	EngineMySQL = "mysql" // MariaDB
+	EnginePG    = "pgsql" // PostgreSQL (ADR-0058)
+)
+
+// Database is a database of an account; Name is its full name on the
+// server ("<username>_<name>").
 type Database struct {
 	ID        string
 	AccountID string
+	Engine    string
 	Name      string
 	CreatedAt time.Time
 }
 
-// DBUser is a MariaDB user of an account. PasswordEnc is MariaDB's own
-// password hash, encrypted with the master key.
+// DBUser is a database user of an account. PasswordEnc is the server's
+// own password hash (MariaDB) or SCRAM verifier (PostgreSQL), encrypted with
+// the master key.
 type DBUser struct {
 	ID          string
 	AccountID   string
+	Engine      string
 	Name        string
 	PasswordEnc []byte
 	CreatedAt   time.Time
@@ -35,12 +44,12 @@ type DBGrant struct {
 	Privileges []string
 }
 
-const databaseColumns = `id, account_id, name, created_at`
+const databaseColumns = `id, account_id, engine, name, created_at`
 
 func scanDatabase(s scanner) (*Database, error) {
 	var d Database
 	var created string
-	err := s.Scan(&d.ID, &d.AccountID, &d.Name, &created)
+	err := s.Scan(&d.ID, &d.AccountID, &d.Engine, &d.Name, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -74,16 +83,19 @@ func (db *DB) DatabaseByID(ctx context.Context, id string) (*Database, error) {
 	return scanDatabase(db.R.QueryRowContext(ctx, `SELECT `+databaseColumns+` FROM databases WHERE id = ?`, id))
 }
 
-// DatabaseByName returns a database by its full name.
-func (db *DB) DatabaseByName(ctx context.Context, name string) (*Database, error) {
-	return scanDatabase(db.R.QueryRowContext(ctx, `SELECT `+databaseColumns+` FROM databases WHERE engine = 'mysql' AND name = ?`, name))
+// DatabaseByName returns a database of an engine by its full name.
+func (db *DB) DatabaseByName(ctx context.Context, engine, name string) (*Database, error) {
+	return scanDatabase(db.R.QueryRowContext(ctx, `SELECT `+databaseColumns+` FROM databases WHERE engine = ? AND name = ?`, engine, name))
 }
 
 // InsertDatabase adds a database. ErrConflict means the name is taken.
 func InsertDatabase(ctx context.Context, q querier, d *Database) error {
 	d.CreatedAt = time.Now().UTC()
-	_, err := q.ExecContext(ctx, `INSERT INTO databases (id, account_id, name, created_at) VALUES (?, ?, ?, ?)`,
-		d.ID, d.AccountID, d.Name, FormatTime(d.CreatedAt))
+	if d.Engine == "" {
+		d.Engine = EngineMySQL
+	}
+	_, err := q.ExecContext(ctx, `INSERT INTO databases (id, account_id, engine, name, created_at) VALUES (?, ?, ?, ?, ?)`,
+		d.ID, d.AccountID, d.Engine, d.Name, FormatTime(d.CreatedAt))
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
@@ -111,12 +123,12 @@ func CountDatabases(ctx context.Context, q querier, accountID string) (int, erro
 	return n, err
 }
 
-const dbUserColumns = `id, account_id, name, password_enc, created_at, updated_at`
+const dbUserColumns = `id, account_id, engine, name, password_enc, created_at, updated_at`
 
 func scanDBUser(s scanner) (*DBUser, error) {
 	var u DBUser
 	var created, updated string
-	err := s.Scan(&u.ID, &u.AccountID, &u.Name, &u.PasswordEnc, &created, &updated)
+	err := s.Scan(&u.ID, &u.AccountID, &u.Engine, &u.Name, &u.PasswordEnc, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -156,8 +168,11 @@ func (db *DB) DBUserByID(ctx context.Context, id string) (*DBUser, error) {
 func InsertDBUser(ctx context.Context, q querier, u *DBUser) error {
 	u.CreatedAt = time.Now().UTC()
 	u.UpdatedAt = u.CreatedAt
-	_, err := q.ExecContext(ctx, `INSERT INTO db_users (id, account_id, name, password_enc, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, u.ID, u.AccountID, u.Name, u.PasswordEnc, FormatTime(u.CreatedAt), FormatTime(u.UpdatedAt))
+	if u.Engine == "" {
+		u.Engine = EngineMySQL
+	}
+	_, err := q.ExecContext(ctx, `INSERT INTO db_users (id, account_id, engine, name, password_enc, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, u.ID, u.AccountID, u.Engine, u.Name, u.PasswordEnc, FormatTime(u.CreatedAt), FormatTime(u.UpdatedAt))
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
@@ -222,6 +237,7 @@ func DeleteGrant(ctx context.Context, q querier, userID, databaseID string) erro
 
 // DBOwner is a database or database user with the account it belongs to.
 type DBOwner struct {
+	Engine    string
 	Name      string
 	AccountID string
 	Username  string
@@ -229,7 +245,7 @@ type DBOwner struct {
 }
 
 func queryOwners(ctx context.Context, q querier, table string) ([]DBOwner, error) {
-	rows, err := q.QueryContext(ctx, `SELECT t.name, a.id, a.username, a.status FROM `+table+` t JOIN accounts a ON a.id = t.account_id ORDER BY t.name`) //nolint:gosec // G202: fixed table names
+	rows, err := q.QueryContext(ctx, `SELECT t.engine, t.name, a.id, a.username, a.status FROM `+table+` t JOIN accounts a ON a.id = t.account_id ORDER BY t.name`) //nolint:gosec // G202: fixed table names
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +253,7 @@ func queryOwners(ctx context.Context, q querier, table string) ([]DBOwner, error
 	var out []DBOwner
 	for rows.Next() {
 		var o DBOwner
-		if err := rows.Scan(&o.Name, &o.AccountID, &o.Username, &o.Status); err != nil {
+		if err := rows.Scan(&o.Engine, &o.Name, &o.AccountID, &o.Username, &o.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, o)

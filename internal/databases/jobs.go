@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -57,6 +58,7 @@ const maxProblems = 100
 
 type dropPayload struct {
 	AccountID string `json:"account_id"`
+	Engine    string `json:"engine,omitempty"` // empty: mysql (jobs from before ADR-0058)
 	Database  string `json:"database"`
 }
 
@@ -81,8 +83,8 @@ func (s *Service) enqueueApply(ctx context.Context, tx *sql.Tx, createdBy, accou
 	})
 }
 
-func (s *Service) enqueueDrop(ctx context.Context, tx *sql.Tx, createdBy, accountID, name string) (string, error) {
-	return s.jobs.EnqueueTx(ctx, tx, JobDrop, dropPayload{AccountID: accountID, Database: name}, jobs.EnqueueOptions{
+func (s *Service) enqueueDrop(ctx context.Context, tx *sql.Tx, createdBy, accountID, engine, name string) (string, error) {
+	return s.jobs.EnqueueTx(ctx, tx, JobDrop, dropPayload{AccountID: accountID, Engine: engine, Database: name}, jobs.EnqueueOptions{
 		AccountID: accountID, LockKey: "account:" + accountID, MaxAttempts: 3, CreatedBy: createdBy,
 	})
 }
@@ -108,6 +110,9 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	}
 	name := map[string]string{}
 	for _, d := range dbs {
+		if d.Engine != store.EngineMySQL {
+			continue
+		}
 		req.Databases = append(req.Databases, d.Name)
 		name[d.ID] = d.Name
 	}
@@ -116,6 +121,9 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 		byUser[g.UserID] = append(byUser[g.UserID], &agentv1.MySQLGrant{Database: name[g.DatabaseID], Privileges: g.Privileges})
 	}
 	for _, u := range users {
+		if u.Engine != store.EngineMySQL {
+			continue
+		}
 		hash, err := s.box.Open(u.PasswordEnc, []byte("db-user:"+u.ID))
 		if err != nil {
 			return nil, fmt.Errorf("database user %s: %w", u.Name, err)
@@ -123,6 +131,68 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 		req.Users = append(req.Users, &agentv1.MySQLUser{Name: u.Name, PasswordHash: string(hash), Grants: byUser[u.ID]})
 	}
 	return req, nil
+}
+
+// PGAccountRequest builds the agent request that makes PostgreSQL hold the
+// account's databases and users as stored, locked if it is suspended.
+func (s *Service) PGAccountRequest(ctx context.Context, a *store.Account) (*agentv1.PGAccountApplyRequest, error) {
+	dbs, err := s.db.ListDatabases(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	users, err := store.ListDBUsers(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	grants, err := store.AccountGrants(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	req := &agentv1.PGAccountApplyRequest{Username: a.Username, Locked: a.Status == store.AccountSuspended, DatabaseIds: map[string]string{}}
+	name := map[string]string{}
+	for _, d := range dbs {
+		if d.Engine == store.EnginePG {
+			req.Databases = append(req.Databases, d.Name)
+			req.DatabaseIds[d.Name] = d.ID
+			name[d.ID] = d.Name
+		}
+	}
+	byUser := map[string][]*agentv1.PGGrant{}
+	for _, g := range grants {
+		if n, ok := name[g.DatabaseID]; ok {
+			byUser[g.UserID] = append(byUser[g.UserID], &agentv1.PGGrant{Database: n, ReadOnly: slices.Equal(g.Privileges, []string{PrivilegeSelect})})
+		}
+	}
+	for _, u := range users {
+		if u.Engine != store.EnginePG {
+			continue
+		}
+		v, err := s.box.Open(u.PasswordEnc, []byte("db-user:"+u.ID))
+		if err != nil {
+			return nil, fmt.Errorf("database user %s: %w", u.Name, err)
+		}
+		req.Users = append(req.Users, &agentv1.PGUser{Name: u.Name, Verifier: string(v), Grants: byUser[u.ID]})
+	}
+	return req, nil
+}
+
+// applyPG makes PostgreSQL hold the account's databases and users. With
+// PostgreSQL off it reports "" when the account has none, a note otherwise.
+func (s *Service) applyPG(ctx context.Context, a *store.Account) (string, error) {
+	req, err := s.PGAccountRequest(ctx, a)
+	if err != nil {
+		return "", err
+	}
+	_, err = s.agent.PGAccountApply(ctx, req)
+	switch {
+	case status.Code(err) == codes.NotFound && len(req.GetDatabases()) == 0 && len(req.GetUsers()) == 0:
+		return "", nil
+	case status.Code(err) == codes.NotFound:
+		return "PostgreSQL skipped: " + status.Convert(err).Message(), nil
+	case err != nil:
+		return "", permanentIfRefused(err)
+	}
+	return fmt.Sprintf("PostgreSQL: %d database(s), %d user(s)", len(req.GetDatabases()), len(req.GetUsers())), nil
 }
 
 // permanentIfRefused stops retrying when the agent refused the request
@@ -143,13 +213,23 @@ func (s *Service) Apply(ctx context.Context, a *store.Account) (string, error) {
 		return "", err
 	}
 	_, err = s.agent.MySQLAccountApply(ctx, req)
+	var res string
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return "skipped: MariaDB is not installed", nil
+		res = "skipped: MariaDB is not installed"
 	case err != nil:
 		return "", permanentIfRefused(err)
+	default:
+		res = fmt.Sprintf("applied: %d database(s), %d user(s)", len(req.GetDatabases()), len(req.GetUsers()))
 	}
-	return fmt.Sprintf("applied: %d database(s), %d user(s)", len(req.GetDatabases()), len(req.GetUsers())), nil
+	pg, err := s.applyPG(ctx, a)
+	if err != nil {
+		return "", err
+	}
+	if pg != "" {
+		res += "; " + pg
+	}
+	return res, nil
 }
 
 func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
@@ -187,15 +267,23 @@ func (s *Service) dropJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.db.DatabaseByName(ctx, p.Database); err == nil {
+	if p.Engine == "" {
+		p.Engine = store.EngineMySQL
+	}
+	if _, err := s.db.DatabaseByName(ctx, p.Engine, p.Database); err == nil {
 		// Made again after the delete: keep the new one.
 		return map[string]string{"skipped": p.Database + " exists again"}, nil
 	}
 	r.Logf("dropping database %s", p.Database)
-	res, err := s.agent.MySQLDatabaseDrop(ctx, &agentv1.MySQLDatabaseDropRequest{Username: a.Username, Database: p.Database})
+	var res interface{ GetDropped() bool }
+	if p.Engine == store.EnginePG {
+		res, err = s.agent.PGDatabaseDrop(ctx, &agentv1.PGDatabaseDropRequest{Username: a.Username, Database: p.Database})
+	} else {
+		res, err = s.agent.MySQLDatabaseDrop(ctx, &agentv1.MySQLDatabaseDropRequest{Username: a.Username, Database: p.Database})
+	}
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return map[string]string{"skipped": "MariaDB is not installed"}, nil
+		return map[string]string{"skipped": "the database server is not installed or is off"}, nil
 	case err != nil:
 		return nil, permanentIfRefused(err)
 	}
@@ -300,14 +388,25 @@ func (s *Service) expireJob(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (
 }
 
 // RemoveAccount drops all databases and users of an account from MariaDB
-// (when the account is terminated).
+// and PostgreSQL (when the account is terminated).
 func (s *Service) RemoveAccount(ctx context.Context, username string) (string, error) {
 	res, err := s.agent.MySQLAccountRemove(ctx, &agentv1.MySQLAccountRemoveRequest{Username: username})
+	var out string
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return "skipped: MariaDB is not installed", nil
+		out = "skipped: MariaDB is not installed"
 	case err != nil:
 		return "", permanentIfRefused(err)
+	default:
+		out = fmt.Sprintf("removed %d database(s) and %d user(s)", res.GetDatabases(), res.GetUsers())
 	}
-	return fmt.Sprintf("removed %d database(s) and %d user(s)", res.GetDatabases(), res.GetUsers()), nil
+	pg, err := s.agent.PGAccountRemove(ctx, &agentv1.PGAccountRemoveRequest{Username: username})
+	switch {
+	case status.Code(err) == codes.NotFound:
+	case err != nil:
+		return "", permanentIfRefused(err)
+	default:
+		out += fmt.Sprintf("; PostgreSQL: removed %d database(s) and %d user(s)", pg.GetDatabases(), pg.GetUsers())
+	}
+	return out, nil
 }

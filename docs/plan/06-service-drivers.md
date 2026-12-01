@@ -130,6 +130,9 @@ type WebServer interface {
   `information_schema` sizes (added to the account's usage).
 - **PostgreSQL (P3):** role per account (`NOLOGIN` owner) and login roles;
   `pg_hba.conf` generated (local socket + allowed remote hosts).
+  **Amended by ADR-0058:** one NOLOGIN owner role per database (`xcp:<db>`),
+  login roles with a SCRAM verifier from the panel, psql as postgres;
+  `pg_hba.conf` allows this server only (remote hosts not done).
 - **phpMyAdmin/Adminer:** own FPM pool; SSO via a signon session created by
   `xcp-api` with a temporary DB user or the account's credentials (decide in
   an ADR: temporary per-session user is safer).
