@@ -10,6 +10,7 @@ import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
 import { BackupReportCard, SystemBackupsCard } from "./SystemBackups";
+import { fmtDate, fmtDateTime } from "../lib/format";
 
 type Backup = components["schemas"]["Backup"];
 type Schedule = components["schemas"]["BackupSchedule"];
@@ -97,7 +98,7 @@ function Row({ b, onChanged }: { b: Backup; onChanged: () => void }) {
   return (
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
-        <td className="whitespace-nowrap px-4 py-3">{new Date(b.created_at).toLocaleString()}</td>
+        <td className="whitespace-nowrap px-4 py-3">{fmtDateTime(b.created_at)}</td>
         <td className="px-4 py-3">
           {t(`backups.${b.kind}`)}
           {partial && <div className="text-xs text-slate-500">{b.parts!.map((p) => t(`backups.parts.${p}`)).join(", ")}</div>}
@@ -161,7 +162,7 @@ function RestoreFiles({ backupId }: { backupId: string }) {
                   {e.dir
                     ? <button type="button" className="font-medium text-blue-700 hover:underline dark:text-blue-400" onClick={() => setPath(full)}>{e.name}/</button>
                     : <span>{e.name}{e.link && <span className="text-slate-500"> → {e.link}</span>}</span>}
-                  <span className="ml-auto whitespace-nowrap text-xs text-slate-500">{!e.dir && formatBytes(e.size)} {new Date(e.modified).toLocaleDateString()}</span>
+                  <span className="ml-auto whitespace-nowrap text-xs text-slate-500">{!e.dir && formatBytes(e.size)} {fmtDate(e.modified)}</span>
                 </li>
               );
             })}
@@ -292,7 +293,7 @@ function RemovedRow({ o }: { o: Orphan }) {
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="px-4 py-3 font-medium">{o.username}<RemoteBadges copies={o.remote} onChanged={done} /></td>
-        <td className="whitespace-nowrap px-4 py-3">{new Date(o.created_at).toLocaleString()}</td>
+        <td className="whitespace-nowrap px-4 py-3">{fmtDateTime(o.created_at)}</td>
         <td className="px-4 py-3">{formatBytes(o.size)}</td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
           <a className="mr-3 text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/backups/${o.id}/download`}>{t("backups.download")}</a>

@@ -4361,6 +4361,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find what you may see by name
+         * @description USR-DASH-02. Customers: their domains, mailboxes, forwarders, databases, database users, FTP accounts and cron jobs; admins and resellers: their accounts by name, email or domain. At most 20; a query of fewer than 2 characters finds nothing.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your preferences
+         * @description USR-DASH-06. Language, date format (auto: the browser's; iso; eu; us) and theme; languages lists those the panel has.
+         */
+        get: operations["getPreferences"];
+        /** Change your preferences */
+        put: operations["putPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/actions": {
         parameters: {
             query?: never;
@@ -6207,6 +6248,17 @@ export interface components {
             content: string;
             /** @enum {string} */
             encoding?: "utf-8" | "iso-8859-1" | "iso-8859-15" | "windows-1252";
+        };
+        Preferences: {
+            language: string;
+            /** @enum {string} */
+            date_format: "auto" | "iso" | "eu" | "us";
+            /** @enum {string} */
+            theme: "system" | "light" | "dark";
+        };
+        PreferencesView: {
+            preferences: components["schemas"]["Preferences"];
+            languages: string[];
         };
         JobRef: {
             job_id: string;
@@ -14125,6 +14177,83 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "account" | "domain" | "mailbox" | "forwarder" | "database" | "db_user" | "ftp" | "cron";
+                            label: string;
+                            detail: string;
+                            /** @description The panel page that shows it */
+                            to: string;
+                            hash?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesView"];
+                };
+            };
+        };
+    };
+    putPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description The preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesView"];
+                };
+            };
+            400: components["responses"]["Problem"];
         };
     };
     toolActions: {

@@ -9,6 +9,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 type Zone = components["schemas"]["Zone"];
 type DNSRecord = components["schemas"]["Record"];
@@ -60,7 +61,7 @@ export function ZoneList({ accountId, search = "" }: { accountId?: string; searc
             <tr key={z.id} className="border-t border-slate-100 dark:border-slate-800">
               <td className="px-4 py-3"><Link to="/dns/$zoneId" params={{ zoneId: z.id }} className="font-medium text-brand hover:underline">{z.display_name}</Link></td>
               {!accountId && <td className="px-4 py-3">{z.account}</td>}
-              <td className="px-4 py-3">{new Date(z.updated_at).toLocaleString()}</td>
+              <td className="px-4 py-3">{fmtDateTime(z.updated_at)}</td>
             </tr>
           ))}
           {zones.data.items.length === 0 && <tr><td colSpan={3} className="px-4 py-6 text-center text-slate-500">{t("dns.empty")}</td></tr>}

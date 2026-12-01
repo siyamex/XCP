@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useLogout, useMe } from "../auth";
 import { BrandFooter, BrandMark } from "../branding";
 import { cn } from "../lib/cn";
+import { useQuery } from "@tanstack/react-query";
+import { api, unwrap } from "../api/client";
+import { usePrefs, useSavePrefs } from "../lib/prefs";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import { allTools, matches, toolGroups } from "../nav/tools";
 import { ToolIcon } from "./ToolIcon";
@@ -35,6 +38,9 @@ export function AppLayout() {
   const logout = useLogout();
   const { path, hash } = useRouterState({ select: (s) => ({ path: s.location.pathname, hash: s.location.hash }) });
   const [theme, setThemeState] = useState<Theme>(getTheme());
+  const prefs = usePrefs(!!me.data);
+  const savePrefs = useSavePrefs();
+  useEffect(() => { if (prefs.data) setThemeState(prefs.data.preferences.theme as Theme); }, [prefs.data]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   useScrollToHash(path, hash);
@@ -101,7 +107,12 @@ export function AppLayout() {
           </span>
           <button type="button" title={t(`topbar.theme.${theme}`)} aria-label={t(`topbar.theme.${theme}`)}
             className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            onClick={() => { const n = nextTheme[theme]; setTheme(n); setThemeState(n); }}>
+            onClick={() => {
+              const n = nextTheme[theme];
+              setTheme(n);
+              setThemeState(n);
+              if (prefs.data) void savePrefs({ ...prefs.data.preferences, theme: n }).catch(() => undefined);
+            }}>
             <ThemeIcon className="h-5 w-5" />
           </button>
           <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending} title={t("topbar.logout")}>
@@ -174,13 +185,27 @@ function CommandPalette({ role, onClose }: { role: string; onClose: () => void }
     () => allTools(role).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
     [role, q, t],
   );
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => { const id = setTimeout(() => setDebounced(q.trim()), 200); return () => clearTimeout(id); }, [q]);
+  const found = useQuery({
+    queryKey: ["search", debounced], enabled: debounced.length >= 2, staleTime: 30_000,
+    queryFn: () => unwrap(api.GET("/search", { params: { query: { q: debounced } } })),
+  });
+  const hits = debounced.length >= 2 ? (found.data?.items ?? []) : [];
+  const total = items.length + hits.length;
   useEffect(() => input.current?.focus(), []);
   useEffect(() => setSel(0), [q]);
   const go = (i: number) => {
-    const x = items[i];
-    if (!x) return;
+    if (i < items.length) {
+      const x = items[i];
+      onClose();
+      if (x) void navigate({ to: x.to, hash: x.hash });
+      return;
+    }
+    const h = hits[i - items.length];
+    if (!h) return;
     onClose();
-    void navigate({ to: x.to, hash: x.hash });
+    void navigate({ to: h.to, hash: h.hash });
   };
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-[12vh] backdrop-blur-sm" onClick={onClose} role="presentation">
@@ -191,7 +216,7 @@ function CommandPalette({ role, onClose }: { role: string; onClose: () => void }
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("tools.searchHint")} aria-label={t("tools.search")}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
-              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, items.length - 1)); }
+              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, total - 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
               else if (e.key === "Enter") go(sel);
             }}
@@ -209,7 +234,21 @@ function CommandPalette({ role, onClose }: { role: string; onClose: () => void }
               </button>
             </li>
           ))}
-          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</li>}
+          {hits.length > 0 && <li className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">{t("tools.found")}</li>}
+          {hits.map((h, j) => {
+            const i = items.length + j;
+            return (
+              <li key={h.kind + h.label + j} role="option" aria-selected={i === sel}>
+                <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(i)}
+                  className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-slate-100 dark:bg-slate-800")}>
+                  <span className="w-20 shrink-0 text-xs text-slate-400">{t(`tools.kinds.${h.kind}`)}</span>
+                  <span className="flex-1 truncate text-sm font-medium">{h.label}</span>
+                  {h.detail && <span className="max-w-[40%] truncate text-xs text-slate-400">{h.detail}</span>}
+                </button>
+              </li>
+            );
+          })}
+          {total === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</li>}
         </ul>
       </div>
     </div>

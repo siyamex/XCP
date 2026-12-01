@@ -5,6 +5,7 @@ import { ApiError, api, unwrap } from "../api/client";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { createPasskey, isCancel, passkeysSupported } from "../lib/webauthn";
+import { fmtDate, fmtDateTime } from "../lib/format";
 
 /** The login's passkeys (ADR-0048): add, list, remove. */
 export function PasskeysCard() {
@@ -75,8 +76,8 @@ export function PasskeysCard() {
               <div>
                 <div className="font-medium">{p.name}</div>
                 <div className="text-xs text-slate-500">
-                  {p.host} · {t("passkeys.added", { when: new Date(p.created_at).toLocaleDateString() })}
-                  {p.last_used_at && ` · ${t("passkeys.used", { when: new Date(p.last_used_at).toLocaleString() })}`}
+                  {p.host} · {t("passkeys.added", { when: fmtDate(p.created_at) })}
+                  {p.last_used_at && ` · ${t("passkeys.used", { when: fmtDateTime(p.last_used_at) })}`}
                 </div>
               </div>
               <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("passkeys.confirmRemove", { name: p.name })) && remove.mutate(p.id)}>{t("common.delete")}</Button>

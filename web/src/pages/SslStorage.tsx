@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDate } from "../lib/format";
 
 type Stored = components["schemas"]["StoredCertificate"];
 type TLS = components["schemas"]["TLSSettings"];
@@ -76,7 +77,7 @@ function StoredRow({ c }: { c: Stored }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{c.label}</p>
-          <p className="text-xs text-slate-500">{c.names.join(", ")} · {c.issuer} · {t("sslStore.until", { date: new Date(c.not_after).toLocaleDateString(), count: c.days_left })}</p>
+          <p className="text-xs text-slate-500">{c.names.join(", ")} · {c.issuer} · {t("sslStore.until", { date: fmtDate(c.not_after), count: c.days_left })}</p>
         </div>
         <Button variant="ghost" disabled={remove.isPending} onClick={() => { if (window.confirm(t("sslStore.confirmRemove", { label: c.label }))) remove.mutate(); }}>{t("common.delete")}</Button>
       </div>

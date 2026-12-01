@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 type Filter = { action: string; actor: string; result: "" | "ok" | "denied" | "error" };
 
@@ -56,7 +57,7 @@ export function AuditPage() {
               {items.map((e) => (
                 <Fragment key={e.id}>
                   <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900" onClick={() => setOpen(open === e.id ? undefined : e.id)}>
-                    <td className="whitespace-nowrap px-3 py-1.5 text-xs">{new Date(e.at).toLocaleString()}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDateTime(e.at)}</td>
                     <td className="px-3 py-1.5">{e.actor || <span className="text-slate-500">{t("audit.system")}</span>}{e.impersonator && <span className="text-xs text-amber-600"> ({t("audit.via", { name: e.impersonator })})</span>}</td>
                     <td className="px-3 py-1.5 font-mono text-xs">{e.action}</td>
                     <td className="px-3 py-1.5">{e.account}</td>

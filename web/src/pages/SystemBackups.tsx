@@ -6,6 +6,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { formatBytes } from "./StatsPage";
+import { fmtDateTime } from "../lib/format";
 
 /** The server's own backups: the panel's database and configuration (ADM-BAK-05). */
 export function SystemBackupsCard() {
@@ -45,7 +46,7 @@ export function SystemBackupsCard() {
           <tbody>
             {items.map((b) => (
               <tr key={b.id} className="border-t border-slate-100 align-top dark:border-slate-800">
-                <td className="py-2">{new Date(b.created_at).toLocaleString()}</td>
+                <td className="py-2">{fmtDateTime(b.created_at)}</td>
                 <td className="py-2">{t(`backups.${b.kind}`)}</td>
                 <td className="py-2">{b.status === "ok" ? `${formatBytes(b.size)} · ${t("systemBackups.files", { count: b.files })}` : "-"}</td>
                 <td className="py-2">
@@ -72,7 +73,7 @@ export function BackupReportCard() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["backup-report"], queryFn: () => unwrap(api.GET("/server/backups/report")) });
   const r = q.data;
-  const when = (s?: string | null) => (s ? new Date(s).toLocaleString() : t("backupReport.never"));
+  const when = (s?: string | null) => (s ? fmtDateTime(s) : t("backupReport.never"));
   return (
     <Card className="space-y-3">
       <CardTitle id="report" className="scroll-mt-24">{t("backupReport.title")}</CardTitle>

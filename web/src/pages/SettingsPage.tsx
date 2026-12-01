@@ -9,6 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { GlobalIncludeCard } from "./CustomDirectives";
 import { LogRotationCard } from "./LogRotationCard";
 import { WebServerCard } from "./WebServerCard";
+import { fmtDateTime } from "../lib/format";
 
 type Setup = components["schemas"]["ServerSetup"];
 type SettingItem = components["schemas"]["SettingItem"];
@@ -217,7 +218,7 @@ function HostNetCard() {
       {tm && (
         <div className="space-y-2 text-sm">
           <p>
-            <span className="font-medium">{new Date(tm.now).toLocaleString()}</span> ({tm.timezone}) ·{" "}
+            <span className="font-medium">{fmtDateTime(tm.now)}</span> ({tm.timezone}) ·{" "}
             {!tm.available ? t("hostnet.noNtp") : !tm.enabled ? <span className="text-amber-700 dark:text-amber-400">{t("hostnet.ntpOff")}</span>
               : tm.synchronized ? <span className="text-emerald-700 dark:text-emerald-400">{t("hostnet.synced", { server: tm.server || tm.address })}</span>
               : <span className="text-amber-700 dark:text-amber-400">{t("hostnet.notSynced")}</span>}

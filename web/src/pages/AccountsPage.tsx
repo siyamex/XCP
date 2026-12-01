@@ -15,6 +15,7 @@ import { usePackages } from "./PackagesPage";
 import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
 import { AccountIncludeCard } from "./CustomDirectives";
+import { fmtDate, fmtDateTime } from "../lib/format";
 
 type Account = components["schemas"]["Account"];
 type Status = Account["status"];
@@ -88,7 +89,7 @@ export function AccountsPage() {
                   <td className="px-4 py-3">{a.primary_domain}</td>
                   <td className="px-4 py-3">{a.package_name}</td>
                   <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
-                  <td className="px-4 py-3">{new Date(a.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3">{fmtDate(a.created_at)}</td>
                 </tr>
               ))}
               {list.data?.items.length === 0 && (
@@ -302,7 +303,7 @@ export function AccountDetailPage() {
         <CardTitle>{t("accounts.details")}</CardTitle>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {[["accounts.domain", a.primary_domain], ["accounts.uid", String(a.uid)], ["accounts.package", a.package_name], ["accounts.phpVersion", a.php_version || "default"],
-            ["accounts.created", new Date(a.created_at).toLocaleString()]].map(([k, v]) => (
+            ["accounts.created", fmtDateTime(a.created_at)]].map(([k, v]) => (
             <div key={k}><dt className="text-slate-500">{t(k!)}</dt><dd className="font-medium">{v}</dd></div>
           ))}
         </dl>
@@ -462,7 +463,7 @@ function NoteCard({ id, onSaved }: { id: string; onSaved: () => void }) {
         </Field>
         <ErrorAlert error={q.error ?? save.error} />
         {save.isSuccess && <Alert kind="success">{t("common.saved")}</Alert>}
-        {q.data?.updated_at && <p className="text-xs text-slate-500">{t("accounts.note.updated", { who: q.data.updated_by, when: new Date(q.data.updated_at).toLocaleString() })}</p>}
+        {q.data?.updated_at && <p className="text-xs text-slate-500">{t("accounts.note.updated", { who: q.data.updated_by, when: fmtDateTime(q.data.updated_at) })}</p>}
         <Button type="submit" variant="secondary" disabled={save.isPending}>{t("common.save")}</Button>
       </form>
     </Card>
@@ -488,7 +489,7 @@ function SignInCard({ id }: { id: string }) {
           <div><dt className="text-slate-500">{t("accounts.mfaApp")}</dt><dd className="font-medium">{s.totp ? t("accounts.on") : t("accounts.off")}</dd></div>
           <div><dt className="text-slate-500">{t("accounts.passkeys")}</dt><dd className="font-medium">{s.passkeys}</dd></div>
           <div><dt className="text-slate-500">{t("accounts.recoveryCodes")}</dt><dd className="font-medium">{s.recovery_codes}</dd></div>
-          <div><dt className="text-slate-500">{t("accounts.lastLogin")}</dt><dd className="font-medium">{s.last_login_at ? new Date(s.last_login_at).toLocaleString() : t("accounts.never")}</dd></div>
+          <div><dt className="text-slate-500">{t("accounts.lastLogin")}</dt><dd className="font-medium">{s.last_login_at ? fmtDateTime(s.last_login_at) : t("accounts.never")}</dd></div>
         </dl>
       )}
       {s?.must_change_password && <p className="mb-3 text-sm text-amber-700 dark:text-amber-400">{t("accounts.changePending")}</p>}

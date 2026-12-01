@@ -7,6 +7,7 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDateTime } from "../lib/format";
 
 type Overview = components["schemas"]["CronOverview"];
 type CronJob = components["schemas"]["CronJob"];
@@ -41,7 +42,7 @@ export function CronPage() {
 }
 
 function when(iso: string) {
-  return new Date(iso).toLocaleString();
+  return fmtDateTime(iso);
 }
 
 /** One account's cron jobs. */

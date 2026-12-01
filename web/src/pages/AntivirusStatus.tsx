@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 /** ClamAV's state under the antivirus switch (ADM-MAIL-06). */
 export function AntivirusStatus() {
@@ -21,7 +22,7 @@ export function AntivirusStatus() {
             <span className="flex items-center gap-1.5">{dot(a.updater)} {t("antivirus.updater")}</span>
           </p>
           <p>{a.version > 0
-            ? t("antivirus.signatures", { version: a.version, count: a.signatures, date: a.updated_at ? new Date(a.updated_at).toLocaleString() : "-" })
+            ? t("antivirus.signatures", { version: a.version, count: a.signatures, date: a.updated_at ? fmtDateTime(a.updated_at) : "-" })
             : t("antivirus.downloading")}</p>
         </>
       )}

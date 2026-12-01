@@ -9,6 +9,7 @@ import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { SslStorageCard, TLSCard } from "./SslStorage";
+import { fmtDate } from "../lib/format";
 
 type DomainSSL = components["schemas"]["DomainSSL"];
 type Cert = components["schemas"]["Certificate"];
@@ -29,7 +30,7 @@ function Expiry({ cert }: { cert: Cert }) {
   const { t } = useTranslation();
   return (
     <span className={cn(cert.days_left < 14 && "font-semibold text-red-700 dark:text-red-400", cert.days_left >= 14 && cert.days_left < 30 && "text-amber-700 dark:text-amber-400")}>
-      {new Date(cert.not_after).toLocaleDateString()} ({t("ssl.daysLeft", { count: cert.days_left })})
+      {fmtDate(cert.not_after)} ({t("ssl.daysLeft", { count: cert.days_left })})
     </span>
   );
 }

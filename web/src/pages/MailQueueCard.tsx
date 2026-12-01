@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Spinner } from "../components/ui";
+import { fmtDateTime } from "../lib/format";
 
 type Action = "flush_all" | "flush" | "delete" | "delete_all";
 
@@ -43,7 +44,7 @@ export function MailQueueCard() {
                   <td className="py-2 pr-2"><input type="checkbox" aria-label={m.id} checked={picked.includes(m.id)} onChange={() => toggle(m.id)} /></td>
                   <td className="py-2 pr-4 font-mono">{m.id}</td>
                   <td className="py-2 pr-4">{m.queue}</td>
-                  <td className="whitespace-nowrap py-2 pr-4">{new Date(m.arrived).toLocaleString()}</td>
+                  <td className="whitespace-nowrap py-2 pr-4">{fmtDateTime(m.arrived)}</td>
                   <td className="py-2 pr-4">{Math.ceil(m.size / 1024)} KB</td>
                   <td className="py-2 pr-4 break-all">{m.sender || "-"}</td>
                   <td className="py-2 pr-4">

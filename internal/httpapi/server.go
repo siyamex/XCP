@@ -34,7 +34,9 @@ import (
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/plans"
+	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/resellers"
+	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
 	"github.com/siyamex/XCP/internal/skeletons"
@@ -58,6 +60,8 @@ type Deps struct {
 	FTP           *ftp.Service
 	Cron          *cronjobs.Service
 	Tools         *apptools.Service
+	Search        *search.Service
+	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
 	Terminal      *terminal.Service
 	IPs           *ips.Service
@@ -147,6 +151,9 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/me", access: authed, allowMustChange: true, h: s.me},
 		{method: "POST", path: "/api/v1/me/password", access: authed, allowMustChange: true, h: s.changePassword},
 		{method: "POST", path: "/api/v1/me/reauth", access: authed, allowMustChange: true, h: s.reauth},
+		{method: "GET", path: "/api/v1/me/preferences", access: authed, allowMustChange: true, h: s.getPrefs},
+		{method: "PUT", path: "/api/v1/me/preferences", access: authed, allowMustChange: true, h: s.putPrefs},
+		{method: "GET", path: "/api/v1/search", access: authed, h: s.search},
 		{method: "GET", path: "/api/v1/me/tokens", access: authed, h: s.listTokens},
 		{method: "POST", path: "/api/v1/me/tokens", access: authed, h: s.createToken},
 		{method: "DELETE", path: "/api/v1/me/tokens/{id}", access: authed, h: s.revokeToken},

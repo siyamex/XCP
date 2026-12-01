@@ -209,3 +209,19 @@ func (db *DB) UnusedRecoveryCodes(ctx context.Context, loginID string) (int, err
 	err := db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM recovery_codes WHERE login_id = ? AND used_at IS NULL`, loginID).Scan(&n)
 	return n, err
 }
+
+// LoginPrefs returns a login's preferences, JSON ("{}" when none).
+func (db *DB) LoginPrefs(ctx context.Context, id string) (string, error) {
+	var p string
+	err := db.R.QueryRowContext(ctx, `SELECT prefs FROM logins WHERE id = ?`, id).Scan(&p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return p, err
+}
+
+// SetLoginPrefs stores a login's preferences (JSON).
+func (db *DB) SetLoginPrefs(ctx context.Context, id, prefs string) error {
+	_, err := db.W.ExecContext(ctx, `UPDATE logins SET prefs = ? WHERE id = ?`, prefs, id)
+	return err
+}

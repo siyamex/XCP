@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Card, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 export function bytes(n: number): string {
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -47,7 +48,7 @@ export function UsagePage() {
         ))}
       </div>
       <p className="text-sm text-slate-500">
-        {t("usage.help")}{measured && ` ${t("usage.measured", { at: new Date(measured).toLocaleString() })}`}
+        {t("usage.help")}{measured && ` ${t("usage.measured", { at: fmtDateTime(measured) })}`}
       </p>
       <ErrorAlert error={q.error} />
       {q.isPending ? <Spinner /> : (

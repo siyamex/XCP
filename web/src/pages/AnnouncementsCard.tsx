@@ -7,6 +7,7 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDate, fmtDateTime } from "../lib/format";
 
 type Input = components["schemas"]["AnnouncementInput"];
 type Announcement = components["schemas"]["Announcement"];
@@ -62,8 +63,8 @@ export function AnnouncementsCard() {
                   {a.title}
                 </div>
                 <div className="text-xs text-slate-500">
-                  {t(`announcements.states.${a.state}`)} · {t(`announcements.audiences.${a.audience}`)} · {new Date(a.starts_at).toLocaleString()}
-                  {a.ends_at && ` – ${new Date(a.ends_at).toLocaleString()}`} · {t("announcements.dismissed", { count: a.dismissed })}
+                  {t(`announcements.states.${a.state}`)} · {t(`announcements.audiences.${a.audience}`)} · {fmtDateTime(a.starts_at)}
+                  {a.ends_at && ` – ${fmtDateTime(a.ends_at)}`} · {t("announcements.dismissed", { count: a.dismissed })}
                 </div>
               </div>
               <div className="flex gap-1">
@@ -129,7 +130,7 @@ export function DashboardAnnouncements() {
             <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => dismiss.mutate(a.id)} disabled={dismiss.isPending}>{t("announcements.dismiss")}</button>
           </div>
           {a.body && <p className="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-300">{a.body}</p>}
-          <p className="mt-1 text-xs text-slate-500">{new Date(a.starts_at).toLocaleDateString()}</p>
+          <p className="mt-1 text-xs text-slate-500">{fmtDate(a.starts_at)}</p>
         </div>
       ))}
     </section>

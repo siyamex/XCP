@@ -1130,6 +1130,13 @@
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
   },
+  "prefs": {
+    "title": "Preferences",
+    "language": "Language",
+    "dateFormat": "Dates",
+    "theme": "Theme",
+    "formats": { "auto": "Your browser's", "iso": "ISO", "eu": "Day first", "us": "Month first" }
+  },
   "devtools": {
     "title": "Composer and WP-CLI",
     "help": "Run Composer or WP-CLI in a folder of your home, as your user and within your limits, for at most 10 minutes. Both are also there in SSH and the web terminal (composer, wp).",
@@ -1373,6 +1380,8 @@
     "search": "Search tools",
     "searchHint": "Search tools (/)",
     "searchPages": "Search for pages",
+    "found": "Found",
+    "kinds": { "account": "Account", "domain": "Domain", "mailbox": "Mailbox", "forwarder": "Forwarder", "database": "Database", "db_user": "DB user", "ftp": "FTP", "cron": "Cron job" },
     "noMatch": "No tool matches “{{q}}”.",
     "view": {
       "tools": "Tools",

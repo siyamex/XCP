@@ -8,6 +8,7 @@ import { TrashPanel } from "./TrashPanel";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 const CodeEditor = lazy(() => import("../components/CodeEditor"));
 
@@ -196,7 +197,7 @@ export function FileManager({ accountId }: { accountId: string }) {
                   <td className="px-4 py-2 text-slate-600 dark:text-slate-400">{e.type === "file" ? formatSize(e.size) : ""}</td>
                   <td className="px-4 py-2 font-mono text-xs">{e.mode}</td>
                   <td className="px-4 py-2 text-xs text-slate-500">{e.owner}{e.group && e.group !== e.owner ? `:${e.group}` : ""}</td>
-                  <td className="whitespace-nowrap px-4 py-2 text-xs text-slate-500">{new Date(e.mod_time).toLocaleString()}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-xs text-slate-500">{fmtDateTime(e.mod_time)}</td>
                   <td className="whitespace-nowrap px-4 py-2 text-right text-xs">
                     {e.type === "file" && <a className="mr-2 text-brand hover:underline" href={download(e.path)}>{t("files.download")}</a>}
                     {e.type === "file" && archiveRe.test(e.name) && <button type="button" className="mr-2 text-brand hover:underline" onClick={() => setDialog({ kind: "extract", entry: e })}>{t("files.extract")}</button>}

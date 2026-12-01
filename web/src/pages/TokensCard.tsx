@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
+import { fmtDate, fmtDateTime } from "../lib/format";
 
 type NewToken = components["schemas"]["NewApiToken"];
 
@@ -74,8 +75,8 @@ export function TokensCard() {
                 <td className="py-2 pr-4">{k.name}</td>
                 <td className="py-2 pr-4 font-mono">{k.prefix}</td>
                 <td className="py-2 pr-4">{t(`security.tokens.${k.scope}`)}</td>
-                <td className="py-2 pr-4">{k.expires_at ? new Date(k.expires_at).toLocaleDateString() : t("security.tokens.never")}</td>
-                <td className="py-2 pr-4">{k.last_used_at ? `${new Date(k.last_used_at).toLocaleString()} (${k.last_used_ip})` : t("security.tokens.unused")}</td>
+                <td className="py-2 pr-4">{k.expires_at ? fmtDate(k.expires_at) : t("security.tokens.never")}</td>
+                <td className="py-2 pr-4">{k.last_used_at ? `${fmtDateTime(k.last_used_at)} (${k.last_used_ip})` : t("security.tokens.unused")}</td>
                 <td className="py-2 text-right">
                   <Button variant="ghost" disabled={revoke.isPending} onClick={() => window.confirm(t("security.tokens.confirmRevoke", { name: k.name })) && revoke.mutate(k.id)}>{t("security.tokens.revoke")}</Button>
                 </td>

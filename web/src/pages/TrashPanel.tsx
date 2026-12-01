@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
+import { fmtDateTime } from "../lib/format";
 
 /** What was deleted from the home folder: put it back where it was, or delete it for good. */
 export function TrashPanel({ accountId, onClose, onChanged }: { accountId: string; onClose: () => void; onChanged: () => void }) {
@@ -42,7 +43,7 @@ export function TrashPanel({ accountId, onClose, onChanged }: { accountId: strin
       {batches.map((b) => (
         <div key={b.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="text-slate-500">{new Date(b.time).toLocaleString()}</span>
+            <span className="text-slate-500">{fmtDateTime(b.time)}</span>
             <span className="flex gap-2">
               <Button variant="secondary" disabled={restore.isPending} onClick={() => restore.mutate({ id: b.id })}>{t("files.restoreAll")}</Button>
               <Button variant="ghost" disabled={empty.isPending} onClick={() => window.confirm(t("files.confirmEmptyOne")) && empty.mutate([b.id])}>{t("files.deleteForGood")}</Button>

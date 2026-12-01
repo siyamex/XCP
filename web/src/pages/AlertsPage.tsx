@@ -7,6 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { fmtDateTime } from "../lib/format";
 
 type AlertView = components["schemas"]["Alert"];
 type Settings = components["schemas"]["AlertSettings"];
@@ -37,7 +38,7 @@ export function AlertsPage() {
       <JobNotice jobId={jobId} onDone={() => { setJobId(undefined); void qc.invalidateQueries({ queryKey: ["alerts"] }); }} />
       <ErrorAlert error={check.error} />
       <p className="text-sm text-slate-500">
-        {t("alerts.intro")} {o.checked_at && t("alerts.checkedAt", { when: new Date(o.checked_at).toLocaleString() })}
+        {t("alerts.intro")} {o.checked_at && t("alerts.checkedAt", { when: fmtDateTime(o.checked_at) })}
       </p>
       <Card className="space-y-3">
         <CardTitle>{t("alerts.open")}</CardTitle>
@@ -63,8 +64,8 @@ function AlertRow({ a }: { a: AlertView }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{a.subject}</span>
         <span className="text-xs text-slate-500">
-          {t(`alerts.kinds.${a.kind}`)} · {t(`alerts.severity.${a.severity}`)} · {new Date(a.opened_at).toLocaleString()}
-          {a.resolved_at && ` → ${new Date(a.resolved_at).toLocaleString()}`}
+          {t(`alerts.kinds.${a.kind}`)} · {t(`alerts.severity.${a.severity}`)} · {fmtDateTime(a.opened_at)}
+          {a.resolved_at && ` → ${fmtDateTime(a.resolved_at)}`}
         </span>
       </div>
       <p className="mt-1 text-slate-600 dark:text-slate-300">{a.detail}</p>

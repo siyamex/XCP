@@ -8,6 +8,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
 import { WebStatusCard } from "./WebStatusCard";
+import { fmtDateTime } from "../lib/format";
 
 type Status = components["schemas"]["ServerStatus"];
 type Service = components["schemas"]["ServiceState"];
@@ -296,7 +297,7 @@ function JobRow({ j }: { j: JobItem }) {
         <td className="px-4 py-3 font-mono text-xs">{j.kind}</td>
         <td className={`px-4 py-3 ${color}`}>{t(`server.job.${j.status}`)}{j.status === "running" && ` ${j.progress}%`}</td>
         <td className="px-4 py-3">{j.attempts}/{j.max_attempts}</td>
-        <td className="whitespace-nowrap px-4 py-3 text-xs">{new Date(j.created_at).toLocaleString()}</td>
+        <td className="whitespace-nowrap px-4 py-3 text-xs">{fmtDateTime(j.created_at)}</td>
         <td className="max-w-md break-words px-4 py-3 text-xs">{j.error}</td>
         <td className="whitespace-nowrap px-4 py-3 text-right">
           {(j.status === "queued" || j.status === "running") && <Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate("cancel")}>{t("common.cancel")}</Button>}
@@ -336,7 +337,7 @@ export function SessionsPage() {
                     {!x.mfa_passed && <span className="ml-1 text-xs text-slate-500">{t("server.mfaPending")}</span>}</td>
                   <td className="px-4 py-3">{x.ip}</td>
                   <td className="max-w-xs break-words px-4 py-3 text-xs">{x.user_agent}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs">{new Date(x.last_seen_at).toLocaleString()}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-xs">{fmtDateTime(x.last_seen_at)}</td>
                   <td className="px-4 py-3 text-right"><Button variant="ghost" disabled={revoke.isPending} onClick={() => window.confirm(t("server.confirmSignOut", { name: x.username })) && revoke.mutate(x.id)}>{t("server.signOut")}</Button></td>
                 </tr>
               ))}
@@ -352,7 +353,7 @@ export function SessionsPage() {
             <tbody>
               {logins.data.items.map((l, i) => (
                 <tr key={i} className={`${row} align-top`}>
-                  <td className="whitespace-nowrap px-4 py-2 text-xs">{new Date(l.at).toLocaleString()}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-xs">{fmtDateTime(l.at)}</td>
                   <td className="px-4 py-2">{l.username || "-"}</td>
                   <td className={`px-4 py-2 ${l.result === "ok" ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>
                     {l.result === "ok" ? t("server.ok") : t("server.denied")}{l.step === "password" && ` (${t("server.passwordStep")})`}{l.reason && ` · ${l.reason}`}
@@ -373,7 +374,7 @@ export function SessionsPage() {
 
 /** Services the alert check restarted (ADM-SVC-02). */
 function RestartsCard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const q = useQuery({ queryKey: ["service-restarts"], queryFn: () => unwrap(api.GET("/server/services/restarts")), retry: false, refetchInterval: 60_000 });
   const items = q.data?.items ?? [];
   return (
@@ -387,7 +388,7 @@ function RestartsCard() {
             <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
               <span className={r.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{r.ok ? "✓" : "✗"}</span>
               <span className="font-medium">{r.service}</span>
-              <span className="text-slate-500">{new Date(r.created_at).toLocaleString(i18n.language)}</span>
+              <span className="text-slate-500">{fmtDateTime(r.created_at)}</span>
               {r.detail && <span className="text-xs text-slate-500">{r.detail}</span>}
             </li>
           ))}

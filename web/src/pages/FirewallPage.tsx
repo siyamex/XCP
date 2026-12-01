@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDateTime } from "../lib/format";
 
 type Config = components["schemas"]["FirewallConfig"];
 type Overview = components["schemas"]["FirewallOverview"];
@@ -181,7 +182,7 @@ function CountryChips({ codes, stored }: { codes: string[]; stored: NonNullable<
         let name = code;
         try { name = names?.of(code) ?? code; } catch { name = code; }
         return (
-          <li key={code} className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800" title={s ? new Date(s.fetched_at).toLocaleString(i18n.language) : ""}>
+          <li key={code} className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800" title={s ? fmtDateTime(s.fetched_at) : ""}>
             <span className="font-medium">{name}</span> <span className="text-slate-500">{s ? t("firewall.geo.networks", { v4: s.ipv4, v6: s.ipv6 }) : t("firewall.geo.notYet")}</span>
           </li>
         );
@@ -191,7 +192,7 @@ function CountryChips({ codes, stored }: { codes: string[]; stored: NonNullable<
 }
 
 function BansCard({ o }: { o: Overview }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [ip, setIp] = useState("");
   const [minutes, setMinutes] = useState("0");
@@ -205,7 +206,7 @@ function BansCard({ o }: { o: Overview }) {
     mutationFn: (id: string) => unwrap(api.DELETE("/server/firewall/bans/{id}", { params: { path: { id } } })),
     onSuccess: refresh,
   });
-  const when = (s: string | null) => (s ? new Date(s).toLocaleString(i18n.language) : t("firewall.never"));
+  const when = (s: string | null) => (s ? fmtDateTime(s) : t("firewall.never"));
   return (
     <Card>
       <CardTitle>{t("firewall.bans")}</CardTitle>

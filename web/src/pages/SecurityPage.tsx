@@ -7,6 +7,8 @@ import { errorKey, useMe } from "../auth";
 import { PasskeysCard } from "./PasskeysCard";
 import { TokensCard } from "./TokensCard";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
+import { PreferencesCard } from "./PreferencesCard";
+import { fmtDateTime } from "../lib/format";
 
 function ErrorAlert({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -172,7 +174,7 @@ function Sessions() {
               <tr key={s.id} className="border-t border-slate-200 dark:border-slate-800">
                 <td className="py-2 pr-4 font-mono">{s.ip}</td>
                 <td className="max-w-xs truncate py-2 pr-4" title={s.user_agent}>{s.user_agent}</td>
-                <td className="py-2 pr-4">{new Date(s.last_seen_at).toLocaleString()}</td>
+                <td className="py-2 pr-4">{fmtDateTime(s.last_seen_at)}</td>
                 <td className="py-2 text-right">
                   {s.current ? (
                     <span className="text-xs text-slate-500">{t("common.current")}</span>
@@ -202,6 +204,7 @@ export function SecurityPage() {
       <ChangePassword forced={me.must_change_password} />
       {!me.must_change_password && (
         <>
+          <PreferencesCard />
           <TwoFactor enabled={me.totp_enabled} />
           <PasskeysCard />
           {!me.mfa_enrollment_required && <Sessions />}

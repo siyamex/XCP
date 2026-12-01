@@ -5473,6 +5473,59 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /search:
+    get:
+      tags: [auth]
+      summary: Find what you may see by name
+      description: "USR-DASH-02. Customers: their domains, mailboxes, forwarders, databases, database users, FTP accounts and cron jobs; admins and resellers: their accounts by name, email or domain. At most 20; a query of fewer than 2 characters finds nothing."
+      operationId: search
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: What was found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, label, detail, to]
+                      properties:
+                        kind: { type: string, enum: [account, domain, mailbox, forwarder, database, db_user, ftp, cron] }
+                        label: { type: string }
+                        detail: { type: string }
+                        to: { type: string, description: The panel page that shows it }
+                        hash: { type: string }
+
+  /me/preferences:
+    get:
+      tags: [auth]
+      summary: Your preferences
+      description: "USR-DASH-06. Language, date format (auto: the browser's; iso; eu; us) and theme; languages lists those the panel has."
+      operationId: getPreferences
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The preferences., content: { application/json: { schema: { $ref: "#/components/schemas/PreferencesView" } } } }
+    put:
+      tags: [auth]
+      summary: Change your preferences
+      operationId: putPreferences
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Preferences" }
+      responses:
+        "200": { description: The preferences., content: { application/json: { schema: { $ref: "#/components/schemas/PreferencesView" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+
   /tools/actions:
     get:
       tags: [ssh]
@@ -7502,6 +7555,22 @@ components:
       properties:
         content: { type: string }
         encoding: { type: string, enum: [utf-8, iso-8859-1, iso-8859-15, windows-1252] }
+
+    Preferences:
+      type: object
+      additionalProperties: false
+      required: [language, date_format, theme]
+      properties:
+        language: { type: string }
+        date_format: { type: string, enum: [auto, iso, eu, us] }
+        theme: { type: string, enum: [system, light, dark] }
+
+    PreferencesView:
+      type: object
+      required: [preferences, languages]
+      properties:
+        preferences: { $ref: "#/components/schemas/Preferences" }
+        languages: { type: array, items: { type: string } }
 
     JobRef:
       type: object

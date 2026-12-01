@@ -13,6 +13,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { cn } from "../lib/cn";
 import { AntivirusStatus } from "./AntivirusStatus";
 import { generatePassword } from "../lib/password";
+import { fmtDateTime } from "../lib/format";
 
 type Overview = components["schemas"]["MailOverview"];
 type MailDomain = components["schemas"]["MailDomain"];
@@ -550,7 +551,7 @@ function HoldsCard() {
           {q.data.items.map((h) => (
             <li key={h.account_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                <span className="font-medium">{h.account}</span> <span className="text-slate-500">· {h.reason} · {new Date(h.held_at).toLocaleString()}{h.auto && ` · ${t("email.holds.auto")}`}</span>
+                <span className="font-medium">{h.account}</span> <span className="text-slate-500">· {h.reason} · {fmtDateTime(h.held_at)}{h.auto && ` · ${t("email.holds.auto")}`}</span>
               </span>
               <Button variant="ghost" disabled={release.isPending} onClick={() => release.mutate(h.account_id)}>{t("email.holds.release")}</Button>
             </li>
@@ -599,7 +600,7 @@ function DeliveriesCard({ accountId }: { accountId?: string }) {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {q.data.items.map((d, i) => (
                 <tr key={i} className="align-top">
-                  <td className="whitespace-nowrap py-1 pr-3">{new Date(d.at).toLocaleString()}</td>
+                  <td className="whitespace-nowrap py-1 pr-3">{fmtDateTime(d.at)}</td>
                   <td className="break-all pr-3">{d.sender || "<>"}</td>
                   <td className="break-all pr-3">{d.recipient}{d.orig_to && d.orig_to !== d.recipient && <span className="text-slate-500"> ({t("email.track.via", { address: d.orig_to })})</span>}</td>
                   <td className={`whitespace-nowrap pr-3 font-medium ${deliveryStyle[d.status] ?? ""}`}>{t(`email.track.statuses.${d.status}`)}</td>
