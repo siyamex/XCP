@@ -101,6 +101,7 @@ type Vhost struct {
 	PHPVersion string            // "" = the site's
 	PHPIni     map[string]string // php.ini values (PHPIniKeys)
 	Include    string            // the admin's custom directives for this domain (ADM-WEB-03)
+	AppPort    int               // an app answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
 }
 
 // TLS is a certificate (followed by its chain) and its private key, PEM.
@@ -226,6 +227,9 @@ func checkVhost(v Vhost) error {
 	}
 	if _, err := v.Web.Clean(); err != nil {
 		return invalid("web settings of %s: %v", v.Name, err)
+	}
+	if v.AppPort != 0 && (v.AppPort < AppPortMin || v.AppPort > AppPortMax) {
+		return invalid("app port %d of %s: %d to %d", v.AppPort, v.Name, AppPortMin, AppPortMax)
 	}
 	if len(v.Redirects) > MaxVhostRedirects {
 		return invalid("%s has more than %d redirects", v.Name, MaxVhostRedirects)
@@ -366,6 +370,14 @@ var (
 {{- range .Redirects}}
     {{.}}
 {{- end}}
+{{- with .AppPort}}
+    # The account's app answers everything but certificate checks (ADR-0059).
+    ProxyPreserveHost On
+    ProxyPass "/.well-known/acme-challenge/" !
+    ProxyPass "/" "http://127.0.0.1:{{.}}/" retry=0
+    ProxyPassReverse "/" "http://127.0.0.1:{{.}}/"
+    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+{{- end}}
     IncludeOptional {{.S.GlobalInclude}}
 {{- with .S.AccountInclude}}
 {{.}}
@@ -482,6 +494,7 @@ type vhostData struct {
 	CertFile, KeyFile          string   // set when also served over HTTPS
 	HTTPSOnly                  bool     // HTTP only redirects to HTTPS
 	Include                    string   // the domain's custom directives, indented
+	AppPort                    int      // proxied to an app on 127.0.0.1 (ADR-0059)
 }
 
 // canonicalRule redirects hosts matching the regex From to the host To.
@@ -602,7 +615,7 @@ func (w *Web) poolOf(s Site, v Vhost) (phpPool, bool) {
 }
 
 func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
-	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include)}
+	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include), AppPort: v.AppPort}
 	p, _ := w.poolOf(s.Site, v)
 	d.Socket = p.Socket
 	if v.TLS != nil {

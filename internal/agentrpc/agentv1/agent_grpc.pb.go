@@ -61,6 +61,13 @@ const (
 	AgentService_PGDatabaseSizes_FullMethodName        = "/xcp.agent.v1.AgentService/PGDatabaseSizes"
 	AgentService_PGDatabaseDrop_FullMethodName         = "/xcp.agent.v1.AgentService/PGDatabaseDrop"
 	AgentService_PGDatabaseRename_FullMethodName       = "/xcp.agent.v1.AgentService/PGDatabaseRename"
+	AgentService_AppsApply_FullMethodName              = "/xcp.agent.v1.AgentService/AppsApply"
+	AgentService_AppsRemove_FullMethodName             = "/xcp.agent.v1.AgentService/AppsRemove"
+	AgentService_AppRestart_FullMethodName             = "/xcp.agent.v1.AgentService/AppRestart"
+	AgentService_AppStates_FullMethodName              = "/xcp.agent.v1.AgentService/AppStates"
+	AgentService_AppLogs_FullMethodName                = "/xcp.agent.v1.AgentService/AppLogs"
+	AgentService_AppInstall_FullMethodName             = "/xcp.agent.v1.AgentService/AppInstall"
+	AgentService_AppRuntimes_FullMethodName            = "/xcp.agent.v1.AgentService/AppRuntimes"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -221,6 +228,14 @@ type AgentServiceClient interface {
 	PGDatabaseSizes(ctx context.Context, in *PGDatabaseSizesRequest, opts ...grpc.CallOption) (*MySQLDatabaseSizesResponse, error)
 	PGDatabaseDrop(ctx context.Context, in *PGDatabaseDropRequest, opts ...grpc.CallOption) (*MySQLDatabaseDropResponse, error)
 	PGDatabaseRename(ctx context.Context, in *PGDatabaseRenameRequest, opts ...grpc.CallOption) (*MySQLDatabaseRenameResponse, error)
+	// Node.js and Python apps (USR-APP-03, 04; ADR-0059).
+	AppsApply(ctx context.Context, in *AppsApplyRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	AppsRemove(ctx context.Context, in *AppsRemoveRequest, opts ...grpc.CallOption) (*AppsRemoveResponse, error)
+	AppRestart(ctx context.Context, in *AppRef, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	AppStates(ctx context.Context, in *AppStatesRequest, opts ...grpc.CallOption) (*AppStatesResponse, error)
+	AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (*AppLogsResponse, error)
+	AppInstall(ctx context.Context, in *AppInstallRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
+	AppRuntimes(ctx context.Context, in *AppRuntimesRequest, opts ...grpc.CallOption) (*AppRuntimesResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -738,6 +753,76 @@ func (c *agentServiceClient) PGDatabaseRename(ctx context.Context, in *PGDatabas
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLDatabaseRenameResponse)
 	err := c.cc.Invoke(ctx, AgentService_PGDatabaseRename_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppsApply(ctx context.Context, in *AppsApplyRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppsApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppsRemove(ctx context.Context, in *AppsRemoveRequest, opts ...grpc.CallOption) (*AppsRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppsRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppRestart(ctx context.Context, in *AppRef, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppRestart_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppStates(ctx context.Context, in *AppStatesRequest, opts ...grpc.CallOption) (*AppStatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppStatesResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppStates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (*AppLogsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppLogsResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppInstall(ctx context.Context, in *AppInstallRequest, opts ...grpc.CallOption) (*ToolRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToolRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppInstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AppRuntimes(ctx context.Context, in *AppRuntimesRequest, opts ...grpc.CallOption) (*AppRuntimesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppRuntimesResponse)
+	err := c.cc.Invoke(ctx, AgentService_AppRuntimes_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1550,6 +1635,14 @@ type AgentServiceServer interface {
 	PGDatabaseSizes(context.Context, *PGDatabaseSizesRequest) (*MySQLDatabaseSizesResponse, error)
 	PGDatabaseDrop(context.Context, *PGDatabaseDropRequest) (*MySQLDatabaseDropResponse, error)
 	PGDatabaseRename(context.Context, *PGDatabaseRenameRequest) (*MySQLDatabaseRenameResponse, error)
+	// Node.js and Python apps (USR-APP-03, 04; ADR-0059).
+	AppsApply(context.Context, *AppsApplyRequest) (*AppsApplyResponse, error)
+	AppsRemove(context.Context, *AppsRemoveRequest) (*AppsRemoveResponse, error)
+	AppRestart(context.Context, *AppRef) (*AppsApplyResponse, error)
+	AppStates(context.Context, *AppStatesRequest) (*AppStatesResponse, error)
+	AppLogs(context.Context, *AppLogsRequest) (*AppLogsResponse, error)
+	AppInstall(context.Context, *AppInstallRequest) (*ToolRunResponse, error)
+	AppRuntimes(context.Context, *AppRuntimesRequest) (*AppRuntimesResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -1841,6 +1934,27 @@ func (UnimplementedAgentServiceServer) PGDatabaseDrop(context.Context, *PGDataba
 }
 func (UnimplementedAgentServiceServer) PGDatabaseRename(context.Context, *PGDatabaseRenameRequest) (*MySQLDatabaseRenameResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PGDatabaseRename not implemented")
+}
+func (UnimplementedAgentServiceServer) AppsApply(context.Context, *AppsApplyRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppsApply not implemented")
+}
+func (UnimplementedAgentServiceServer) AppsRemove(context.Context, *AppsRemoveRequest) (*AppsRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppsRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) AppRestart(context.Context, *AppRef) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppRestart not implemented")
+}
+func (UnimplementedAgentServiceServer) AppStates(context.Context, *AppStatesRequest) (*AppStatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppStates not implemented")
+}
+func (UnimplementedAgentServiceServer) AppLogs(context.Context, *AppLogsRequest) (*AppLogsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppLogs not implemented")
+}
+func (UnimplementedAgentServiceServer) AppInstall(context.Context, *AppInstallRequest) (*ToolRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppInstall not implemented")
+}
+func (UnimplementedAgentServiceServer) AppRuntimes(context.Context, *AppRuntimesRequest) (*AppRuntimesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppRuntimes not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -2669,6 +2783,132 @@ func _AgentService_PGDatabaseRename_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).PGDatabaseRename(ctx, req.(*PGDatabaseRenameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppsApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppsApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppsApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppsApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppsApply(ctx, req.(*AppsApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppsRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppsRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppsRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppsRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppsRemove(ctx, req.(*AppsRemoveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppRestart_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppRestart(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppRestart_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppRestart(ctx, req.(*AppRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppStates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppStatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppStates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppStates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppStates(ctx, req.(*AppStatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppLogsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppLogs(ctx, req.(*AppLogsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppInstall(ctx, req.(*AppInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AppRuntimes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppRuntimesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AppRuntimes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AppRuntimes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AppRuntimes(ctx, req.(*AppRuntimesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4107,6 +4347,34 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PGDatabaseRename",
 			Handler:    _AgentService_PGDatabaseRename_Handler,
+		},
+		{
+			MethodName: "AppsApply",
+			Handler:    _AgentService_AppsApply_Handler,
+		},
+		{
+			MethodName: "AppsRemove",
+			Handler:    _AgentService_AppsRemove_Handler,
+		},
+		{
+			MethodName: "AppRestart",
+			Handler:    _AgentService_AppRestart_Handler,
+		},
+		{
+			MethodName: "AppStates",
+			Handler:    _AgentService_AppStates_Handler,
+		},
+		{
+			MethodName: "AppLogs",
+			Handler:    _AgentService_AppLogs_Handler,
+		},
+		{
+			MethodName: "AppInstall",
+			Handler:    _AgentService_AppInstall_Handler,
+		},
+		{
+			MethodName: "AppRuntimes",
+			Handler:    _AgentService_AppRuntimes_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

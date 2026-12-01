@@ -283,6 +283,12 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		pkgs = append(pkgs, "nginx") // Nginx in front of Apache, off until the admin turns it on (ADM-WEB-01)
 		newNginx = true
 	}
+	if _, err := os.Stat(agent.NodePath); err != nil {
+		pkgs = append(pkgs, "nodejs", "npm") // Node.js apps (ADR-0059)
+	}
+	if _, err := os.Stat("/usr/lib/python3/dist-packages/pip"); err != nil {
+		pkgs = append(pkgs, "python3-venv", "python3-pip") // Python apps (ADR-0059)
+	}
 	newPG := false
 	if _, err := os.Stat(agent.PsqlPath); err != nil {
 		pkgs = append(pkgs, "postgresql") // PostgreSQL, off until the admin turns it on (ADR-0058)

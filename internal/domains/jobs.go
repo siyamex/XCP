@@ -94,6 +94,10 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 	if err != nil {
 		return nil, err
 	}
+	appPorts, err := store.AccountAppPorts(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
 	if patch != nil {
 		patch(&acctInc, domInc)
 	}
@@ -134,6 +138,7 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 			v.PhpVersion, v.PhpIni = ph.Version, ph.Ini
 		}
 		v.Include = domInc[wid]
+		v.AppPort = uint32(appPorts[wid]) //nolint:gosec // G115: 20000..29999 by schema
 		if s.certs != nil {
 			if v.Tls, v.ForceHttps, err = s.certs.SiteTLS(ctx, d); err != nil {
 				return nil, err

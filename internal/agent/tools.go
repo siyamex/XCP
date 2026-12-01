@@ -78,16 +78,24 @@ func (a *Accounts) RunTool(ctx context.Context, username, folder, tool, action s
 	if err := CheckTool(folder, tool, action); err != nil {
 		return ToolResult{}, err
 	}
+	bin := toolBinary(tool)
+	if _, err := os.Stat(bin); errors.Is(err, os.ErrNotExist) {
+		return ToolResult{}, ErrNotInstalled
+	}
+	home := filepath.Join(a.HomesRoot, username)
+	env := []string{"COMPOSER_HOME=" + filepath.Join(home, ".config", "composer")}
+	return a.runAsUser(ctx, username, folder, append([]string{bin}, ToolActions[tool][action]...), env, ToolMaxRuntime)
+}
+
+// runAsUser runs argv as the account, in its slice and limits, in a folder
+// of its home ("" = the home folder), and returns the end of the output.
+func (a *Accounts) runAsUser(ctx context.Context, username, folder string, argv, env []string, limit time.Duration) (ToolResult, error) {
 	u, err := lookup(username)
 	if err != nil {
 		return ToolResult{}, err
 	}
 	if u == nil || u.Name != AccountMarker {
 		return ToolResult{}, ErrNotOurUser
-	}
-	bin := toolBinary(tool)
-	if _, err := os.Stat(bin); errors.Is(err, os.ErrNotExist) {
-		return ToolResult{}, ErrNotInstalled
 	}
 	home := filepath.Join(a.HomesRoot, username)
 	dir := filepath.Join(home, folder)
@@ -98,14 +106,15 @@ func (a *Accounts) RunTool(ctx context.Context, username, folder, tool, action s
 		"--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
 		"--slice=" + SliceName(username), "--uid=" + u.Uid, "--gid=" + u.Gid,
 		"--working-directory=" + dir, "--property=NoNewPrivileges=yes",
-		"--property=RuntimeMaxSec=" + strconv.Itoa(int(ToolMaxRuntime.Seconds())),
+		"--property=RuntimeMaxSec=" + strconv.Itoa(int(limit.Seconds())),
 		"--setenv=HOME=" + home, "--setenv=USER=" + username, "--setenv=LOGNAME=" + username,
-		"--setenv=COMPOSER_HOME=" + filepath.Join(home, ".config", "composer"),
 		"--setenv=PATH=/usr/local/bin:/usr/bin:/bin", "--setenv=TERM=dumb",
-		"--", bin,
 	}
-	args = append(args, ToolActions[tool][action]...)
-	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Timeout: ToolMaxRuntime + time.Minute, MaxOutput: toolOutput})
+	for _, e := range env {
+		args = append(args, "--setenv="+e)
+	}
+	args = append(append(args, "--"), argv...)
+	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Timeout: limit + time.Minute, MaxOutput: toolOutput})
 	out := ToolResult{Output: tailBytes(string(res.Stdout)+string(res.Stderr), toolOutput)}
 	var ee *execx.ExitError
 	switch {

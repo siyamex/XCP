@@ -102,6 +102,9 @@ type Accounts struct {
 	Services  ServiceManager
 	BinDir    string // /usr/bin, where the compilers are; tests change it
 	GroupFile string // /etc/group; tests change it
+	AppEnvDir string // AppEnvDir; tests change it
+	// SkipUserCheck lets tests apply apps for users that do not exist.
+	SkipUserCheck bool
 }
 
 // AccountResult reports what AccountEnsure did.

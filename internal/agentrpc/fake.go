@@ -35,6 +35,7 @@ type Fake struct {
 	zones     fakeZones
 	mysql     fakeMySQL
 	pg        fakePG
+	apps      fakeApps
 	mail      fakeMail
 	ftp       fakeFTP
 	cron      fakeCron

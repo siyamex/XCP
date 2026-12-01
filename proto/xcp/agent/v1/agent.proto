@@ -126,6 +126,15 @@ service AgentService {
   rpc PGDatabaseDrop(PGDatabaseDropRequest) returns (MySQLDatabaseDropResponse);
   rpc PGDatabaseRename(PGDatabaseRenameRequest) returns (MySQLDatabaseRenameResponse);
 
+  // Node.js and Python apps (USR-APP-03, 04; ADR-0059).
+  rpc AppsApply(AppsApplyRequest) returns (AppsApplyResponse);
+  rpc AppsRemove(AppsRemoveRequest) returns (AppsRemoveResponse);
+  rpc AppRestart(AppRef) returns (AppsApplyResponse);
+  rpc AppStates(AppStatesRequest) returns (AppStatesResponse);
+  rpc AppLogs(AppLogsRequest) returns (AppLogsResponse);
+  rpc AppInstall(AppInstallRequest) returns (ToolRunResponse);
+  rpc AppRuntimes(AppRuntimesRequest) returns (AppRuntimesResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -685,6 +694,7 @@ message VirtualHost {
   string php_version = 8;           // "" = the site's
   map<string, string> php_ini = 9;  // php.ini values of this domain (agent.PHPIniKeys)
   string include = 10;              // the admin's custom directives for this domain (ADM-WEB-03)
+  uint32 app_port = 11;             // proxied to an app on 127.0.0.1 (ADR-0059); 0: none
 }
 
 // WebOptions are the per-domain web settings of a user.
@@ -1782,4 +1792,72 @@ message PGDatabaseRenameRequest {
   string username = 1;
   string from = 2;
   string to = 3;
+}
+
+message AppSpec {
+  string id = 1;
+  string kind = 2;   // node or python
+  string mode = 3;   // python: wsgi or asgi
+  string root = 4;   // folder below the home
+  string entry = 5;  // node: .js file; python: module:callable
+  uint32 port = 6;
+  map<string, string> env = 7;
+  bool enabled = 8;
+}
+
+message AppsApplyRequest {
+  string username = 1;
+  repeated AppSpec apps = 2;
+  bool suspended = 3;
+}
+
+message AppsApplyResponse {}
+
+message AppsRemoveRequest {
+  string username = 1;
+}
+
+message AppsRemoveResponse {
+  uint32 removed = 1;
+}
+
+message AppRef {
+  string username = 1;
+  string id = 2;
+}
+
+message AppStatesRequest {
+  string username = 1;
+  repeated string ids = 2;
+}
+
+message AppUnitState {
+  string active = 1;
+  int32 pid = 2;
+}
+
+message AppStatesResponse {
+  map<string, AppUnitState> states = 1;
+}
+
+message AppLogsRequest {
+  string username = 1;
+  string id = 2;
+  uint32 lines = 3;
+}
+
+message AppLogsResponse {
+  string text = 1;
+}
+
+message AppInstallRequest {
+  string username = 1;
+  AppSpec app = 2;
+}
+
+message AppRuntimesRequest {}
+
+message AppRuntimesResponse {
+  string node = 1;    // version; "" not installed
+  string python = 2;
 }

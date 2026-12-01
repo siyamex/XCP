@@ -2123,6 +2123,135 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/apps:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: An account's Node.js and Python apps
+      description: "USR-APP-03, 04; ADR-0059. The apps with their state, the domains that can take one, and the server's runtimes."
+      operationId: listApps
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The apps., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [apps]
+      summary: Run an app on a domain
+      description: "The domain's site then sends every request (but certificate checks) to the app, which listens on 127.0.0.1 at the port in PORT. Install its dependencies with /apps/{id}/install."
+      operationId: createApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AppInput" } } }
+      responses:
+        "202": { description: Made; job_id sets it up., content: { application/json: { schema: { $ref: "#/components/schemas/WebApp" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [apps]
+      summary: Change an app's folder, entry, mode or environment
+      description: The domain and kind cannot change.
+      operationId: updateApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AppInput" } } }
+      responses:
+        "202": { description: Saved; job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/WebApp" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [apps]
+      summary: Remove an app
+      description: Its unit goes; the domain serves its folder again. The app's files stay.
+      operationId: deleteApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}/start:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Start an app (and at boot)
+      operationId: startApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}/stop:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Stop an app
+      operationId: stopApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}/install:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Install an app's dependencies (npm install, or a virtualenv with pip); the job's result has the output
+      operationId: installApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}/restart:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Restart a running app
+      operationId: restartApp
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Restarted. }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /apps/{id}/logs:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: The last lines of an app's log
+      operationId: appLogs
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: lines, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        "200":
+          description: The log.
+          content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -6949,6 +7078,48 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    WebApp:
+      type: object
+      required: [id, domain_id, domain, kind, mode, root, entry, port, env, enabled, state, created_at]
+      properties:
+        id: { type: string }
+        domain_id: { type: string }
+        domain: { type: string }
+        kind: { type: string, enum: [node, python] }
+        mode: { type: string, enum: ["", wsgi, asgi] }
+        root: { type: string, description: Folder below the home }
+        entry: { type: string, description: "Node.js: the .js file in the folder; Python: module:callable" }
+        port: { type: integer, description: "Where it must listen on 127.0.0.1 (also in PORT)" }
+        env: { type: object, additionalProperties: { type: string } }
+        enabled: { type: boolean, description: Wanted running }
+        state: { type: string, description: "The unit's state: active, inactive, failed...; empty when unknown" }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
+
+    AppInput:
+      type: object
+      additionalProperties: false
+      properties:
+        domain_id: { type: string, description: Creating only }
+        kind: { type: string, enum: [node, python], description: Creating only }
+        mode: { type: string, enum: ["", wsgi, asgi], description: "Python: wsgi (gunicorn, the default) or asgi (uvicorn)" }
+        root: { type: string }
+        entry: { type: string }
+        env: { type: object, additionalProperties: { type: string } }
+
+    AppsOverview:
+      type: object
+      required: [apps, domains, node, python, max_apps, settings]
+      properties:
+        apps: { type: array, items: { $ref: "#/components/schemas/WebApp" } }
+        domains:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
+        node: { type: string, description: "Node.js version on the server; empty: not installed" }
+        python: { type: string }
+        max_apps: { type: integer }
+        settings: { type: string, description: ok, or why the states are missing }
 
     PGStatus:
       type: object

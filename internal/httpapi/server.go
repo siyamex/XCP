@@ -46,6 +46,7 @@ import (
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
+	"github.com/siyamex/XCP/internal/webapps"
 	"github.com/siyamex/XCP/internal/zones"
 )
 
@@ -62,6 +63,7 @@ type Deps struct {
 	Cron          *cronjobs.Service
 	Tools         *apptools.Service
 	Git           *gitdeploy.Service
+	Apps          *webapps.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -409,6 +411,15 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/git", access: authed, roles: adminOrUser, h: s.listGitRepos},
 		{method: "POST", path: "/api/v1/accounts/{id}/git", access: authed, roles: adminOrUser, h: s.createGitRepo},
 		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
+		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
+		{method: "POST", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.createApp},
+		{method: "PUT", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.updateApp},
+		{method: "DELETE", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.deleteApp},
+		{method: "POST", path: "/api/v1/apps/{id}/start", access: authed, roles: adminOrUser, h: s.appRunning(true)},
+		{method: "POST", path: "/api/v1/apps/{id}/stop", access: authed, roles: adminOrUser, h: s.appRunning(false)},
+		{method: "POST", path: "/api/v1/apps/{id}/restart", access: authed, roles: adminOrUser, h: s.restartApp},
+		{method: "POST", path: "/api/v1/apps/{id}/install", access: authed, roles: adminOrUser, h: s.installApp},
+		{method: "GET", path: "/api/v1/apps/{id}/logs", access: authed, roles: adminOrUser, h: s.appLogs},
 		{method: "DELETE", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.deleteGitRepo},
 		{method: "POST", path: "/api/v1/git/{id}/deploy", access: authed, roles: adminOrUser, h: s.deployGitRepo},
 		{method: "POST", path: "/api/v1/git/{id}/secret", access: authed, roles: adminOrUser, h: s.newGitSecret},
