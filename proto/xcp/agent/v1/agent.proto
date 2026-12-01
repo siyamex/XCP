@@ -114,6 +114,10 @@ service AgentService {
   // its home (USR-APP-07).
   rpc ToolRun(ToolRunRequest) returns (ToolRunResponse);
 
+  // GitRun clones (or makes) or deploys an account's repository as the
+  // account (USR-APP-06).
+  rpc GitRun(GitRunRequest) returns (GitRunResponse);
+
   // CompilerAccessSet restricts the compilers to the group xcp-compilers or
   // gives them back to everyone (ADM-SEC-09).
   rpc CompilerAccessSet(CompilerAccessSetRequest) returns (CompilerAccessSetResponse);
@@ -569,6 +573,22 @@ message MySQLVariablesResponse {
   // What MariaDB uses now for agent.MySQLTunables; sizes in MB.
   map<string, int64> values = 1;
   int64 memory_mb = 2; // the server's memory
+}
+
+message GitRunRequest {
+  string username = 1;
+  string name = 2;        // ~/repositories/<name>
+  string action = 3;      // clone or deploy
+  string remote = 4;      // "" = made empty here
+  string branch = 5;
+  string id = 6;          // the repository's id (names its deploy key file)
+  string private_key = 7; // the deploy key, OpenSSH PEM; "" = none
+}
+
+message GitRunResponse {
+  int32 exit_code = 1;
+  string output = 2;
+  string commit = 3;      // "abc1234 subject" after the run
 }
 
 message ToolRunRequest {

@@ -5526,6 +5526,124 @@ paths:
         "200": { description: The preferences., content: { application/json: { schema: { $ref: "#/components/schemas/PreferencesView" } } } }
         "400": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/git:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ssh]
+      summary: The account's Git repositories
+      description: "USR-APP-06; needs the git feature. Secrets are never listed."
+      operationId: listGitRepos
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The repositories.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/GitRepo" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [ssh]
+      summary: Add a Git repository
+      description: "Cloned from remote (https://, ssh://, user@host:path, or a path in the home as ~/...) into ~/repositories/<name> with a new deploy key, or made empty there (pushes update the working tree). The webhook's secret is shown only in this answer; job_id is the clone."
+      operationId: createGitRepo
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{0,62}$" }
+                remote: { type: string }
+                branch: { type: string, description: "Default main" }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/GitRepo" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /git/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [ssh]
+      summary: Change the branch deployed
+      operationId: updateGitRepo
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [branch], properties: { branch: { type: string } } }
+      responses:
+        "200": { description: The repository., content: { application/json: { schema: { $ref: "#/components/schemas/GitRepo" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [ssh]
+      summary: Forget a repository (its folder stays)
+      operationId: deleteGitRepo
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Forgotten. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /git/{id}/deploy:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssh]
+      summary: Deploy now
+      description: "Fetches and resets to the branch (when there is a remote), then runs the deploy commands of .xcp.yml (a YAML list under deploy:) in the repository as the account, for at most 15 minutes. The job's result has exit_code, output and commit."
+      operationId: deployGitRepo
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued (job_id empty when one is queued already)., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /git/{id}/secret:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssh]
+      summary: A new webhook secret
+      description: The old one stops working; the new one is shown only in this answer.
+      operationId: newGitSecret
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The repository with its secret., content: { application/json: { schema: { $ref: "#/components/schemas/GitRepo" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /hooks/git/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [ssh]
+      summary: The push webhook (GitHub, GitLab)
+      description: "No session: GitHub's X-Hub-Signature-256 (HMAC-SHA256 of the body with the secret) or GitLab's X-Gitlab-Token (the secret) authenticates. A push to another branch is skipped; GitHub's ping answers pong."
+      operationId: gitWebhook
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "202":
+          description: What was done.
+          content:
+            application/json:
+              schema: { type: object, required: [result], properties: { result: { type: string } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /tools/actions:
     get:
       tags: [ssh]
@@ -7555,6 +7673,25 @@ components:
       properties:
         content: { type: string }
         encoding: { type: string, enum: [utf-8, iso-8859-1, iso-8859-15, windows-1252] }
+
+    GitRepo:
+      type: object
+      required: [id, name, path, remote, branch, deploy_key, webhook, status, detail, commit, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        path: { type: string }
+        remote: { type: string, description: "\"\" = made empty here" }
+        branch: { type: string }
+        deploy_key: { type: string, description: Public key to add to the remote as a read-only deploy key }
+        webhook: { type: string, description: "The webhook's path on the panel" }
+        secret: { type: string, description: Only when created or replaced }
+        status: { type: string, enum: ["", cloning, running, ok, failed] }
+        detail: { type: string }
+        commit: { type: string }
+        deployed_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
 
     Preferences:
       type: object

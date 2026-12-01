@@ -275,6 +275,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat("/usr/bin/rclone"); err != nil {
 		pkgs = append(pkgs, "rclone") // FTP, Google Drive and Dropbox backup destinations (ADR-0052)
 	}
+	if _, err := os.Stat(agent.GitPath); err != nil {
+		pkgs = append(pkgs, "git") // Git deployment (USR-APP-06)
+	}
 	newClam := false
 	if _, err := os.Stat(agent.ClamdBin); err != nil {
 		pkgs = append(pkgs, "clamav-daemon", "clamav-freshclam") // mail antivirus, off until the admin turns it on (ADM-MAIL-06)

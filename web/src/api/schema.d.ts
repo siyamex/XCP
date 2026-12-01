@@ -4402,6 +4402,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/git": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's Git repositories
+         * @description USR-APP-06; needs the git feature. Secrets are never listed.
+         */
+        get: operations["listGitRepos"];
+        put?: never;
+        /**
+         * Add a Git repository
+         * @description Cloned from remote (https://, ssh://, user@host:path, or a path in the home as ~/...) into ~/repositories/<name> with a new deploy key, or made empty there (pushes update the working tree). The webhook's secret is shown only in this answer; job_id is the clone.
+         */
+        post: operations["createGitRepo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the branch deployed */
+        put: operations["updateGitRepo"];
+        post?: never;
+        /** Forget a repository (its folder stays) */
+        delete: operations["deleteGitRepo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/{id}/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deploy now
+         * @description Fetches and resets to the branch (when there is a remote), then runs the deploy commands of .xcp.yml (a YAML list under deploy:) in the repository as the account, for at most 15 minutes. The job's result has exit_code, output and commit.
+         */
+        post: operations["deployGitRepo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/git/{id}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new webhook secret
+         * @description The old one stops working; the new one is shown only in this answer.
+         */
+        post: operations["newGitSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hooks/git/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The push webhook (GitHub, GitLab)
+         * @description No session: GitHub's X-Hub-Signature-256 (HMAC-SHA256 of the body with the secret) or GitLab's X-Gitlab-Token (the secret) authenticates. A push to another branch is skipped; GitHub's ping answers pong.
+         */
+        post: operations["gitWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/actions": {
         parameters: {
             query?: never;
@@ -6248,6 +6360,29 @@ export interface components {
             content: string;
             /** @enum {string} */
             encoding?: "utf-8" | "iso-8859-1" | "iso-8859-15" | "windows-1252";
+        };
+        GitRepo: {
+            id: string;
+            name: string;
+            path: string;
+            /** @description "" = made empty here */
+            remote: string;
+            branch: string;
+            /** @description Public key to add to the remote as a read-only deploy key */
+            deploy_key: string;
+            /** @description The webhook's path on the panel */
+            webhook: string;
+            /** @description Only when created or replaced */
+            secret?: string;
+            /** @enum {string} */
+            status: "" | "cloning" | "running" | "ok" | "failed";
+            detail: string;
+            commit: string;
+            /** Format: date-time */
+            deployed_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            job_id?: string;
         };
         Preferences: {
             language: string;
@@ -14254,6 +14389,196 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+        };
+    };
+    listGitRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repositories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GitRepo"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createGitRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    remote?: string;
+                    /** @description Default main */
+                    branch?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepo"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateGitRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branch: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The repository. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepo"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteGitRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deployGitRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued (job_id empty when one is queued already). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    newGitSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repository with its secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepo"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    gitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description What was done. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        result: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     toolActions: {

@@ -28,6 +28,7 @@ import { ResellersPage } from "./pages/ResellerPages";
 import { MessagesPage } from "./pages/MessagesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { DevToolsPage } from "./pages/DevToolsPage";
+import { GitPage } from "./pages/GitPage";
 import { RootTerminalPage } from "./pages/RootTerminalPage";
 import { JobsPage, ServicesPage, SessionsPage } from "./pages/ServerPages";
 import { StatsPage } from "./pages/StatsPage";
@@ -59,6 +60,7 @@ const ftpRoute = createRoute({ getParentRoute: () => appRoute, path: "/ftp", com
 const cronRoute = createRoute({ getParentRoute: () => appRoute, path: "/cron", component: CronPage });
 const sshRoute = createRoute({ getParentRoute: () => appRoute, path: "/ssh", component: SshPage });
 const devToolsRoute = createRoute({ getParentRoute: () => appRoute, path: "/devtools", component: DevToolsPage });
+const gitRoute = createRoute({ getParentRoute: () => appRoute, path: "/git", component: GitPage });
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: "/stats", component: StatsPage });
 const backupsRoute = createRoute({ getParentRoute: () => appRoute, path: "/backups", component: BackupsPage });
 const servicesRoute = createRoute({ getParentRoute: () => appRoute, path: "/services", component: ServicesPage });
@@ -81,7 +83,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

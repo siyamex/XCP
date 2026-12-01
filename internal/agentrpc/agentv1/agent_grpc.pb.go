@@ -53,6 +53,7 @@ const (
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
 	AgentService_ToolRun_FullMethodName                = "/xcp.agent.v1.AgentService/ToolRun"
+	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
 	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
@@ -200,6 +201,9 @@ type AgentServiceClient interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
+	// GitRun clones (or makes) or deploys an account's repository as the
+	// account (USR-APP-06).
+	GitRun(ctx context.Context, in *GitRunRequest, opts ...grpc.CallOption) (*GitRunResponse, error)
 	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
 	// gives them back to everyone (ADM-SEC-09).
 	CompilerAccessSet(ctx context.Context, in *CompilerAccessSetRequest, opts ...grpc.CallOption) (*CompilerAccessSetResponse, error)
@@ -631,6 +635,16 @@ func (c *agentServiceClient) ToolRun(ctx context.Context, in *ToolRunRequest, op
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ToolRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_ToolRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) GitRun(ctx context.Context, in *GitRunRequest, opts ...grpc.CallOption) (*GitRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GitRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_GitRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1403,6 +1417,9 @@ type AgentServiceServer interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error)
+	// GitRun clones (or makes) or deploys an account's repository as the
+	// account (USR-APP-06).
+	GitRun(context.Context, *GitRunRequest) (*GitRunResponse, error)
 	// CompilerAccessSet restricts the compilers to the group xcp-compilers or
 	// gives them back to everyone (ADM-SEC-09).
 	CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error)
@@ -1664,6 +1681,9 @@ func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStat
 }
 func (UnimplementedAgentServiceServer) ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToolRun not implemented")
+}
+func (UnimplementedAgentServiceServer) GitRun(context.Context, *GitRunRequest) (*GitRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GitRun not implemented")
 }
 func (UnimplementedAgentServiceServer) CompilerAccessSet(context.Context, *CompilerAccessSetRequest) (*CompilerAccessSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompilerAccessSet not implemented")
@@ -2339,6 +2359,24 @@ func _AgentService_ToolRun_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ToolRun(ctx, req.(*ToolRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_GitRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GitRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).GitRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_GitRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).GitRun(ctx, req.(*GitRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3691,6 +3729,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ToolRun",
 			Handler:    _AgentService_ToolRun_Handler,
+		},
+		{
+			MethodName: "GitRun",
+			Handler:    _AgentService_GitRun_Handler,
 		},
 		{
 			MethodName: "CompilerAccessSet",

@@ -28,6 +28,7 @@ import (
 	"github.com/siyamex/XCP/internal/files"
 	"github.com/siyamex/XCP/internal/firewall"
 	"github.com/siyamex/XCP/internal/ftp"
+	"github.com/siyamex/XCP/internal/gitdeploy"
 	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
@@ -60,6 +61,7 @@ type Deps struct {
 	FTP           *ftp.Service
 	Cron          *cronjobs.Service
 	Tools         *apptools.Service
+	Git           *gitdeploy.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -404,6 +406,13 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/ssh-keys/{id}", access: authed, roles: adminOrUser, h: s.deleteSSHKey},
 		{method: "GET", path: "/api/v1/accounts/{id}/terminal", access: authed, roles: adminOrUser, h: s.openTerminal},
 		{method: "GET", path: "/api/v1/tools/actions", access: authed, roles: adminOrUser, h: s.toolActions},
+		{method: "GET", path: "/api/v1/accounts/{id}/git", access: authed, roles: adminOrUser, h: s.listGitRepos},
+		{method: "POST", path: "/api/v1/accounts/{id}/git", access: authed, roles: adminOrUser, h: s.createGitRepo},
+		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
+		{method: "DELETE", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.deleteGitRepo},
+		{method: "POST", path: "/api/v1/git/{id}/deploy", access: authed, roles: adminOrUser, h: s.deployGitRepo},
+		{method: "POST", path: "/api/v1/git/{id}/secret", access: authed, roles: adminOrUser, h: s.newGitSecret},
+		{method: "POST", path: "/api/v1/hooks/git/{id}", access: public, h: s.gitWebhook},
 		{method: "POST", path: "/api/v1/accounts/{id}/tools/run", access: authed, roles: adminOrUser, h: s.runTool},
 		{method: "POST", path: "/api/v1/server/terminal/unlock", access: authed, roles: adminOnly, h: s.unlockRootTerminal},
 		{method: "GET", path: "/api/v1/server/terminal", access: authed, roles: adminOnly, h: s.openRootTerminal},

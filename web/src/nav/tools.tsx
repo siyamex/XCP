@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Archive, BarChart3, Bell, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
-  DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, Globe, HardDrive, History, Inbox, KeyRound,
+  DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
   Terminal, Timer, Upload, UserCog, UserPlus, Users, Wifi, Wrench,
@@ -84,6 +84,7 @@ const user: ToolGroup[] = [
       { key: "sshKeys", to: "/ssh", hash: "keys", icon: KeyRound, color: "amber", keywords: "ssh key authorized" },
       { key: "terminal", to: "/ssh", hash: "terminal", icon: Terminal, color: "slate", keywords: "shell console command line" },
       { key: "devtools", to: "/devtools", icon: Code2, color: "green", keywords: "composer wp-cli wordpress php dependencies update" },
+      { key: "git", to: "/git", icon: GitBranch, color: "orange", keywords: "git deploy github gitlab webhook repository push" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],
   },
