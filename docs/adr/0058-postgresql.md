@@ -48,6 +48,12 @@ database cannot share tables without more help.
   verifier is checked against its format before it goes into a literal.
 - **Suspended accounts** get NOLOGIN users. Terminating an account drops
   its databases (WITH FORCE) and its roles.
+- **No takeover.** Terminating an account while PostgreSQL is off cannot
+  drop its databases. A later account of the same name must not inherit
+  them. Each database is marked (`COMMENT ON DATABASE`) with the panel's
+  ID when made. An apply refuses a database of the same name with another
+  mark: the admin must drop it. Users also lose any membership and CONNECT
+  on databases of the account that the panel does not list.
 
 ## Backups
 
