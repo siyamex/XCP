@@ -1352,6 +1352,7 @@ message BackupCreateRequest {
   // mail/), its mail (mail/), or both.
   bool skip_files = 4;
   bool skip_mail = 5;
+  repeated string pg_databases = 6; // PostgreSQL's (ADR-0058)
 }
 
 message BackupCreateSystemRequest {}

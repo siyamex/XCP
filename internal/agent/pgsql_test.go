@@ -205,3 +205,20 @@ func TestPGApplyRefusesLeftovers(t *testing.T) {
 		t.Fatal(f.scripts[0])
 	}
 }
+
+func TestDumpEntry(t *testing.T) {
+	for name, want := range map[string]string{
+		"mysql/alice_shop.sql": "mysql alice_shop alice_shop",
+		"pgsql/alice_shop.sql": "pgsql alice_shop pgsql:alice_shop",
+	} {
+		key, engine, db, ok := dumpEntry(name)
+		if !ok || engine+" "+db+" "+key != want {
+			t.Errorf("%s: %s %s %s %v", name, engine, db, key, ok)
+		}
+	}
+	for _, name := range []string{"mysql/.sql", "pgsql/x.txt", "homedir/pgsql/x.sql", "other/x.sql"} {
+		if _, _, _, ok := dumpEntry(name); ok {
+			t.Errorf("%s taken for a dump", name)
+		}
+	}
+}

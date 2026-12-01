@@ -63,8 +63,9 @@ func (b *Backups) List(username, file, dir string) (BackupListing, error) {
 			return out, invalid("the backup is damaged: %v", err)
 		}
 		switch {
-		case strings.HasPrefix(hdr.Name, "mysql/") && strings.HasSuffix(hdr.Name, ".sql"):
-			out.Databases = append(out.Databases, strings.TrimSuffix(strings.TrimPrefix(hdr.Name, "mysql/"), ".sql"))
+		case isDumpEntry(hdr.Name):
+			key, _, _, _ := dumpEntry(hdr.Name)
+			out.Databases = append(out.Databases, key)
 			continue
 		case hdr.Name == "manifest.json":
 			var m BackupManifest

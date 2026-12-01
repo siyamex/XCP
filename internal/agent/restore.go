@@ -123,17 +123,21 @@ func (b *Backups) Inspect(username, file string) (RestorePlan, error) {
 			plan.Files++
 			plan.Bytes += n
 			sums[name] = hex.EncodeToString(h.Sum(nil))
-		case strings.HasPrefix(name, "mysql/") && strings.HasSuffix(name, ".sql") && hdr.Typeflag == tar.TypeReg:
-			db := strings.TrimSuffix(strings.TrimPrefix(name, "mysql/"), ".sql")
-			if err := CheckMySQLName(username, db, MaxDatabaseName); err != nil {
-				return plan, err
+		case isDumpEntry(name) && hdr.Typeflag == tar.TypeReg:
+			key, engine, db, _ := dumpEntry(name)
+			check := CheckMySQLName(username, db, MaxDatabaseName)
+			if engine == "pgsql" {
+				check = CheckPGName(username, db, MaxPGDatabase)
+			}
+			if check != nil {
+				return plan, check
 			}
 			h := sha256.New()
 			if _, err := io.Copy(h, tr); err != nil {
 				return plan, invalid("the backup is damaged: %v", err)
 			}
 			sums[name] = hex.EncodeToString(h.Sum(nil))
-			plan.Databases = append(plan.Databases, db)
+			plan.Databases = append(plan.Databases, key)
 		default:
 			return plan, invalid("the backup has an unexpected entry %q", name)
 		}
@@ -330,15 +334,18 @@ func (b *Backups) unpack(ctx context.Context, username, file string, keep func(s
 	return f.n, nil
 }
 
+func isDumpEntry(name string) bool {
+	_, _, _, ok := dumpEntry(name)
+	return ok
+}
+
 // RestoreDatabases loads the backup's database dumps (those in only, when
-// set). MariaDB runs them as a temporary user that may use that one
-// database only, so a dump cannot reach anything else.
+// set; PostgreSQL's as "pgsql:<name>"). Each runs as a temporary user or
+// role that may use that one database only, so a dump cannot reach
+// anything else.
 func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m *MySQL, only []string) ([]string, error) {
 	if _, _, _, err := b.account(username); err != nil {
 		return nil, err
-	}
-	if m == nil {
-		return nil, fmt.Errorf("the database server is not installed: %w", ErrNotInstalled)
 	}
 	tr, closeArchive, err := b.archive(username, file)
 	if err != nil {
@@ -354,20 +361,32 @@ func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m
 		if err != nil {
 			return done, err
 		}
-		if !strings.HasPrefix(hdr.Name, "mysql/") || !strings.HasSuffix(hdr.Name, ".sql") || hdr.Typeflag != tar.TypeReg {
+		key, engine, db, ok := dumpEntry(hdr.Name)
+		if !ok || hdr.Typeflag != tar.TypeReg {
 			continue
 		}
-		db := strings.TrimSuffix(strings.TrimPrefix(hdr.Name, "mysql/"), ".sql")
-		if err := CheckMySQLName(username, db, MaxDatabaseName); err != nil {
-			return done, err
-		}
-		if len(only) > 0 && !slices.Contains(only, db) {
+		if len(only) > 0 && !slices.Contains(only, key) {
 			continue
 		}
-		if err := m.RestoreDump(ctx, b.Run, db, tr); err != nil {
-			return done, fmt.Errorf("restore database %s: %w", db, err)
+		switch engine {
+		case "pgsql":
+			if b.PG == nil {
+				return done, fmt.Errorf("restore PostgreSQL database %s: %w", db, ErrNotInstalled)
+			}
+			err = b.PG.RestoreDump(ctx, username, db, tr)
+		default:
+			if err = CheckMySQLName(username, db, MaxDatabaseName); err != nil {
+				return done, err
+			}
+			if m == nil {
+				return done, fmt.Errorf("the database server is not installed: %w", ErrNotInstalled)
+			}
+			err = m.RestoreDump(ctx, b.Run, db, tr)
 		}
-		done = append(done, db)
+		if err != nil {
+			return done, fmt.Errorf("restore database %s: %w", key, err)
+		}
+		done = append(done, key)
 	}
 }
 

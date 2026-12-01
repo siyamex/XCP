@@ -35,7 +35,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath}
+	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath, agent.PsqlPath, agent.PgDumpPath}
 	allowed = append(allowed, agent.PHPFPMPaths()...)
 	for _, c := range agent.ValidatorCommands {
 		allowed = append(allowed, c.Path)
@@ -79,7 +79,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		HomesRoot: cfg.Paths.HomesRoot, Log: log,
 	}
 	go crons.Loop(ctx)
-	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version}
+	pg := &agent.PostgreSQL{Run: runner, Services: agent.Systemctl{Run: runner}}
+	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg}
 	agentv1.RegisterAgentServiceServer(gs, &agentrpc.Server{
 		Services: agent.Services{
 			Registry: agent.NewServiceRegistry(agent.UbuntuServices()),
@@ -127,7 +128,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			TicketDir: agent.PMATicketDir, TicketUser: agent.PMAUser, VersionFile: agent.PMAVersionFile,
 			Services: agent.Systemctl{Run: runner},
 		},
-		PostgreSQL: &agent.PostgreSQL{Run: runner, Services: agent.Systemctl{Run: runner}},
+		PostgreSQL: pg,
 		Version:    version.Version,
 		Hostname:   hostname,
 		Log:        log,

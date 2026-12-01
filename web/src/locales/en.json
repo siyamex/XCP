@@ -1795,7 +1795,7 @@
     "readOnly": "Read-only",
     "pg": {
       "title": "PostgreSQL",
-      "hint": "Off, customers have only MariaDB. On, they can also make PostgreSQL databases, reached with a password from this server only. Backups, dumps and a web admin are MariaDB only for now.",
+      "hint": "Off, customers have only MariaDB. On, they can also make PostgreSQL databases, reached with a password from this server only. Backups include them; dumps and a web admin are MariaDB only for now.",
       "notInstalled": "PostgreSQL is not installed. Run xcp-install again to add it.",
       "off": "Off",
       "running": "On, running version {{version}}",

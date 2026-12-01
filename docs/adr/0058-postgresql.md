@@ -49,16 +49,25 @@ database cannot share tables without more help.
 - **Suspended accounts** get NOLOGIN users. Terminating an account drops
   its databases (WITH FORCE) and its roles.
 
+## Backups
+
+Account backups hold each PostgreSQL database as `pgsql/<name>.sql`, a
+plain `pg_dump` without owners or grants and with `--clean --if-exists`.
+Listings and restore lists name them `pgsql:<name>`. A restore runs the
+dump as a temporary login role that is a member of the database's owner
+role only and works as it in the database, over 127.0.0.1 with a password.
+A crafted dump can reach nothing else, and what it makes belongs to the
+database. The role is dropped afterwards.
+
 ## Not done yet
 
-- Backups of PostgreSQL databases.
-- Dump export and import.
+- Dump export and import from the databases page.
 - A web admin with sign-on (Adminer).
 - Server tuning settings.
 - Remote access.
 
-MariaDB's backups, maintenance, export and import, and phpMyAdmin skip
-PostgreSQL databases. The panel says so instead of offering them.
+MariaDB's maintenance, export and import, and phpMyAdmin skip PostgreSQL
+databases. The panel says so instead of offering them.
 
 ## Consequences
 

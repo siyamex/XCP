@@ -18,7 +18,8 @@ import (
 // BackupCreate implements agentv1.AgentServiceServer.
 func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequest) (*agentv1.BackupCreateResponse, error) {
 	res, err := s.Backups.Create(ctx, agent.BackupRequest{
-		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(),
+		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), PGDatabases: req.GetPgDatabases(),
+		SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(),
 	})
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -93,6 +94,11 @@ func (f *Fake) BackupCreate(_ context.Context, req *agentv1.BackupCreateRequest,
 	f.recordf("BackupCreate %s (%d databases, files %v, mail %v)", req.GetUsername(), len(req.GetDatabases()), !req.GetSkipFiles(), !req.GetSkipMail())
 	for _, db := range req.GetDatabases() {
 		if err := agent.CheckMySQLName(req.GetUsername(), db, agent.MaxDatabaseName); err != nil {
+			return nil, fakeInvalid(err)
+		}
+	}
+	for _, db := range req.GetPgDatabases() {
+		if err := agent.CheckPGName(req.GetUsername(), db, agent.MaxPGDatabase); err != nil {
 			return nil, fakeInvalid(err)
 		}
 	}

@@ -9581,8 +9581,9 @@ type BackupCreateRequest struct {
 	Databases   []string               `protobuf:"bytes,3,rep,name=databases,proto3" json:"databases,omitempty"` // full names, "<username>_..."
 	// A partial backup (USR-BAK-02): leave out the home's files (all but
 	// mail/), its mail (mail/), or both.
-	SkipFiles     bool `protobuf:"varint,4,opt,name=skip_files,json=skipFiles,proto3" json:"skip_files,omitempty"`
-	SkipMail      bool `protobuf:"varint,5,opt,name=skip_mail,json=skipMail,proto3" json:"skip_mail,omitempty"`
+	SkipFiles     bool     `protobuf:"varint,4,opt,name=skip_files,json=skipFiles,proto3" json:"skip_files,omitempty"`
+	SkipMail      bool     `protobuf:"varint,5,opt,name=skip_mail,json=skipMail,proto3" json:"skip_mail,omitempty"`
+	PgDatabases   []string `protobuf:"bytes,6,rep,name=pg_databases,json=pgDatabases,proto3" json:"pg_databases,omitempty"` // PostgreSQL's (ADR-0058)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9650,6 +9651,13 @@ func (x *BackupCreateRequest) GetSkipMail() bool {
 		return x.SkipMail
 	}
 	return false
+}
+
+func (x *BackupCreateRequest) GetPgDatabases() []string {
+	if x != nil {
+		return x.PgDatabases
+	}
+	return nil
 }
 
 type BackupCreateSystemRequest struct {
@@ -14727,14 +14735,15 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x06length\x18\x04 \x01(\x03R\x06length\"=\n" +
 	"\x13SiteLogReadResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\x03R\x04size\"\xae\x01\n" +
+	"\x04size\x18\x02 \x01(\x03R\x04size\"\xd1\x01\n" +
 	"\x13BackupCreateRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\faccount_json\x18\x02 \x01(\fR\vaccountJson\x12\x1c\n" +
 	"\tdatabases\x18\x03 \x03(\tR\tdatabases\x12\x1d\n" +
 	"\n" +
 	"skip_files\x18\x04 \x01(\bR\tskipFiles\x12\x1b\n" +
-	"\tskip_mail\x18\x05 \x01(\bR\bskipMail\"\x1b\n" +
+	"\tskip_mail\x18\x05 \x01(\bR\bskipMail\x12!\n" +
+	"\fpg_databases\x18\x06 \x03(\tR\vpgDatabases\"\x1b\n" +
 	"\x19BackupCreateSystemRequest\"\x8c\x01\n" +
 	"\x1aBackupCreateSystemResponse\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x12\n" +

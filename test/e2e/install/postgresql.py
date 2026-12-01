@@ -129,6 +129,26 @@ check(rc == 0, "unsuspended, they can again", out)
 u1 = Session()  # suspension ended the customer's panel session
 u1.login("pg1", PW)
 
+# Backups hold the PostgreSQL database; restoring it puts the rows back as
+# the database's own, and a backup only restores into its own account.
+st, b = u1.call("POST", f"/accounts/{A1}/backups", {"parts": ["databases"]})
+check(st == 202, "a backup of the databases", f"{st} {b}")
+u1.wait_job(b["job_id"])
+st, l = u1.call("GET", f"/backups/{b['id']}/browse")
+check(st == 200 and "pgsql:pg1_store" in l["databases"], "the backup lists the PostgreSQL database", str(l.get("databases")))
+psql("pg1_app", "pg1_store", "DELETE FROM items; DROP TABLE later;")
+st, r = u1.call("POST", f"/backups/{b['id']}/restore-files", {"databases": ["pgsql:pg1_store"]})
+job = u1.wait_job(r["job_id"]) if st == 202 else {"status": st, "r": r}
+check(job["status"] == "succeeded", "restore the PostgreSQL database", str(job))
+rc, out = psql("pg1_app", "pg1_store", "SELECT count(*) FROM items; SELECT id FROM later;")
+check(rc == 0 and out.split() == ["3", "7"], "the rows and the dropped table are back", out)
+check(su("SELECT tableowner FROM pg_tables WHERE tablename = 'later'", "pg1_store") == "xcp:pg1_store", "and belong to the database")
+rc, out = psql("pg1_reader", "pg1_store", "SELECT id FROM later;")
+check(rc == 0 and out == "7", "the read-only user reads the restored table", out)
+check(su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'xcp:restore:%'") == "0", "the restore's temporary role is gone")
+st, r = u1.call("POST", f"/backups/{b['id']}/restore-files", {"databases": ["pgsql:pg1_nothere"]})
+check(st == 400, "a database the account does not have is refused", str(st))
+
 # Deleting a user and a database removes them from PostgreSQL.
 st, r = u1.call("DELETE", f"/database-users/{ro['id']}")
 u1.wait_job(r["job_id"])

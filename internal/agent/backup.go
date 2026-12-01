@@ -34,6 +34,7 @@ type Backups struct {
 	HomesRoot string
 	Version   string // the panel's, for the manifest
 	Now       func() time.Time
+	PG        *PostgreSQL // dumps PostgreSQL databases; nil: none
 }
 
 // Paths and limits of backups.
@@ -52,7 +53,8 @@ const (
 type BackupRequest struct {
 	Username    string
 	AccountJSON []byte   // the panel's view of the account
-	Databases   []string // full names; each must start with "<user>_"
+	Databases   []string // MariaDB's, full names; each must start with "<user>_"
+	PGDatabases []string // PostgreSQL's (ADR-0058)
 	// A partial backup (USR-BAK-02) leaves out the files of the home
 	// (everything but mail/), its mail (mail/), or both.
 	SkipFiles, SkipMail bool
@@ -161,6 +163,14 @@ func (b *Backups) Create(ctx context.Context, req BackupRequest) (BackupResult, 
 			return BackupResult{}, err
 		}
 	}
+	for _, db := range req.PGDatabases {
+		if err := CheckPGName(req.Username, db, MaxPGDatabase); err != nil {
+			return BackupResult{}, err
+		}
+	}
+	if len(req.PGDatabases) > 0 && b.PG == nil {
+		return BackupResult{}, fmt.Errorf("%w: PostgreSQL", ErrNotInstalled)
+	}
 	if !json.Valid(req.AccountJSON) {
 		return BackupResult{}, invalid("account.json is not JSON")
 	}
@@ -211,8 +221,13 @@ func (b *Backups) write(ctx context.Context, f *os.File, dir *fsx.Root, req Back
 		}
 	}
 	for _, db := range req.Databases {
-		if err := b.dump(ctx, ht, dir, db, now); err != nil {
+		if err := b.dump(ctx, ht, dir, "mysql/"+db+".sql", now, func(w io.Writer) error { return b.mysqlDump(ctx, db, w) }); err != nil {
 			return BackupResult{}, fmt.Errorf("dump database %s: %w", db, err)
+		}
+	}
+	for _, db := range req.PGDatabases {
+		if err := b.dump(ctx, ht, dir, "pgsql/"+db+".sql", now, func(w io.Writer) error { return b.PG.Dump(ctx, req.Username, db, w) }); err != nil {
+			return BackupResult{}, fmt.Errorf("dump PostgreSQL database %s: %w", db, err)
 		}
 	}
 	manifest := BackupManifest{Format: BackupFormat, Panel: b.Version, Username: req.Username, Created: now, Entries: ht.sums}
@@ -222,7 +237,7 @@ func (b *Backups) write(ctx context.Context, f *os.File, dir *fsx.Root, req Back
 				manifest.Parts = append(manifest.Parts, part)
 			}
 		}
-		if len(req.Databases) > 0 {
+		if len(req.Databases)+len(req.PGDatabases) > 0 {
 			manifest.Parts = append(manifest.Parts, PartDatabases)
 		}
 		slices.Sort(manifest.Parts)
@@ -345,9 +360,21 @@ func repackHome(ht *hashingTar, r io.Reader) error {
 	}
 }
 
-// dump adds one database's dump, made in a root-only staging file first
-// (a tar entry needs its size up front).
-func (b *Backups) dump(ctx context.Context, ht *hashingTar, dir *fsx.Root, db string, now time.Time) error {
+// mysqlDump writes a MariaDB database's dump to w.
+func (b *Backups) mysqlDump(ctx context.Context, db string, w io.Writer) error {
+	res, err := b.Run.Run(ctx, execx.Cmd{
+		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: w,
+		Args: []string{"--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--databases", "--", db},
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr)))
+	}
+	return nil
+}
+
+// dump adds one database's dump as entry, made in a root-only staging
+// file first (a tar entry needs its size up front).
+func (b *Backups) dump(ctx context.Context, ht *hashingTar, dir *fsx.Root, entry string, now time.Time, write func(io.Writer) error) error {
 	tmp, err := dir.OpenFile(backupStagingName, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -356,12 +383,11 @@ func (b *Backups) dump(ctx context.Context, ht *hashingTar, dir *fsx.Root, db st
 		tmp.Close()
 		_ = dir.Remove(backupStagingName)
 	}()
-	res, err := b.Run.Run(ctx, execx.Cmd{
-		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: tmp,
-		Args: []string{"--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--databases", "--", db},
-	})
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr)))
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := write(tmp); err != nil {
+		return err
 	}
 	size, err := tmp.Seek(0, io.SeekCurrent)
 	if err != nil {
@@ -370,7 +396,7 @@ func (b *Backups) dump(ctx context.Context, ht *hashingTar, dir *fsx.Root, db st
 	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	return ht.file("mysql/"+db+".sql", 0o600, now, size, tmp)
+	return ht.file(entry, 0o600, now, size, tmp)
 }
 
 // Delete removes one backup of an account.
