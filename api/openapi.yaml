@@ -2337,6 +2337,70 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/wordpress:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: The account's WordPress sites
+      description: "USR-APP-02, ADR-0061. Found by reading the home (four levels deep), however they were installed."
+      operationId: listWordPress
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The sites.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/WordPressSite" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/wordpress/details:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: A WordPress site's state
+      description: Read with WP-CLI; takes a few seconds.
+      operationId: wordPressDetails
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: folder, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/WordPressDetails" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/wordpress/actions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Run an action on a WordPress site
+      description: "core-update, plugins-update, themes-update, maintenance-on/off, debug-on/off, reset-password (params: [user], password), search-replace (params: [from, to] http(s) addresses), harden-on/off, auto-core (params: [minor|true|false]), auto-plugins and auto-themes (params: [on|off]), verify, cache-flush. The job's result has WP-CLI's output."
+      operationId: wordPressAction
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [folder, action]
+              properties:
+                folder: { type: string }
+                action: { type: string }
+                params: { type: array, items: { type: string } }
+                password: { type: string, format: password }
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7163,6 +7227,27 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    WordPressSite:
+      type: object
+      required: [folder, version, domain, installed]
+      properties:
+        folder: { type: string }
+        version: { type: string }
+        domain: { type: string, description: "The domain and path it answers on; empty when no domain's folder holds it" }
+        installed: { type: boolean, description: Installed by the app installer }
+
+    WordPressDetails:
+      type: object
+      required: [url, plugin_updates, theme_updates, maintenance, debug, file_edit_blocked, auto_core]
+      properties:
+        url: { type: string }
+        plugin_updates: { type: integer, description: "-1: unknown" }
+        theme_updates: { type: integer }
+        maintenance: { type: boolean }
+        debug: { type: boolean }
+        file_edit_blocked: { type: boolean }
+        auto_core: { type: string, description: "minor, true, false, or empty for WordPress's default" }
 
     AppRecipe:
       type: object

@@ -139,6 +139,11 @@ service AgentService {
   rpc RecipeRun(RecipeRunRequest) returns (RecipeRunResponse);
   rpc FolderClear(FolderClearRequest) returns (AppsApplyResponse);
 
+  // WordPress manager (USR-APP-02, ADR-0061).
+  rpc WPDetect(WPDetectRequest) returns (WPDetectResponse);
+  rpc WPDetails(WPSiteRequest) returns (WPDetailsResponse);
+  rpc WPAction(WPActionRequest) returns (ToolRunResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -1893,4 +1898,40 @@ message RecipeRunResponse {
 message FolderClearRequest {
   string username = 1;
   string folder = 2;
+}
+
+message WPDetectRequest {
+  string username = 1;
+}
+
+message WPSite {
+  string folder = 1;
+  string version = 2;
+}
+
+message WPDetectResponse {
+  repeated WPSite sites = 1;
+}
+
+message WPSiteRequest {
+  string username = 1;
+  string folder = 2;
+}
+
+message WPDetailsResponse {
+  string url = 1;
+  int32 plugin_updates = 2; // -1: unknown
+  int32 theme_updates = 3;
+  bool maintenance = 4;
+  bool debug = 5;
+  bool file_edit_blocked = 6;
+  string auto_core = 7; // minor, true, false or ""
+}
+
+message WPActionRequest {
+  string username = 1;
+  string folder = 2;
+  string action = 3;
+  repeated string params = 4;
+  string stdin = 5; // the new password of reset-password
 }

@@ -86,6 +86,7 @@ const user: ToolGroup[] = [
       { key: "devtools", to: "/devtools", icon: Code2, color: "green", keywords: "composer wp-cli wordpress php dependencies update" },
       { key: "git", to: "/git", icon: GitBranch, color: "orange", keywords: "git deploy github gitlab webhook repository push" },
       { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "install wordpress cms blog app installer one click softaculous" },
+      { key: "wordpress", to: "/wordpress", icon: Globe, color: "indigo", keywords: "wordpress wp plugins themes update maintenance debug password search replace staging" },
       { key: "apps", to: "/apps", icon: Boxes, color: "green", keywords: "node nodejs npm express python django flask fastapi wsgi asgi gunicorn uvicorn app" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],

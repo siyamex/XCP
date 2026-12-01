@@ -48,6 +48,7 @@ import (
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/webapps"
+	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
 )
 
@@ -66,6 +67,7 @@ type Deps struct {
 	Git           *gitdeploy.Service
 	Apps          *webapps.Service
 	Installer     *appinstall.Service
+	WordPress     *wpmanager.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -415,6 +417,9 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
 		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
+		{method: "GET", path: "/api/v1/accounts/{id}/wordpress", access: authed, roles: adminOrUser, h: s.listWordPress},
+		{method: "GET", path: "/api/v1/accounts/{id}/wordpress/details", access: authed, roles: adminOrUser, h: s.wordPressDetails},
+		{method: "POST", path: "/api/v1/accounts/{id}/wordpress/actions", access: authed, roles: adminOrUser, h: s.wordPressAction},
 		{method: "GET", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: adminOrUser, h: s.listAppInstalls},
 		{method: "POST", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: adminOrUser, h: s.installFromRecipe},
 		{method: "POST", path: "/api/v1/app-installs/{id}/update", access: authed, roles: adminOrUser, h: s.updateAppInstall},

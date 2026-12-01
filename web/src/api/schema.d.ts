@@ -1750,6 +1750,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/wordpress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's WordPress sites
+         * @description USR-APP-02, ADR-0061. Found by reading the home (four levels deep), however they were installed.
+         */
+        get: operations["listWordPress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/wordpress/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A WordPress site's state
+         * @description Read with WP-CLI; takes a few seconds.
+         */
+        get: operations["wordPressDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/wordpress/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run an action on a WordPress site
+         * @description core-update, plugins-update, themes-update, maintenance-on/off, debug-on/off, reset-password (params: [user], password), search-replace (params: [from, to] http(s) addresses), harden-on/off, auto-core (params: [minor|true|false]), auto-plugins and auto-themes (params: [on|off]), verify, cache-flush. The job's result has WP-CLI's output.
+         */
+        post: operations["wordPressAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/postgresql": {
         parameters: {
             query?: never;
@@ -5878,6 +5944,25 @@ export interface components {
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
             pg_host: string;
+        };
+        WordPressSite: {
+            folder: string;
+            version: string;
+            /** @description The domain and path it answers on; empty when no domain's folder holds it */
+            domain: string;
+            /** @description Installed by the app installer */
+            installed: boolean;
+        };
+        WordPressDetails: {
+            url: string;
+            /** @description -1: unknown */
+            plugin_updates: number;
+            theme_updates: number;
+            maintenance: boolean;
+            debug: boolean;
+            file_edit_blocked: boolean;
+            /** @description minor, true, false, or empty for WordPress's default */
+            auto_core: string;
         };
         AppRecipe: {
             id: string;
@@ -10247,6 +10332,95 @@ export interface operations {
                     "application/json": components["schemas"]["JobRef"];
                 };
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listWordPress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WordPressSite"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    wordPressDetails: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPressDetails"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    wordPressAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    folder: string;
+                    action: string;
+                    params?: string[];
+                    /** Format: password */
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];

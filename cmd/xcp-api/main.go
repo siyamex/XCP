@@ -57,6 +57,7 @@ import (
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/version"
 	"github.com/siyamex/XCP/internal/webapps"
+	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
 	"github.com/siyamex/XCP/web"
 )
@@ -145,6 +146,7 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("app recipes: %w", err)
 	}
+	wps := wpmanager.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Box)
 	accts.Attach("apps", apps)
 	sts := stats.NewService(a.DB, a.Plans, agent)
 	bks := backups.NewService(a.DB, a.Audit, a.Plans, queue, agent)
@@ -271,6 +273,7 @@ func serve(args []string) error {
 	gits.RegisterJobs(worker)
 	apps.RegisterJobs(worker)
 	installer.RegisterJobs(worker)
+	wps.RegisterJobs(worker)
 	sshs.RegisterJobs(worker)
 	bks.UseBox(a.Box)
 	bks.RegisterJobs(worker)
@@ -316,7 +319,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

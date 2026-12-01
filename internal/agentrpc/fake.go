@@ -36,6 +36,7 @@ type Fake struct {
 	mysql      fakeMySQL
 	pg         fakePG
 	apps       fakeApps
+	wp         fakeWP
 	recipeRuns []*agentv1.RecipeRunRequest
 	mail       fakeMail
 	ftp        fakeFTP

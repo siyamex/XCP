@@ -70,6 +70,9 @@ const (
 	AgentService_AppRuntimes_FullMethodName            = "/xcp.agent.v1.AgentService/AppRuntimes"
 	AgentService_RecipeRun_FullMethodName              = "/xcp.agent.v1.AgentService/RecipeRun"
 	AgentService_FolderClear_FullMethodName            = "/xcp.agent.v1.AgentService/FolderClear"
+	AgentService_WPDetect_FullMethodName               = "/xcp.agent.v1.AgentService/WPDetect"
+	AgentService_WPDetails_FullMethodName              = "/xcp.agent.v1.AgentService/WPDetails"
+	AgentService_WPAction_FullMethodName               = "/xcp.agent.v1.AgentService/WPAction"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -241,6 +244,10 @@ type AgentServiceClient interface {
 	// App installer (USR-APP-01, ADR-0060).
 	RecipeRun(ctx context.Context, in *RecipeRunRequest, opts ...grpc.CallOption) (*RecipeRunResponse, error)
 	FolderClear(ctx context.Context, in *FolderClearRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	// WordPress manager (USR-APP-02, ADR-0061).
+	WPDetect(ctx context.Context, in *WPDetectRequest, opts ...grpc.CallOption) (*WPDetectResponse, error)
+	WPDetails(ctx context.Context, in *WPSiteRequest, opts ...grpc.CallOption) (*WPDetailsResponse, error)
+	WPAction(ctx context.Context, in *WPActionRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -848,6 +855,36 @@ func (c *agentServiceClient) FolderClear(ctx context.Context, in *FolderClearReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppsApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_FolderClear_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WPDetect(ctx context.Context, in *WPDetectRequest, opts ...grpc.CallOption) (*WPDetectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WPDetectResponse)
+	err := c.cc.Invoke(ctx, AgentService_WPDetect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WPDetails(ctx context.Context, in *WPSiteRequest, opts ...grpc.CallOption) (*WPDetailsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WPDetailsResponse)
+	err := c.cc.Invoke(ctx, AgentService_WPDetails_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WPAction(ctx context.Context, in *WPActionRequest, opts ...grpc.CallOption) (*ToolRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ToolRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_WPAction_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1671,6 +1708,10 @@ type AgentServiceServer interface {
 	// App installer (USR-APP-01, ADR-0060).
 	RecipeRun(context.Context, *RecipeRunRequest) (*RecipeRunResponse, error)
 	FolderClear(context.Context, *FolderClearRequest) (*AppsApplyResponse, error)
+	// WordPress manager (USR-APP-02, ADR-0061).
+	WPDetect(context.Context, *WPDetectRequest) (*WPDetectResponse, error)
+	WPDetails(context.Context, *WPSiteRequest) (*WPDetailsResponse, error)
+	WPAction(context.Context, *WPActionRequest) (*ToolRunResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -1989,6 +2030,15 @@ func (UnimplementedAgentServiceServer) RecipeRun(context.Context, *RecipeRunRequ
 }
 func (UnimplementedAgentServiceServer) FolderClear(context.Context, *FolderClearRequest) (*AppsApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FolderClear not implemented")
+}
+func (UnimplementedAgentServiceServer) WPDetect(context.Context, *WPDetectRequest) (*WPDetectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WPDetect not implemented")
+}
+func (UnimplementedAgentServiceServer) WPDetails(context.Context, *WPSiteRequest) (*WPDetailsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WPDetails not implemented")
+}
+func (UnimplementedAgentServiceServer) WPAction(context.Context, *WPActionRequest) (*ToolRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WPAction not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -2979,6 +3029,60 @@ func _AgentService_FolderClear_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).FolderClear(ctx, req.(*FolderClearRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WPDetect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WPDetectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WPDetect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WPDetect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WPDetect(ctx, req.(*WPDetectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WPDetails_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WPSiteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WPDetails(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WPDetails_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WPDetails(ctx, req.(*WPSiteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WPAction_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WPActionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WPAction(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WPAction_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WPAction(ctx, req.(*WPActionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4453,6 +4557,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FolderClear",
 			Handler:    _AgentService_FolderClear_Handler,
+		},
+		{
+			MethodName: "WPDetect",
+			Handler:    _AgentService_WPDetect_Handler,
+		},
+		{
+			MethodName: "WPDetails",
+			Handler:    _AgentService_WPDetails_Handler,
+		},
+		{
+			MethodName: "WPAction",
+			Handler:    _AgentService_WPAction_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",
