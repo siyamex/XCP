@@ -2123,6 +2123,35 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /dns/zones/{id}/dnssec:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [dns]
+      summary: A zone's DNSSEC
+      description: "ADM-DNS-05, USR-DNS-05. Whether the zone is signed, and its keys with the DS records to give the registrar."
+      operationId: getDNSSEC
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/DNSSECState" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [dns]
+      summary: Sign a zone, or stop signing it
+      description: "On, PowerDNS signs the zone with an ECDSA P-256 key of its own (made by the zone's job); then add the DS record at the registrar. Off removes the keys: take the DS record away at the registrar first, or the domain stops resolving."
+      operationId: putDNSSEC
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        "200": { description: The state (job_id applies it)., content: { application/json: { schema: { $ref: "#/components/schemas/DNSSECState" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/web/front:
     get:
       tags: [system]
@@ -6610,6 +6639,24 @@ components:
               username: { type: string }
               bytes: { type: integer, format: int64 }
 
+    DNSSECState:
+      type: object
+      required: [enabled, keys]
+      properties:
+        enabled: { type: boolean }
+        job_id: { type: string }
+        keys:
+          type: array
+          items:
+            type: object
+            required: [type, active, algorithm, dnskey, ds]
+            properties:
+              type: { type: string }
+              active: { type: boolean }
+              algorithm: { type: string }
+              dnskey: { type: string }
+              ds: { type: array, items: { type: string } }
+
     WebFront:
       type: object
       required: [mode, nginx_installed, nginx_state]
@@ -7816,6 +7863,7 @@ components:
         account_id: { type: string }
         account: { type: string, description: The account's username }
         serving: { type: boolean, description: "The DNS server has the zone; false until PowerDNS has applied it" }
+        dnssec: { type: boolean, description: Signed by the DNS server (ADM-DNS-05) }
         name: { type: string }
         display_name: { type: string }
         mail_routing: { type: string, enum: [auto, local, remote, backup] }

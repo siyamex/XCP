@@ -446,6 +446,8 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/server/web", access: authed, roles: adminOnly, h: s.putWeb},
 		{method: "GET", path: "/api/v1/server/web/status", access: authed, roles: adminOnly, h: s.getWebStatus},
 		{method: "GET", path: "/api/v1/server/web/front", access: authed, roles: adminOnly, h: s.getWebFront},
+		{method: "GET", path: "/api/v1/dns/zones/{id}/dnssec", access: authed, h: s.getDNSSEC},
+		{method: "PUT", path: "/api/v1/dns/zones/{id}/dnssec", access: authed, h: s.putDNSSEC},
 		{method: "PUT", path: "/api/v1/server/web/front", access: authed, roles: adminOnly, h: s.putWebFront},
 		{method: "GET", path: "/api/v1/server/web/include", access: authed, roles: adminOnly, h: s.getGlobalInclude},
 		{method: "PUT", path: "/api/v1/server/web/include", access: authed, roles: adminOnly, h: s.putGlobalInclude},

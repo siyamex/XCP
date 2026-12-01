@@ -465,6 +465,17 @@
     }
   },
   "dns": {
+    "dnssec": {
+      "help": "Signs the zone so resolvers can check its answers are genuine. Works when the domain's name servers are this server's.",
+      "on": "Signed",
+      "off": "Not signed",
+      "enable": "Sign the zone",
+      "disable": "Stop signing",
+      "signing": "Making the key…",
+      "ds": "DS record for your registrar",
+      "dsHelp": "Add it at the registrar (often under DNSSEC or DS records). Until then, nothing changes for visitors.",
+      "confirmOff": "Remove the DS record at your registrar first, and wait a day: otherwise the domain stops resolving. Stop signing now?"
+    },
     "title": "DNS zones",
     "orphans": {
       "title": "Zones without an account",

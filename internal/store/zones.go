@@ -24,18 +24,19 @@ type Zone struct {
 	Name        string
 	MailRouting string
 	Serving     bool // the DNS server has the zone as of its last apply
+	DNSSEC      bool // signed (ADM-DNS-05)
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
-const zoneColumns = `id, account_id, COALESCE(domain_id, ''), name, mail_routing, serving, created_at, updated_at`
+const zoneColumns = `id, account_id, COALESCE(domain_id, ''), name, mail_routing, serving, dnssec, created_at, updated_at`
 
 func scanZone(s scanner) (*Zone, error) {
 	var (
 		z                Zone
 		created, updated string
 	)
-	err := s.Scan(&z.ID, &z.AccountID, &z.DomainID, &z.Name, &z.MailRouting, &z.Serving, &created, &updated)
+	err := s.Scan(&z.ID, &z.AccountID, &z.DomainID, &z.Name, &z.MailRouting, &z.Serving, &z.DNSSEC, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -78,7 +79,7 @@ type ZoneFilter struct {
 
 // ListZones returns the zones of the accounts of one owner, by name.
 func (db *DB) ListZones(ctx context.Context, f ZoneFilter) ([]Zone, error) {
-	q := `SELECT z.id, z.account_id, COALESCE(z.domain_id, ''), z.name, z.mail_routing, z.serving, z.created_at, z.updated_at
+	q := `SELECT z.id, z.account_id, COALESCE(z.domain_id, ''), z.name, z.mail_routing, z.serving, z.dnssec, z.created_at, z.updated_at
 		FROM dns_zones z JOIN accounts a ON a.id = z.account_id WHERE COALESCE(a.owner_id, '') = ?`
 	args := []any{f.OwnerID}
 	if s := strings.TrimSpace(f.Search); s != "" {
@@ -290,4 +291,10 @@ func SetAllRecordTTL(ctx context.Context, q querier, ttl uint32) ([]string, int6
 // DeleteRecord removes a record.
 func DeleteRecord(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `DELETE FROM dns_records WHERE id = ?`, id)
+}
+
+// SetZoneDNSSEC turns a zone's signing on or off.
+func SetZoneDNSSEC(ctx context.Context, q querier, id string, on bool) error {
+	_, err := q.ExecContext(ctx, `UPDATE dns_zones SET dnssec = ?, updated_at = ? WHERE id = ?`, on, FormatTime(time.Now().UTC()), id)
+	return err
 }

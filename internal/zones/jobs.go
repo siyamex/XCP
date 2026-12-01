@@ -102,7 +102,7 @@ func (s *Service) ZoneRequest(ctx context.Context, z *store.Zone) (*agentv1.DNSZ
 	if err != nil {
 		return nil, err
 	}
-	req := &agentv1.DNSZoneApplyRequest{Zone: z.Name, Nameservers: set.nameservers(z.Name), Hostmaster: "hostmaster." + z.Name}
+	req := &agentv1.DNSZoneApplyRequest{Zone: z.Name, Nameservers: set.nameservers(z.Name), Hostmaster: "hostmaster." + z.Name, Dnssec: z.DNSSEC}
 	for _, r := range recs {
 		req.Records = append(req.Records, &agentv1.DNSRecord{Name: r.Name, Type: r.Type, Ttl: r.TTL, Content: r.Content})
 	}

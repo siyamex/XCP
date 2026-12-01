@@ -85,6 +85,7 @@ type Zone struct {
 	// MailRoutingEffective is what "auto" resolves to from the MX records.
 	MailRoutingEffective string    `json:"mail_routing_effective,omitempty"`
 	Serving              bool      `json:"serving"` // the DNS server has the zone
+	DNSSEC               bool      `json:"dnssec"`  // signed (ADM-DNS-05)
 	Nameservers          []string  `json:"nameservers,omitempty"`
 	Records              []Record  `json:"records,omitempty"`
 	UpdatedAt            time.Time `json:"updated_at"`
@@ -166,7 +167,7 @@ func (s *Service) zone(ctx context.Context, p *auth.Principal, id string) (*stor
 func view(z store.Zone, account string) Zone {
 	return Zone{
 		ID: z.ID, AccountID: z.AccountID, Account: account, Name: z.Name, DisplayName: validate.DomainUnicode(z.Name),
-		MailRouting: z.MailRouting, Serving: z.Serving, UpdatedAt: z.UpdatedAt,
+		MailRouting: z.MailRouting, Serving: z.Serving, DNSSEC: z.DNSSEC, UpdatedAt: z.UpdatedAt,
 	}
 }
 

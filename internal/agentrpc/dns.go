@@ -16,7 +16,7 @@ import (
 )
 
 func zoneFrom(req *agentv1.DNSZoneApplyRequest) agent.Zone {
-	z := agent.Zone{Name: req.GetZone(), Nameservers: req.GetNameservers(), Hostmaster: req.GetHostmaster()}
+	z := agent.Zone{Name: req.GetZone(), Nameservers: req.GetNameservers(), Hostmaster: req.GetHostmaster(), DNSSEC: req.GetDnssec()}
 	for _, r := range req.GetRecords() {
 		z.Records = append(z.Records, dnsrr.Record{Name: r.GetName(), Type: r.GetType(), TTL: r.GetTtl(), Content: r.GetContent()})
 	}

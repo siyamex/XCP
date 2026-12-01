@@ -53,6 +53,7 @@ const (
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
 	AgentService_ToolRun_FullMethodName                = "/xcp.agent.v1.AgentService/ToolRun"
+	AgentService_DNSSECKeys_FullMethodName             = "/xcp.agent.v1.AgentService/DNSSECKeys"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -203,6 +204,8 @@ type AgentServiceClient interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
+	// DNSSECKeys lists a zone's DNSSEC keys with their DS records (ADM-DNS-05).
+	DNSSECKeys(ctx context.Context, in *DNSSECKeysRequest, opts ...grpc.CallOption) (*DNSSECKeysResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -640,6 +643,16 @@ func (c *agentServiceClient) ToolRun(ctx context.Context, in *ToolRunRequest, op
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ToolRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_ToolRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) DNSSECKeys(ctx context.Context, in *DNSSECKeysRequest, opts ...grpc.CallOption) (*DNSSECKeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DNSSECKeysResponse)
+	err := c.cc.Invoke(ctx, AgentService_DNSSECKeys_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1442,6 +1455,8 @@ type AgentServiceServer interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error)
+	// DNSSECKeys lists a zone's DNSSEC keys with their DS records (ADM-DNS-05).
+	DNSSECKeys(context.Context, *DNSSECKeysRequest) (*DNSSECKeysResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -1709,6 +1724,9 @@ func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStat
 }
 func (UnimplementedAgentServiceServer) ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToolRun not implemented")
+}
+func (UnimplementedAgentServiceServer) DNSSECKeys(context.Context, *DNSSECKeysRequest) (*DNSSECKeysResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DNSSECKeys not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -2393,6 +2411,24 @@ func _AgentService_ToolRun_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ToolRun(ctx, req.(*ToolRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_DNSSECKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DNSSECKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DNSSECKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DNSSECKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DNSSECKeys(ctx, req.(*DNSSECKeysRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3799,6 +3835,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ToolRun",
 			Handler:    _AgentService_ToolRun_Handler,
+		},
+		{
+			MethodName: "DNSSECKeys",
+			Handler:    _AgentService_DNSSECKeys_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

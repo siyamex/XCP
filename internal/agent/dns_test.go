@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -18,9 +19,11 @@ import (
 
 // fakePDNS is a small in-memory PowerDNS API.
 type fakePDNS struct {
-	mu      sync.Mutex
-	zones   map[string]map[rrKey]pdnsRRset
-	patches [][]pdnsRRset
+	mu        sync.Mutex
+	zones     map[string]map[rrKey]pdnsRRset
+	patches   [][]pdnsRRset
+	keys      map[string][]pdnsKey
+	rectified int
 }
 
 func (f *fakePDNS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -32,6 +35,14 @@ func (f *fakePDNS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	const base = "/api/v1/servers/localhost/zones"
 	name := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, base), "/")
+	if strings.HasPrefix(r.URL.Path, "/api/v1/servers/localhost/cache/flush") {
+		w.Write([]byte(`{"count":1}`))
+		return
+	}
+	if z, rest, ok := strings.Cut(name, "/"); ok {
+		f.keyCall(w, r, z, rest)
+		return
+	}
 	zone, ok := f.zones[name]
 	switch {
 	case r.Method == http.MethodPost && name == "":
@@ -199,5 +210,61 @@ func TestDNSRefusals(t *testing.T) {
 	d.KeyFile = filepath.Join(t.TempDir(), "missing")
 	if _, err := d.Apply(ctx, testZone()); !errors.Is(err, ErrNotInstalled) {
 		t.Fatalf("no API key: %v", err)
+	}
+}
+
+func (f *fakePDNS) keyCall(w http.ResponseWriter, r *http.Request, zone, rest string) {
+	if _, ok := f.zones[zone]; !ok {
+		http.Error(w, `{"error":"Could not find domain"}`, http.StatusNotFound)
+		return
+	}
+	if f.keys == nil {
+		f.keys = map[string][]pdnsKey{}
+	}
+	switch {
+	case rest == "rectify" && r.Method == http.MethodPut:
+		f.rectified++
+		w.Write([]byte(`{"result":"Rectified"}`))
+	case rest == "cryptokeys" && r.Method == http.MethodGet:
+		json.NewEncoder(w).Encode(f.keys[zone])
+	case rest == "cryptokeys" && r.Method == http.MethodPost:
+		var k pdnsKey
+		json.NewDecoder(r.Body).Decode(&k)
+		k.ID = len(f.keys[zone]) + 1
+		k.DNSKey = "257 3 13 AAAA"
+		k.DS = []string{"12345 13 1 abcd", "12345 13 2 deadbeef", "12345 13 4 cafe"}
+		f.keys[zone] = append(f.keys[zone], k)
+		w.WriteHeader(http.StatusCreated)
+		json.NewEncoder(w).Encode(k)
+	case strings.HasPrefix(rest, "cryptokeys/") && r.Method == http.MethodDelete:
+		f.keys[zone] = nil
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.Error(w, "unexpected", http.StatusBadRequest)
+	}
+}
+
+func TestDNSSEC(t *testing.T) {
+	d, f := newDNS(t)
+	ctx := context.Background()
+	z := testZone()
+	z.DNSSEC = true
+	if _, err := d.Apply(ctx, z); err != nil {
+		t.Fatal(err)
+	}
+	ks, err := d.DNSSECKeys(ctx, "example.com")
+	if err != nil || len(ks) != 1 || ks[0].Algorithm != DNSSECAlgorithm || ks[0].Type != "csk" || len(ks[0].DS) != 1 ||
+		ks[0].DS[0] != "example.com. IN DS 12345 13 2 deadbeef" || f.rectified != 1 {
+		t.Fatalf("on: %+v %v (rectified %d)", ks, err, f.rectified)
+	}
+	if changed, _ := d.Apply(ctx, z); changed {
+		t.Error("a second apply changed something")
+	}
+	z.DNSSEC = false
+	if changed, err := d.Apply(ctx, z); err != nil || !changed {
+		t.Fatalf("off: %v %v", changed, err)
+	}
+	if ks, _ := d.DNSSECKeys(ctx, "example.com"); len(ks) != 0 {
+		t.Errorf("keys left: %+v", ks)
 	}
 }

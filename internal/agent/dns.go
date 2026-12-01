@@ -38,6 +38,7 @@ type Zone struct {
 	Nameservers []string // its NS records; the first is the primary in the SOA
 	Hostmaster  string   // SOA mailbox as a name: "hostmaster.example.com"
 	Records     []dnsrr.Record
+	DNSSEC      bool // signed (ADM-DNS-05)
 }
 
 // PDNSURL is the PowerDNS API, which listens on localhost only (set up by xcp-install).
@@ -141,7 +142,16 @@ func (d *DNS) soa(z Zone, serial uint32) pdnsRRset {
 
 // Apply makes PowerDNS serve exactly z: it creates the zone, or changes
 // only the RRsets that differ, in one PATCH that also raises the SOA serial.
-func (d *DNS) Apply(ctx context.Context, z Zone) (bool, error) { return d.apply(ctx, z, false) }
+func (d *DNS) Apply(ctx context.Context, z Zone) (bool, error) {
+	changed, err := d.apply(ctx, z, false)
+	if err != nil {
+		return changed, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	keys, err := d.syncDNSSEC(ctx, z.Name, z.DNSSEC)
+	return changed || keys, err
+}
 
 // Differs reports whether Apply would change anything, without changing it.
 func (d *DNS) Differs(ctx context.Context, z Zone) (bool, error) { return d.apply(ctx, z, true) }

@@ -1519,6 +1519,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/zones/{id}/dnssec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A zone's DNSSEC
+         * @description ADM-DNS-05, USR-DNS-05. Whether the zone is signed, and its keys with the DS records to give the registrar.
+         */
+        get: operations["getDNSSEC"];
+        /**
+         * Sign a zone, or stop signing it
+         * @description On, PowerDNS signs the zone with an ECDSA P-256 key of its own (made by the zone's job); then add the DS record at the registrar. Off removes the keys: take the DS record away at the registrar first, or the domain stops resolving.
+         */
+        put: operations["putDNSSEC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/web/front": {
         parameters: {
             query?: never;
@@ -5358,6 +5384,17 @@ export interface components {
                 bytes: number;
             }[];
         };
+        DNSSECState: {
+            enabled: boolean;
+            job_id?: string;
+            keys: {
+                type: string;
+                active: boolean;
+                algorithm: string;
+                dnskey: string;
+                ds: string[];
+            }[];
+        };
         WebFront: {
             /** @enum {string} */
             mode: "apache" | "nginx";
@@ -6501,6 +6538,8 @@ export interface components {
             account: string;
             /** @description The DNS server has the zone; false until PowerDNS has applied it */
             serving: boolean;
+            /** @description Signed by the DNS server (ADM-DNS-05) */
+            dnssec?: boolean;
             name: string;
             display_name: string;
             /** @enum {string} */
@@ -9480,6 +9519,60 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getDNSSEC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSSECState"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putDNSSEC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The state (job_id applies it). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSSECState"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getWebFront: {

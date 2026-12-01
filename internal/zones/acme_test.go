@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/siyamex/XCP/internal/dnsrr"
 )
@@ -46,4 +47,36 @@ func TestACMEChallenge(t *testing.T) {
 		t.Error("a zone not hosted here")
 	}
 	_ = a
+}
+
+func TestDNSSECSetting(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice", "example.com")
+	z := e.zone(t, user, a.ID)
+	if st, err := e.svc.DNSSEC(ctx, user, z.ID); err != nil || st.Enabled || len(st.Keys) != 0 {
+		t.Fatalf("off: %+v %v", st, err)
+	}
+	st, err := e.svc.SetDNSSEC(ctx, client, user, z.ID, true)
+	if err != nil || !st.Enabled || st.JobID == "" {
+		t.Fatalf("on: %+v %v", st, err)
+	}
+	var keys []string
+	for range 200 {
+		got, _ := e.svc.DNSSEC(ctx, user, z.ID)
+		if len(got.Keys) == 1 {
+			keys = got.Keys[0].DS
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(keys) != 1 || !strings.HasPrefix(keys[0], "example.com. IN DS ") {
+		t.Errorf("DS: %v", keys)
+	}
+	if got, _ := e.svc.Get(ctx, user, z.ID); !got.DNSSEC {
+		t.Error("the zone does not say it is signed")
+	}
+	_, other := e.account(t, "bob", "bob.example")
+	if _, err := e.svc.SetDNSSEC(ctx, client, other, z.ID, false); err == nil {
+		t.Error("another customer changed it")
+	}
 }

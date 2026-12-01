@@ -128,6 +128,7 @@ export function ZonePage() {
       </Card>
       <RecordForm key={editing?.id ?? `new-${saves}`} zone={z} record={editing} onStarted={started} onCancel={() => setEditing(undefined)} />
       <MailRoutingCard zone={z} onSaved={refresh} />
+      <DNSSECCard zone={z} />
       <ZoneFileCard zone={z} onStarted={started} />
       <ResetCard zone={z} onStarted={started} />
     </div>
@@ -545,6 +546,49 @@ function DNSCheckCard({ zoneId }: { zoneId: string }) {
             </table>
           </div>
         </div>
+      )}
+    </Card>
+  );
+}
+
+/** DNSSEC: sign the zone, show the DS records for the registrar (ADM-DNS-05, USR-DNS-05). */
+function DNSSECCard({ zone }: { zone: Zone }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const key = ["dnssec", zone.id];
+  const q = useQuery({
+    queryKey: key, retry: false,
+    queryFn: () => unwrap(api.GET("/dns/zones/{id}/dnssec", { params: { path: { id: zone.id } } })),
+    refetchInterval: (s) => (s.state.data?.enabled && s.state.data.keys.length === 0 ? 2000 : false),
+  });
+  const set = useMutation({
+    mutationFn: (enabled: boolean) => unwrap(api.PUT("/dns/zones/{id}/dnssec", { params: { path: { id: zone.id } }, body: { enabled } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
+  });
+  const d = q.data;
+  return (
+    <Card className="space-y-3">
+      <CardTitle id="dnssec" className="scroll-mt-24">DNSSEC</CardTitle>
+      <p className="text-sm text-slate-500">{t("dns.dnssec.help")}</p>
+      <ErrorAlert error={q.error ?? set.error} />
+      {d && (
+        <>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className={d.enabled ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-slate-500"}>{t(d.enabled ? "dns.dnssec.on" : "dns.dnssec.off")}</span>
+            <Button variant={d.enabled ? "ghost" : "secondary"} disabled={set.isPending}
+              onClick={() => { if (!d.enabled || window.confirm(t("dns.dnssec.confirmOff"))) set.mutate(!d.enabled); }}>
+              {t(d.enabled ? "dns.dnssec.disable" : "dns.dnssec.enable")}
+            </Button>
+          </div>
+          {d.enabled && d.keys.length === 0 && <p className="text-xs text-slate-500">{t("dns.dnssec.signing")}</p>}
+          {d.keys.flatMap((k) => k.ds).length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium">{t("dns.dnssec.ds")}</p>
+              {d.keys.flatMap((k) => k.ds).map((ds) => <p key={ds} className="break-all rounded bg-slate-100 p-2 font-mono text-[11px] dark:bg-slate-800">{ds}</p>)}
+              <p className="text-xs text-slate-500">{t("dns.dnssec.dsHelp")}</p>
+            </div>
+          )}
+        </>
       )}
     </Card>
   );
