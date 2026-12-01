@@ -53,6 +53,8 @@ const (
 	AgentService_MySQLStatus_FullMethodName            = "/xcp.agent.v1.AgentService/MySQLStatus"
 	AgentService_ClamAVStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ClamAVStatus"
 	AgentService_ToolRun_FullMethodName                = "/xcp.agent.v1.AgentService/ToolRun"
+	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
+	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
 	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
@@ -201,6 +203,9 @@ type AgentServiceClient interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(ctx context.Context, in *ToolRunRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
+	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
+	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
+	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
 	// GitRun clones (or makes) or deploys an account's repository as the
 	// account (USR-APP-06).
 	GitRun(ctx context.Context, in *GitRunRequest, opts ...grpc.CallOption) (*GitRunResponse, error)
@@ -635,6 +640,26 @@ func (c *agentServiceClient) ToolRun(ctx context.Context, in *ToolRunRequest, op
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ToolRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_ToolRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebFrontSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebFrontSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebFrontGetResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebFrontGet_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1417,6 +1442,9 @@ type AgentServiceServer interface {
 	// ToolRun runs a Composer or WP-CLI action as an account in a folder of
 	// its home (USR-APP-07).
 	ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error)
+	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
+	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
+	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
 	// GitRun clones (or makes) or deploys an account's repository as the
 	// account (USR-APP-06).
 	GitRun(context.Context, *GitRunRequest) (*GitRunResponse, error)
@@ -1681,6 +1709,12 @@ func (UnimplementedAgentServiceServer) ClamAVStatus(context.Context, *ClamAVStat
 }
 func (UnimplementedAgentServiceServer) ToolRun(context.Context, *ToolRunRequest) (*ToolRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToolRun not implemented")
+}
+func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
+}
+func (UnimplementedAgentServiceServer) WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebFrontGet not implemented")
 }
 func (UnimplementedAgentServiceServer) GitRun(context.Context, *GitRunRequest) (*GitRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GitRun not implemented")
@@ -2359,6 +2393,42 @@ func _AgentService_ToolRun_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ToolRun(ctx, req.(*ToolRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebFrontSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebFrontSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebFrontSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebFrontSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebFrontSet(ctx, req.(*WebFrontSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebFrontGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebFrontGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebFrontGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebFrontGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebFrontGet(ctx, req.(*WebFrontGetRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -3729,6 +3799,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ToolRun",
 			Handler:    _AgentService_ToolRun_Handler,
+		},
+		{
+			MethodName: "WebFrontSet",
+			Handler:    _AgentService_WebFrontSet_Handler,
+		},
+		{
+			MethodName: "WebFrontGet",
+			Handler:    _AgentService_WebFrontGet_Handler,
 		},
 		{
 			MethodName: "GitRun",

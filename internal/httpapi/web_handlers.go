@@ -113,3 +113,28 @@ func (s *Server) putInclude(scope string) handlerFunc {
 		return nil
 	}
 }
+
+// getWebFront returns the web front (ADM-WEB-01).
+func (s *Server) getWebFront(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Settings.GetFront(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putWebFront(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Mode string `json:"mode"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Settings.SetFront(r.Context(), client(r), principal(r), in.Mode)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

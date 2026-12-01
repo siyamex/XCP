@@ -2123,6 +2123,33 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/web/front:
+    get:
+      tags: [system]
+      summary: The web front
+      description: "Admins only (ADM-WEB-01). apache: Apache answers the web; nginx: Nginx answers on the server's addresses and passes requests to Apache on the loopback (ADR-0057)."
+      operationId: getWebFront
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The front., content: { application/json: { schema: { $ref: "#/components/schemas/WebFront" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [system]
+      summary: Put Nginx in front of Apache, or take it away
+      description: "Apache restarts on its new ports; if Apache or Nginx refuses, everything goes back as it was (409 check_failed)."
+      operationId: putWebFront
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [mode], properties: { mode: { type: string, enum: [apache, nginx] } } }
+      responses:
+        "200": { description: The front., content: { application/json: { schema: { $ref: "#/components/schemas/WebFront" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/web/include:
     get:
       tags: [system]
@@ -6582,6 +6609,14 @@ components:
               domain: { type: string }
               username: { type: string }
               bytes: { type: integer, format: int64 }
+
+    WebFront:
+      type: object
+      required: [mode, nginx_installed, nginx_state]
+      properties:
+        mode: { type: string, enum: [apache, nginx] }
+        nginx_installed: { type: boolean }
+        nginx_state: { type: string }
 
     WebInclude:
       type: object

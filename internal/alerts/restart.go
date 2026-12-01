@@ -30,6 +30,11 @@ func (s *Service) autoRestart(ctx context.Context, set Settings, id, detail stri
 	if !set.AutoRestart || slices.Contains(set.NoRestart, id) || slices.Contains(notRestarted, id) {
 		return Finding{}, false, nil
 	}
+	if held, err := store.HeldServices(ctx, s.db); err != nil {
+		return Finding{}, false, err
+	} else if slices.Contains(held, id) {
+		return Finding{}, false, nil // the admin stopped it
+	}
 	now := s.Now().UTC()
 	n, err := store.CountServiceRestarts(ctx, s.db.R, id, now.Add(-time.Hour))
 	if err != nil {

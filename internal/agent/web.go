@@ -266,6 +266,10 @@ type Web struct {
 	LogDir       string // /var/log/apache2/xcp
 	WebUser      string // www-data
 	StatusURL    string // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
+	// Nginx in front (ADM-WEB-01); empty paths: the system's (tests set them).
+	FrontFile, NginxDir, PortsConf, NginxPath string
+	Interfaces                                func() []string // the server's own addresses, where Nginx listens
+	DefaultCert, DefaultKey                   string          // what Nginx shows for names without a certificate
 	// Check validates the written configuration; nil runs "apachectl -t"
 	// and "php-fpmX.Y -t" for every installed version.
 	Check func(ctx context.Context, phpVersions []string) error
@@ -757,6 +761,11 @@ func (w *Web) Apply(ctx context.Context, s Site) (SiteResult, error) {
 		return SiteResult{}, err
 	}
 	changed, err := w.write(ctx, slices.Concat(files, certs, pw), installed)
+	if err == nil && w.Front() == FrontNginx {
+		if _, nerr := w.syncNginx(ctx); nerr != nil {
+			return SiteResult{Changed: changed, PHPVersion: version}, fmt.Errorf("nginx: %w", nerr)
+		}
+	}
 	return SiteResult{Changed: changed, PHPVersion: version}, err
 }
 
@@ -888,6 +897,9 @@ func (w *Web) Remove(ctx context.Context, username string) (bool, error) {
 	if err == nil {
 		_ = os.Remove(certDir) // empty now
 		_ = os.Remove(pwDir)
+	}
+	if err == nil && w.Front() == FrontNginx {
+		_, err = w.syncNginx(ctx)
 	}
 	return changed, err
 }

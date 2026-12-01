@@ -261,6 +261,18 @@ func (s *Service) ServiceAction(ctx context.Context, c auth.Client, p *auth.Prin
 	if err := s.audit.Record(ctx, event(c, p, "server.service."+action, "service", id, nil)); err != nil {
 		return ServiceView{}, err
 	}
+	// A service the admin stopped stays stopped: the monitor alerts but
+	// does not restart it (ADM-SVC-02) until it is started again.
+	switch action {
+	case "stop":
+		if err := store.HoldService(ctx, s.db, id, true); err != nil {
+			return ServiceView{}, err
+		}
+	case "start", "restart":
+		if err := store.HoldService(ctx, s.db, id, false); err != nil {
+			return ServiceView{}, err
+		}
+	}
 	return s.service(ctx, id)
 }
 

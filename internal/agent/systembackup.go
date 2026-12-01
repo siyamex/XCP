@@ -52,6 +52,7 @@ var SystemBackupPaths = []string{
 	"/etc/systemd/resolved.conf.d/xcp.conf", "/etc/systemd/timesyncd.conf.d/xcp.conf",
 	"/etc/systemd/journald.conf.d/xcp.conf", "/etc/logrotate.d/xcp-*",
 	"/etc/apache2/xcp/global.conf", "/etc/apache2/xcp/include.conf", "/etc/apache2/xcp/status.conf",
+	"/etc/apache2/xcp/front.conf", "/etc/apache2/ports.conf", "/etc/nginx/conf.d/xcp-front.conf", "/etc/xcp/web-front",
 	"/etc/systemd/system/xcp-*",
 	"/etc/logrotate.d/xcp-*",
 	"/var/lib/xcp-roundcube/db", // webmail address books and settings

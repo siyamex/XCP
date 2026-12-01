@@ -1519,6 +1519,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/web/front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The web front
+         * @description Admins only (ADM-WEB-01). apache: Apache answers the web; nginx: Nginx answers on the server's addresses and passes requests to Apache on the loopback (ADR-0057).
+         */
+        get: operations["getWebFront"];
+        /**
+         * Put Nginx in front of Apache, or take it away
+         * @description Apache restarts on its new ports; if Apache or Nginx refuses, everything goes back as it was (409 check_failed).
+         */
+        put: operations["putWebFront"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/web/include": {
         parameters: {
             query?: never;
@@ -5333,6 +5357,12 @@ export interface components {
                 /** Format: int64 */
                 bytes: number;
             }[];
+        };
+        WebFront: {
+            /** @enum {string} */
+            mode: "apache" | "nginx";
+            nginx_installed: boolean;
+            nginx_state: string;
         };
         WebInclude: {
             content: string;
@@ -9450,6 +9480,57 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getWebFront: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The front. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebFront"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putWebFront: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "apache" | "nginx";
+                };
+            };
+        };
+        responses: {
+            /** @description The front. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebFront"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getGlobalInclude: {

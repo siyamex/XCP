@@ -19,6 +19,7 @@ export function WebServerCard() {
   return (
     <Card className="space-y-4">
       <CardTitle id="webserver" className="scroll-mt-24">{t("webServer.title")}</CardTitle>
+      <FrontSection />
       <ErrorAlert error={q.error} />
       {q.isLoading && <Spinner />}
       {q.data && <WebServerForm initial={q.data} />}
@@ -104,5 +105,37 @@ function WebServerForm({ initial }: { initial: Web }) {
         <Button type="button" variant="ghost" disabled={!dirty} onClick={() => setW(initial)}>{t("common.cancel")}</Button>
       </div>
     </form>
+  );
+}
+
+/** Apache alone, or Nginx in front of it (ADM-WEB-01). */
+function FrontSection() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["web-front"], queryFn: () => unwrap(api.GET("/server/web/front")), retry: false });
+  const set = useMutation({
+    mutationFn: (mode: "apache" | "nginx") => unwrap(api.PUT("/server/web/front", { body: { mode } })),
+    onSuccess: (d) => qc.setQueryData(["web-front"], d),
+  });
+  if (!q.data) return <ErrorAlert error={q.error} />;
+  const f = q.data;
+  return (
+    <section id="front" className="scroll-mt-24 space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+      <h3 className="text-sm font-semibold">{t("webServer.front.title")}</h3>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {(["apache", "nginx"] as const).map((m) => (
+          <label key={m} className="flex items-center gap-2">
+            <input type="radio" name="front" checked={f.mode === m} disabled={set.isPending || (m === "nginx" && !f.nginx_installed)}
+              onChange={() => { if (window.confirm(t("webServer.front.confirm"))) set.mutate(m); }} />
+            {t(`webServer.front.${m}`)}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">{t("webServer.front.help")}</p>
+      {!f.nginx_installed && <p className="text-xs text-amber-700 dark:text-amber-400">{t("webServer.front.notInstalled")}</p>}
+      {f.mode === "nginx" && <p className="text-xs">{t("webServer.front.state", { state: f.nginx_state })}</p>}
+      {set.isPending && <p className="flex items-center gap-2 text-xs text-slate-500"><Spinner /> {t("webServer.front.switching")}</p>}
+      <ErrorAlert error={set.error} />
+    </section>
   );
 }

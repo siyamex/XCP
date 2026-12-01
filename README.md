@@ -136,14 +136,14 @@ drive it the way customers do.
 
 | Area | What you get |
 |---|---|
-| 🖥️ **Server** | Live dashboard (CPU, memory, disks, processes), services with restart, task queue, first-run setup, host name, time zone, network time, DNS resolvers, updates, reboot |
+| 🖥️ **Server** | Live dashboard (CPU, memory, disks, processes), services with automatic restarts, task queue, first-run setup, host name, time zone, network time, DNS resolvers, log rotation, updates, reboot, a root terminal behind password and 2FA |
 | 👤 **Accounts** | Create, suspend, terminate, change package, move between owners (bulk), notes and tags, impersonation with audit, starter files for new homes, disk and traffic lists |
-| 📦 **Packages** | Feature lists, limits (disk, traffic, CPU, memory, processes, mailboxes, databases…), reseller limits and overselling |
-| 🌐 **Web** | Apache + PHP-FPM per account, PHP versions, server-wide php.ini per version, `~user` previews |
-| ✉️ **Mail** | Postfix, Dovecot, Rspamd with DKIM, per-account send limits, mail queue, holds, deliverability checks |
+| 📦 **Packages** | Feature lists, limits (disk, traffic, CPU, memory, disk I/O, processes, PHP workers, mailboxes, databases…), reseller limits and overselling, IP addresses delegated to resellers |
+| 🌐 **Web** | Apache + PHP-FPM per account, optional Nginx in front, server-wide web and PHP-FPM settings, custom Apache directives, status page with top sites, PHP versions, server-wide php.ini per version, MariaDB tuning, `~user` previews |
+| ✉️ **Mail** | Postfix, Dovecot, Rspamd with DKIM, ClamAV antivirus, port 25 for the mail server only, per-account send limits, mail queue, holds, deliverability checks |
 | 🧭 **DNS** | PowerDNS with default records, zone editor, import/export, checks from the internet |
-| 🔒 **SSL** | Let's Encrypt for every domain, uploads, CSRs, self-signed certificates |
-| 🛡️ **Security** | nftables firewall, brute-force bans, 2FA policy, passkeys, audit log with a tamper-evident hash chain, root SSH keys and password |
+| 🔒 **SSL** | Let's Encrypt for every domain (wildcards through DNS-01), SSL storage for any domain, TLS profiles, OCSP stapling and default HSTS, uploads, CSRs, self-signed certificates |
+| 🛡️ **Security** | nftables firewall with country blocking, brute-force bans, fork-bomb limits, compiler access, 2FA policy, passkeys, audit log with a tamper-evident hash chain, root SSH keys and password |
 | 💾 **Backups** | Schedules, retention, copies to a folder, SFTP, FTP/FTPS, S3, Google Drive or Dropbox, restore removed accounts, system backups, report and alerts |
 | 🎨 **Branding** | White-label name, colours, logo, favicon, custom CSS, email templates, announcements |
 
@@ -170,9 +170,9 @@ drive it the way customers do.
 | ✉️ **Email** | Mailboxes with quotas, forwarders, catch-all, autoresponders, spam filter with allow/block lists, **mail filters** (rules builder or raw Sieve), webmail single sign-on, Thunderbird/Outlook autoconfig, Apple profiles, delivery search |
 | 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard |
 | 📁 **Files** | Web file manager with editor, archives, permissions, trash, search and disk usage; FTP/FTPS logins with FileZilla export |
-| ⏰ **Tools** | Cron jobs, SSH keys, an in-browser terminal (jailed), visitor statistics, PHP error and slow logs |
+| ⏰ **Tools** | Cron jobs, SSH keys, an in-browser terminal (jailed), Git deployment with webhooks, Composer and WP-CLI, visitor statistics, PHP error and slow logs |
 | 💾 **Backups** | Full or partial backups, download, **restore single files, folders or databases** |
-| 🔐 **Account** | TOTP 2FA, passkeys, recovery codes, sessions, API tokens |
+| 🔐 **Account** | TOTP 2FA, passkeys, recovery codes, sessions, API tokens, language, date format and theme, search over everything (Ctrl+K) |
 
 </details>
 
@@ -296,7 +296,7 @@ docs/         plan, status and architecture decision records
 |---|---|---|
 | **P0** | Foundations: agent, API, auth, installer, UI shell | ✅ Done |
 | **P1** | MVP: accounts, web, mail, DNS, databases, FTP, SSL, backups | ✅ Done |
-| **P2** | Shared hosting ready: resellers, branding, API tokens, remote backups, alerts; still to come: Git deploy, Nginx, Debian and AlmaLinux | 🚧 In progress |
+| **P2** | Shared hosting ready: resellers, branding, API tokens, remote backups, alerts, Git deploy, Nginx in front; still to come: Debian and AlmaLinux | 🚧 Almost done |
 | **P3** | Parity push: cPanel/DirectAdmin importers, app installer, WordPress manager, Node.js and Python apps, PostgreSQL, DNSSEC | 🗓️ Planned |
 | **P4** | Scale and ecosystem: multiple servers, OIDC/SAML, plugins, billing modules | 🗓️ Planned |
 

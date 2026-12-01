@@ -29,6 +29,13 @@ def open_alerts():
     return {a["key"]: a for a in r["open"]}
 
 
+# Earlier tests may have used up this hour's restarts of pure-ftpd.
+import sqlite3
+db = sqlite3.connect("/var/lib/xcp/xcp.db")
+db.execute("DELETE FROM service_restarts WHERE service = 'ftp'")
+db.commit()
+db.close()
+
 st, before = api("GET", "/server/alerts/settings")
 check(st == 200 and before["auto_restart"] is True and before["no_restart"] == [], "restarts are on by default", str(before))
 st, r = api("GET", "/server/services/restarts")

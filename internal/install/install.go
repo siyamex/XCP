@@ -519,6 +519,8 @@ func apacheConf(hostname string) string {
 	return "# Managed by XCP: per-account virtual hosts written by xcp-agent.\n" +
 		"# Server-wide settings from the panel (ADM-WEB-02).\n" +
 		"IncludeOptional /etc/apache2/xcp/global.conf\n" +
+		"# Nginx in front: the client's address (ADM-WEB-01).\n" +
+		"IncludeOptional /etc/apache2/xcp/front.conf\n" +
 		"# The status page, for xcp-agent only (ADM-WEB-07).\n" +
 		"IncludeOptional " + ApacheStatusConf + "\n" +
 		"# Certificates are validated over HTTP for every host name (ADR-0005).\n" +

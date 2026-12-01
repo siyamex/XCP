@@ -278,6 +278,11 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat(agent.GitPath); err != nil {
 		pkgs = append(pkgs, "git") // Git deployment (USR-APP-06)
 	}
+	newNginx := false
+	if _, err := os.Stat(agent.NginxBin); err != nil {
+		pkgs = append(pkgs, "nginx") // Nginx in front of Apache, off until the admin turns it on (ADM-WEB-01)
+		newNginx = true
+	}
 	newClam := false
 	if _, err := os.Stat(agent.ClamdBin); err != nil {
 		pkgs = append(pkgs, "clamav-daemon", "clamav-freshclam") // mail antivirus, off until the admin turns it on (ADM-MAIL-06)
@@ -291,12 +296,32 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		}); err != nil {
 			return false, fmt.Errorf("apt-get update: %w", err)
 		}
-		if _, err := s.run.Run(ctx, execx.Cmd{
+		// Nginx's package would start it on port 80, which Apache has:
+		// keep packages from starting services while they install.
+		policy := "/usr/sbin/policy-rc.d"
+		ownPolicy := false
+		if _, err := os.Stat(policy); newNginx && errors.Is(err, os.ErrNotExist) {
+			if err := os.WriteFile(policy, []byte("#!/bin/sh\n# Written by xcp-install for one apt-get run.\nexit 101\n"), 0o755); err != nil { //nolint:forbidigo,gosec // G306: a script apt runs
+				return false, err
+			}
+			ownPolicy = true
+		}
+		_, err := s.run.Run(ctx, execx.Cmd{
 			Path: aptGetPath, Args: append(append(lock, "install", "-y", "-q", "--no-install-recommends"), pkgs...), Env: env, Timeout: 30 * time.Minute,
-		}); err != nil {
+		})
+		if ownPolicy {
+			_ = os.Remove(policy)
+		}
+		if err != nil {
 			return false, fmt.Errorf("apt-get install %v: %w", pkgs, err)
 		}
 		installed = true
+		if newNginx {
+			_ = os.Remove("/etc/nginx/sites-enabled/default") // XCP writes its own when it is turned on
+			if err := s.Systemctl(ctx, "disable", "--now", agent.NginxUnit); err != nil {
+				return true, err
+			}
+		}
 		if newClam {
 			// The packages start ClamAV; it stays off until the mail settings turn it on.
 			if err := s.Systemctl(ctx, "disable", "--now", agent.ClamdUnit, agent.FreshclamUnit); err != nil {

@@ -114,6 +114,10 @@ service AgentService {
   // its home (USR-APP-07).
   rpc ToolRun(ToolRunRequest) returns (ToolRunResponse);
 
+  // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
+  rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
+  rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
+
   // GitRun clones (or makes) or deploys an account's repository as the
   // account (USR-APP-06).
   rpc GitRun(GitRunRequest) returns (GitRunResponse);
@@ -589,6 +593,22 @@ message GitRunResponse {
   int32 exit_code = 1;
   string output = 2;
   string commit = 3;      // "abc1234 subject" after the run
+}
+
+message WebFrontSetRequest {
+  string mode = 1; // apache, or nginx (in front of Apache)
+}
+
+message WebFrontSetResponse {
+  bool changed = 1;
+}
+
+message WebFrontGetRequest {}
+
+message WebFrontGetResponse {
+  string mode = 1;
+  bool nginx_installed = 2;
+  string nginx_state = 3; // systemd's ActiveState
 }
 
 message ToolRunRequest {

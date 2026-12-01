@@ -1311,6 +1311,16 @@
     "saved": "Saved."
   },
   "webServer": {
+    "front": {
+      "title": "Web front",
+      "apache": "Apache alone",
+      "nginx": "Nginx in front of Apache",
+      "help": "With Nginx in front, Nginx answers on the server's addresses (HTTP/2, TLS with the sites' certificates) and passes every request to Apache, which keeps every site's .htaccess and settings. Apache then listens on the loopback only.",
+      "confirm": "Switching restarts Apache: websites are unreachable for a few seconds. Continue?",
+      "notInstalled": "Nginx is not installed: run xcp-install again.",
+      "state": "Nginx is {{state}}.",
+      "switching": "Switching…"
+    },
     "title": "Web server",
     "apache": "Apache",
     "timeout": "Request timeout (s)",

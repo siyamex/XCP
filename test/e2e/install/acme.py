@@ -176,9 +176,15 @@ finally:
     db.execute("DELETE FROM certificates WHERE domain_id IS NULL")
     db.commit()
     db.close()
-    for f in ("/etc/xcp/ssl/hostname.crt", "/etc/xcp/ssl/hostname.key"):
-        if os.path.exists(f):
-            os.remove(f)
+    # Pure-FTPd and Dovecot now point at the host name's files: put the
+    # panel's own pair there instead of leaving them without a certificate.
+    import shutil
+    for src, dst in (("/etc/xcp/ssl/panel.crt", "/etc/xcp/ssl/hostname.crt"), ("/etc/xcp/ssl/panel.key", "/etc/xcp/ssl/hostname.key")):
+        shutil.copyfile(src, dst)
+        shutil.copymode(src, dst)
+        st = os.stat(src)
+        os.chown(dst, st.st_uid, st.st_gid)
+    subprocess.run(["systemctl", "restart", "pure-ftpd", "dovecot"], capture_output=True)
     pebble.terminate()
     pebble.wait()
 finish()

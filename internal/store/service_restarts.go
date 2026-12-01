@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -51,4 +52,34 @@ func RecentServiceRestarts(ctx context.Context, q querier, limit int) ([]Service
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+const heldKey = "services.held"
+
+// HeldServices are the services an admin stopped on purpose: the monitor
+// does not restart them.
+func HeldServices(ctx context.Context, db *DB) ([]string, error) {
+	var held []string
+	if err := db.GetSetting(ctx, heldKey, &held); err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	return held, nil
+}
+
+// HoldService marks a service as stopped on purpose, or not.
+func HoldService(ctx context.Context, db *DB, id string, held bool) error {
+	cur, err := HeldServices(ctx, db)
+	if err != nil {
+		return err
+	}
+	out := []string{}
+	for _, x := range cur {
+		if x != id {
+			out = append(out, x)
+		}
+	}
+	if held {
+		out = append(out, id)
+	}
+	return db.SetSetting(ctx, heldKey, out)
 }

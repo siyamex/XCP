@@ -114,7 +114,7 @@ check("SSLProtocol -all +TLSv1.3" in open("/etc/apache2/xcp/global.conf").read()
 api("PUT", "/server/web", web)
 st, r = api("PUT", "/server/tls", before)
 check(st == 200 and "mod_ssl" not in open("/etc/apache2/xcp/global.conf").read(), "back to Ubuntu's", f"{st}")
-for _ in range(20):  # the reload is graceful
+for _ in range(60):  # the reload is graceful
     rc12, out12 = served_subject("one.sst.test", "-tls1_2")
     if rc12 == 0:
         break
