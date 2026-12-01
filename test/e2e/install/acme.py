@@ -142,6 +142,30 @@ try:
         result = wait_job(again["job_id"]).get("result") or {}
         check(result.get("issued") == 0 and result.get("ok", 0) >= 1, "a second run keeps the valid certificate", str(result))
 
+        # A wildcard is validated in DNS (USR-SSL-02): the TXT record goes in the zone hosted here.
+        st, w = api("POST", f"/accounts/{a['id']}/domains", {"kind": "sub", "name": "*", "parent_id": d["domain_id"]})
+        check(st in (201, 202), "a wildcard subdomain", f"{st} {w}")
+        wait_job(w["job_id"])
+        st, run = api("POST", f"/accounts/{a['id']}/ssl/run")
+        result = wait_job(run["job_id"]).get("result") or {}
+        st, doms = api("GET", f"/accounts/{a['id']}/ssl")
+        wd = next((x for x in doms["items"] if x["domain"] == "*.acme1.xcp.test"), {})
+        check(wd.get("status") == "ok" and (wd.get("certificate") or {}).get("names") == ["*.acme1.xcp.test"],
+              "the wildcard got its certificate through DNS-01", json.dumps(wd) + " " + json.dumps(result))
+        txt = subprocess.run(["dig", "@127.0.0.1", "+short", "TXT", "_acme-challenge.acme1.xcp.test"], capture_output=True, text=True).stdout.strip()
+        for _ in range(30):
+            if not txt:
+                break
+            time.sleep(0.5)
+            txt = subprocess.run(["dig", "@127.0.0.1", "+short", "TXT", "_acme-challenge.acme1.xcp.test"], capture_output=True, text=True).stdout.strip()
+        check(txt == "", "the challenge record is gone afterwards", txt)
+        for _ in range(60):
+            served, body = tls_name(443, "anything.acme1.xcp.test", root)
+            if served:
+                break
+            time.sleep(0.5)
+        check(served, "Apache serves any name below it with the wildcard certificate", body[:200])
+
         st, t = api("POST", f"/accounts/{a['id']}/terminate", {"confirm": "acme1"})
         wait_job(t["job_id"])
 finally:

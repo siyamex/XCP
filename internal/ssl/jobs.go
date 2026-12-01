@@ -170,14 +170,19 @@ func (s *Service) autoDomain(ctx context.Context, d store.Domain, cur *store.Cer
 	switch {
 	case !d.AutoSSL:
 		return store.SSLSkipped, "left out of AutoSSL", false
-	case strings.HasPrefix(d.Name, "*."):
-		return store.SSLSkipped, "a wildcard needs DNS validation, which AutoSSL does not do yet; upload a certificate", false
+	case strings.HasPrefix(d.Name, "*.") && (s.zones == nil || !s.zones.HostsZone(ctx, d.Name)):
+		return store.SSLSkipped, "a wildcard is validated in DNS: its zone must be hosted here (or upload a certificate)", false
 	case cur != nil && cur.Source == store.CertUpload && cur.NotAfter.After(soon):
 		return store.SSLOK, "uploaded certificate, valid until " + cur.NotAfter.Format(time.DateOnly), false
 	}
-	names, why := s.reachable(ctx, d.Name, ours)
-	if len(names) == 0 {
-		return store.SSLSkipped, why, false
+	var names []string
+	if strings.HasPrefix(d.Name, "*.") {
+		names = []string{d.Name} // DNS-01: no address to check (USR-SSL-02)
+	} else {
+		var why string
+		if names, why = s.reachable(ctx, d.Name, ours); len(names) == 0 {
+			return store.SSLSkipped, why, false
+		}
 	}
 	if cur != nil && cur.Source == store.CertACME && cur.NotAfter.After(soon) && covers(cur.Names, names) {
 		return store.SSLOK, "valid until " + cur.NotAfter.Format(time.DateOnly), false

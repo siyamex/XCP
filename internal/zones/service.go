@@ -56,6 +56,9 @@ type Service struct {
 	// Exchange sends DNS questions for the DNS check; nil = over the network.
 	Exchange Exchanger
 	onMail   ChangeHook
+	// LookupTXT asks the local DNS server for TXT records (ACME DNS-01);
+	// nil = 127.0.0.1:53. Tests set it.
+	LookupTXT func(ctx context.Context, name string) ([]string, error)
 }
 
 // ChangeHook is called inside the transaction of a change that affects an

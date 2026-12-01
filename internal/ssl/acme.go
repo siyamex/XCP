@@ -76,6 +76,7 @@ func (s *Service) acmeKey(ctx context.Context, directory string) (crypto.Signer,
 type acmeIssuer struct {
 	client       *acme.Client
 	challengeDir string
+	dns          dnsSolver // DNS-01 for wildcards; nil: none
 }
 
 // newACMEIssuer registers (or finds) the ACME account of the settings.
@@ -115,7 +116,7 @@ func (s *Service) newACMEIssuer(ctx context.Context, set Settings) (issuer, erro
 	if _, err := c.Register(rctx, acct, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return nil, fmt.Errorf("ACME account at %s: %w", dir, err)
 	}
-	return &acmeIssuer{client: c, challengeDir: s.challengeDir}, nil
+	return &acmeIssuer{client: c, challengeDir: s.challengeDir, dns: s.zones}, nil
 }
 
 // tokenRe is the base64url alphabet of ACME tokens; anything else could
@@ -167,8 +168,49 @@ func (a *acmeIssuer) Issue(ctx context.Context, names []string, key crypto.Signe
 	return out.String(), nil
 }
 
-// validate answers one authorization's HTTP-01 challenge.
+// dnsSolver puts DNS-01 answers in the zones hosted here (USR-SSL-02).
+type dnsSolver interface {
+	ACMEPresent(ctx context.Context, name, value string) error
+	ACMECleanUp(ctx context.Context, name, value string) error
+}
+
+// validateDNS answers a wildcard's DNS-01 challenge with a TXT record in
+// the zone hosted here.
+func (a *acmeIssuer) validateDNS(ctx context.Context, z *acme.Authorization) error {
+	var ch *acme.Challenge
+	for _, c := range z.Challenges {
+		if c.Type == "dns-01" {
+			ch = c
+		}
+	}
+	switch {
+	case ch == nil:
+		return errors.New("the CA offers no DNS validation for this name")
+	case a.dns == nil:
+		return errors.New("DNS validation is not available")
+	}
+	value, err := a.client.DNS01ChallengeRecord(ch.Token)
+	if err != nil {
+		return err
+	}
+	name := z.Identifier.Value
+	if err := a.dns.ACMEPresent(ctx, name, value); err != nil {
+		return err
+	}
+	defer a.dns.ACMECleanUp(context.WithoutCancel(ctx), name, value) //nolint:errcheck // best effort; the record is useless afterwards
+	if _, err := a.client.Accept(ctx, ch); err != nil {
+		return err
+	}
+	_, err = a.client.WaitAuthorization(ctx, z.URI)
+	return err
+}
+
+// validate answers one authorization's HTTP-01 challenge (DNS-01 for a
+// wildcard).
 func (a *acmeIssuer) validate(ctx context.Context, z *acme.Authorization) error {
+	if z.Wildcard {
+		return a.validateDNS(ctx, z)
+	}
 	var ch *acme.Challenge
 	for _, c := range z.Challenges {
 		if c.Type == "http-01" {
