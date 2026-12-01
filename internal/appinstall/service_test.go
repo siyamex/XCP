@@ -1,0 +1,228 @@
+package appinstall
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io"
+	"log/slog"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/plans"
+	"github.com/siyamex/XCP/internal/secretbox"
+	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
+)
+
+// stubDBs makes database rows without a server.
+type stubDBs struct {
+	db      *store.DB
+	deleted []string
+}
+
+func (s *stubDBs) Wizard(ctx context.Context, _ auth.Client, _ *auth.Principal, accountID string, in databases.WizardInput) (databases.WizardResult, error) {
+	a, err := s.db.AccountByID(ctx, accountID)
+	if err != nil {
+		return databases.WizardResult{}, err
+	}
+	d := store.Database{ID: "DB" + in.Database, AccountID: accountID, Engine: store.EngineMySQL, Name: a.Username + "_" + in.Database}
+	u := store.DBUser{ID: "DU" + in.User, AccountID: accountID, Engine: store.EngineMySQL, Name: a.Username + "_" + in.User, PasswordEnc: []byte("x")}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(store.InsertDatabase(ctx, tx, &d), store.InsertDBUser(ctx, tx, &u))
+	})
+	return databases.WizardResult{Database: databases.Database{ID: d.ID, Name: d.Name}, User: databases.User{ID: u.ID, Name: u.Name}}, err
+}
+
+func (s *stubDBs) DeleteDatabase(_ context.Context, _ auth.Client, _ *auth.Principal, id string) (string, error) {
+	s.deleted = append(s.deleted, id)
+	return "", nil
+}
+
+func (s *stubDBs) DeleteUser(_ context.Context, _ auth.Client, _ *auth.Principal, id string) (string, error) {
+	s.deleted = append(s.deleted, id)
+	return "", nil
+}
+
+func TestInstaller(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		for _, fl := range []struct{ id, feature string }{{"FA", FeatureApps}, {"FN", "ssh"}} {
+			if err := store.SaveFeatureList(ctx, tx, &store.FeatureList{ID: fl.id, Name: fl.id, Features: []string{fl.feature}}, true); err != nil {
+				return err
+			}
+			if err := store.SavePackage(ctx, tx, &store.Package{ID: "P" + fl.id, Name: fl.id, FeatureListID: fl.id, Limits: []byte("{}")}, true); err != nil {
+				return err
+			}
+		}
+		for i, u := range []struct{ id, pkg string }{{"alice", "PFA"}, {"bob", "PFN"}} {
+			if err := store.InsertAccount(ctx, tx, &store.Account{ID: u.id, Username: u.id, UID: 10001 + i, PackageID: u.pkg, PrimaryDomain: u.id + ".example", Status: store.AccountActive}); err != nil {
+				return err
+			}
+		}
+		for _, d := range []store.Domain{
+			{ID: "D1", AccountID: "alice", Name: "alice.example", Kind: store.DomainPrimary, DocRoot: "public_html"},
+			{ID: "D2", AccountID: "alice", Name: "fail.example", Kind: store.DomainAddon, DocRoot: "fail"},
+			{ID: "D4", AccountID: "alice", Name: "busy.example", Kind: store.DomainAddon, DocRoot: "busy"},
+			{ID: "D3", AccountID: "bob", Name: "bob.example", Kind: store.DomainPrimary, DocRoot: "public_html"},
+		} {
+			if err := store.InsertDomain(ctx, tx, &d); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := audit.NewRecorder(db)
+	q := jobs.NewQueue(db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	fake := agentrpc.NewFake()
+	dbs := &stubDBs{db: db}
+	s, err := NewService(db, rec, plans.NewService(db, rec), q, fake, box, dbs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := jobs.NewWorker(q, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.Poll = 10 * time.Millisecond
+	s.RegisterJobs(w)
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { w.Run(runCtx); close(done) }()
+	defer func() { stop(); <-done }()
+	wait := func(id string) *jobs.Job {
+		for range 300 {
+			if j, _ := q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
+				return j
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("job %s did not finish", id)
+		return nil
+	}
+	user := func(id string) *auth.Principal {
+		return &auth.Principal{Login: &store.Login{ID: "L" + id, Role: store.RoleUser, AccountID: id}, Session: &store.Session{}}
+	}
+	c := auth.Client{}
+	alice := user("alice")
+	inputs := map[string]string{"admin_password": "a long admin password", "admin_email": "me@example.com"}
+
+	if _, err := s.List(ctx, user("bob"), "bob"); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("without the feature: %v", err)
+	}
+	var ve *validate.Error
+	for _, in := range []InstallInput{
+		{Recipe: "nope", DomainID: "D1", Inputs: inputs},
+		{Recipe: "wordpress", DomainID: "D3", Inputs: inputs},
+		{Recipe: "wordpress", DomainID: "D1", Path: "../x", Inputs: inputs},
+		{Recipe: "wordpress", DomainID: "D1", Inputs: map[string]string{"admin_password": "short", "admin_email": "me@example.com"}},
+	} {
+		if _, err := s.Install(ctx, c, alice, "alice", in); !errors.As(err, &ve) {
+			t.Errorf("%+v: %v", in, err)
+		}
+	}
+	v, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "wordpress", DomainID: "D1", Path: "/blog/", Inputs: inputs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Folder != "public_html/blog" || v.URL != "http://alice.example/blog" || !strings.HasPrefix(v.Database, "alice_wo") || v.Status != "installing" {
+		t.Errorf("install: %+v", v)
+	}
+	// The queued job holds no password in the clear.
+	j, _ := q.Get(ctx, v.JobID)
+	if strings.Contains(string(j.Payload), "a long admin password") {
+		t.Error("the job payload shows the admin password")
+	}
+	if j := wait(v.JobID); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("install job: %+v", j)
+	}
+	runs := fake.RecipeRuns()
+	first := runs[0]
+	if first.GetFolder() != "public_html/blog" || first.GetArchive().GetSha256() != "053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79" || len(first.GetSteps()) != 2 {
+		t.Fatalf("run: %v", first)
+	}
+	argv := strings.Join(first.GetSteps()[1].GetArgv(), " ")
+	if strings.Contains(argv, "a long admin password") || first.GetSteps()[1].GetStdin() != "a long admin password" || !strings.Contains(argv, "--url=http://alice.example/blog") {
+		t.Errorf("install step: %q stdin %q", argv, first.GetSteps()[1].GetStdin())
+	}
+	list, _ := s.List(ctx, alice, "alice")
+	if len(list) != 1 || list[0].Status != "ok" || list[0].Version != "7.1.5" || !list[0].CanUpdate {
+		t.Fatalf("list: %+v", list)
+	}
+
+	// Folders inside or around an install are refused.
+	for _, p := range []string{"blog", "blog/x", ""} {
+		if _, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "wordpress", DomainID: "D1", Path: p, Inputs: inputs}); !errors.As(err, new(*apperr.Conflict)) {
+			t.Errorf("path %q: %v", p, err)
+		}
+	}
+	// A failing install is recorded with why.
+	f, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "wordpress", DomainID: "D2", Inputs: inputs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(f.JobID); j.Status != jobs.StatusFailed {
+		t.Errorf("failing install: %+v", j)
+	}
+	if i, _ := store.AppInstallByID(ctx, db.R, f.ID); i.Status != store.InstallFailed || !strings.Contains(i.Detail, "step 2 failed") {
+		t.Errorf("failed install: %+v", i)
+	}
+
+	// Refused by the agent (a folder that is not empty): uninstalling leaves the folder alone.
+	b, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "wordpress", DomainID: "D4", Inputs: inputs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(b.JobID); j.Status != jobs.StatusFailed || !strings.Contains(j.Error, "not empty") {
+		t.Errorf("busy folder: %+v", j)
+	}
+	job, err := s.Remove(ctx, c, alice, b.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait(job)
+	if slices.Contains(fake.Calls(), "FolderClear alice busy") {
+		t.Error("uninstalling a refused install emptied the folder")
+	}
+
+	// Update, remove.
+	job, err = s.Update(ctx, c, alice, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("update: %+v", j)
+	}
+	if _, err := s.Remove(ctx, c, user("bob"), v.ID); err == nil {
+		t.Error("bob removed alice's app")
+	}
+	job, err = s.Remove(ctx, c, alice, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait(job)
+	if _, err := store.AppInstallByID(ctx, db.R, v.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("still listed: %v", err)
+	}
+	if len(dbs.deleted) != 4 || !strings.HasPrefix(dbs.deleted[0], "DBwo") || !strings.HasPrefix(dbs.deleted[1], "DUwo") {
+		t.Errorf("database not deleted: %v", dbs.deleted)
+	}
+	if !slices.Contains(fake.Calls(), "FolderClear alice public_html/blog") {
+		t.Errorf("calls: %v", fake.Calls())
+	}
+}

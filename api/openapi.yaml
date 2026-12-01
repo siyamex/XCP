@@ -2252,6 +2252,91 @@ paths:
           content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /app-catalog:
+    get:
+      tags: [apps]
+      summary: The apps XCP can install
+      description: "USR-APP-01, ADR-0060. Reviewed recipes built into XCP, each pinned to a version."
+      operationId: appCatalog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The catalogue.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AppRecipe" } } } }
+
+  /accounts/{id}/app-installs:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [apps]
+      summary: An account's installed apps
+      operationId: listAppInstalls
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The installs.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AppInstall" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [apps]
+      summary: Install an app into an empty folder of a domain
+      description: "A database and its user are made when the recipe needs them; job_id downloads the pinned archive, unpacks it as the account and runs the recipe's install steps. Secrets never appear on a command line."
+      operationId: installAppRecipe
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipe, domain_id]
+              properties:
+                recipe: { type: string }
+                domain_id: { type: string }
+                path: { type: string, description: "A folder below the domain's; empty: the domain's folder itself" }
+                inputs: { type: object, additionalProperties: { type: string }, description: "The recipe's inputs; defaults fill the ones left out" }
+      responses:
+        "202": { description: Started., content: { application/json: { schema: { $ref: "#/components/schemas/AppInstall" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /app-installs/{id}/update:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Update an installed app with its recipe's update steps
+      operationId: updateAppInstall
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /app-installs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [apps]
+      summary: Uninstall an app
+      description: Its folder is emptied and its database and database user are deleted.
+      operationId: removeAppInstall
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7078,6 +7163,46 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    AppRecipe:
+      type: object
+      required: [id, name, version, description, homepage, database, inputs, can_update]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        description: { type: string }
+        homepage: { type: string }
+        database: { type: string, description: "mysql, or empty when the app needs none" }
+        can_update: { type: boolean }
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [name, label, secret]
+            properties:
+              name: { type: string }
+              label: { type: string }
+              default: { type: string }
+              secret: { type: boolean }
+
+    AppInstall:
+      type: object
+      required: [id, recipe, name, version, latest, folder, url, database, status, detail, can_update, created_at]
+      properties:
+        id: { type: string }
+        recipe: { type: string }
+        name: { type: string }
+        version: { type: string }
+        latest: { type: string, description: The version XCP's recipe installs }
+        folder: { type: string }
+        url: { type: string }
+        database: { type: string }
+        status: { type: string, enum: [installing, ok, failed, removing] }
+        detail: { type: string }
+        can_update: { type: boolean }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
 
     WebApp:
       type: object

@@ -17,6 +17,7 @@ import (
 	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/announcements"
 	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/appinstall"
 	"github.com/siyamex/XCP/internal/apptools"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
@@ -64,6 +65,7 @@ type Deps struct {
 	Tools         *apptools.Service
 	Git           *gitdeploy.Service
 	Apps          *webapps.Service
+	Installer     *appinstall.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -412,6 +414,11 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/git", access: authed, roles: adminOrUser, h: s.createGitRepo},
 		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
+		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
+		{method: "GET", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: adminOrUser, h: s.listAppInstalls},
+		{method: "POST", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: adminOrUser, h: s.installFromRecipe},
+		{method: "POST", path: "/api/v1/app-installs/{id}/update", access: authed, roles: adminOrUser, h: s.updateAppInstall},
+		{method: "DELETE", path: "/api/v1/app-installs/{id}", access: authed, roles: adminOrUser, h: s.removeAppInstall},
 		{method: "POST", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.createApp},
 		{method: "PUT", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.updateApp},
 		{method: "DELETE", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.deleteApp},

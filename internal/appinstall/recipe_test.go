@@ -1,0 +1,82 @@
+package appinstall
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestRecipesLoad(t *testing.T) {
+	rs, err := LoadRecipes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rs) == 0 || rs[len(rs)-1].ID != "wordpress" || !rs[len(rs)-1].CanUpdate {
+		t.Fatalf("recipes: %+v", rs)
+	}
+}
+
+func TestRecipeChecks(t *testing.T) {
+	base := func() Recipe {
+		return Recipe{
+			ID: "x", Name: "X", Version: "1",
+			Archive: Archive{URL: "https://example.com/x.tar.gz", SHA256: strings.Repeat("a", 64)},
+			Inputs:  []Input{{Name: "title", Label: "T", Pattern: "^.{1,9}$"}, {Name: "pw", Label: "P", Secret: true}},
+			Install: []Step{{Argv: []string{"wp", "--title={{title}}"}, Stdin: "{{pw}}"}},
+		}
+	}
+	r := base()
+	if err := r.check(); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(r *Recipe){
+		"secret on the command line": func(r *Recipe) { r.Install[0].Argv = []string{"wp", "--pass={{pw}}"} },
+		"db password on the line":    func(r *Recipe) { r.Install[0].Argv = []string{"wp", "--dbpass={{db.password}}"} },
+		"whole argument":             func(r *Recipe) { r.Install[0].Argv = []string{"wp", "{{title}}"} },
+		"unknown value":              func(r *Recipe) { r.Install[0].Argv = []string{"wp", "--x={{nope}}"} },
+		"tool":                       func(r *Recipe) { r.Install[0].Argv = []string{"bash", "-c", "x"} },
+		"unanchored pattern":         func(r *Recipe) { r.Inputs[0].Pattern = ".*" },
+		"http archive":               func(r *Recipe) { r.Archive.URL = "http://example.com/x.tar.gz" },
+		"no steps":                   func(r *Recipe) { r.Install = nil },
+		"input named db":             func(r *Recipe) { r.Inputs[0].Name = "dbx" },
+	} {
+		r := base()
+		change(&r)
+		if r.check() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestInputsAndFill(t *testing.T) {
+	rs, _ := LoadRecipes()
+	var wp *Recipe
+	for _, r := range rs {
+		if r.ID == "wordpress" {
+			wp = r
+		}
+	}
+	vals, field, err := wp.checkInputs(map[string]string{"admin_password": "long enough pw", "admin_email": "me@example.com"})
+	if err != nil || vals["title"] != "My WordPress site" || vals["admin_user"] != "admin" {
+		t.Fatalf("%v %s %v", vals, field, err)
+	}
+	for in, want := range map[string]map[string]string{
+		"admin_password": {"admin_password": "short", "admin_email": "me@example.com"},
+		"admin_email":    {"admin_password": "long enough pw", "admin_email": "not an email"},
+		"admin_user":     {"admin_password": "long enough pw", "admin_email": "me@example.com", "admin_user": "a b"},
+		"title":          {"admin_password": "long enough pw", "admin_email": "me@example.com", "title": "line\nbreak"},
+		"extra":          {"admin_password": "long enough pw", "admin_email": "me@example.com", "extra": "x"},
+	} {
+		if _, f, err := wp.checkInputs(want); err == nil || f != in {
+			t.Errorf("%s: field %q err %v", in, f, err)
+		}
+	}
+	vals["db.name"], vals["db.user"], vals["db.password"], vals["url"] = "alice_wp", "alice_wp", "dbsecret", "https://alice.example"
+	steps := fill(wp.Install, vals)
+	line := strings.Join(steps[0].Argv, " ") + " " + strings.Join(steps[1].Argv, " ")
+	if !strings.Contains(line, "--dbname=alice_wp") || !strings.Contains(line, "--url=https://alice.example") || strings.Contains(line, "dbsecret") || strings.Contains(line, "long enough") {
+		t.Fatalf("argv: %s", line)
+	}
+	if steps[0].Stdin != "dbsecret" || steps[1].Stdin != "long enough pw" {
+		t.Fatalf("stdin: %q %q", steps[0].Stdin, steps[1].Stdin)
+	}
+}

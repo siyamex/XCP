@@ -1,0 +1,153 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
+import { useMe } from "../auth";
+import { ErrorAlert } from "../components/ErrorAlert";
+import { JobNotice } from "../components/JobNotice";
+import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { cn } from "../lib/cn";
+import { generatePassword } from "../lib/password";
+
+type Recipe = components["schemas"]["AppRecipe"];
+
+const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+
+const statusStyle: Record<string, string> = {
+  ok: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
+  failed: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200",
+  installing: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+  removing: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
+};
+
+/** The app installer (USR-APP-01, ADR-0060). */
+export function InstallerPage() {
+  const { t } = useTranslation();
+  const me = useMe();
+  if (me.isPending) return <Spinner />;
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">{t("installer.title")}</h1>
+      {me.data?.account_id ? <InstallerPanel accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+    </div>
+  );
+}
+
+export function InstallerPanel({ accountId }: { accountId: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const key = ["app-installs", accountId];
+  const [jobId, setJobId] = useState<string>();
+  const [chosen, setChosen] = useState<Recipe>();
+  const catalog = useQuery({ queryKey: ["app-catalog"], queryFn: () => unwrap(api.GET("/app-catalog")) });
+  const installs = useQuery({
+    queryKey: key, retry: false,
+    queryFn: () => unwrap(api.GET("/accounts/{id}/app-installs", { params: { path: { id: accountId } } })),
+    refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "installing" || i.status === "removing") ? 2000 : false),
+  });
+  const refresh = () => void qc.invalidateQueries({ queryKey: key });
+  const started = (r: { job_id?: string }) => { setJobId(r.job_id); refresh(); };
+  return (
+    <>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("installer.intro")}</p>
+      <JobNotice jobId={jobId} onDone={refresh} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {catalog.data?.items.map((r) => (
+          <Card key={r.id} className={cn("space-y-2", chosen?.id === r.id && "ring-2 ring-blue-500")}>
+            <CardTitle>{r.name} <span className="text-sm font-normal text-slate-500">{r.version}</span></CardTitle>
+            <p className="text-sm text-slate-500">{r.description}</p>
+            <Button variant="secondary" onClick={() => setChosen(r)}>{t("installer.install")}</Button>
+          </Card>
+        ))}
+      </div>
+      <ErrorAlert error={catalog.error} />
+      {chosen && <InstallForm accountId={accountId} recipe={chosen} onStarted={(r) => { setChosen(undefined); started(r); }} />}
+      <Card className="overflow-x-auto p-0">
+        <div className="px-4 pt-4"><CardTitle id="installed" className="scroll-mt-24">{t("installer.installed")}</CardTitle></div>
+        {installs.isPending ? <Spinner /> : !installs.data ? <ErrorAlert error={installs.error} /> : (
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+              <tr>{["installer.app", "installer.where", "installer.database", "installer.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {installs.data.items.map((i) => <InstallRow key={i.id} item={i} onStarted={started} />)}
+              {installs.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("installer.none")}</td></tr>}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInstall"]; onStarted: (r: { job_id?: string }) => void }) {
+  const { t } = useTranslation();
+  const path = { params: { path: { id: item.id } } };
+  const update = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/update", path)), onSuccess: onStarted });
+  const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/app-installs/{id}", path)), onSuccess: onStarted });
+  const busy = item.status === "installing" || item.status === "removing";
+  return (
+    <tr className="border-t border-slate-100 align-top dark:border-slate-800">
+      <td className="px-4 py-3 font-medium">{item.name} <span className="font-normal text-slate-500">{item.version}</span></td>
+      <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={item.url} target="_blank" rel="noreferrer">{item.url}</a><div className="text-xs text-slate-500">~/{item.folder}</div></td>
+      <td className="px-4 py-3">{item.database || "-"}</td>
+      <td className="px-4 py-3">
+        <span className={cn("rounded px-2 py-0.5 text-xs font-medium", statusStyle[item.status])}>{t(`installer.statuses.${item.status}`)}</span>
+        {item.detail && <p className="mt-1 max-w-md whitespace-pre-wrap text-xs text-red-700 dark:text-red-400">{item.detail}</p>}
+        <ErrorAlert error={update.error ?? remove.error} />
+      </td>
+      <td className="whitespace-nowrap px-4 py-3 text-right">
+        {item.can_update && <Button variant="ghost" disabled={busy || update.isPending} onClick={() => update.mutate()}>{t("installer.update")}</Button>}
+        <Button variant="ghost" disabled={item.status === "removing" || remove.isPending}
+          onClick={() => window.confirm(t("installer.confirmRemove", { name: item.name, folder: item.folder })) && remove.mutate()}>{t("installer.remove")}</Button>
+      </td>
+    </tr>
+  );
+}
+
+function InstallForm({ accountId, recipe, onStarted }: { accountId: string; recipe: Recipe; onStarted: (r: { job_id?: string }) => void }) {
+  const { t } = useTranslation();
+  const domains = useQuery({
+    queryKey: ["domains", accountId], retry: false,
+    queryFn: () => unwrap(api.GET("/accounts/{id}/domains", { params: { path: { id: accountId } } })),
+  });
+  const own = (domains.data?.items ?? []).filter((d) => d.kind !== "alias" && !d.name.startsWith("*."));
+  const [domainId, setDomainId] = useState("");
+  const [path, setPath] = useState("");
+  const [inputs, setInputs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(recipe.inputs.map((i) => [i.name, i.secret ? generatePassword() : i.default ?? ""])));
+  const install = useMutation({
+    mutationFn: () => unwrap(api.POST("/accounts/{id}/app-installs", {
+      params: { path: { id: accountId } }, body: { recipe: recipe.id, domain_id: domainId || own[0]?.id || "", path, inputs },
+    })),
+    onSuccess: onStarted,
+  });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("installer.installName", { name: recipe.name, version: recipe.version })}</CardTitle>
+      {recipe.database && <p className="text-sm text-slate-500">{t("installer.dbNote")}</p>}
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); install.mutate(); }}>
+        <Field id="in-domain" label={t("installer.domain")}>
+          <select id="in-domain" className={selectClass} value={domainId || own[0]?.id} onChange={(e) => setDomainId(e.target.value)}>
+            {own.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </Field>
+        <Field id="in-path" label={t("installer.path")}>
+          <Input id="in-path" placeholder={t("installer.pathHint")} value={path} onChange={(e) => setPath(e.target.value)} />
+        </Field>
+        {recipe.inputs.map((i) => (
+          <Field key={i.name} id={`in-${i.name}`} label={i.label}>
+            <div className="flex gap-1">
+              <Input id={`in-${i.name}`} required autoComplete={i.secret ? "new-password" : "off"} value={inputs[i.name] ?? ""}
+                onChange={(e) => setInputs({ ...inputs, [i.name]: e.target.value })} />
+              {i.secret && <Button type="button" variant="ghost" onClick={() => setInputs({ ...inputs, [i.name]: generatePassword() })}>{t("databases.generate")}</Button>}
+            </div>
+          </Field>
+        ))}
+        <div className="sm:col-span-2"><ErrorAlert error={install.error} /></div>
+        <div><Button type="submit" disabled={install.isPending}>{t("installer.install")}</Button></div>
+      </form>
+    </Card>
+  );
+}

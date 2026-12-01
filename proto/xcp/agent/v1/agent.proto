@@ -135,6 +135,10 @@ service AgentService {
   rpc AppInstall(AppInstallRequest) returns (ToolRunResponse);
   rpc AppRuntimes(AppRuntimesRequest) returns (AppRuntimesResponse);
 
+  // App installer (USR-APP-01, ADR-0060).
+  rpc RecipeRun(RecipeRunRequest) returns (RecipeRunResponse);
+  rpc FolderClear(FolderClearRequest) returns (AppsApplyResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -1860,4 +1864,33 @@ message AppRuntimesRequest {}
 message AppRuntimesResponse {
   string node = 1;    // version; "" not installed
   string python = 2;
+}
+
+message RecipeArchive {
+  string url = 1;
+  string sha256 = 2;
+  uint32 strip = 3;
+}
+
+message RecipeStep {
+  repeated string argv = 1; // argv[0] names a tool: wp, php, composer
+  string stdin = 2;         // secrets
+}
+
+message RecipeRunRequest {
+  string username = 1;
+  string folder = 2;          // below the home
+  RecipeArchive archive = 3;  // unset: nothing to unpack
+  repeated RecipeStep steps = 4;
+}
+
+message RecipeRunResponse {
+  int32 failed_step = 1; // -1: none; 0: the unpack
+  int32 exit_code = 2;
+  string output = 3;
+}
+
+message FolderClearRequest {
+  string username = 1;
+  string folder = 2;
 }

@@ -1,0 +1,227 @@
+package appinstall
+
+import (
+	"embed"
+	"fmt"
+	"net/mail"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/siyamex/XCP/internal/agent"
+)
+
+//go:embed recipes/*.yaml
+var recipeFiles embed.FS
+
+// Recipe is a reviewed app recipe (ADR-0060).
+type Recipe struct {
+	ID          string  `yaml:"id" json:"id"`
+	Name        string  `yaml:"name" json:"name"`
+	Version     string  `yaml:"version" json:"version"`
+	Description string  `yaml:"description" json:"description"`
+	Homepage    string  `yaml:"homepage" json:"homepage"`
+	Archive     Archive `yaml:"archive" json:"-"`
+	Database    string  `yaml:"database" json:"database"` // "mysql" or ""
+	Inputs      []Input `yaml:"inputs" json:"inputs"`
+	Install     []Step  `yaml:"install" json:"-"`
+	Update      []Step  `yaml:"update" json:"-"`
+	VersionCmd  []Step  `yaml:"version_check" json:"-"`
+	CanUpdate   bool    `yaml:"-" json:"can_update"`
+}
+
+// Archive is the pinned download.
+type Archive struct {
+	URL    string `yaml:"url"`
+	SHA256 string `yaml:"sha256"`
+	Strip  int    `yaml:"strip"`
+}
+
+// Input is a value the install form asks for.
+type Input struct {
+	Name    string `yaml:"name" json:"name"`
+	Label   string `yaml:"label" json:"label"`
+	Default string `yaml:"default" json:"default,omitempty"`
+	Pattern string `yaml:"pattern" json:"-"` // a regular expression, or "email"
+	Secret  bool   `yaml:"secret" json:"secret"`
+	re      *regexp.Regexp
+}
+
+// Step is a command of a recipe; {{name}} fills a value into an argument.
+type Step struct {
+	Argv  []string `yaml:"argv"`
+	Stdin string   `yaml:"stdin"`
+}
+
+var (
+	recipeIDRe  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+	inputNameRe = regexp.MustCompile(`^[a-z_]{1,40}$`)
+	templateRe  = regexp.MustCompile(`\{\{([a-z_.]+)\}\}`)
+)
+
+// builtins are the values XCP fills; db.password is a secret.
+var builtins = map[string]bool{"db.name": false, "db.user": false, "db.password": true, "url": false}
+
+// MinSecret is the shortest secret input.
+const MinSecret = 10
+
+func (r *Recipe) secret(name string) (known, secret bool) {
+	if s, ok := builtins[name]; ok {
+		return true, s
+	}
+	for _, in := range r.Inputs {
+		if in.Name == name {
+			return true, in.Secret
+		}
+	}
+	return false, false
+}
+
+func (r *Recipe) checkSteps(what string, steps []Step) error {
+	conv := make([]agent.RecipeStep, 0, len(steps))
+	for i, s := range steps {
+		conv = append(conv, agent.RecipeStep{Argv: s.Argv, Stdin: s.Stdin})
+		for j, a := range s.Argv {
+			for _, m := range templateRe.FindAllStringSubmatch(a, -1) {
+				known, secret := r.secret(m[1])
+				switch {
+				case !known:
+					return fmt.Errorf("%s step %d: unknown value {{%s}}", what, i+1, m[1])
+				case secret:
+					return fmt.Errorf("%s step %d: the secret {{%s}} must go to stdin, not the command line", what, i+1, m[1])
+				case j == 0 || strings.HasPrefix(a, "{{"):
+					return fmt.Errorf("%s step %d: argument %q must start with fixed text", what, i+1, a)
+				}
+			}
+		}
+		for _, m := range templateRe.FindAllStringSubmatch(s.Stdin, -1) {
+			if known, _ := r.secret(m[1]); !known {
+				return fmt.Errorf("%s step %d: unknown value {{%s}}", what, i+1, m[1])
+			}
+		}
+	}
+	if err := agent.CheckRecipeSteps(conv); err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	return nil
+}
+
+func (r *Recipe) check() error {
+	if !recipeIDRe.MatchString(r.ID) || r.Name == "" || r.Version == "" {
+		return fmt.Errorf("recipe %q: id, name and version are required", r.ID)
+	}
+	if err := agent.CheckRecipeArchive(agent.RecipeArchive{URL: r.Archive.URL, SHA256: r.Archive.SHA256, Strip: r.Archive.Strip}); err != nil {
+		return fmt.Errorf("recipe %s: %w", r.ID, err)
+	}
+	if r.Database != "" && r.Database != "mysql" {
+		return fmt.Errorf("recipe %s: database is mysql or empty", r.ID)
+	}
+	seen := map[string]bool{}
+	for i := range r.Inputs {
+		in := &r.Inputs[i]
+		if !inputNameRe.MatchString(in.Name) || seen[in.Name] || strings.HasPrefix(in.Name, "db") || in.Name == "url" {
+			return fmt.Errorf("recipe %s: input name %q", r.ID, in.Name)
+		}
+		seen[in.Name] = true
+		if !in.Secret && in.Pattern != "email" {
+			re, err := regexp.Compile(in.Pattern)
+			if err != nil || in.Pattern == "" || !strings.HasPrefix(in.Pattern, "^") || !strings.HasSuffix(in.Pattern, "$") {
+				return fmt.Errorf("recipe %s: input %s needs an anchored pattern", r.ID, in.Name)
+			}
+			in.re = re
+		}
+	}
+	if len(r.Install) == 0 {
+		return fmt.Errorf("recipe %s: no install steps", r.ID)
+	}
+	for what, steps := range map[string][]Step{"install": r.Install, "update": r.Update, "version": r.VersionCmd} {
+		if err := r.checkSteps(what, steps); err != nil {
+			return fmt.Errorf("recipe %s: %w", r.ID, err)
+		}
+	}
+	if len(r.VersionCmd) > 1 {
+		return fmt.Errorf("recipe %s: one version step", r.ID)
+	}
+	r.CanUpdate = len(r.Update) > 0
+	return nil
+}
+
+// LoadRecipes reads and checks the embedded recipes, by name.
+func LoadRecipes() ([]*Recipe, error) {
+	ents, err := recipeFiles.ReadDir("recipes")
+	if err != nil {
+		return nil, err
+	}
+	var out []*Recipe
+	for _, e := range ents {
+		b, err := recipeFiles.ReadFile("recipes/" + e.Name())
+		if err != nil {
+			return nil, err
+		}
+		var r Recipe
+		dec := yaml.NewDecoder(strings.NewReader(string(b)))
+		dec.KnownFields(true)
+		if err := dec.Decode(&r); err != nil {
+			return nil, fmt.Errorf("%s: %w", e.Name(), err)
+		}
+		if err := r.check(); err != nil {
+			return nil, err
+		}
+		if strings.TrimSuffix(e.Name(), ".yaml") != r.ID {
+			return nil, fmt.Errorf("%s: the file must be named after the id %s", e.Name(), r.ID)
+		}
+		out = append(out, &r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+// checkInputs validates what the form sent, filling defaults; it returns
+// the field at fault.
+func (r *Recipe) checkInputs(in map[string]string) (map[string]string, string, error) {
+	out := map[string]string{}
+	for _, i := range r.Inputs {
+		v, ok := in[i.Name]
+		if !ok || v == "" {
+			v = i.Default
+		}
+		switch {
+		case i.Secret:
+			if len(v) < MinSecret || len(v) > 200 || strings.ContainsAny(v, "\x00\r\n") {
+				return nil, i.Name, fmt.Errorf("%s: %d to 200 characters on one line", i.Label, MinSecret)
+			}
+		case i.Pattern == "email":
+			if a, err := mail.ParseAddress(v); err != nil || a.Address != v || len(v) > 200 {
+				return nil, i.Name, fmt.Errorf("%s: an email address", i.Label)
+			}
+		case !i.re.MatchString(v):
+			return nil, i.Name, fmt.Errorf("%s: not in the expected form", i.Label)
+		}
+		out[i.Name] = v
+	}
+	for k := range in {
+		if !slices.ContainsFunc(r.Inputs, func(i Input) bool { return i.Name == k }) {
+			return nil, k, fmt.Errorf("%s is not asked by this recipe", k)
+		}
+	}
+	return out, "", nil
+}
+
+// fill puts the values into steps.
+func fill(steps []Step, values map[string]string) []agent.RecipeStep {
+	sub := func(s string) string {
+		return templateRe.ReplaceAllStringFunc(s, func(m string) string { return values[templateRe.FindStringSubmatch(m)[1]] })
+	}
+	out := make([]agent.RecipeStep, 0, len(steps))
+	for _, s := range steps {
+		argv := make([]string, len(s.Argv))
+		for i, a := range s.Argv {
+			argv[i] = sub(a)
+		}
+		out = append(out, agent.RecipeStep{Argv: argv, Stdin: sub(s.Stdin)})
+	}
+	return out
+}

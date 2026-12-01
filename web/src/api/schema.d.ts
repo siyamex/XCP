@@ -1666,6 +1666,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The apps XCP can install
+         * @description USR-APP-01, ADR-0060. Reviewed recipes built into XCP, each pinned to a version.
+         */
+        get: operations["appCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/app-installs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** An account's installed apps */
+        get: operations["listAppInstalls"];
+        put?: never;
+        /**
+         * Install an app into an empty folder of a domain
+         * @description A database and its user are made when the recipe needs them; job_id downloads the pinned archive, unpacks it as the account and runs the recipe's install steps. Secrets never appear on a command line.
+         */
+        post: operations["installAppRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-installs/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update an installed app with its recipe's update steps */
+        post: operations["updateAppInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-installs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Uninstall an app
+         * @description Its folder is emptied and its database and database user are deleted.
+         */
+        delete: operations["removeAppInstall"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/postgresql": {
         parameters: {
             query?: never;
@@ -5794,6 +5878,40 @@ export interface components {
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
             pg_host: string;
+        };
+        AppRecipe: {
+            id: string;
+            name: string;
+            version: string;
+            description: string;
+            homepage: string;
+            /** @description mysql, or empty when the app needs none */
+            database: string;
+            can_update: boolean;
+            inputs: {
+                name: string;
+                label: string;
+                default?: string;
+                secret: boolean;
+            }[];
+        };
+        AppInstall: {
+            id: string;
+            recipe: string;
+            name: string;
+            version: string;
+            /** @description The version XCP's recipe installs */
+            latest: string;
+            folder: string;
+            url: string;
+            database: string;
+            /** @enum {string} */
+            status: "installing" | "ok" | "failed" | "removing";
+            detail: string;
+            can_update: boolean;
+            /** Format: date-time */
+            created_at: string;
+            job_id?: string;
         };
         WebApp: {
             id: string;
@@ -9995,6 +10113,143 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    appCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AppRecipe"][];
+                    };
+                };
+            };
+        };
+    };
+    listAppInstalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AppInstall"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    installAppRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    recipe: string;
+                    domain_id: string;
+                    /** @description A folder below the domain's; empty: the domain's folder itself */
+                    path?: string;
+                    /** @description The recipe's inputs; defaults fill the ones left out */
+                    inputs?: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInstall"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateAppInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removeAppInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getPostgreSQL: {

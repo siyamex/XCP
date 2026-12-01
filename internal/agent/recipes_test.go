@@ -1,0 +1,80 @@
+package agent
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestCheckRecipe(t *testing.T) {
+	good := RecipeArchive{URL: "https://wordpress.org/wordpress-7.1.5.tar.gz", SHA256: strings.Repeat("a", 64), Strip: 1}
+	if err := CheckRecipeArchive(good); err != nil {
+		t.Fatal(err)
+	}
+	for name, a := range map[string]RecipeArchive{
+		"http":      {URL: "http://wordpress.org/w.tar.gz", SHA256: good.SHA256},
+		"zip":       {URL: "https://wordpress.org/w.zip", SHA256: good.SHA256},
+		"short sum": {URL: good.URL, SHA256: "abc"},
+		"userinfo":  {URL: "https://u:p@example.com/w.tar.gz", SHA256: good.SHA256},
+		"strip":     {URL: good.URL, SHA256: good.SHA256, Strip: 9},
+	} {
+		if CheckRecipeArchive(a) == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	ok := []RecipeStep{{Argv: []string{"wp", "core", "install", "--title=My site"}, Stdin: "secret"}}
+	if err := CheckRecipeSteps(ok); err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string][]RecipeStep{
+		"shell":   {{Argv: []string{"sh", "-c", "id"}}},
+		"path":    {{Argv: []string{"/usr/bin/wp"}}},
+		"newline": {{Argv: []string{"wp", "a\nb"}}},
+		"empty":   {{}},
+	} {
+		if CheckRecipeSteps(s) == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if checkRecipeFolder("") == nil || checkRecipeFolder("../x") == nil || checkRecipeFolder("public_html/blog") != nil {
+		t.Error("folder checks")
+	}
+}
+
+func TestFetchArchive(t *testing.T) {
+	body := []byte("pretend this is a tarball")
+	sum := sha256.Sum256(body)
+	var hits atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	a := &Accounts{RecipeCacheDir: t.TempDir(), HTTPClient: srv.Client()}
+	ctx := context.Background()
+	ar := RecipeArchive{URL: srv.URL + "/app.tar.gz", SHA256: hex.EncodeToString(sum[:])}
+	p, err := a.fetchArchive(ctx, ar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != string(body) {
+		t.Fatalf("cached %q", got)
+	}
+	if _, err := a.fetchArchive(ctx, ar); err != nil || hits.Load() != 1 {
+		t.Fatalf("the cache was not used: %v, %d downloads", err, hits.Load())
+	}
+	bad := ar
+	bad.SHA256 = strings.Repeat("0", 64)
+	if _, err := a.fetchArchive(ctx, bad); err == nil || !strings.Contains(err.Error(), "the recipe pins") {
+		t.Fatalf("a wrong archive was accepted: %v", err)
+	}
+	if left, _ := os.ReadDir(a.RecipeCacheDir); len(left) != 1 {
+		t.Fatalf("the cache keeps a bad download: %v", left)
+	}
+}

@@ -28,6 +28,7 @@ var AccountTables = []struct {
 	{"databases", `account_id = ?`},
 	{"db_users", `account_id = ?`},
 	{"db_grants", `db_user_id IN (SELECT id FROM db_users WHERE account_id = ?)`},
+	{"app_installs", `account_id = ?`},
 	{"mail_domains", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"mailboxes", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"mail_forwarders", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},

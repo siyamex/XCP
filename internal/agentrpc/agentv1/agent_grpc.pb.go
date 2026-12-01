@@ -68,6 +68,8 @@ const (
 	AgentService_AppLogs_FullMethodName                = "/xcp.agent.v1.AgentService/AppLogs"
 	AgentService_AppInstall_FullMethodName             = "/xcp.agent.v1.AgentService/AppInstall"
 	AgentService_AppRuntimes_FullMethodName            = "/xcp.agent.v1.AgentService/AppRuntimes"
+	AgentService_RecipeRun_FullMethodName              = "/xcp.agent.v1.AgentService/RecipeRun"
+	AgentService_FolderClear_FullMethodName            = "/xcp.agent.v1.AgentService/FolderClear"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -236,6 +238,9 @@ type AgentServiceClient interface {
 	AppLogs(ctx context.Context, in *AppLogsRequest, opts ...grpc.CallOption) (*AppLogsResponse, error)
 	AppInstall(ctx context.Context, in *AppInstallRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
 	AppRuntimes(ctx context.Context, in *AppRuntimesRequest, opts ...grpc.CallOption) (*AppRuntimesResponse, error)
+	// App installer (USR-APP-01, ADR-0060).
+	RecipeRun(ctx context.Context, in *RecipeRunRequest, opts ...grpc.CallOption) (*RecipeRunResponse, error)
+	FolderClear(ctx context.Context, in *FolderClearRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -823,6 +828,26 @@ func (c *agentServiceClient) AppRuntimes(ctx context.Context, in *AppRuntimesReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppRuntimesResponse)
 	err := c.cc.Invoke(ctx, AgentService_AppRuntimes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RecipeRun(ctx context.Context, in *RecipeRunRequest, opts ...grpc.CallOption) (*RecipeRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecipeRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_RecipeRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) FolderClear(ctx context.Context, in *FolderClearRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_FolderClear_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1643,6 +1668,9 @@ type AgentServiceServer interface {
 	AppLogs(context.Context, *AppLogsRequest) (*AppLogsResponse, error)
 	AppInstall(context.Context, *AppInstallRequest) (*ToolRunResponse, error)
 	AppRuntimes(context.Context, *AppRuntimesRequest) (*AppRuntimesResponse, error)
+	// App installer (USR-APP-01, ADR-0060).
+	RecipeRun(context.Context, *RecipeRunRequest) (*RecipeRunResponse, error)
+	FolderClear(context.Context, *FolderClearRequest) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -1955,6 +1983,12 @@ func (UnimplementedAgentServiceServer) AppInstall(context.Context, *AppInstallRe
 }
 func (UnimplementedAgentServiceServer) AppRuntimes(context.Context, *AppRuntimesRequest) (*AppRuntimesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AppRuntimes not implemented")
+}
+func (UnimplementedAgentServiceServer) RecipeRun(context.Context, *RecipeRunRequest) (*RecipeRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecipeRun not implemented")
+}
+func (UnimplementedAgentServiceServer) FolderClear(context.Context, *FolderClearRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FolderClear not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -2909,6 +2943,42 @@ func _AgentService_AppRuntimes_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).AppRuntimes(ctx, req.(*AppRuntimesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RecipeRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecipeRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RecipeRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RecipeRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RecipeRun(ctx, req.(*RecipeRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_FolderClear_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FolderClearRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FolderClear(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FolderClear_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FolderClear(ctx, req.(*FolderClearRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4375,6 +4445,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AppRuntimes",
 			Handler:    _AgentService_AppRuntimes_Handler,
+		},
+		{
+			MethodName: "RecipeRun",
+			Handler:    _AgentService_RecipeRun_Handler,
+		},
+		{
+			MethodName: "FolderClear",
+			Handler:    _AgentService_FolderClear_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -90,6 +91,15 @@ func (a *Accounts) RunTool(ctx context.Context, username, folder, tool, action s
 // runAsUser runs argv as the account, in its slice and limits, in a folder
 // of its home ("" = the home folder), and returns the end of the output.
 func (a *Accounts) runAsUser(ctx context.Context, username, folder string, argv, env []string, limit time.Duration) (ToolResult, error) {
+	return a.runAs(ctx, username, folder, argv, env, nil, limit)
+}
+
+// runAsUserStdin is runAsUser with standard input.
+func (a *Accounts) runAsUserStdin(ctx context.Context, username, folder string, argv []string, stdin io.Reader, limit time.Duration) (ToolResult, error) {
+	return a.runAs(ctx, username, folder, argv, nil, stdin, limit)
+}
+
+func (a *Accounts) runAs(ctx context.Context, username, folder string, argv, env []string, stdin io.Reader, limit time.Duration) (ToolResult, error) {
 	u, err := lookup(username)
 	if err != nil {
 		return ToolResult{}, err
@@ -114,7 +124,7 @@ func (a *Accounts) runAsUser(ctx context.Context, username, folder string, argv,
 		args = append(args, "--setenv="+e)
 	}
 	args = append(append(args, "--"), argv...)
-	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Timeout: limit + time.Minute, MaxOutput: toolOutput})
+	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Stdin: stdin, Timeout: limit + time.Minute, MaxOutput: toolOutput})
 	out := ToolResult{Output: tailBytes(string(res.Stdout)+string(res.Stderr), toolOutput)}
 	var ee *execx.ExitError
 	switch {

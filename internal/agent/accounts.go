@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -103,6 +104,9 @@ type Accounts struct {
 	BinDir    string // /usr/bin, where the compilers are; tests change it
 	GroupFile string // /etc/group; tests change it
 	AppEnvDir string // AppEnvDir; tests change it
+	// RecipeCacheDir keeps checked app archives (RecipeCacheDir); tests change it.
+	RecipeCacheDir string
+	HTTPClient     *http.Client // downloads app archives; nil: the default
 	// SkipUserCheck lets tests apply apps for users that do not exist.
 	SkipUserCheck bool
 }

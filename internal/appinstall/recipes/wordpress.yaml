@@ -1,0 +1,38 @@
+# WordPress (USR-APP-01, ADR-0060). Reviewed recipe: the archive is the
+# release tarball from wordpress.org, pinned by its SHA-256 (its SHA-1
+# matches the one wordpress.org publishes next to it).
+id: wordpress
+name: WordPress
+version: "7.1.5"
+description: The blog and website builder that runs a large part of the web.
+homepage: https://wordpress.org/
+archive:
+  url: https://wordpress.org/wordpress-7.1.5.tar.gz
+  sha256: 053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79
+  strip: 1
+database: mysql
+inputs:
+  - name: title
+    label: Site title
+    default: My WordPress site
+    pattern: '^[^\x00-\x1f]{1,100}$'
+  - name: admin_user
+    label: Admin username
+    default: admin
+    pattern: '^[A-Za-z0-9_.@-]{3,60}$'
+  - name: admin_password
+    label: Admin password
+    secret: true
+  - name: admin_email
+    label: Admin email
+    pattern: email
+install:
+  - argv: [wp, config, create, "--dbname={{db.name}}", "--dbuser={{db.user}}", "--dbhost=localhost", "--prompt=dbpass", "--skip-check", "--force"]
+    stdin: "{{db.password}}"
+  - argv: [wp, core, install, "--url={{url}}", "--title={{title}}", "--admin_user={{admin_user}}", "--admin_email={{admin_email}}", "--prompt=admin_password", "--skip-email"]
+    stdin: "{{admin_password}}"
+update:
+  - argv: [wp, core, update]
+  - argv: [wp, core, update-db]
+version_check:
+  - argv: [wp, core, version]
