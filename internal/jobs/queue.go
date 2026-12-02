@@ -67,6 +67,11 @@ type EnqueueOptions struct {
 	MaxAttempts int       // 0 means 3
 	RunAfter    time.Time // zero means now
 	Unique      bool      // refuse if a queued/running job has the same kind and LockKey
+	// Coalesce refuses only if a job of the same kind and LockKey is still
+	// queued: that one will see the latest state when it runs. A running
+	// job may have read the state before the change, so one is queued
+	// behind it. For jobs that apply "whatever is stored now".
+	Coalesce bool
 }
 
 // Queue reads and writes jobs.
@@ -144,10 +149,14 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx *sql.Tx, kind string, payload 
 	}
 	id := ids.At(now)
 	err = func() error {
-		if opt.Unique {
+		if opt.Unique || opt.Coalesce {
+			statuses := `'queued', 'running'`
+			if !opt.Unique {
+				statuses = `'queued'`
+			}
 			var n int
 			err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE kind = ? AND COALESCE(lock_key, '') = ?
-				AND status IN ('queued', 'running')`, kind, opt.LockKey).Scan(&n)
+				AND status IN (`+statuses+`)`, kind, opt.LockKey).Scan(&n)
 			if err != nil {
 				return err
 			}

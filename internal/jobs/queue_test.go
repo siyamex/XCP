@@ -211,6 +211,24 @@ func TestPermanentErrorIsNotRetried(t *testing.T) {
 	}
 }
 
+// A change made while a Coalesce job runs gets a job of its own; one
+// made while it still waits rides along with it.
+func TestCoalesce(t *testing.T) {
+	q, _ := newTestQueue(t)
+	opt := EnqueueOptions{LockKey: "firewall", Coalesce: true}
+	mustEnqueue(t, q, "apply", opt)
+	if _, err := q.Enqueue(ctx, "apply", nil, opt); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("second while queued: err = %v", err)
+	}
+	mustClaim(t, q, "w", "apply")
+	if _, err := q.Enqueue(ctx, "apply", nil, opt); err != nil {
+		t.Fatalf("while running: %v", err)
+	}
+	if _, err := q.Enqueue(ctx, "apply", nil, opt); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("third while one waits: err = %v", err)
+	}
+}
+
 func TestCancelUniqueAndLogs(t *testing.T) {
 	q, _ := newTestQueue(t)
 	id := mustEnqueue(t, q, "autossl", EnqueueOptions{LockKey: "x", Unique: true})

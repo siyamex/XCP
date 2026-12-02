@@ -367,7 +367,7 @@ func (c *Config) Normalize(panelPort int) error {
 // EnqueueApply queues the job that gives the agent the rules, unless one
 // is waiting already.
 func EnqueueApply(ctx context.Context, q *jobs.Queue, createdBy string) (string, error) {
-	id, err := q.Enqueue(ctx, JobApply, struct{}{}, jobs.EnqueueOptions{LockKey: "firewall", Unique: true, MaxAttempts: 3, CreatedBy: createdBy})
+	id, err := q.Enqueue(ctx, JobApply, struct{}{}, jobs.EnqueueOptions{LockKey: "firewall", Coalesce: true, MaxAttempts: 3, CreatedBy: createdBy})
 	if errors.Is(err, jobs.ErrDuplicate) {
 		return "", nil
 	}
