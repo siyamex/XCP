@@ -17,7 +17,7 @@ import (
 // ManifestProto converts a manifest.
 func ManifestProto(m agent.CPManifest) *agentv1.CPManifest {
 	out := &agentv1.CPManifest{
-		User: m.User, MainDomain: m.MainDomain, Email: m.Email, Plan: m.Plan, Databases: m.Databases,
+		Source: m.Source, MainDocRoot: m.MainDocRoot, User: m.User, MainDomain: m.MainDomain, Email: m.Email, Plan: m.Plan, Databases: m.Databases,
 		Cron: m.Cron, HomeBytes: m.HomeBytes, Warnings: m.Warnings,
 	}
 	for _, d := range m.Domains {
@@ -54,7 +54,7 @@ func (s *Server) ImportFiles(context.Context, *agentv1.ImportFilesRequest) (*age
 
 // ImportInspect implements agentv1.AgentServiceServer.
 func (s *Server) ImportInspect(ctx context.Context, req *agentv1.ImportFileRequest) (*agentv1.CPManifest, error) {
-	m, err := s.Accounts.InspectCPanel(ctx, req.GetFile())
+	m, err := s.Accounts.InspectImport(ctx, req.GetFile())
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -63,7 +63,7 @@ func (s *Server) ImportInspect(ctx context.Context, req *agentv1.ImportFileReque
 
 // ImportRestoreHome implements agentv1.AgentServiceServer.
 func (s *Server) ImportRestoreHome(ctx context.Context, req *agentv1.ImportHomeRequest) (*agentv1.AppsApplyResponse, error) {
-	if err := s.Accounts.RestoreCPanelHome(ctx, req.GetFile(), req.GetUsername()); err != nil {
+	if err := s.Accounts.RestoreImportHome(ctx, req.GetFile(), req.GetSource(), req.GetUsername()); err != nil {
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.AppsApplyResponse{}, nil
@@ -71,7 +71,7 @@ func (s *Server) ImportRestoreHome(ctx context.Context, req *agentv1.ImportHomeR
 
 // ImportRestoreDatabase implements agentv1.AgentServiceServer.
 func (s *Server) ImportRestoreDatabase(ctx context.Context, req *agentv1.ImportDatabaseRequest) (*agentv1.AppsApplyResponse, error) {
-	if err := s.Accounts.RestoreCPanelDatabase(ctx, s.MySQL, s.Accounts.Run, req.GetFile(), req.GetUsername(), req.GetFrom(), req.GetTo()); err != nil {
+	if err := s.Accounts.RestoreImportDatabase(ctx, s.MySQL, s.Accounts.Run, req.GetFile(), req.GetSource(), req.GetUsername(), req.GetFrom(), req.GetTo()); err != nil {
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.AppsApplyResponse{}, nil
@@ -124,7 +124,7 @@ func (f *Fake) ImportRestoreHome(_ context.Context, req *agentv1.ImportHomeReque
 	if _, err := f.importOf(req.GetFile()); err != nil {
 		return nil, err
 	}
-	f.recordf("ImportRestoreHome %s %s", req.GetFile(), req.GetUsername())
+	f.recordf("ImportRestoreHome %s %s %s", req.GetFile(), req.GetUsername(), req.GetSource())
 	return &agentv1.AppsApplyResponse{}, nil
 }
 

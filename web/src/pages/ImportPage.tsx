@@ -100,7 +100,7 @@ function ManifestCard({ file, m, onStarted }: { file: string; m: Manifest; onSta
   );
   return (
     <Card className="space-y-4">
-      <CardTitle>{t("imports.contents", { user: m.user, domain: m.main_domain })}</CardTitle>
+      <CardTitle>{t("imports.contents", { user: m.user, domain: m.main_domain, source: m.source === "directadmin" ? "DirectAdmin" : "cPanel" })}</CardTitle>
       <div className="grid gap-4 text-sm md:grid-cols-3">
         {list(t("imports.domains"), m.domains.map((d) => `${d.name} (${d.kind}${d.docroot ? `, ~/${d.docroot}` : ""})`))}
         {list(t("imports.databases"), m.databases)}

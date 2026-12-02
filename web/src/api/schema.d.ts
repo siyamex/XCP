@@ -1825,7 +1825,7 @@ export interface paths {
         };
         /**
          * Backups waiting in the import folder
-         * @description ADM-MIG-01, ADR-0062. cPanel backups (cpmove-*.tar.gz) put in /var/backups/xcp-import. Admins only.
+         * @description ADM-MIG-01, 02, ADR-0062. cPanel backups (cpmove-*.tar.gz) and DirectAdmin backups (user.*.tar.gz or .tar.zst) put in /var/backups/xcp-import. Admins only.
          */
         get: operations["importFiles"];
         put?: never;
@@ -6028,7 +6028,7 @@ export interface components {
         Import: {
             id: string;
             /** @enum {string} */
-            source: "cpanel";
+            source: "cpanel" | "directadmin";
             file: string;
             old_user: string;
             username: string;
@@ -6042,6 +6042,8 @@ export interface components {
             job_id?: string;
         };
         ImportManifest: {
+            /** @enum {string} */
+            source: "cpanel" | "directadmin";
             user: string;
             main_domain: string;
             email: string;

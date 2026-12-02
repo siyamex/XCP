@@ -117,6 +117,9 @@ func (x *run) do(j *jobs.Job, p importPayload) error {
 		x.warn("%s", w)
 	}
 	x.i.OldUser = m.GetUser()
+	if m.GetSource() != "" {
+		x.i.Source = m.GetSource()
+	}
 	if x.i.Username == "" {
 		x.i.Username = m.GetUser()
 	}
@@ -143,6 +146,18 @@ func (x *run) do(j *jobs.Job, p importPayload) error {
 		return errNoAccount
 	}
 	rn := renamer{from: m.GetUser(), to: x.i.Username}
+	if root := m.GetMainDocRoot(); root != "" {
+		ds, _ := s.db.ListDomains(x.ctx, acct.ID)
+		for _, d := range ds {
+			if d.Kind == store.DomainPrimary {
+				if _, err := s.svc.Domains.Update(x.ctx, x.c, x.p, d.ID, domains.UpdateInput{DocRoot: root, Canonical: d.Canonical}); err != nil {
+					x.warn("the main site's folder stays public_html (%s could not be used: %v)", root, err)
+				} else {
+					x.log("the main site's folder is ~/%s", root)
+				}
+			}
+		}
+	}
 
 	// 2. Domains.
 	byName := map[string]string{}
@@ -277,26 +292,82 @@ func (x *run) do(j *jobs.Job, p importPayload) error {
 		x.log("cron job %s", schedule)
 	}
 
-	// 6. Files and data, once the account's jobs have made everything.
-	if err := x.waitAccount(acct.ID); err != nil {
+	// 6. Files and data: a job under the account's lock, so that none of
+	// the account's own jobs (a site job making a document root) runs
+	// while the home is unpacked.
+	rp := restorePayload{ImportID: x.i.ID}
+	for _, db := range m.GetDatabases() {
+		if to, ok := dbNames[db]; ok {
+			rp.Databases = append(rp.Databases, [2]string{db, to})
+		}
+	}
+	id, err := s.jobs.Enqueue(x.ctx, JobRestore, rp, jobs.EnqueueOptions{
+		AccountID: acct.ID, LockKey: "account:" + acct.ID, MaxAttempts: 1, CreatedBy: j.CreatedBy,
+	})
+	if err != nil {
 		return err
 	}
-	x.log("unpacking the home folder")
-	if _, err := s.agent.ImportRestoreHome(x.ctx, &agentv1.ImportHomeRequest{File: x.i.File, Username: x.i.Username}); err != nil {
-		return fmt.Errorf("unpack the home folder: %w", err)
+	if err := x.waitJob(id); err != nil {
+		return err
 	}
-	for _, db := range m.GetDatabases() {
-		to, ok := dbNames[db]
-		if !ok {
-			continue
-		}
-		if _, err := s.agent.ImportRestoreDatabase(x.ctx, &agentv1.ImportDatabaseRequest{File: x.i.File, Username: x.i.Username, From: db, To: to}); err != nil {
-			x.warn("the data of %s could not be loaded: %v", to, err)
-			continue
-		}
-		x.log("loaded %s", to)
+	if i, err := store.ImportByID(x.ctx, s.db.R, x.i.ID); err == nil {
+		x.i.Log, x.i.Warnings = i.Log, i.Warnings // what the restore job recorded
 	}
 	return nil
+}
+
+type restorePayload struct {
+	ImportID  string      `json:"import_id"`
+	Databases [][2]string `json:"databases"` // from, to
+}
+
+// waitJob waits for a job and reports its failure.
+func (x *run) waitJob(id string) error {
+	deadline := time.Now().Add(x.s.Wait * 4)
+	for {
+		j, err := x.s.jobs.Get(x.ctx, id)
+		if err != nil {
+			return err
+		}
+		switch j.Status {
+		case jobs.StatusSucceeded:
+			return nil
+		case jobs.StatusFailed, jobs.StatusCanceled:
+			return errors.New(j.Error)
+		}
+		if time.Now().After(deadline) {
+			return errors.New("unpacking took too long")
+		}
+		select {
+		case <-x.ctx.Done():
+			return x.ctx.Err()
+		case <-time.After(x.s.Poll):
+		}
+	}
+}
+
+func (s *Service) restoreJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
+	var p restorePayload
+	if err := json.Unmarshal(j.Payload, &p); err != nil || p.ImportID == "" {
+		return nil, jobs.Permanent(fmt.Errorf("bad job payload: %s", j.Payload))
+	}
+	i, err := store.ImportByID(ctx, s.db.R, p.ImportID)
+	if err != nil {
+		return nil, jobs.Permanent(err)
+	}
+	x := &run{s: s, ctx: ctx, i: i, r: r}
+	x.log("unpacking the home folder")
+	if _, err := s.agent.ImportRestoreHome(ctx, &agentv1.ImportHomeRequest{File: i.File, Username: i.Username, Source: i.Source}); err != nil {
+		return nil, jobs.Permanent(fmt.Errorf("unpack the home folder: %w", err))
+	}
+	for _, d := range p.Databases {
+		if _, err := s.agent.ImportRestoreDatabase(ctx, &agentv1.ImportDatabaseRequest{File: i.File, Username: i.Username, From: d[0], To: d[1], Source: i.Source}); err != nil {
+			x.warn("the data of %s could not be loaded: %v", d[1], err)
+			continue
+		}
+		x.log("loaded %s", d[1])
+	}
+	return map[string]any{"databases": len(p.Databases)}, nil
 }
 
 // cryptScheme is the Dovecot scheme of a crypt hash.

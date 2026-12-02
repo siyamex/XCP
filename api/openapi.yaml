@@ -2405,7 +2405,7 @@ paths:
     get:
       tags: [accounts]
       summary: Backups waiting in the import folder
-      description: "ADM-MIG-01, ADR-0062. cPanel backups (cpmove-*.tar.gz) put in /var/backups/xcp-import. Admins only."
+      description: "ADM-MIG-01, 02, ADR-0062. cPanel backups (cpmove-*.tar.gz) and DirectAdmin backups (user.*.tar.gz or .tar.zst) put in /var/backups/xcp-import. Admins only."
       operationId: importFiles
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       responses:
@@ -7320,7 +7320,7 @@ components:
       required: [id, source, file, old_user, username, status, log, warnings, created_at]
       properties:
         id: { type: string }
-        source: { type: string, enum: [cpanel] }
+        source: { type: string, enum: [cpanel, directadmin] }
         file: { type: string }
         old_user: { type: string }
         username: { type: string }
@@ -7333,8 +7333,9 @@ components:
 
     ImportManifest:
       type: object
-      required: [user, main_domain, email, plan, domains, databases, db_users, mailboxes, forwarders, cron, home_bytes, warnings]
+      required: [source, user, main_domain, email, plan, domains, databases, db_users, mailboxes, forwarders, cron, home_bytes, warnings]
       properties:
+        source: { type: string, enum: [cpanel, directadmin] }
         user: { type: string }
         main_domain: { type: string }
         email: { type: string }

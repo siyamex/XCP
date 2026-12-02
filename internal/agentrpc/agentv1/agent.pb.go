@@ -15958,6 +15958,8 @@ type CPManifest struct {
 	Cron          []string               `protobuf:"bytes,10,rep,name=cron,proto3" json:"cron,omitempty"`
 	HomeBytes     int64                  `protobuf:"varint,11,opt,name=home_bytes,json=homeBytes,proto3" json:"home_bytes,omitempty"`
 	Warnings      []string               `protobuf:"bytes,12,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Source        string                 `protobuf:"bytes,13,opt,name=source,proto3" json:"source,omitempty"`                                // cpanel or directadmin
+	MainDocRoot   string                 `protobuf:"bytes,14,opt,name=main_doc_root,json=mainDocRoot,proto3" json:"main_doc_root,omitempty"` // "": XCP's public_html
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16076,10 +16078,25 @@ func (x *CPManifest) GetWarnings() []string {
 	return nil
 }
 
+func (x *CPManifest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *CPManifest) GetMainDocRoot() string {
+	if x != nil {
+		return x.MainDocRoot
+	}
+	return ""
+}
+
 type ImportHomeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	File          string                 `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
 	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	Source        string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16128,12 +16145,20 @@ func (x *ImportHomeRequest) GetUsername() string {
 	return ""
 }
 
+func (x *ImportHomeRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
 type ImportDatabaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	File          string                 `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
 	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
 	From          string                 `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"` // the database's name in the backup
 	To            string                 `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`     // its name here
+	Source        string                 `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16192,6 +16217,13 @@ func (x *ImportDatabaseRequest) GetFrom() string {
 func (x *ImportDatabaseRequest) GetTo() string {
 	if x != nil {
 		return x.To
+	}
+	return ""
+}
+
+func (x *ImportDatabaseRequest) GetSource() string {
+	if x != nil {
+		return x.Source
 	}
 	return ""
 }
@@ -17307,7 +17339,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x0eCPForwarderMsg\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x14\n" +
 	"\x05local\x18\x02 \x01(\tR\x05local\x12\x0e\n" +
-	"\x02to\x18\x03 \x03(\tR\x02to\"\xbb\x03\n" +
+	"\x02to\x18\x03 \x03(\tR\x02to\"\xf7\x03\n" +
 	"\n" +
 	"CPManifest\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x1f\n" +
@@ -17326,15 +17358,19 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	" \x03(\tR\x04cron\x12\x1d\n" +
 	"\n" +
 	"home_bytes\x18\v \x01(\x03R\thomeBytes\x12\x1a\n" +
-	"\bwarnings\x18\f \x03(\tR\bwarnings\"C\n" +
+	"\bwarnings\x18\f \x03(\tR\bwarnings\x12\x16\n" +
+	"\x06source\x18\r \x01(\tR\x06source\x12\"\n" +
+	"\rmain_doc_root\x18\x0e \x01(\tR\vmainDocRoot\"[\n" +
 	"\x11ImportHomeRequest\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x1a\n" +
-	"\busername\x18\x02 \x01(\tR\busername\"k\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\"\x83\x01\n" +
 	"\x15ImportDatabaseRequest\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\x12\x0e\n" +
-	"\x02to\x18\x04 \x01(\tR\x02to*\xf7\x01\n" +
+	"\x02to\x18\x04 \x01(\tR\x02to\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source*\xf7\x01\n" +
 	"\x11ServiceActionKind\x12#\n" +
 	"\x1fSERVICE_ACTION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SERVICE_ACTION_KIND_START\x10\x01\x12\x1c\n" +

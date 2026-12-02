@@ -2002,11 +2002,14 @@ message CPManifest {
   repeated string cron = 10;
   int64 home_bytes = 11;
   repeated string warnings = 12;
+  string source = 13;        // cpanel or directadmin
+  string main_doc_root = 14; // "": XCP's public_html
 }
 
 message ImportHomeRequest {
   string file = 1;
   string username = 2;
+  string source = 3;
 }
 
 message ImportDatabaseRequest {
@@ -2014,4 +2017,5 @@ message ImportDatabaseRequest {
   string username = 2;
   string from = 3; // the database's name in the backup
   string to = 4;   // its name here
+  string source = 5;
 }

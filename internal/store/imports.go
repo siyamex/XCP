@@ -82,8 +82,8 @@ func SaveImport(ctx context.Context, q querier, i *Import) error {
 	if err := errors.Join(err1, err2); err != nil {
 		return err
 	}
-	return execOne(ctx, q, `UPDATE imports SET old_user = ?, account_id = ?, status = ?, log = ?, warnings = ?, updated_at = ? WHERE id = ?`,
-		i.OldUser, nullIfEmpty(i.AccountID), i.Status, string(logs), string(warns), FormatTime(time.Now().UTC()), i.ID)
+	return execOne(ctx, q, `UPDATE imports SET source = ?, old_user = ?, username = ?, account_id = ?, status = ?, log = ?, warnings = ?, updated_at = ? WHERE id = ?`,
+		i.Source, i.OldUser, i.Username, nullIfEmpty(i.AccountID), i.Status, string(logs), string(warns), FormatTime(time.Now().UTC()), i.ID)
 }
 
 // PendingAccountJobs counts an account's jobs that have not finished.

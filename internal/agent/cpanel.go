@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/gzip"
+	"github.com/klauspost/compress/zstd"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/siyamex/XCP/internal/execx"
@@ -67,6 +68,8 @@ type CPForwarder struct {
 
 // CPManifest is what a cPanel backup holds.
 type CPManifest struct {
+	Source       string // cpanel or directadmin
+	MainDocRoot  string // "": XCP's public_html
 	User         string
 	MainDomain   string
 	Email        string
@@ -88,12 +91,12 @@ func (m *CPManifest) warn(format string, args ...any) {
 	}
 }
 
-var importFileRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.(tar\.gz|tgz)$`)
+var importFileRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.(tar\.gz|tgz|tar\.zst)$`)
 
 // CheckImportFile checks a file name in the import folder.
 func CheckImportFile(name string) error {
 	if !importFileRe.MatchString(name) || strings.HasPrefix(name, ".") {
-		return invalid("%q: a .tar.gz file in %s", name, ImportDir)
+		return invalid("%q: a .tar.gz or .tar.zst file in %s", name, ImportDir)
 	}
 	return nil
 }
@@ -146,6 +149,15 @@ func (a *Accounts) openImport(name string) (*tar.Reader, func(), error) {
 	if err != nil {
 		root.Close()
 		return nil, nil, err
+	}
+	if strings.HasSuffix(name, ".tar.zst") {
+		zr, err := zstd.NewReader(bufio.NewReaderSize(f, 1<<20), zstd.WithDecoderMaxMemory(256<<20))
+		if err != nil {
+			f.Close()
+			root.Close()
+			return nil, nil, invalid("%s is not a zstd file: %v", name, err)
+		}
+		return tar.NewReader(zr), func() { zr.Close(); f.Close(); root.Close() }, nil
 	}
 	zr, err := gzip.NewReader(bufio.NewReaderSize(f, 1<<20))
 	if err != nil {
@@ -590,6 +602,42 @@ func writeHomeTar(src tarSource, prefix string, w io.Writer) error {
 		}
 	}
 	return tw.Close()
+}
+
+// RestoreImportHome unpacks the home of a backup of either panel into the
+// account's home, as the account; mail goes into XCP's Maildirs.
+func (a *Accounts) RestoreImportHome(ctx context.Context, name, source, username string) error {
+	if err := ourUser(username); err != nil {
+		return err
+	}
+	var err error
+	if source == SourceDirectAdmin {
+		err = a.restoreDAHome(ctx, name, username)
+	} else {
+		err = a.RestoreCPanelHome(ctx, name, username)
+	}
+	if err == nil {
+		removePlaceholders(filepath.Join(a.HomesRoot, username))
+	}
+	return err
+}
+
+// RestoreImportDatabase loads a dump of a backup of either panel into a
+// database of the account, as a temporary user limited to it.
+func (a *Accounts) RestoreImportDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, source, username, from, to string) error {
+	if source != SourceDirectAdmin {
+		return a.RestoreCPanelDatabase(ctx, my, run, name, username, from, to)
+	}
+	if err := CheckMySQLName(username, to, MaxDatabaseName); err != nil {
+		return err
+	}
+	if my == nil {
+		return fmt.Errorf("%w: MariaDB", ErrNotInstalled)
+	}
+	if !pgNameRe.MatchString(strings.ToLower(from)) || len(from) > MaxDatabaseName {
+		return invalid("%q is not a database name", from)
+	}
+	return a.restoreDADatabase(ctx, my, run, name, from, to)
 }
 
 // RestoreCPanelHome unpacks the home of a cPanel backup into the account's

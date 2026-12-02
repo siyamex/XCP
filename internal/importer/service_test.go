@@ -60,6 +60,11 @@ func (s *stubs) Add(ctx context.Context, _ auth.Client, _ *auth.Principal, accou
 	return domains.Domain{}, err
 }
 
+func (s *stubs) Update(_ context.Context, _ auth.Client, _ *auth.Principal, _ string, in domains.UpdateInput) (domains.Domain, error) {
+	s.calls = append(s.calls, "docroot "+in.DocRoot)
+	return domains.Domain{}, nil
+}
+
 func (s *stubs) CreateDatabase(_ context.Context, _ auth.Client, _ *auth.Principal, _, _, name string) (databases.Database, error) {
 	s.calls = append(s.calls, "database "+name)
 	return databases.Database{ID: "DB-" + name, Name: name}, nil
@@ -128,8 +133,11 @@ func TestImport(t *testing.T) {
 	q := jobs.NewQueue(db)
 	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
 	fake := agentrpc.NewFake()
+	fake.AddImport("user.admin.daold.tar.zst", &agentv1.CPManifest{
+		Source: "directadmin", User: "daold", MainDomain: "da.example", MainDocRoot: "domains/da.example/public_html",
+	})
 	fake.AddImport("cpmove-olduser.tar.gz", &agentv1.CPManifest{
-		User: "olduser", MainDomain: "old.example", Email: "o@example.com",
+		Source: "cpanel", User: "olduser", MainDomain: "old.example", Email: "o@example.com",
 		Domains: []*agentv1.CPDomainMsg{
 			{Name: "addon.example", Kind: "addon", DocRoot: "addon"},
 			{Name: "blog.old.example", Kind: "sub", DocRoot: "public_html/blog", Parent: "old.example"},
@@ -179,7 +187,7 @@ func TestImport(t *testing.T) {
 		t.Error("a customer listed the import folder")
 	}
 	files, err := s.Files(ctx, p)
-	if err != nil || len(files) != 1 {
+	if err != nil || len(files) != 2 {
 		t.Fatalf("%v %v", files, err)
 	}
 	job, err := s.Inspect(ctx, p, "cpmove-olduser.tar.gz")
@@ -234,7 +242,68 @@ func TestImport(t *testing.T) {
 		}
 	}
 	calls := strings.Join(fake.Calls(), "\n")
-	if !strings.Contains(calls, "ImportRestoreHome cpmove-olduser.tar.gz newuser") || !strings.Contains(calls, "ImportRestoreDatabase cpmove-olduser.tar.gz olduser_shop -> newuser_shop") {
+	if !strings.Contains(calls, "ImportRestoreHome cpmove-olduser.tar.gz newuser cpanel") || !strings.Contains(calls, "ImportRestoreDatabase cpmove-olduser.tar.gz olduser_shop -> newuser_shop") {
+		t.Errorf("agent calls:\n%s", calls)
+	}
+}
+
+func TestImportDirectAdmin(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	adminLogin := &store.Login{ID: "LA", Username: "root", Role: store.RoleAdmin, PasswordHash: "x"}
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SaveFeatureList(ctx, tx, &store.FeatureList{ID: "F", Name: "F", Features: []string{"mysql"}}, true); err != nil {
+			return err
+		}
+		if err := store.SavePackage(ctx, tx, &store.Package{ID: "P", Name: "P", FeatureListID: "F", Limits: []byte("{}")}, true); err != nil {
+			return err
+		}
+		return store.CreateLogin(ctx, tx, adminLogin)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := jobs.NewQueue(db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	fake := agentrpc.NewFake()
+	fake.AddImport("user.admin.daold.tar.zst", &agentv1.CPManifest{
+		Source: "directadmin", User: "daold", MainDomain: "da.example", MainDocRoot: "domains/da.example/public_html",
+		Databases: []string{"daold_shop"},
+	})
+	st := &stubs{db: db}
+	s := NewService(db, audit.NewRecorder(db), q, fake, box, Services{Accounts: st, Domains: st, Databases: st, Mail: st, Cron: cronStub{st}})
+	s.Poll = 10 * time.Millisecond
+	w := jobs.NewWorker(q, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.Poll = 10 * time.Millisecond
+	s.RegisterJobs(w)
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { w.Run(runCtx); close(done) }()
+	defer func() { stop(); <-done }()
+	p := &auth.Principal{Login: adminLogin, Session: &store.Session{}}
+	imp, err := s.Start(ctx, auth.Client{}, p, StartInput{File: "user.admin.daold.tar.zst", PackageID: "P", Password: "a long password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 500 {
+		if j, _ := q.Get(ctx, imp.JobID); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	got, _ := s.Get(ctx, p, imp.ID)
+	if got.Status != "ok" || got.Source != "directadmin" || got.Username != "daold" {
+		t.Fatalf("import: %+v", got)
+	}
+	if !slices.Contains(st.calls, "docroot domains/da.example/public_html") || !slices.Contains(st.calls, "database daold_shop") {
+		t.Errorf("calls: %v", st.calls)
+	}
+	calls := strings.Join(fake.Calls(), "\n")
+	if !strings.Contains(calls, "ImportRestoreHome user.admin.daold.tar.zst daold directadmin") {
 		t.Errorf("agent calls:\n%s", calls)
 	}
 }

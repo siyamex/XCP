@@ -433,7 +433,7 @@ func stripDefiners(dst io.Writer, src io.Reader) error {
 // removePlaceholders deletes the placeholder pages that creating the
 // account just wrote, so they do not hide the restored site's own index
 // file (Apache serves index.html before index.php). Only a file that is
-// still exactly such a page goes, and only in the folders up to two levels
+// still exactly such a page goes, and only in the folders up to three levels
 // below the home folder.
 func removePlaceholders(home string) {
 	root, err := fsx.OpenRoot(home)
@@ -454,7 +454,7 @@ func removePlaceholders(home string) {
 				if data, err := root.ReadFile(rel, 1024); err == nil && bytes.Contains(data, []byte("is hosted with XCP.")) {
 					_ = root.Remove(rel)
 				}
-			case e.IsDir() && depth < 2:
+			case e.IsDir() && depth < 3:
 				visit(rel, depth+1)
 			}
 		}

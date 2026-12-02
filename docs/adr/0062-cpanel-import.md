@@ -1,8 +1,9 @@
-# ADR-0062: Importing cPanel backups
+# ADR-0062: Importing cPanel and DirectAdmin backups
 
 - Status: accepted
 - Date: 2026-12-01
-- Features: ADM-MIG-01 (import a cPanel backup), ADM-MIG-05 (review log)
+- Features: ADM-MIG-01 (import a cPanel backup), ADM-MIG-02 (import a
+  DirectAdmin backup), ADM-MIG-05 (review log)
 
 ## Context
 
@@ -53,6 +54,44 @@ backup". A backup holds:
 - **Renaming.** A username that is taken, or not valid in XCP, can be
   changed when importing. Database and user names with the old prefix get
   the new one. Others get the new prefix put in front, with a warning.
+
+## DirectAdmin
+
+A DirectAdmin backup is `user.<reseller>.<user>.tar.gz` (or `.tar.zst`). It
+has no top folder, which is how the agent tells it from a cPanel backup.
+The parts are:
+
+- `backup/user.conf`: the user, main domain, email and package.
+- Per domain, under `backup/<domain>/`:
+  - `domain.conf`, `subdomain.list` and `domain.pointers`.
+  - `email/passwd`, `email/quota` and `email/aliases`.
+  - The Maildirs under `email/data/imap/<box>/Maildir`.
+- `backup/<db>.sql` (or `.sql.gz`), each next to a `<db>.conf` that holds
+  its users: the MariaDB hash and the privilege columns.
+- `backup/crontab.conf`.
+- `domains/<domain>/` with the sites, and `backup/home.tar.gz` with the
+  rest of the home.
+
+How it comes over:
+
+- The import keeps DirectAdmin's layout: each domain's folder stays
+  `domains/<domain>/public_html`, including the main domain's, whose
+  document root is changed to it.
+- Subdomains are `public_html/<sub>`.
+- Pointers become aliases. A pointer that redirected is warned about.
+- Logs and stats, and DirectAdmin's own `imap/` copy in the home, stay out.
+
+This part follows DirectAdmin's documented backup layout. It is tested
+with archives built that way, not yet with one made by DirectAdmin
+itself.
+
+## Unpacking under the account's lock
+
+The home and the dumps are unpacked by a second job under the account's
+lock. A site job queued late, by something else the import set off, cannot
+then run during the unpack. If one did, it would make a document root
+that did not exist yet, with a placeholder page that hides the site's own
+index.
 
 ## Not imported (warned)
 

@@ -1,5 +1,5 @@
 // Package importer imports accounts from other panels' backups (ADM-MIG-01,
-// 05; ADR-0062): the admin inspects a cPanel backup, then one job makes the
+// 02, 05; ADR-0062): the admin inspects a cPanel or DirectAdmin backup, then one job makes the
 // account with its domains, databases, mail and cron jobs through the usual
 // services, and the agent unpacks the home and loads the dumps. Every step
 // and every thing that did not come over is recorded.
@@ -37,7 +37,8 @@ import (
 // Jobs.
 const (
 	JobInspect = "import.inspect"
-	JobImport  = "import.cpanel"
+	JobImport  = "import.cpanel"  // either panel; the name stays for queued jobs
+	JobRestore = "import.restore" // unpack the home and load the dumps, under the account's lock
 )
 
 // The services an import uses.
@@ -49,6 +50,7 @@ type (
 	// Domains makes its domains.
 	Domains interface {
 		Add(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in domains.AddInput) (domains.Domain, error)
+		Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, in domains.UpdateInput) (domains.Domain, error)
 	}
 	// Databases makes its databases and users.
 	Databases interface {
@@ -98,6 +100,7 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, ag agentrpc.Cl
 func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobInspect, 2, s.inspectJob)
 	w.Register(JobImport, 1, s.importJob)
+	w.Register(JobRestore, 1, s.restoreJob)
 }
 
 func admin(p *auth.Principal) error {
@@ -148,6 +151,7 @@ func (s *Service) Inspect(ctx context.Context, p *auth.Principal, file string) (
 
 // Manifest is a backup's content as the panel shows it.
 type Manifest struct {
+	Source     string           `json:"source"` // cpanel or directadmin
 	User       string           `json:"user"`
 	MainDomain string           `json:"main_domain"`
 	Email      string           `json:"email"`
@@ -171,7 +175,7 @@ type ManifestDomain struct {
 
 func manifestView(m *agentv1.CPManifest) Manifest {
 	v := Manifest{
-		User: m.GetUser(), MainDomain: m.GetMainDomain(), Email: m.GetEmail(), Plan: m.GetPlan(), Domains: []ManifestDomain{},
+		Source: m.GetSource(), User: m.GetUser(), MainDomain: m.GetMainDomain(), Email: m.GetEmail(), Plan: m.GetPlan(), Domains: []ManifestDomain{},
 		Databases: append([]string{}, m.GetDatabases()...), DBUsers: []string{}, Mailboxes: []string{}, Forwarders: []string{},
 		Cron: append([]string{}, m.GetCron()...), HomeBytes: m.GetHomeBytes(), Warnings: append([]string{}, m.GetWarnings()...),
 	}

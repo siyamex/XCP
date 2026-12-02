@@ -169,7 +169,7 @@ drive it the way customers do.
 | 🌐 **Domains** | Addon domains, subdomains, wildcards, aliases, redirects, canonical host, HTTPS only, HSTS, error pages, caching, IP blocks, password-protected folders, PHP settings per domain |
 | ✉️ **Email** | Mailboxes with quotas, forwarders, catch-all, autoresponders, spam filter with allow/block lists, **mail filters** (rules builder or raw Sieve), webmail single sign-on, Thunderbird/Outlook autoconfig, Apple profiles, delivery search |
 | 🚀 **Apps** | One-click app installer (WordPress first) from reviewed recipes pinned by SHA-256; WordPress manager (updates, maintenance and debug mode, admin password, search and replace, hardening, auto-updates); Node.js and Python (WSGI/ASGI) apps on a domain: npm install or a virtualenv with pip, environment variables, start/stop/restart, logs, restarted after crashes |
-| 🚚 **Migration** | Import cPanel backups (cpmove): domains, files, databases with their users' passwords, mailboxes with their passwords and mail, forwarders and cron, with a log of what did not come over |
+| 🚚 **Migration** | Import cPanel (cpmove) and DirectAdmin backups: domains, files, databases with their users' passwords, mailboxes with their passwords and mail, forwarders and cron, with a log of what did not come over |
 | 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard; PostgreSQL databases and users (opt-in, read-only or full grants) |
 | 📁 **Files** | Web file manager with editor, archives, permissions, trash, search and disk usage; FTP/FTPS logins with FileZilla export |
 | ⏰ **Tools** | Cron jobs, SSH keys, an in-browser terminal (jailed), Git deployment with webhooks, Composer and WP-CLI, visitor statistics, PHP error and slow logs |
@@ -299,7 +299,7 @@ docs/         plan, status and architecture decision records
 | **P0** | Foundations: agent, API, auth, installer, UI shell | ✅ Done |
 | **P1** | MVP: accounts, web, mail, DNS, databases, FTP, SSL, backups | ✅ Done |
 | **P2** | Shared hosting ready: resellers, branding, API tokens, remote backups, alerts, Git deploy, Nginx in front; still to come: Debian and AlmaLinux | 🚧 Almost done |
-| **P3** | Parity push: cPanel/DirectAdmin importers, app installer, WordPress manager, Node.js and Python apps, PostgreSQL, DNSSEC | 🗓️ Planned |
+| **P3** | Parity push: cPanel/DirectAdmin importers, app installer, WordPress manager, Node.js and Python apps, PostgreSQL, DNSSEC | 🚧 In progress |
 | **P4** | Scale and ecosystem: multiple servers, OIDC/SAML, plugins, billing modules | 🗓️ Planned |
 
 Live progress, feature by feature: [docs/plan/STATUS.md](docs/plan/STATUS.md).
