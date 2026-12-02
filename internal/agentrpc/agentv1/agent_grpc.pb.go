@@ -82,6 +82,8 @@ const (
 	AgentService_ImportUploadAbort_FullMethodName      = "/xcp.agent.v1.AgentService/ImportUploadAbort"
 	AgentService_ImportFetch_FullMethodName            = "/xcp.agent.v1.AgentService/ImportFetch"
 	AgentService_ImportDelete_FullMethodName           = "/xcp.agent.v1.AgentService/ImportDelete"
+	AgentService_WAFStatus_FullMethodName              = "/xcp.agent.v1.AgentService/WAFStatus"
+	AgentService_WAFLog_FullMethodName                 = "/xcp.agent.v1.AgentService/WAFLog"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -268,6 +270,9 @@ type AgentServiceClient interface {
 	ImportUploadAbort(ctx context.Context, in *ImportUploadAbortRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	ImportFetch(ctx context.Context, in *ImportFetchRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error)
 	ImportDelete(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	// The web application firewall (ADM-SEC-04, ADR-0064).
+	WAFStatus(ctx context.Context, in *WAFStatusRequest, opts ...grpc.CallOption) (*WAFStatusResponse, error)
+	WAFLog(ctx context.Context, in *WAFLogRequest, opts ...grpc.CallOption) (*WAFLogResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -995,6 +1000,26 @@ func (c *agentServiceClient) ImportDelete(ctx context.Context, in *ImportFileReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppsApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_ImportDelete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WAFStatus(ctx context.Context, in *WAFStatusRequest, opts ...grpc.CallOption) (*WAFStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WAFStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_WAFStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WAFLog(ctx context.Context, in *WAFLogRequest, opts ...grpc.CallOption) (*WAFLogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WAFLogResponse)
+	err := c.cc.Invoke(ctx, AgentService_WAFLog_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1833,6 +1858,9 @@ type AgentServiceServer interface {
 	ImportUploadAbort(context.Context, *ImportUploadAbortRequest) (*AppsApplyResponse, error)
 	ImportFetch(context.Context, *ImportFetchRequest) (*ImportUploadResponse, error)
 	ImportDelete(context.Context, *ImportFileRequest) (*AppsApplyResponse, error)
+	// The web application firewall (ADM-SEC-04, ADR-0064).
+	WAFStatus(context.Context, *WAFStatusRequest) (*WAFStatusResponse, error)
+	WAFLog(context.Context, *WAFLogRequest) (*WAFLogResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2187,6 +2215,12 @@ func (UnimplementedAgentServiceServer) ImportFetch(context.Context, *ImportFetch
 }
 func (UnimplementedAgentServiceServer) ImportDelete(context.Context, *ImportFileRequest) (*AppsApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImportDelete not implemented")
+}
+func (UnimplementedAgentServiceServer) WAFStatus(context.Context, *WAFStatusRequest) (*WAFStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WAFStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) WAFLog(context.Context, *WAFLogRequest) (*WAFLogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WAFLog not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3393,6 +3427,42 @@ func _AgentService_ImportDelete_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ImportDelete(ctx, req.(*ImportFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WAFStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WAFStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WAFStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WAFStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WAFStatus(ctx, req.(*WAFStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WAFLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WAFLogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WAFLog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WAFLog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WAFLog(ctx, req.(*WAFLogRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4915,6 +4985,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImportDelete",
 			Handler:    _AgentService_ImportDelete_Handler,
+		},
+		{
+			MethodName: "WAFStatus",
+			Handler:    _AgentService_WAFStatus_Handler,
+		},
+		{
+			MethodName: "WAFLog",
+			Handler:    _AgentService_WAFLog_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

@@ -654,6 +654,14 @@ func (in *installer) web(ctx context.Context) error {
 	if err := in.apacheStatus(); err != nil {
 		return err
 	}
+	// ModSecurity's configuration: XCP's, the engine off (ADR-0064).
+	if _, err := os.Stat(in.path(path.Dir(agent.ModSecConf))); err == nil {
+		w, err := in.writeFile(agent.ModSecConf, []byte(agent.ModSecConfig), 0o644, rootRoot, false)
+		if err != nil {
+			return err
+		}
+		wrote = wrote || w
+	}
 	if wrote || installed {
 		return in.o.Sys.EnableApacheSite(ctx)
 	}

@@ -143,7 +143,7 @@ drive it the way customers do.
 | ✉️ **Mail** | Postfix, Dovecot, Rspamd with DKIM, ClamAV antivirus, port 25 for the mail server only, per-account send limits, mail queue, holds, deliverability checks |
 | 🧭 **DNS** | PowerDNS with default records, zone editor, import/export, checks from the internet |
 | 🔒 **SSL** | Let's Encrypt for every domain (wildcards through DNS-01), SSL storage for any domain, TLS profiles, OCSP stapling and default HSTS, uploads, CSRs, self-signed certificates |
-| 🛡️ **Security** | nftables firewall with country blocking, brute-force bans, fork-bomb limits, compiler access, 2FA policy, passkeys, audit log with a tamper-evident hash chain, root SSH keys and password |
+| 🛡️ **Security** | Web application firewall (ModSecurity + OWASP CRS) per domain with rule exclusions and its log, nftables firewall with country blocking, brute-force bans, fork-bomb limits, compiler access, 2FA policy, passkeys, audit log with a tamper-evident hash chain, root SSH keys and password |
 | 💾 **Backups** | Schedules, retention, copies to a folder, SFTP, FTP/FTPS, S3, Google Drive or Dropbox, restore removed accounts, system backups, report and alerts |
 | 🎨 **Branding** | White-label name, colours, logo, favicon, custom CSS, email templates, announcements |
 

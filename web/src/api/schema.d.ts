@@ -2099,6 +2099,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/waf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The web application firewall of an account's domains
+         * @description ADM-SEC-04, USR-WEB-10, ADR-0064. can_change: the account's feature list has waf (admins always).
+         */
+        get: operations["getWAF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/waf/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** What the firewall logged for an account's domains */
+        get: operations["accountWAFLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{id}/waf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a domain's firewall
+         * @description mode: empty (the server's default), on (blocks), detect (logs only) or off; disabled: CRS rule IDs switched off for this domain (at most 100).
+         */
+        put: operations["setWAF"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/waf/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the firewall logged for every site */
+        get: operations["serverWAFLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/postgresql": {
         parameters: {
             query?: never;
@@ -6400,6 +6480,34 @@ export interface components {
             max_apps: number;
             /** @description ok */
             settings: string;
+        };
+        WAFOverview: {
+            installed: boolean;
+            crs_version: string;
+            /** @enum {string} */
+            default: "off" | "detect" | "on";
+            can_change: boolean;
+            domains: {
+                domain_id: string;
+                name: string;
+                /** @enum {string} */
+                mode: "" | "on" | "detect" | "off";
+                /** @enum {string} */
+                effective: "off" | "detect" | "on";
+                disabled: number[];
+            }[];
+        };
+        WAFEntry: {
+            time: string;
+            client: string;
+            host: string;
+            method: string;
+            uri: string;
+            status: number;
+            rules: {
+                id: string;
+                message: string;
+            }[];
         };
         PGStatus: {
             installed: boolean;
@@ -11273,6 +11381,116 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getWAF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WAFOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    accountWAFLog: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WAFEntry"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setWAF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode?: "" | "on" | "detect" | "off";
+                    disabled?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    serverWAFLog: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WAFEntry"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getPostgreSQL: {

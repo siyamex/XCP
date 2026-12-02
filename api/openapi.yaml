@@ -2717,6 +2717,76 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/waf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: The web application firewall of an account's domains
+      description: "ADM-SEC-04, USR-WEB-10, ADR-0064. can_change: the account's feature list has waf (admins always)."
+      operationId: getWAF
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The domains., content: { application/json: { schema: { $ref: "#/components/schemas/WAFOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/waf/log:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: What the firewall logged for an account's domains
+      operationId: accountWAFLog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: Newest first.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/WAFEntry" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /domains/{id}/waf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [domains]
+      summary: Set a domain's firewall
+      description: "mode: empty (the server's default), on (blocks), detect (logs only) or off; disabled: CRS rule IDs switched off for this domain (at most 100)."
+      operationId: setWAF
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                mode: { type: string, enum: ["", "on", "detect", "off"] }
+                disabled: { type: array, items: { type: integer } }
+      responses:
+        "202": { description: Saved; job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /server/waf/log:
+    get:
+      tags: [server]
+      summary: What the firewall logged for every site
+      operationId: serverWAFLog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: Newest first.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/WAFEntry" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7710,6 +7780,40 @@ components:
         python: { type: string }
         max_apps: { type: integer }
         settings: { type: string, description: ok, or why the states are missing }
+
+    WAFOverview:
+      type: object
+      required: [installed, crs_version, default, can_change, domains]
+      properties:
+        installed: { type: boolean }
+        crs_version: { type: string }
+        default: { type: string, enum: ["off", detect, "on"] }
+        can_change: { type: boolean }
+        domains:
+          type: array
+          items:
+            type: object
+            required: [domain_id, name, mode, effective, disabled]
+            properties:
+              domain_id: { type: string }
+              name: { type: string }
+              mode: { type: string, enum: ["", "on", "detect", "off"] }
+              effective: { type: string, enum: ["off", detect, "on"] }
+              disabled: { type: array, items: { type: integer } }
+
+    WAFEntry:
+      type: object
+      required: [time, client, host, method, uri, status, rules]
+      properties:
+        time: { type: string }
+        client: { type: string }
+        host: { type: string }
+        method: { type: string }
+        uri: { type: string }
+        status: { type: integer }
+        rules:
+          type: array
+          items: { type: object, required: [id, message], properties: { id: { type: string }, message: { type: string } } }
 
     PGStatus:
       type: object

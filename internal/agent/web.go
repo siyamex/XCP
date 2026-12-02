@@ -102,7 +102,16 @@ type Vhost struct {
 	PHPIni     map[string]string // php.ini values (PHPIniKeys)
 	Include    string            // the admin's custom directives for this domain (ADM-WEB-03)
 	AppPort    int               // an app answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
+	WAF        string            // ModSecurity for this site (ADR-0064): WAFOn, WAFDetect or "" (off)
+	WAFOff     []int             // CRS rules switched off for it
 }
+
+// ModSecurity engine settings of a vhost (ADR-0064).
+const (
+	WAFOn          = "On"
+	WAFDetect      = "DetectionOnly"
+	MaxWAFDisabled = 100
+)
 
 // TLS is a certificate (followed by its chain) and its private key, PEM.
 type TLS struct {
@@ -228,6 +237,17 @@ func checkVhost(v Vhost) error {
 	if _, err := v.Web.Clean(); err != nil {
 		return invalid("web settings of %s: %v", v.Name, err)
 	}
+	if v.WAF != "" && v.WAF != WAFOn && v.WAF != WAFDetect {
+		return invalid("firewall mode %q of %s", v.WAF, v.Name)
+	}
+	if len(v.WAFOff) > MaxWAFDisabled {
+		return invalid("%s switches off more than %d firewall rules", v.Name, MaxWAFDisabled)
+	}
+	for _, id := range v.WAFOff {
+		if id < 1 || id > 99999999 {
+			return invalid("firewall rule %d of %s", id, v.Name)
+		}
+	}
 	if v.AppPort != 0 && (v.AppPort < AppPortMin || v.AppPort > AppPortMax) {
 		return invalid("app port %d of %s: %d to %d", v.AppPort, v.Name, AppPortMin, AppPortMax)
 	}
@@ -258,18 +278,20 @@ func checkVhost(v Vhost) error {
 
 // Web applies Apache virtual hosts and PHP-FPM pools.
 type Web struct {
-	Run          *execx.Runner
-	Services     ServiceManager
-	HomesRoot    string // /home
-	VhostDir     string // /etc/apache2/xcp/vhosts
-	WildcardDir  string // /etc/apache2/xcp/wildcards, included after VhostDir
-	CertDir      string // /etc/xcp/ssl/sites: <user>/<domain>.crt and .key, root only
-	AuthFileDir  string // /etc/xcp/webauth: <user>/<name>.htpasswd, root:web group 0640 (ADR-0025)
-	PHPDir       string // /etc/php
-	SuspendedDir string // /var/www/xcp-suspended
-	LogDir       string // /var/log/apache2/xcp
-	WebUser      string // www-data
-	StatusURL    string // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
+	ModSecModule   string // ModSecModule; tests change it
+	ModSecAuditLog string // ModSecAuditLog; tests change it
+	Run            *execx.Runner
+	Services       ServiceManager
+	HomesRoot      string // /home
+	VhostDir       string // /etc/apache2/xcp/vhosts
+	WildcardDir    string // /etc/apache2/xcp/wildcards, included after VhostDir
+	CertDir        string // /etc/xcp/ssl/sites: <user>/<domain>.crt and .key, root only
+	AuthFileDir    string // /etc/xcp/webauth: <user>/<name>.htpasswd, root:web group 0640 (ADR-0025)
+	PHPDir         string // /etc/php
+	SuspendedDir   string // /var/www/xcp-suspended
+	LogDir         string // /var/log/apache2/xcp
+	WebUser        string // www-data
+	StatusURL      string // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
 	// Nginx in front (ADM-WEB-01); empty paths: the system's (tests set them).
 	FrontFile, NginxDir, PortsConf, NginxPath string
 	Interfaces                                func() []string // the server's own addresses, where Nginx listens
@@ -369,6 +391,15 @@ var (
 {{- end}}
 {{- range .Redirects}}
     {{.}}
+{{- end}}
+{{- with .WAF}}
+    # The web application firewall of this site (ADR-0064).
+    <IfModule security2_module>
+        SecRuleEngine {{.}}
+{{- range $.WAFOff}}
+        SecRuleRemoveById {{.}}
+{{- end}}
+    </IfModule>
 {{- end}}
 {{- with .AppPort}}
     # The account's app answers everything but certificate checks (ADR-0059).
@@ -495,6 +526,8 @@ type vhostData struct {
 	HTTPSOnly                  bool     // HTTP only redirects to HTTPS
 	Include                    string   // the domain's custom directives, indented
 	AppPort                    int      // proxied to an app on 127.0.0.1 (ADR-0059)
+	WAF                        string   // SecRuleEngine; "" leaves the global Off
+	WAFOff                     []int
 }
 
 // canonicalRule redirects hosts matching the regex From to the host To.
@@ -615,7 +648,7 @@ func (w *Web) poolOf(s Site, v Vhost) (phpPool, bool) {
 }
 
 func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
-	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include), AppPort: v.AppPort}
+	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include), AppPort: v.AppPort, WAF: v.WAF, WAFOff: v.WAFOff}
 	p, _ := w.poolOf(s.Site, v)
 	d.Socket = p.Socket
 	if v.TLS != nil {

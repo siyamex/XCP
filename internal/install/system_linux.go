@@ -173,7 +173,20 @@ func (s *LinuxSystem) InstallWebStack(ctx context.Context) (bool, error) {
 		installed = true
 	}
 	s.installDevTools(ctx)
-	if _, err := s.run.Run(ctx, execx.Cmd{Path: a2enmodPath, Args: []string{"-q", "proxy_fcgi", "setenvif", "rewrite", "headers", "ssl", "deflate", "expires", "proxy_http", "status"}}); err != nil {
+	mods := []string{"-q", "proxy_fcgi", "setenvif", "rewrite", "headers", "ssl", "deflate", "expires", "proxy_http", "status"}
+	if _, err := os.Stat(agent.ModSecModule); err != nil {
+		// The web application firewall, off until a site turns it on (ADR-0064).
+		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
+		if _, err := s.run.Run(ctx, execx.Cmd{
+			Path: aptGetPath, Args: []string{"-o", "DPkg::Lock::Timeout=600", "install", "-y", "-q", "--no-install-recommends", "libapache2-mod-security2", "modsecurity-crs"},
+			Env: env, Timeout: 30 * time.Minute,
+		}); err != nil {
+			return installed, fmt.Errorf("apt-get install libapache2-mod-security2 modsecurity-crs: %w", err)
+		}
+		installed = true
+	}
+	mods = append(mods, "security2")
+	if _, err := s.run.Run(ctx, execx.Cmd{Path: a2enmodPath, Args: mods}); err != nil {
 		return installed, fmt.Errorf("a2enmod: %w", err)
 	}
 	// Packages normally start their services, but not where a policy-rc.d

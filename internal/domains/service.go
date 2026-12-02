@@ -128,6 +128,7 @@ type Service struct {
 	onMail   zones.ChangeHook
 	defaults func(ctx context.Context) (phpVersion string, uploadMB int)
 	userDir  func(ctx context.Context) bool
+	waf      func(ctx context.Context, accountID string) (map[string]WAFVhost, error)
 	pool     func(ctx context.Context) (pm string, maxChildren, idle, maxRequests, terminate uint32)
 }
 
@@ -146,6 +147,17 @@ func (s *Service) SetPool(f func(ctx context.Context) (pm string, maxChildren, i
 
 // SetUserDir connects the server setting for ~user URLs (ADM-WEB-10).
 func (s *Service) SetUserDir(f func(ctx context.Context) bool) { s.userDir = f }
+
+// WAFVhost is a domain's firewall as its vhost gets it (ADR-0064).
+type WAFVhost struct {
+	Engine   string // agent.WAFOn, agent.WAFDetect or "" (off)
+	Disabled []int
+}
+
+// SetWAF connects the firewall's effective settings per domain (package waf).
+func (s *Service) SetWAF(f func(ctx context.Context, accountID string) (map[string]WAFVhost, error)) {
+	s.waf = f
+}
 
 func (s *Service) mailChanged(ctx context.Context, tx *sql.Tx, p *auth.Principal, accountID string) error {
 	if s.onMail == nil {

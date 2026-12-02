@@ -39,6 +39,7 @@ var AccountTables = []struct {
 	{"cron_jobs", `account_id = ?`},
 	{"db_remote_hosts", `account_id = ?`},
 	{"domain_php", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
+	{"domain_waf", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"ssh_keys", `account_id = ?`},
 }
 

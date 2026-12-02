@@ -38,6 +38,7 @@ type Fake struct {
 	apps       fakeApps
 	wp         fakeWP
 	imports    fakeImports
+	waf        fakeWAF
 	recipeRuns []*agentv1.RecipeRunRequest
 	mail       fakeMail
 	ftp        fakeFTP

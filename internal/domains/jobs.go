@@ -98,6 +98,12 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 	if err != nil {
 		return nil, err
 	}
+	wafs := map[string]WAFVhost{}
+	if s.waf != nil {
+		if wafs, err = s.waf(ctx, a.ID); err != nil {
+			return nil, err
+		}
+	}
 	if patch != nil {
 		patch(&acctInc, domInc)
 	}
@@ -139,6 +145,12 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 		}
 		v.Include = domInc[wid]
 		v.AppPort = uint32(appPorts[wid]) //nolint:gosec // G115: 20000..29999 by schema
+		if w, ok := wafs[wid]; ok && w.Engine != "" {
+			v.Waf = w.Engine
+			for _, id := range w.Disabled {
+				v.WafDisabled = append(v.WafDisabled, uint32(id)) //nolint:gosec // G115: rule IDs are checked positive
+			}
+		}
 		if s.certs != nil {
 			if v.Tls, v.ForceHttps, err = s.certs.SiteTLS(ctx, d); err != nil {
 				return nil, err

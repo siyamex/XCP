@@ -32,6 +32,7 @@ var Catalog = []Feature{
 	{"php_settings", "web"},
 	{"error_pages", "web"},
 	{"hotlink_protection", "web"},
+	{"waf", "web"}, // the web application firewall of its domains (USR-WEB-10)
 	{"ip_blocker", "web"},
 	{"cron", "advanced"},
 	{"ssh", "advanced"},

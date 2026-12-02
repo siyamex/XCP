@@ -268,6 +268,7 @@
     "php_settings": "PHP settings",
     "error_pages": "Custom error pages",
     "hotlink_protection": "Hotlink protection",
+    "waf": "Web application firewall",
     "ip_blocker": "IP blocker",
     "cron": "Cron jobs",
     "ssh": "SSH access",
@@ -817,7 +818,8 @@
       "security_password_classes": "Character types a password must mix",
       "notices_enabled": "Email customers about their account",
       "notices_percent": "Warn customers at (% of a limit)",
-      "web_userdir": "~user URLs"
+      "web_userdir": "~user URLs",
+      "web_waf_default": "Web application firewall default"
     },
     "hints": {
       "php_default_version": "Used by accounts that did not choose a PHP version. Empty: the newest installed.",
@@ -836,7 +838,8 @@
       "security_password_classes": "0 to 4 of: lower case, upper case, digits, other characters. Existing passwords stay until changed.",
       "notices_enabled": "Suspension and reactivation notices, and warnings when disk space or monthly traffic runs low. Off sends none of them.",
       "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached.",
-      "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains."
+      "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains.",
+      "web_waf_default": "ModSecurity with the OWASP Core Rule Set for every domain that does not choose for itself: off; detect (logs attacks, blocks nothing); on (attacks get 403)."
     },
     "groups": {
       "php": "PHP",
@@ -1140,6 +1143,25 @@
     "days_one": "Today",
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
+  },
+  "waf": {
+    "title": "Web application firewall",
+    "intro": "ModSecurity with the OWASP Core Rule Set checks every request to your sites for attacks (SQL injection, cross-site scripting, ...). The server's default is: {{mode}}. If it blocks something legitimate, find the rule in the log below and switch it off for that domain.",
+    "adminIntro": "The default for domains that do not choose is in Settings (Web application firewall default). Customers set their domains on this page when their feature list has the firewall.",
+    "notInstalled": "ModSecurity is not installed on this server: run xcp-install again.",
+    "domains": "Domains",
+    "domain": "Domain",
+    "mode": "Firewall",
+    "disabled": "Rules switched off",
+    "now": "now: {{mode}}",
+    "modes": { "default": "Server's default", "on": "on (blocks)", "detect": "detect (logs only)", "off": "off" },
+    "log": "What the firewall caught",
+    "noLog": "Nothing logged.",
+    "time": "Time",
+    "client": "Client",
+    "request": "Request",
+    "status": "Status",
+    "rules": "Rules"
   },
   "transfers": {
     "title": "Transfer from a cPanel server",
@@ -1657,6 +1679,7 @@
       "wordpress": "WordPress",
       "imports": "Import from cPanel or DirectAdmin",
       "transfers": "Transfer from a cPanel server",
+      "waf": "Web application firewall",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",

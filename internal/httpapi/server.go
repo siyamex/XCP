@@ -49,6 +49,7 @@ import (
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/transfer"
+	"github.com/siyamex/XCP/internal/waf"
 	"github.com/siyamex/XCP/internal/webapps"
 	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
@@ -72,6 +73,7 @@ type Deps struct {
 	WordPress     *wpmanager.Service
 	Importer      *importer.Service
 	Transfers     *transfer.Service
+	WAF           *waf.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -421,6 +423,10 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
 		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
+		{method: "GET", path: "/api/v1/accounts/{id}/waf", access: authed, roles: adminOrUser, h: s.getWAF},
+		{method: "GET", path: "/api/v1/accounts/{id}/waf/log", access: authed, roles: adminOrUser, h: s.accountWAFLog},
+		{method: "PUT", path: "/api/v1/domains/{id}/waf", access: authed, roles: adminOrUser, h: s.setWAF},
+		{method: "GET", path: "/api/v1/server/waf/log", access: authed, roles: adminOnly, h: s.serverWAFLog},
 		{method: "GET", path: "/api/v1/imports/files", access: authed, roles: adminOnly, h: s.importFiles},
 		{method: "GET", path: "/api/v1/transfers/sources", access: authed, roles: adminOnly, h: s.listTransferSources},
 		{method: "POST", path: "/api/v1/transfers/sources", access: authed, roles: adminOnly, h: s.addTransferSource},

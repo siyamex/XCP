@@ -103,6 +103,7 @@ const user: ToolGroup[] = [
       { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp authenticator passkey" },
       { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red", keywords: "change password" },
       { key: "sessions", to: "/account/security", hash: "sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in devices logout" },
+      { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity firewall owasp crs attack sql injection xss" },
     ],
   },
 ];
@@ -180,6 +181,7 @@ const admin: ToolGroup[] = [
   {
     key: "security", icon: ShieldCheck, color: "red", tools: [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
+      { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "countryBlocking", to: "/firewall", hash: "countries", icon: Globe, color: "orange", keywords: "geoip country block allow nations" },
       { key: "smtpRestrict", to: "/firewall", hash: "smtp", icon: Mails, color: "pink", keywords: "port 25 smtp outgoing spam block scripts" },
       { key: "alerts", to: "/alerts", icon: Bell, color: "amber", keywords: "notifications warnings" },

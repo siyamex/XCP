@@ -156,6 +156,10 @@ service AgentService {
   rpc ImportFetch(ImportFetchRequest) returns (ImportUploadResponse);
   rpc ImportDelete(ImportFileRequest) returns (AppsApplyResponse);
 
+  // The web application firewall (ADM-SEC-04, ADR-0064).
+  rpc WAFStatus(WAFStatusRequest) returns (WAFStatusResponse);
+  rpc WAFLog(WAFLogRequest) returns (WAFLogResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -716,6 +720,8 @@ message VirtualHost {
   map<string, string> php_ini = 9;  // php.ini values of this domain (agent.PHPIniKeys)
   string include = 10;              // the admin's custom directives for this domain (ADM-WEB-03)
   uint32 app_port = 11;             // proxied to an app on 127.0.0.1 (ADR-0059); 0: none
+  string waf = 12;                  // ModSecurity: "On", "DetectionOnly" or "" (off) (ADR-0064)
+  repeated uint32 waf_disabled = 13; // CRS rules switched off
 }
 
 // WebOptions are the per-domain web settings of a user.
@@ -2048,4 +2054,36 @@ message ImportUploadAbortRequest {
 message ImportFetchRequest {
   string url = 1;
   string name = 2;
+}
+
+message WAFStatusRequest {}
+
+message WAFStatusResponse {
+  bool installed = 1;
+  string crs_version = 2;
+}
+
+message WAFLogRequest {
+  repeated string hosts = 1; // only entries for these hosts
+  bool all = 2;              // or every entry (admins)
+  uint32 limit = 3;
+}
+
+message WAFRuleHit {
+  string id = 1;
+  string message = 2;
+}
+
+message WAFLogEntry {
+  string time = 1;
+  string client = 2;
+  string host = 3;
+  string method = 4;
+  string uri = 5;
+  int32 status = 6;
+  repeated WAFRuleHit rules = 7;
+}
+
+message WAFLogResponse {
+  repeated WAFLogEntry entries = 1; // newest first
 }
