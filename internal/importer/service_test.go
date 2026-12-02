@@ -307,3 +307,77 @@ func TestImportDirectAdmin(t *testing.T) {
 		t.Errorf("agent calls:\n%s", calls)
 	}
 }
+
+func TestUploadAndFetch(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	q := jobs.NewQueue(db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	fake := agentrpc.NewFake()
+	s := NewService(db, audit.NewRecorder(db), q, fake, box, Services{})
+	w := jobs.NewWorker(q, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.Poll = 10 * time.Millisecond
+	s.RegisterJobs(w)
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { w.Run(runCtx); close(done) }()
+	defer func() { stop(); <-done }()
+	p := &auth.Principal{Login: &store.Login{ID: "LA", Role: store.RoleAdmin}, Session: &store.Session{}}
+	user := &auth.Principal{Login: &store.Login{ID: "LU", Role: store.RoleUser}, Session: &store.Session{}}
+	c := auth.Client{}
+	if _, err := s.StartUpload(user); !errors.Is(err, apperr.ErrForbidden) {
+		t.Error("a customer uploads")
+	}
+	id, err := s.StartUpload(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.WriteUpload(ctx, p, id, 0, []byte("first ")); err != nil || n != 6 {
+		t.Fatal(n, err)
+	}
+	if _, err := s.WriteUpload(ctx, p, id, 0, []byte("again")); !errors.As(err, new(*apperr.Conflict)) {
+		t.Errorf("a chunk at the wrong offset: %v", err)
+	}
+	if n, err := s.WriteUpload(ctx, p, id, 6, []byte("second")); err != nil || n != 12 {
+		t.Fatal(n, err)
+	}
+	if _, err := s.FinishUpload(ctx, c, p, id, "../x.tar.gz"); err == nil {
+		t.Error("a bad name")
+	}
+	if n, err := s.FinishUpload(ctx, c, p, id, "cpmove-up.tar.gz"); err != nil || n != 12 {
+		t.Fatal(n, err)
+	}
+	if _, err := s.Fetch(ctx, c, p, "file:///etc/shadow", "x.tar.gz"); err == nil {
+		t.Error("a file address")
+	}
+	job, err := s.Fetch(ctx, c, p, "https://old.example/backup.tar.gz?token=secret", "fetched.tar.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 300 {
+		if j, _ := q.Get(ctx, job); j != nil && j.Status == jobs.StatusSucceeded {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	files, _ := s.Files(ctx, p)
+	if len(files) != 2 {
+		t.Fatalf("files: %+v", files)
+	}
+	if err := s.DeleteFile(ctx, c, p, "cpmove-up.tar.gz"); err != nil {
+		t.Fatal(err)
+	}
+	if files, _ := s.Files(ctx, p); len(files) != 1 || files[0].Name != "fetched.tar.gz" {
+		t.Fatalf("after delete: %+v", files)
+	}
+	evs, _ := audit.NewRecorder(db).List(ctx, audit.Filter{Action: "import.fetch"})
+	for _, e := range evs {
+		if strings.Contains(fmt.Sprint(e.Details), "secret") {
+			t.Error("the audit log keeps the address's token")
+		}
+	}
+}

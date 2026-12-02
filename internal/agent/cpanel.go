@@ -120,6 +120,7 @@ func (a *Accounts) ImportFiles() ([]ImportFile, error) {
 	if err := os.MkdirAll(a.importDir(), 0o700); err != nil {
 		return nil, err
 	}
+	a.cleanImportDir()
 	ents, err := os.ReadDir(a.importDir())
 	if err != nil {
 		return nil, err

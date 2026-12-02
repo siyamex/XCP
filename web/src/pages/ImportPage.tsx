@@ -9,6 +9,7 @@ import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui
 import { cn } from "../lib/cn";
 import { fmtDateTime } from "../lib/format";
 import { generatePassword } from "../lib/password";
+import { ImportUploadCard } from "./ImportUpload";
 
 type Manifest = components["schemas"]["ImportManifest"];
 
@@ -34,12 +35,17 @@ export function ImportPage() {
     onSuccess: (r) => setInspectJob(r.job_id),
   });
   const job = useJob(inspectJob, () => undefined);
+  const remove = useMutation({
+    mutationFn: (name: string) => unwrap(api.DELETE("/imports/files/{name}", { params: { path: { name } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["import-files"] }),
+  });
   const manifest = job?.status === "succeeded" ? (job.result as Manifest) : undefined;
   const [started, setStarted] = useState<string>();
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("imports.title")}</h1>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("imports.intro")}</p>
+      <ImportUploadCard />
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle id="files" className="scroll-mt-24">{t("imports.files")}</CardTitle></div>
         {files.isPending ? <Spinner /> : <ErrorAlert error={files.error} />}
@@ -50,8 +56,9 @@ export function ImportPage() {
                 <td className="px-4 py-3 font-mono">{f.name}</td>
                 <td className="px-4 py-3">{size(f.size)}</td>
                 <td className="px-4 py-3">{fmtDateTime(f.modified)}</td>
-                <td className="px-4 py-3 text-right">
+                <td className="whitespace-nowrap px-4 py-3 text-right">
                   <Button variant="secondary" disabled={inspect.isPending} onClick={() => { setFile(f.name); inspect.mutate(f.name); }}>{t("imports.inspect")}</Button>
+                  <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("imports.confirmDelete", { name: f.name })) && remove.mutate(f.name)}>{t("common.delete")}</Button>
                 </td>
               </tr>
             ))}
@@ -59,7 +66,7 @@ export function ImportPage() {
           </tbody>
         </table>
       </Card>
-      <ErrorAlert error={inspect.error} />
+      <ErrorAlert error={inspect.error ?? remove.error} />
       {job && job.status !== "succeeded" && job.status !== "failed" && <p className="text-sm text-slate-500">{t("imports.reading")}</p>}
       {job?.status === "failed" && <p className="text-sm text-red-700 dark:text-red-400">{job.error}</p>}
       {manifest && file && (

@@ -2422,6 +2422,103 @@ paths:
                     items: { type: object, required: [name, size, modified], properties: { name: { type: string }, size: { type: integer }, modified: { type: string, format: date-time } } }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /imports/files/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [accounts]
+      summary: Delete a backup from the import folder
+      operationId: deleteImportFile
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/uploads:
+    post:
+      tags: [accounts]
+      summary: Start uploading a backup
+      description: "ADM-MIG-06. Send the file in chunks of at most chunk_max bytes with PUT, each at the offset the upload has reached, then finish it with its name. A chunk at the wrong offset is refused (409 bad_offset) and the message says where to go on."
+      operationId: startImportUpload
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "201":
+          description: The upload.
+          content:
+            application/json:
+              schema: { type: object, required: [id, chunk_max], properties: { id: { type: string }, chunk_max: { type: integer } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/uploads/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [accounts]
+      summary: Add a chunk to an upload
+      operationId: writeImportUpload
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: offset, in: query, required: true, schema: { type: integer, minimum: 0 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The upload's size so far.
+          content:
+            application/json:
+              schema: { type: object, required: [size], properties: { size: { type: integer } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [accounts]
+      summary: Drop an upload
+      operationId: abortImportUpload
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Dropped. }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/uploads/{id}/finish:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [accounts]
+      summary: Name a complete upload
+      operationId: finishImportUpload
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string } } } } }
+      responses:
+        "200":
+          description: The backup.
+          content:
+            application/json:
+              schema: { type: object, required: [name, size], properties: { name: { type: string }, size: { type: integer } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/fetch:
+    post:
+      tags: [accounts]
+      summary: Download a backup from an address into the import folder
+      description: The job's result has the file's size.
+      operationId: fetchImport
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [url, name], properties: { url: { type: string }, name: { type: string } } }
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /imports/inspect:
     post:
       tags: [accounts]

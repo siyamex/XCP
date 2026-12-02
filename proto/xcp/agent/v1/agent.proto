@@ -149,6 +149,12 @@ service AgentService {
   rpc ImportInspect(ImportFileRequest) returns (CPManifest);
   rpc ImportRestoreHome(ImportHomeRequest) returns (AppsApplyResponse);
   rpc ImportRestoreDatabase(ImportDatabaseRequest) returns (AppsApplyResponse);
+  // Getting backups into the import folder (ADM-MIG-06).
+  rpc ImportUploadWrite(ImportUploadWriteRequest) returns (ImportUploadResponse);
+  rpc ImportUploadFinish(ImportUploadFinishRequest) returns (ImportUploadResponse);
+  rpc ImportUploadAbort(ImportUploadAbortRequest) returns (AppsApplyResponse);
+  rpc ImportFetch(ImportFetchRequest) returns (ImportUploadResponse);
+  rpc ImportDelete(ImportFileRequest) returns (AppsApplyResponse);
 
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
@@ -2018,4 +2024,28 @@ message ImportDatabaseRequest {
   string from = 3; // the database's name in the backup
   string to = 4;   // its name here
   string source = 5;
+}
+
+message ImportUploadWriteRequest {
+  string id = 1;
+  int64 offset = 2; // must be the upload's size so far
+  bytes data = 3;   // at most 8 MB
+}
+
+message ImportUploadResponse {
+  int64 size = 1;
+}
+
+message ImportUploadFinishRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message ImportUploadAbortRequest {
+  string id = 1;
+}
+
+message ImportFetchRequest {
+  string url = 1;
+  string name = 2;
 }

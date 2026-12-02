@@ -79,8 +79,9 @@ func (s *Server) ImportRestoreDatabase(ctx context.Context, req *agentv1.ImportD
 
 // fakeImports is the fake's import folder: file -> manifest.
 type fakeImports struct {
-	mu    sync.Mutex
-	files map[string]*agentv1.CPManifest
+	mu      sync.Mutex
+	files   map[string]*agentv1.CPManifest
+	uploads map[string][]byte
 }
 
 // AddImport puts a backup with this manifest in the fake's import folder (tests).

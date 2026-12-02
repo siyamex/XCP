@@ -21,8 +21,11 @@ backup". A backup holds:
 
 ## Decision
 
-- **The admin puts the file in `/var/backups/xcp-import/`** (scp, sftp).
-  Uploading from the browser is ADM-MIG-06.
+- **The admin puts the file in `/var/backups/xcp-import/`**, by any of
+  three ways (the last two are ADM-MIG-06):
+  - scp or sftp.
+  - Uploading it in the panel.
+  - Having the server download it from an address.
 - **The admin inspects first.** The agent reads the archive and returns a
   manifest: the user, domains, databases, users and grants, mailboxes,
   forwarders, cron lines, and warnings about what will not come over. The
@@ -84,6 +87,22 @@ How it comes over:
 This part follows DirectAdmin's documented backup layout. It is tested
 with archives built that way, not yet with one made by DirectAdmin
 itself.
+
+## Getting a backup to the server (ADM-MIG-06)
+
+- **Uploads come in chunks of at most 8 MB.** A chunk is accepted only at
+  the offset the upload has reached. Otherwise the answer says where it
+  is, so a broken upload goes on from there.
+  - The agent writes the chunks to `.upload-<id>` in the import folder.
+    The folder is root's, and the API cannot write there.
+  - Finishing names the upload with a hard link, never over an existing
+    file.
+- **A download from an http(s) address** is a job. The agent writes to
+  `.fetch-<random>`, then names it the same way.
+  - Admins only. The address may hold a token: the audit records only its
+    host.
+- **Limits.** A backup is at most 200 GB. Partial files are hidden from
+  the list and removed after a day.
 
 ## Unpacking under the account's lock
 

@@ -77,6 +77,11 @@ const (
 	AgentService_ImportInspect_FullMethodName          = "/xcp.agent.v1.AgentService/ImportInspect"
 	AgentService_ImportRestoreHome_FullMethodName      = "/xcp.agent.v1.AgentService/ImportRestoreHome"
 	AgentService_ImportRestoreDatabase_FullMethodName  = "/xcp.agent.v1.AgentService/ImportRestoreDatabase"
+	AgentService_ImportUploadWrite_FullMethodName      = "/xcp.agent.v1.AgentService/ImportUploadWrite"
+	AgentService_ImportUploadFinish_FullMethodName     = "/xcp.agent.v1.AgentService/ImportUploadFinish"
+	AgentService_ImportUploadAbort_FullMethodName      = "/xcp.agent.v1.AgentService/ImportUploadAbort"
+	AgentService_ImportFetch_FullMethodName            = "/xcp.agent.v1.AgentService/ImportFetch"
+	AgentService_ImportDelete_FullMethodName           = "/xcp.agent.v1.AgentService/ImportDelete"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -257,6 +262,12 @@ type AgentServiceClient interface {
 	ImportInspect(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*CPManifest, error)
 	ImportRestoreHome(ctx context.Context, in *ImportHomeRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	ImportRestoreDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	// Getting backups into the import folder (ADM-MIG-06).
+	ImportUploadWrite(ctx context.Context, in *ImportUploadWriteRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error)
+	ImportUploadFinish(ctx context.Context, in *ImportUploadFinishRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error)
+	ImportUploadAbort(ctx context.Context, in *ImportUploadAbortRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	ImportFetch(ctx context.Context, in *ImportFetchRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error)
+	ImportDelete(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -934,6 +945,56 @@ func (c *agentServiceClient) ImportRestoreDatabase(ctx context.Context, in *Impo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppsApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_ImportRestoreDatabase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportUploadWrite(ctx context.Context, in *ImportUploadWriteRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportUploadWrite_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportUploadFinish(ctx context.Context, in *ImportUploadFinishRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportUploadFinish_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportUploadAbort(ctx context.Context, in *ImportUploadAbortRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportUploadAbort_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportFetch(ctx context.Context, in *ImportFetchRequest, opts ...grpc.CallOption) (*ImportUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportUploadResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportFetch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportDelete(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportDelete_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1766,6 +1827,12 @@ type AgentServiceServer interface {
 	ImportInspect(context.Context, *ImportFileRequest) (*CPManifest, error)
 	ImportRestoreHome(context.Context, *ImportHomeRequest) (*AppsApplyResponse, error)
 	ImportRestoreDatabase(context.Context, *ImportDatabaseRequest) (*AppsApplyResponse, error)
+	// Getting backups into the import folder (ADM-MIG-06).
+	ImportUploadWrite(context.Context, *ImportUploadWriteRequest) (*ImportUploadResponse, error)
+	ImportUploadFinish(context.Context, *ImportUploadFinishRequest) (*ImportUploadResponse, error)
+	ImportUploadAbort(context.Context, *ImportUploadAbortRequest) (*AppsApplyResponse, error)
+	ImportFetch(context.Context, *ImportFetchRequest) (*ImportUploadResponse, error)
+	ImportDelete(context.Context, *ImportFileRequest) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2105,6 +2172,21 @@ func (UnimplementedAgentServiceServer) ImportRestoreHome(context.Context, *Impor
 }
 func (UnimplementedAgentServiceServer) ImportRestoreDatabase(context.Context, *ImportDatabaseRequest) (*AppsApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImportRestoreDatabase not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportUploadWrite(context.Context, *ImportUploadWriteRequest) (*ImportUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportUploadWrite not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportUploadFinish(context.Context, *ImportUploadFinishRequest) (*ImportUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportUploadFinish not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportUploadAbort(context.Context, *ImportUploadAbortRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportUploadAbort not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportFetch(context.Context, *ImportFetchRequest) (*ImportUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportFetch not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportDelete(context.Context, *ImportFileRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportDelete not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3221,6 +3303,96 @@ func _AgentService_ImportRestoreDatabase_Handler(srv interface{}, ctx context.Co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ImportRestoreDatabase(ctx, req.(*ImportDatabaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportUploadWrite_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportUploadWriteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportUploadWrite(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportUploadWrite_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportUploadWrite(ctx, req.(*ImportUploadWriteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportUploadFinish_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportUploadFinishRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportUploadFinish(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportUploadFinish_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportUploadFinish(ctx, req.(*ImportUploadFinishRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportUploadAbort_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportUploadAbortRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportUploadAbort(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportUploadAbort_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportUploadAbort(ctx, req.(*ImportUploadAbortRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportFetch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportFetchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportFetch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportFetch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportFetch(ctx, req.(*ImportFetchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportDelete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportDelete(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportDelete_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportDelete(ctx, req.(*ImportFileRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4723,6 +4895,26 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImportRestoreDatabase",
 			Handler:    _AgentService_ImportRestoreDatabase_Handler,
+		},
+		{
+			MethodName: "ImportUploadWrite",
+			Handler:    _AgentService_ImportUploadWrite_Handler,
+		},
+		{
+			MethodName: "ImportUploadFinish",
+			Handler:    _AgentService_ImportUploadFinish_Handler,
+		},
+		{
+			MethodName: "ImportUploadAbort",
+			Handler:    _AgentService_ImportUploadAbort_Handler,
+		},
+		{
+			MethodName: "ImportFetch",
+			Handler:    _AgentService_ImportFetch_Handler,
+		},
+		{
+			MethodName: "ImportDelete",
+			Handler:    _AgentService_ImportDelete_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

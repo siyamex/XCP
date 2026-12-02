@@ -101,6 +101,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobInspect, 2, s.inspectJob)
 	w.Register(JobImport, 1, s.importJob)
 	w.Register(JobRestore, 1, s.restoreJob)
+	w.Register(JobFetch, 2, s.fetchJob)
 }
 
 func admin(p *auth.Principal) error {
