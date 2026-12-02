@@ -73,6 +73,10 @@ const (
 	AgentService_WPDetect_FullMethodName               = "/xcp.agent.v1.AgentService/WPDetect"
 	AgentService_WPDetails_FullMethodName              = "/xcp.agent.v1.AgentService/WPDetails"
 	AgentService_WPAction_FullMethodName               = "/xcp.agent.v1.AgentService/WPAction"
+	AgentService_ImportFiles_FullMethodName            = "/xcp.agent.v1.AgentService/ImportFiles"
+	AgentService_ImportInspect_FullMethodName          = "/xcp.agent.v1.AgentService/ImportInspect"
+	AgentService_ImportRestoreHome_FullMethodName      = "/xcp.agent.v1.AgentService/ImportRestoreHome"
+	AgentService_ImportRestoreDatabase_FullMethodName  = "/xcp.agent.v1.AgentService/ImportRestoreDatabase"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -248,6 +252,11 @@ type AgentServiceClient interface {
 	WPDetect(ctx context.Context, in *WPDetectRequest, opts ...grpc.CallOption) (*WPDetectResponse, error)
 	WPDetails(ctx context.Context, in *WPSiteRequest, opts ...grpc.CallOption) (*WPDetailsResponse, error)
 	WPAction(ctx context.Context, in *WPActionRequest, opts ...grpc.CallOption) (*ToolRunResponse, error)
+	// Importing cPanel backups (ADM-MIG-01, ADR-0062).
+	ImportFiles(ctx context.Context, in *ImportFilesRequest, opts ...grpc.CallOption) (*ImportFilesResponse, error)
+	ImportInspect(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*CPManifest, error)
+	ImportRestoreHome(ctx context.Context, in *ImportHomeRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	ImportRestoreDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -885,6 +894,46 @@ func (c *agentServiceClient) WPAction(ctx context.Context, in *WPActionRequest, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ToolRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_WPAction_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportFiles(ctx context.Context, in *ImportFilesRequest, opts ...grpc.CallOption) (*ImportFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportInspect(ctx context.Context, in *ImportFileRequest, opts ...grpc.CallOption) (*CPManifest, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CPManifest)
+	err := c.cc.Invoke(ctx, AgentService_ImportInspect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportRestoreHome(ctx context.Context, in *ImportHomeRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportRestoreHome_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ImportRestoreDatabase(ctx context.Context, in *ImportDatabaseRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_ImportRestoreDatabase_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1712,6 +1761,11 @@ type AgentServiceServer interface {
 	WPDetect(context.Context, *WPDetectRequest) (*WPDetectResponse, error)
 	WPDetails(context.Context, *WPSiteRequest) (*WPDetailsResponse, error)
 	WPAction(context.Context, *WPActionRequest) (*ToolRunResponse, error)
+	// Importing cPanel backups (ADM-MIG-01, ADR-0062).
+	ImportFiles(context.Context, *ImportFilesRequest) (*ImportFilesResponse, error)
+	ImportInspect(context.Context, *ImportFileRequest) (*CPManifest, error)
+	ImportRestoreHome(context.Context, *ImportHomeRequest) (*AppsApplyResponse, error)
+	ImportRestoreDatabase(context.Context, *ImportDatabaseRequest) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2039,6 +2093,18 @@ func (UnimplementedAgentServiceServer) WPDetails(context.Context, *WPSiteRequest
 }
 func (UnimplementedAgentServiceServer) WPAction(context.Context, *WPActionRequest) (*ToolRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WPAction not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportFiles(context.Context, *ImportFilesRequest) (*ImportFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportInspect(context.Context, *ImportFileRequest) (*CPManifest, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportInspect not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportRestoreHome(context.Context, *ImportHomeRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportRestoreHome not implemented")
+}
+func (UnimplementedAgentServiceServer) ImportRestoreDatabase(context.Context, *ImportDatabaseRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportRestoreDatabase not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3083,6 +3149,78 @@ func _AgentService_WPAction_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).WPAction(ctx, req.(*WPActionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportFiles(ctx, req.(*ImportFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportInspect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportInspect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportInspect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportInspect(ctx, req.(*ImportFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportRestoreHome_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportHomeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportRestoreHome(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportRestoreHome_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportRestoreHome(ctx, req.(*ImportHomeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ImportRestoreDatabase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportDatabaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ImportRestoreDatabase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ImportRestoreDatabase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ImportRestoreDatabase(ctx, req.(*ImportDatabaseRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4569,6 +4707,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WPAction",
 			Handler:    _AgentService_WPAction_Handler,
+		},
+		{
+			MethodName: "ImportFiles",
+			Handler:    _AgentService_ImportFiles_Handler,
+		},
+		{
+			MethodName: "ImportInspect",
+			Handler:    _AgentService_ImportInspect_Handler,
+		},
+		{
+			MethodName: "ImportRestoreHome",
+			Handler:    _AgentService_ImportRestoreHome_Handler,
+		},
+		{
+			MethodName: "ImportRestoreDatabase",
+			Handler:    _AgentService_ImportRestoreDatabase_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

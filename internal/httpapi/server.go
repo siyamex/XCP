@@ -31,6 +31,7 @@ import (
 	"github.com/siyamex/XCP/internal/ftp"
 	"github.com/siyamex/XCP/internal/gitdeploy"
 	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/importer"
 	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/mail"
@@ -68,6 +69,7 @@ type Deps struct {
 	Apps          *webapps.Service
 	Installer     *appinstall.Service
 	WordPress     *wpmanager.Service
+	Importer      *importer.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -417,6 +419,11 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/git/{id}", access: authed, roles: adminOrUser, h: s.updateGitRepo},
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
 		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
+		{method: "GET", path: "/api/v1/imports/files", access: authed, roles: adminOnly, h: s.importFiles},
+		{method: "POST", path: "/api/v1/imports/inspect", access: authed, roles: adminOnly, h: s.importInspect},
+		{method: "GET", path: "/api/v1/imports", access: authed, roles: adminOnly, h: s.listImports},
+		{method: "POST", path: "/api/v1/imports", access: authed, roles: adminOnly, h: s.startImport},
+		{method: "GET", path: "/api/v1/imports/{id}", access: authed, roles: adminOnly, h: s.getImport},
 		{method: "GET", path: "/api/v1/accounts/{id}/wordpress", access: authed, roles: adminOrUser, h: s.listWordPress},
 		{method: "GET", path: "/api/v1/accounts/{id}/wordpress/details", access: authed, roles: adminOrUser, h: s.wordPressDetails},
 		{method: "POST", path: "/api/v1/accounts/{id}/wordpress/actions", access: authed, roles: adminOrUser, h: s.wordPressAction},

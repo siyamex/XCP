@@ -144,6 +144,12 @@ service AgentService {
   rpc WPDetails(WPSiteRequest) returns (WPDetailsResponse);
   rpc WPAction(WPActionRequest) returns (ToolRunResponse);
 
+  // Importing cPanel backups (ADM-MIG-01, ADR-0062).
+  rpc ImportFiles(ImportFilesRequest) returns (ImportFilesResponse);
+  rpc ImportInspect(ImportFileRequest) returns (CPManifest);
+  rpc ImportRestoreHome(ImportHomeRequest) returns (AppsApplyResponse);
+  rpc ImportRestoreDatabase(ImportDatabaseRequest) returns (AppsApplyResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -1934,4 +1940,78 @@ message WPActionRequest {
   string action = 3;
   repeated string params = 4;
   string stdin = 5; // the new password of reset-password
+}
+
+message ImportFilesRequest {}
+
+message ImportFileInfo {
+  string name = 1;
+  int64 size = 2;
+  int64 modified = 3; // Unix seconds
+}
+
+message ImportFilesResponse {
+  repeated ImportFileInfo files = 1;
+}
+
+message ImportFileRequest {
+  string file = 1;
+}
+
+message CPDomainMsg {
+  string name = 1;
+  string kind = 2;     // addon, sub or alias
+  string doc_root = 3;
+  string parent = 4;
+}
+
+message CPGrantMsg {
+  string database = 1;
+  repeated string privileges = 2;
+}
+
+message CPDBUserMsg {
+  string name = 1;
+  string hash = 2;
+  repeated CPGrantMsg grants = 3;
+}
+
+message CPMailboxMsg {
+  string domain = 1;
+  string local = 2;
+  string hash = 3;
+  int64 quota_mb = 4;
+}
+
+message CPForwarderMsg {
+  string domain = 1;
+  string local = 2;
+  repeated string to = 3;
+}
+
+message CPManifest {
+  string user = 1;
+  string main_domain = 2;
+  string email = 3;
+  string plan = 4;
+  repeated CPDomainMsg domains = 5;
+  repeated string databases = 6;
+  repeated CPDBUserMsg db_users = 7;
+  repeated CPMailboxMsg mailboxes = 8;
+  repeated CPForwarderMsg forwarders = 9;
+  repeated string cron = 10;
+  int64 home_bytes = 11;
+  repeated string warnings = 12;
+}
+
+message ImportHomeRequest {
+  string file = 1;
+  string username = 2;
+}
+
+message ImportDatabaseRequest {
+  string file = 1;
+  string username = 2;
+  string from = 3; // the database's name in the backup
+  string to = 4;   // its name here
 }

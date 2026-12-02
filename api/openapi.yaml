@@ -2401,6 +2401,93 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /imports/files:
+    get:
+      tags: [accounts]
+      summary: Backups waiting in the import folder
+      description: "ADM-MIG-01, ADR-0062. cPanel backups (cpmove-*.tar.gz) put in /var/backups/xcp-import. Admins only."
+      operationId: importFiles
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The files.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, required: [name, size, modified], properties: { name: { type: string }, size: { type: integer }, modified: { type: string, format: date-time } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/inspect:
+    post:
+      tags: [accounts]
+      summary: Read a backup
+      description: The job's result is an ImportManifest.
+      operationId: importInspect
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [file], properties: { file: { type: string } } } } }
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports:
+    get:
+      tags: [accounts]
+      summary: Imports, newest first
+      operationId: listImports
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The imports.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Import" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [accounts]
+      summary: Import a backup as a new account
+      description: "The account, its domains, databases and users (with their passwords), mailboxes (with their passwords), forwarders and cron jobs are made; then the home is unpacked and the dumps loaded. What does not come over is listed in warnings."
+      operationId: startImport
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, package_id, password]
+              properties:
+                file: { type: string }
+                username: { type: string, description: "Empty: the backup's" }
+                package_id: { type: string }
+                password: { type: string, format: password, description: The account's new password }
+                email: { type: string, description: "Empty: the backup's contact email" }
+      responses:
+        "202": { description: Started., content: { application/json: { schema: { $ref: "#/components/schemas/Import" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /imports/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [accounts]
+      summary: An import with its steps and warnings
+      operationId: getImport
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The import., content: { application/json: { schema: { $ref: "#/components/schemas/Import" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7227,6 +7314,41 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    Import:
+      type: object
+      required: [id, source, file, old_user, username, status, log, warnings, created_at]
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [cpanel] }
+        file: { type: string }
+        old_user: { type: string }
+        username: { type: string }
+        account_id: { type: string }
+        status: { type: string, enum: [running, ok, failed] }
+        log: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
+
+    ImportManifest:
+      type: object
+      required: [user, main_domain, email, plan, domains, databases, db_users, mailboxes, forwarders, cron, home_bytes, warnings]
+      properties:
+        user: { type: string }
+        main_domain: { type: string }
+        email: { type: string }
+        plan: { type: string }
+        domains:
+          type: array
+          items: { type: object, required: [name, kind, docroot], properties: { name: { type: string }, kind: { type: string }, docroot: { type: string } } }
+        databases: { type: array, items: { type: string } }
+        db_users: { type: array, items: { type: string } }
+        mailboxes: { type: array, items: { type: string } }
+        forwarders: { type: array, items: { type: string } }
+        cron: { type: array, items: { type: string } }
+        home_bytes: { type: integer }
+        warnings: { type: array, items: { type: string } }
 
     WordPressSite:
       type: object

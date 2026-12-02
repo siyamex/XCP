@@ -107,6 +107,7 @@ type Accounts struct {
 	// RecipeCacheDir keeps checked app archives (RecipeCacheDir); tests change it.
 	RecipeCacheDir string
 	HTTPClient     *http.Client // downloads app archives; nil: the default
+	ImportDir      string       // ImportDir; tests change it
 	// SkipUserCheck lets tests apply apps for users that do not exist.
 	SkipUserCheck bool
 }

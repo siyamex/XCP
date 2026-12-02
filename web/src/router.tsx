@@ -32,6 +32,7 @@ import { GitPage } from "./pages/GitPage";
 import { AppsPage } from "./pages/AppsPage";
 import { InstallerPage } from "./pages/InstallerPage";
 import { WordPressPage } from "./pages/WordPressPage";
+import { ImportPage } from "./pages/ImportPage";
 import { RootTerminalPage } from "./pages/RootTerminalPage";
 import { JobsPage, ServicesPage, SessionsPage } from "./pages/ServerPages";
 import { StatsPage } from "./pages/StatsPage";
@@ -67,6 +68,7 @@ const gitRoute = createRoute({ getParentRoute: () => appRoute, path: "/git", com
 const appsRoute = createRoute({ getParentRoute: () => appRoute, path: "/apps", component: AppsPage });
 const installerRoute = createRoute({ getParentRoute: () => appRoute, path: "/installer", component: InstallerPage });
 const wordpressRoute = createRoute({ getParentRoute: () => appRoute, path: "/wordpress", component: WordPressPage });
+const importRoute = createRoute({ getParentRoute: () => appRoute, path: "/imports", component: ImportPage });
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: "/stats", component: StatsPage });
 const backupsRoute = createRoute({ getParentRoute: () => appRoute, path: "/backups", component: BackupsPage });
 const servicesRoute = createRoute({ getParentRoute: () => appRoute, path: "/services", component: ServicesPage });
@@ -89,7 +91,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

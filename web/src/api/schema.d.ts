@@ -1816,6 +1816,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backups waiting in the import folder
+         * @description ADM-MIG-01, ADR-0062. cPanel backups (cpmove-*.tar.gz) put in /var/backups/xcp-import. Admins only.
+         */
+        get: operations["importFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a backup
+         * @description The job's result is an ImportManifest.
+         */
+        post: operations["importInspect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imports, newest first */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Import a backup as a new account
+         * @description The account, its domains, databases and users (with their passwords), mailboxes (with their passwords), forwarders and cron jobs are made; then the home is unpacked and the dumps loaded. What does not come over is listed in warnings.
+         */
+        post: operations["startImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** An import with its steps and warnings */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/postgresql": {
         parameters: {
             query?: never;
@@ -5944,6 +6024,40 @@ export interface components {
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
             pg_host: string;
+        };
+        Import: {
+            id: string;
+            /** @enum {string} */
+            source: "cpanel";
+            file: string;
+            old_user: string;
+            username: string;
+            account_id?: string;
+            /** @enum {string} */
+            status: "running" | "ok" | "failed";
+            log: string[];
+            warnings: string[];
+            /** Format: date-time */
+            created_at: string;
+            job_id?: string;
+        };
+        ImportManifest: {
+            user: string;
+            main_domain: string;
+            email: string;
+            plan: string;
+            domains: {
+                name: string;
+                kind: string;
+                docroot: string;
+            }[];
+            databases: string[];
+            db_users: string[];
+            mailboxes: string[];
+            forwarders: string[];
+            cron: string[];
+            home_bytes: number;
+            warnings: string[];
         };
         WordPressSite: {
             folder: string;
@@ -10424,6 +10538,147 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    importFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            size: number;
+                            /** Format: date-time */
+                            modified: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    importInspect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The imports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Import"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    startImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    file: string;
+                    /** @description Empty: the backup's */
+                    username?: string;
+                    package_id: string;
+                    /**
+                     * Format: password
+                     * @description The account's new password
+                     */
+                    password: string;
+                    /** @description Empty: the backup's contact email */
+                    email?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getPostgreSQL: {

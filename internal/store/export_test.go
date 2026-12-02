@@ -67,6 +67,7 @@ func TestExportAccountHasEveryTableAndOnlyTheAccountsRows(t *testing.T) {
 		"announcement_dismissals": true, // what a login has read; the announcements are the server's
 		"passkeys":                true, // a login's authenticators; a restored account's owner adds them again
 		"ssl_pending_keys":        true, // a request in progress; make it again after a restore
+		"imports":                 true, // the server's log of how an account came here
 	}
 	for rows.Next() {
 		var name, ddl string

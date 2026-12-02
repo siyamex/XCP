@@ -580,6 +580,39 @@ func (s *Service) newUser(a *store.Account, engine, name, password, field string
 	return u, nil
 }
 
+// ImportUser adds a MariaDB user that keeps the native password hash it had
+// on another server (ADR-0062).
+func (s *Service) ImportUser(ctx context.Context, c auth.Client, p *auth.Principal, accountID, name, nativeHash string) (User, error) {
+	if err := agent.CheckNativeHash(nativeHash); err != nil {
+		return User{}, badField("password", validate.CodeFormat, "not a MariaDB password hash")
+	}
+	a, lim, engine, err := s.forCreate(ctx, p, accountID, store.EngineMySQL)
+	if err != nil {
+		return User{}, err
+	}
+	u, err := s.newUser(a, engine, name, "placeholder password 0", "name")
+	if err != nil {
+		return User{}, err
+	}
+	u.PasswordEnc = s.box.Seal([]byte(nativeHash), []byte("db-user:"+u.ID))
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := s.insertUser(ctx, tx, a, lim, u); err != nil {
+			return err
+		}
+		if jobID, err = s.enqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "dbuser.import", a.ID, "db_user", u.ID, map[string]any{"name": u.Name}))
+	})
+	if err != nil {
+		return User{}, err
+	}
+	v := userView(*u, nil)
+	v.JobID = jobID
+	return v, nil
+}
+
 // CreateUser adds a database user of an engine ("" is MariaDB).
 func (s *Service) CreateUser(ctx context.Context, c auth.Client, p *auth.Principal, accountID, engine, name, password string) (User, error) {
 	a, lim, engine, err := s.forCreate(ctx, p, accountID, engine)

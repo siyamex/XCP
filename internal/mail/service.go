@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -100,7 +101,13 @@ type MailboxInput struct {
 	Local    string `json:"local"`
 	Password string `json:"password"`
 	QuotaMB  int64  `json:"quota_mb"` // 0: the package's largest
+	// PasswordHash, set only by importers (never from the API), is a
+	// Dovecot crypt hash kept from another panel, used instead of Password.
+	PasswordHash string `json:"-"`
 }
+
+// importedHashRe is a crypt hash an importer may bring (ADR-0062).
+var importedHashRe = regexp.MustCompile(`^\{(SHA512-CRYPT\}\$6|SHA256-CRYPT\}\$5|MD5-CRYPT\}\$1|BLF-CRYPT\}\$2[aby])\$[./A-Za-z0-9$]{8,200}$`)
 
 // MailboxUpdate changes a mailbox's quota and switches.
 type MailboxUpdate struct {
@@ -407,13 +414,20 @@ func (s *Service) CreateMailbox(ctx context.Context, c auth.Client, p *auth.Prin
 	if m.LocalPart, err = validate.MailboxName(in.Local); err != nil {
 		return Mailbox{}, validate.WithField(err, "local")
 	}
-	if err := validate.Password(in.Password); err != nil {
-		return Mailbox{}, validate.WithField(err, "password")
+	if in.PasswordHash != "" {
+		if !importedHashRe.MatchString(in.PasswordHash) {
+			return Mailbox{}, badField("password", validate.CodeFormat, "not a password hash XCP takes")
+		}
+		m.PasswordHash = in.PasswordHash
+	} else {
+		if err := validate.Password(in.Password); err != nil {
+			return Mailbox{}, validate.WithField(err, "password")
+		}
+		m.PasswordHash = HashPassword(in.Password)
 	}
 	if m.QuotaMB, err = quota(in.QuotaMB, lim); err != nil {
 		return Mailbox{}, err
 	}
-	m.PasswordHash = HashPassword(in.Password)
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		n, err := store.CountMailboxes(ctx, tx, a.ID)

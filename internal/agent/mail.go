@@ -130,7 +130,9 @@ type Forwarder struct {
 
 var (
 	argonHashRe = regexp.MustCompile(`^\{ARGON2ID\}\$argon2id\$v=19\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$`)
-	messageRe   = regexp.MustCompile(`^[\x20-\x7e]+$`)
+	// Imported mailboxes keep their crypt hash until the password changes (ADR-0062).
+	cryptMailHashRe = regexp.MustCompile(`^\{(SHA512-CRYPT\}\$6|SHA256-CRYPT\}\$5|MD5-CRYPT\}\$1|BLF-CRYPT\}\$2[aby])\$[./A-Za-z0-9$]{8,200}$`)
+	messageRe       = regexp.MustCompile(`^[\x20-\x7e]+$`)
 )
 
 // CheckLocalPart checks the part of a hosted address before the @, normalised.
@@ -202,7 +204,7 @@ func CheckMailAccount(a MailAccount) error {
 				return invalid("%s@%s is listed twice", m.Local, d.Name)
 			}
 			addrs[m.Local] = "mailbox"
-			if !argonHashRe.MatchString(m.PasswordHash) {
+			if !argonHashRe.MatchString(m.PasswordHash) && !cryptMailHashRe.MatchString(m.PasswordHash) {
 				return invalid("%s@%s: the password hash is not {ARGON2ID}", m.Local, d.Name)
 			}
 			if m.QuotaMB < 0 || m.QuotaMB > 10<<20 {
