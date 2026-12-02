@@ -56,6 +56,7 @@ import (
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
+	"github.com/siyamex/XCP/internal/transfer"
 	"github.com/siyamex/XCP/internal/version"
 	"github.com/siyamex/XCP/internal/webapps"
 	"github.com/siyamex/XCP/internal/wpmanager"
@@ -149,6 +150,7 @@ func serve(args []string) error {
 	}
 	wps := wpmanager.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Box)
 	imps := importer.NewService(a.DB, a.Audit, queue, agent, a.Box, importer.Services{Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Cron: crons})
+	trs := transfer.NewService(a.DB, a.Audit, queue, agent, a.Box, imps)
 	accts.Attach("apps", apps)
 	sts := stats.NewService(a.DB, a.Plans, agent)
 	bks := backups.NewService(a.DB, a.Audit, a.Plans, queue, agent)
@@ -277,6 +279,7 @@ func serve(args []string) error {
 	installer.RegisterJobs(worker)
 	wps.RegisterJobs(worker)
 	imps.RegisterJobs(worker)
+	trs.RegisterJobs(worker)
 	sshs.RegisterJobs(worker)
 	bks.UseBox(a.Box)
 	bks.RegisterJobs(worker)
@@ -322,7 +325,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

@@ -48,6 +48,7 @@ import (
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/terminal"
+	"github.com/siyamex/XCP/internal/transfer"
 	"github.com/siyamex/XCP/internal/webapps"
 	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
@@ -70,6 +71,7 @@ type Deps struct {
 	Installer     *appinstall.Service
 	WordPress     *wpmanager.Service
 	Importer      *importer.Service
+	Transfers     *transfer.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -420,6 +422,13 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
 		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
 		{method: "GET", path: "/api/v1/imports/files", access: authed, roles: adminOnly, h: s.importFiles},
+		{method: "GET", path: "/api/v1/transfers/sources", access: authed, roles: adminOnly, h: s.listTransferSources},
+		{method: "POST", path: "/api/v1/transfers/sources", access: authed, roles: adminOnly, h: s.addTransferSource},
+		{method: "DELETE", path: "/api/v1/transfers/sources/{id}", access: authed, roles: adminOnly, h: s.deleteTransferSource},
+		{method: "POST", path: "/api/v1/transfers/sources/{id}/test", access: authed, roles: adminOnly, h: s.testTransferSource},
+		{method: "POST", path: "/api/v1/transfers/sources/{id}/forget-host-key", access: authed, roles: adminOnly, h: s.forgetTransferHostKey},
+		{method: "GET", path: "/api/v1/transfers", access: authed, roles: adminOnly, h: s.listTransfers},
+		{method: "POST", path: "/api/v1/transfers", access: authed, roles: adminOnly, h: s.startTransfers},
 		{method: "DELETE", path: "/api/v1/imports/files/{name}", access: authed, roles: adminOnly, h: s.deleteImportFile},
 		{method: "POST", path: "/api/v1/imports/uploads", access: authed, roles: adminOnly, h: s.startImportUpload},
 		{method: "PUT", path: "/api/v1/imports/uploads/{id}", access: authed, roles: adminOnly, h: s.writeImportUpload},

@@ -1934,6 +1934,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transfers/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Servers to transfer accounts from
+         * @description ADM-MIG-04, ADR-0063. Admins only.
+         */
+        get: operations["listTransferSources"];
+        put?: never;
+        /**
+         * Add a source server
+         * @description XCP makes an SSH key for it: add public_key to the source's authorized_keys (or give a password), then test it to pin its host key.
+         */
+        post: operations["addTransferSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a source server */
+        delete: operations["deleteTransferSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/sources/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect to a source and list its accounts
+         * @description The first test pins the server's host key; compare the fingerprint with the server's own.
+         */
+        post: operations["testTransferSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers/sources/{id}/forget-host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget a source's pinned host key */
+        post: operations["forgetTransferHostKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transfers, newest first */
+        get: operations["listTransfers"];
+        put?: never;
+        /**
+         * Transfer accounts from a source
+         * @description A job per account packs it on the source with pkgacct, copies the archive here and starts its import.
+         */
+        post: operations["startTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/inspect": {
         parameters: {
             query?: never;
@@ -6122,6 +6227,33 @@ export interface components {
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
             pg_host: string;
+        };
+        TransferSource: {
+            id: string;
+            name: string;
+            host: string;
+            port: number;
+            username: string;
+            /** @description For the source's authorized_keys */
+            public_key: string;
+            password: boolean;
+            /** @description The pinned host key's; empty until the first test */
+            fingerprint: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Transfer: {
+            id: string;
+            source: string;
+            remote_user: string;
+            username: string;
+            import_id: string;
+            /** @enum {string} */
+            status: "running" | "ok" | "failed";
+            log: string[];
+            /** Format: date-time */
+            created_at: string;
+            job_id?: string;
         };
         Import: {
             id: string;
@@ -10827,6 +10959,207 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    listTransferSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["TransferSource"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addTransferSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    host: string;
+                    /** @description Default 22 */
+                    port?: number;
+                    /** @description Default root */
+                    username?: string;
+                    /** Format: password */
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferSource"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteTransferSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    testTransferSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the source has. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fingerprint: string;
+                        pinned: boolean;
+                        panel: string;
+                        accounts: {
+                            user: string;
+                            domain: string;
+                            plan: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    forgetTransferHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The transfers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Transfer"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    startTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source_id: string;
+                    package_id: string;
+                    /**
+                     * Format: password
+                     * @description The new accounts' password
+                     */
+                    password: string;
+                    accounts: {
+                        user: string;
+                        username?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Transfer"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     importInspect: {

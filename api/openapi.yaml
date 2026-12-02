@@ -2519,6 +2519,138 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /transfers/sources:
+    get:
+      tags: [accounts]
+      summary: Servers to transfer accounts from
+      description: "ADM-MIG-04, ADR-0063. Admins only."
+      operationId: listTransferSources
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The sources.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/TransferSource" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [accounts]
+      summary: Add a source server
+      description: "XCP makes an SSH key for it: add public_key to the source's authorized_keys (or give a password), then test it to pin its host key."
+      operationId: addTransferSource
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, host]
+              properties:
+                name: { type: string }
+                host: { type: string }
+                port: { type: integer, description: "Default 22" }
+                username: { type: string, description: "Default root" }
+                password: { type: string, format: password }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/TransferSource" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /transfers/sources/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [accounts]
+      summary: Remove a source server
+      operationId: deleteTransferSource
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /transfers/sources/{id}/test:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [accounts]
+      summary: Connect to a source and list its accounts
+      description: The first test pins the server's host key; compare the fingerprint with the server's own.
+      operationId: testTransferSource
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: What the source has.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fingerprint, pinned, panel, accounts]
+                properties:
+                  fingerprint: { type: string }
+                  pinned: { type: boolean }
+                  panel: { type: string }
+                  accounts:
+                    type: array
+                    items: { type: object, required: [user, domain, plan], properties: { user: { type: string }, domain: { type: string }, plan: { type: string } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /transfers/sources/{id}/forget-host-key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [accounts]
+      summary: Forget a source's pinned host key
+      operationId: forgetTransferHostKey
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Forgotten. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /transfers:
+    get:
+      tags: [accounts]
+      summary: Transfers, newest first
+      operationId: listTransfers
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The transfers.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Transfer" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [accounts]
+      summary: Transfer accounts from a source
+      description: A job per account packs it on the source with pkgacct, copies the archive here and starts its import.
+      operationId: startTransfers
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source_id, package_id, password, accounts]
+              properties:
+                source_id: { type: string }
+                package_id: { type: string }
+                password: { type: string, format: password, description: The new accounts' password }
+                accounts:
+                  type: array
+                  items: { type: object, additionalProperties: false, required: [user], properties: { user: { type: string }, username: { type: string } } }
+      responses:
+        "202":
+          description: Started.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Transfer" } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /imports/inspect:
     post:
       tags: [accounts]
@@ -7411,6 +7543,34 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+
+    TransferSource:
+      type: object
+      required: [id, name, host, port, username, public_key, password, fingerprint, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string }
+        public_key: { type: string, description: For the source's authorized_keys }
+        password: { type: boolean }
+        fingerprint: { type: string, description: "The pinned host key's; empty until the first test" }
+        created_at: { type: string, format: date-time }
+
+    Transfer:
+      type: object
+      required: [id, source, remote_user, username, import_id, status, log, created_at]
+      properties:
+        id: { type: string }
+        source: { type: string }
+        remote_user: { type: string }
+        username: { type: string }
+        import_id: { type: string }
+        status: { type: string, enum: [running, ok, failed] }
+        log: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        job_id: { type: string }
 
     Import:
       type: object
