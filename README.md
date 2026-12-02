@@ -170,7 +170,7 @@ drive it the way customers do.
 | ✉️ **Email** | Mailboxes with quotas, forwarders, catch-all, autoresponders, spam filter with allow/block lists, **mail filters** (rules builder or raw Sieve), webmail single sign-on, Thunderbird/Outlook autoconfig, Apple profiles, delivery search |
 | 🚀 **Apps** | One-click app installer (WordPress first) from reviewed recipes pinned by SHA-256; WordPress manager (updates, maintenance and debug mode, admin password, search and replace, hardening, auto-updates); Node.js and Python (WSGI/ASGI) apps on a domain: npm install or a virtualenv with pip, environment variables, start/stop/restart, logs, restarted after crashes |
 | 🚚 **Migration** | Transfer accounts from a cPanel server over SSH; upload or download backups; import cPanel (cpmove) and DirectAdmin backups: domains, files, databases with their users' passwords, mailboxes with their passwords and mail, forwarders and cron, with a log of what did not come over |
-| 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard; PostgreSQL databases and users (opt-in, read-only or full grants) |
+| 🗄️ **Databases** | MariaDB databases and users, remote access, phpMyAdmin single sign-on, one-step wizard; PostgreSQL databases and users (opt-in, read-only or full grants); a private Redis per account |
 | 📁 **Files** | Web file manager with editor, archives, permissions, trash, search and disk usage; FTP/FTPS logins with FileZilla export |
 | ⏰ **Tools** | Cron jobs, SSH keys, an in-browser terminal (jailed), Git deployment with webhooks, Composer and WP-CLI, visitor statistics, PHP error and slow logs |
 | 💾 **Backups** | Full or partial backups, download, **restore single files, folders or databases** |

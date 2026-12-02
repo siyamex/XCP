@@ -74,6 +74,7 @@ const user: ToolGroup[] = [
     key: "databases", icon: Database, color: "green", tools: [
       { key: "databaseWizard", to: "/databases", hash: "wizard", icon: DatabaseZap, color: "orange", keywords: "create mysql mariadb" },
       { key: "databases", to: "/databases", hash: "databases", icon: Database, color: "green", keywords: "mysql mariadb phpmyadmin" },
+      { key: "redis", to: "/redis", icon: DatabaseZap, color: "red", keywords: "redis cache object cache wordpress memory" },
       { key: "databaseUsers", to: "/databases", hash: "users", icon: UserCog, color: "indigo", keywords: "mysql user privileges grant" },
       { key: "remoteDatabases", to: "/databases", hash: "remote", icon: Wifi, color: "cyan", keywords: "remote mysql host access" },
     ],

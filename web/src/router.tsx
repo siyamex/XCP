@@ -35,6 +35,7 @@ import { WordPressPage } from "./pages/WordPressPage";
 import { ImportPage } from "./pages/ImportPage";
 import { TransferPage } from "./pages/TransferPage";
 import { WAFPage } from "./pages/WAFPage";
+import { RedisPage } from "./pages/RedisPage";
 import { RootTerminalPage } from "./pages/RootTerminalPage";
 import { JobsPage, ServicesPage, SessionsPage } from "./pages/ServerPages";
 import { StatsPage } from "./pages/StatsPage";
@@ -73,6 +74,7 @@ const wordpressRoute = createRoute({ getParentRoute: () => appRoute, path: "/wor
 const importRoute = createRoute({ getParentRoute: () => appRoute, path: "/imports", component: ImportPage });
 const transferRoute = createRoute({ getParentRoute: () => appRoute, path: "/transfers", component: TransferPage });
 const wafRoute = createRoute({ getParentRoute: () => appRoute, path: "/waf", component: WAFPage });
+const redisRoute = createRoute({ getParentRoute: () => appRoute, path: "/redis", component: RedisPage });
 const statsRoute = createRoute({ getParentRoute: () => appRoute, path: "/stats", component: StatsPage });
 const backupsRoute = createRoute({ getParentRoute: () => appRoute, path: "/backups", component: BackupsPage });
 const servicesRoute = createRoute({ getParentRoute: () => appRoute, path: "/services", component: ServicesPage });
@@ -95,7 +97,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, redisRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

@@ -25,6 +25,7 @@ var Catalog = []Feature{
 	{"spam_filter", "email"},
 	{"mysql", "databases"},
 	{"postgresql", "databases"},
+	{"redis", "databases"}, // a Redis of the account's own (USR-DB-09)
 	{"phpmyadmin", "databases"},
 	{"file_manager", "files"},
 	{"ftp", "files"},

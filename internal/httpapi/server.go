@@ -38,6 +38,7 @@ import (
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/prefs"
+	"github.com/siyamex/XCP/internal/rediscache"
 	"github.com/siyamex/XCP/internal/resellers"
 	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
@@ -74,6 +75,7 @@ type Deps struct {
 	Importer      *importer.Service
 	Transfers     *transfer.Service
 	WAF           *waf.Service
+	Redis         *rediscache.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -424,6 +426,9 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.listApps},
 		{method: "GET", path: "/api/v1/app-catalog", access: authed, h: s.appCatalog},
 		{method: "GET", path: "/api/v1/accounts/{id}/waf", access: authed, roles: adminOrUser, h: s.getWAF},
+		{method: "GET", path: "/api/v1/accounts/{id}/redis", access: authed, roles: adminOrUser, h: s.getRedis},
+		{method: "PUT", path: "/api/v1/accounts/{id}/redis", access: authed, roles: adminOrUser, h: s.setRedis},
+		{method: "POST", path: "/api/v1/accounts/{id}/redis/flush", access: authed, roles: adminOrUser, h: s.flushRedis},
 		{method: "GET", path: "/api/v1/accounts/{id}/waf/log", access: authed, roles: adminOrUser, h: s.accountWAFLog},
 		{method: "PUT", path: "/api/v1/domains/{id}/waf", access: authed, roles: adminOrUser, h: s.setWAF},
 		{method: "GET", path: "/api/v1/server/waf/log", access: authed, roles: adminOnly, h: s.serverWAFLog},

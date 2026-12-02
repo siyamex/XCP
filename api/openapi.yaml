@@ -2787,6 +2787,50 @@ paths:
           content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/WAFEntry" } } } } } }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/redis:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [databases]
+      summary: The account's Redis
+      description: "USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it."
+      operationId: getRedis
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Its state., content: { application/json: { schema: { $ref: "#/components/schemas/RedisState" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [databases]
+      summary: Turn the account's Redis on (with its memory) or off
+      operationId: setRedis
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean }, memory_mb: { type: integer, description: "8 up to the server's max_mb" } } }
+      responses:
+        "202": { description: Saved; job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/RedisState" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/redis/flush:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [databases]
+      summary: Empty the account's Redis
+      operationId: flushRedis
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Emptied. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7814,6 +7858,19 @@ components:
         rules:
           type: array
           items: { type: object, required: [id, message], properties: { id: { type: string }, message: { type: string } } }
+
+    RedisState:
+      type: object
+      required: [enabled, memory_mb, max_mb, socket, active, used_bytes, keys]
+      properties:
+        enabled: { type: boolean }
+        memory_mb: { type: integer }
+        max_mb: { type: integer }
+        socket: { type: string }
+        active: { type: string, description: "The service's state: active, inactive, failed...; empty when off or unknown" }
+        used_bytes: { type: integer }
+        keys: { type: integer }
+        job_id: { type: string }
 
     PGStatus:
       type: object

@@ -269,6 +269,7 @@
     "error_pages": "Custom error pages",
     "hotlink_protection": "Hotlink protection",
     "waf": "Web application firewall",
+    "redis": "Redis",
     "ip_blocker": "IP blocker",
     "cron": "Cron jobs",
     "ssh": "SSH access",
@@ -819,7 +820,8 @@
       "notices_enabled": "Email customers about their account",
       "notices_percent": "Warn customers at (% of a limit)",
       "web_userdir": "~user URLs",
-      "web_waf_default": "Web application firewall default"
+      "web_waf_default": "Web application firewall default",
+      "web_redis_max_mb": "Most memory of an account's Redis (MB)"
     },
     "hints": {
       "php_default_version": "Used by accounts that did not choose a PHP version. Empty: the newest installed.",
@@ -839,6 +841,7 @@
       "notices_enabled": "Suspension and reactivation notices, and warnings when disk space or monthly traffic runs low. Off sends none of them.",
       "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached.",
       "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains.",
+      "web_redis_max_mb": "Customers with Redis in their feature list choose their Redis's memory up to this.",
       "web_waf_default": "ModSecurity with the OWASP Core Rule Set for every domain that does not choose for itself: off; detect (logs attacks, blocks nothing); on (attacks get 403)."
     },
     "groups": {
@@ -1143,6 +1146,20 @@
     "days_one": "Today",
     "days_other": "{{count}} days",
     "noTraffic": "No web traffic in this period."
+  },
+  "redis": {
+    "title": "Redis",
+    "intro": "A Redis of your own, for caching (WordPress' object cache, sessions). It runs as you and only your sites and scripts can reach it, through a socket in your home folder. It keeps nothing on disk: when it restarts it starts empty.",
+    "on": "Redis is on ({{state}})",
+    "off": "Redis is off",
+    "usage": "{{used}} MB of {{max}} MB used, {{keys}} keys",
+    "memory": "Memory in MB (at most {{max}})",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "flush": "Empty it",
+    "confirmFlush": "Delete every key in your Redis?",
+    "connect": "Connect to it",
+    "socket": "socket"
   },
   "waf": {
     "title": "Web application firewall",
@@ -1680,6 +1697,7 @@
       "imports": "Import from cPanel or DirectAdmin",
       "transfers": "Transfer from a cPanel server",
       "waf": "Web application firewall",
+      "redis": "Redis",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",

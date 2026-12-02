@@ -2179,6 +2179,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/redis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's Redis
+         * @description USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it.
+         */
+        get: operations["getRedis"];
+        /** Turn the account's Redis on (with its memory) or off */
+        put: operations["setRedis"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/redis/flush": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empty the account's Redis */
+        post: operations["flushRedis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/postgresql": {
         parameters: {
             query?: never;
@@ -6508,6 +6550,17 @@ export interface components {
                 id: string;
                 message: string;
             }[];
+        };
+        RedisState: {
+            enabled: boolean;
+            memory_mb: number;
+            max_mb: number;
+            socket: string;
+            /** @description The service's state: active, inactive, failed...; empty when off or unknown */
+            active: string;
+            used_bytes: number;
+            keys: number;
+            job_id?: string;
         };
         PGStatus: {
             installed: boolean;
@@ -11491,6 +11544,87 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getRedis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedisState"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setRedis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    /** @description 8 up to the server's max_mb */
+                    memory_mb?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedisState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    flushRedis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Emptied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getPostgreSQL: {

@@ -160,6 +160,12 @@ service AgentService {
   rpc WAFStatus(WAFStatusRequest) returns (WAFStatusResponse);
   rpc WAFLog(WAFLogRequest) returns (WAFLogResponse);
 
+  // Redis per account (USR-DB-09, ADR-0065).
+  rpc RedisApply(RedisApplyRequest) returns (AppsApplyResponse);
+  rpc RedisRemove(RedisRef) returns (AppsApplyResponse);
+  rpc RedisStatus(RedisRef) returns (RedisStatusResponse);
+  rpc RedisFlush(RedisRef) returns (AppsApplyResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -2086,4 +2092,22 @@ message WAFLogEntry {
 
 message WAFLogResponse {
   repeated WAFLogEntry entries = 1; // newest first
+}
+
+message RedisApplyRequest {
+  string username = 1;
+  bool enabled = 2;
+  uint32 memory_mb = 3;
+  bool suspended = 4;
+}
+
+message RedisRef {
+  string username = 1;
+}
+
+message RedisStatusResponse {
+  string active = 1;
+  int64 used_bytes = 2;
+  int64 keys = 3;
+  int64 max_memory = 4;
 }

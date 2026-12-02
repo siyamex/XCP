@@ -84,6 +84,10 @@ const (
 	AgentService_ImportDelete_FullMethodName           = "/xcp.agent.v1.AgentService/ImportDelete"
 	AgentService_WAFStatus_FullMethodName              = "/xcp.agent.v1.AgentService/WAFStatus"
 	AgentService_WAFLog_FullMethodName                 = "/xcp.agent.v1.AgentService/WAFLog"
+	AgentService_RedisApply_FullMethodName             = "/xcp.agent.v1.AgentService/RedisApply"
+	AgentService_RedisRemove_FullMethodName            = "/xcp.agent.v1.AgentService/RedisRemove"
+	AgentService_RedisStatus_FullMethodName            = "/xcp.agent.v1.AgentService/RedisStatus"
+	AgentService_RedisFlush_FullMethodName             = "/xcp.agent.v1.AgentService/RedisFlush"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -273,6 +277,11 @@ type AgentServiceClient interface {
 	// The web application firewall (ADM-SEC-04, ADR-0064).
 	WAFStatus(ctx context.Context, in *WAFStatusRequest, opts ...grpc.CallOption) (*WAFStatusResponse, error)
 	WAFLog(ctx context.Context, in *WAFLogRequest, opts ...grpc.CallOption) (*WAFLogResponse, error)
+	// Redis per account (USR-DB-09, ADR-0065).
+	RedisApply(ctx context.Context, in *RedisApplyRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	RedisRemove(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	RedisStatus(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*RedisStatusResponse, error)
+	RedisFlush(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -1020,6 +1029,46 @@ func (c *agentServiceClient) WAFLog(ctx context.Context, in *WAFLogRequest, opts
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WAFLogResponse)
 	err := c.cc.Invoke(ctx, AgentService_WAFLog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RedisApply(ctx context.Context, in *RedisApplyRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_RedisApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RedisRemove(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_RedisRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RedisStatus(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*RedisStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RedisStatusResponse)
+	err := c.cc.Invoke(ctx, AgentService_RedisStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) RedisFlush(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_RedisFlush_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1861,6 +1910,11 @@ type AgentServiceServer interface {
 	// The web application firewall (ADM-SEC-04, ADR-0064).
 	WAFStatus(context.Context, *WAFStatusRequest) (*WAFStatusResponse, error)
 	WAFLog(context.Context, *WAFLogRequest) (*WAFLogResponse, error)
+	// Redis per account (USR-DB-09, ADR-0065).
+	RedisApply(context.Context, *RedisApplyRequest) (*AppsApplyResponse, error)
+	RedisRemove(context.Context, *RedisRef) (*AppsApplyResponse, error)
+	RedisStatus(context.Context, *RedisRef) (*RedisStatusResponse, error)
+	RedisFlush(context.Context, *RedisRef) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2221,6 +2275,18 @@ func (UnimplementedAgentServiceServer) WAFStatus(context.Context, *WAFStatusRequ
 }
 func (UnimplementedAgentServiceServer) WAFLog(context.Context, *WAFLogRequest) (*WAFLogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WAFLog not implemented")
+}
+func (UnimplementedAgentServiceServer) RedisApply(context.Context, *RedisApplyRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedisApply not implemented")
+}
+func (UnimplementedAgentServiceServer) RedisRemove(context.Context, *RedisRef) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedisRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) RedisStatus(context.Context, *RedisRef) (*RedisStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedisStatus not implemented")
+}
+func (UnimplementedAgentServiceServer) RedisFlush(context.Context, *RedisRef) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RedisFlush not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3463,6 +3529,78 @@ func _AgentService_WAFLog_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).WAFLog(ctx, req.(*WAFLogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RedisApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedisApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RedisApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RedisApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RedisApply(ctx, req.(*RedisApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RedisRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedisRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RedisRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RedisRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RedisRemove(ctx, req.(*RedisRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RedisStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedisRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RedisStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RedisStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RedisStatus(ctx, req.(*RedisRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_RedisFlush_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RedisRef)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RedisFlush(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RedisFlush_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RedisFlush(ctx, req.(*RedisRef))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4993,6 +5131,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WAFLog",
 			Handler:    _AgentService_WAFLog_Handler,
+		},
+		{
+			MethodName: "RedisApply",
+			Handler:    _AgentService_RedisApply_Handler,
+		},
+		{
+			MethodName: "RedisRemove",
+			Handler:    _AgentService_RedisRemove_Handler,
+		},
+		{
+			MethodName: "RedisStatus",
+			Handler:    _AgentService_RedisStatus_Handler,
+		},
+		{
+			MethodName: "RedisFlush",
+			Handler:    _AgentService_RedisFlush_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

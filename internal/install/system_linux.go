@@ -302,6 +302,14 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat("/usr/lib/python3/dist-packages/pip"); err != nil {
 		pkgs = append(pkgs, "python3-venv", "python3-pip") // Python apps (ADR-0059)
 	}
+	newRedis := false
+	if _, err := os.Stat(agent.RedisServerPath); err != nil {
+		pkgs = append(pkgs, "redis-server") // a Redis per account (ADR-0065); the shared one stays off
+		newRedis = true
+	}
+	if m, _ := filepath.Glob("/etc/php/*/mods-available/redis.ini"); len(m) == 0 {
+		pkgs = append(pkgs, "php-redis") // PHP's client for it
+	}
 	newPG := false
 	if _, err := os.Stat(agent.PsqlPath); err != nil {
 		pkgs = append(pkgs, "postgresql") // PostgreSQL, off until the admin turns it on (ADR-0058)
@@ -343,6 +351,11 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		if newNginx {
 			_ = os.Remove("/etc/nginx/sites-enabled/default") // XCP writes its own when it is turned on
 			if err := s.Systemctl(ctx, "disable", "--now", agent.NginxUnit); err != nil {
+				return true, err
+			}
+		}
+		if newRedis {
+			if err := s.Systemctl(ctx, "disable", "--now", "redis-server.service"); err != nil {
 				return true, err
 			}
 		}

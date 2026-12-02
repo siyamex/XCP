@@ -92,6 +92,7 @@ var defs = []def{
 	{Key: "php.upload_max_mb", Group: "php", Type: "int", Default: 64, Min: 1, Max: 2048},
 	{Key: "web.userdir", Group: "web", Type: "bool", Default: false},
 	{Key: "web.waf_default", Group: "web", Type: "enum", Default: "off", Options: []string{"off", "detect", "on"}},
+	{Key: "web.redis_max_mb", Group: "web", Type: "int", Default: 128, Min: 8, Max: 8192},
 	{Key: "auth.session_idle_minutes", Group: "panel", Type: "int", Default: 30, Min: 5, Max: 1440},
 	{Key: "auth.session_max_hours", Group: "panel", Type: "int", Default: 12, Min: 1, Max: 720},
 	{Key: "auth.require_2fa", Group: "panel", Type: "enum", Default: "none", Options: []string{"none", "admins", "resellers", "all"}},
@@ -186,6 +187,20 @@ func (s *Service) UserDir(ctx context.Context) bool {
 	d, _ := find("web.userdir")
 	v, _ := s.value(ctx, d).(bool)
 	return v
+}
+
+// RedisMaxMB is the most memory an account's Redis may have (ADR-0065).
+func (s *Service) RedisMaxMB(ctx context.Context) int {
+	d, _ := find("web.redis_max_mb")
+	switch v := s.value(ctx, d).(type) {
+	case int:
+		return v
+	case float64:
+		return int(v)
+	case int64:
+		return int(v)
+	}
+	return 128
 }
 
 // WAFDefault is the firewall mode of the domains that follow the server (ADR-0064).

@@ -108,6 +108,7 @@ type Accounts struct {
 	RecipeCacheDir string
 	HTTPClient     *http.Client // downloads app archives; nil: the default
 	ImportDir      string       // ImportDir; tests change it
+	RedisConfDir   string       // RedisConfDir; tests change it
 	// SkipUserCheck lets tests apply apps for users that do not exist.
 	SkipUserCheck bool
 }
