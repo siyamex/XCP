@@ -9,6 +9,9 @@ import (
 )
 
 func TestSetLogRotation(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("writes files owned by root")
+	}
 	dir := t.TempDir()
 	lr, jd := filepath.Join(dir, "logrotate.d"), filepath.Join(dir, "journald.conf.d")
 	if err := os.Mkdir(lr, 0o755); err != nil {

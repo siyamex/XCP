@@ -10,6 +10,9 @@ import (
 )
 
 func TestResolvers(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("writes files owned by root")
+	}
 	dir := t.TempDir()
 	run := filepath.Join(dir, "resolv.conf")
 	if err := os.WriteFile(run, []byte("# generated\nnameserver 10.0.0.2\nnameserver 2001:db8::53\nsearch example\n"), 0o644); err != nil { //nolint:forbidigo // test fixture
