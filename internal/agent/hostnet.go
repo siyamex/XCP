@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/netip"
 	"os"
@@ -116,11 +117,29 @@ func (h *HostConfig) SetResolvers(ctx context.Context, servers []string) (bool, 
 	if err := CheckResolvers(servers); err != nil {
 		return false, err
 	}
+	if len(servers) > 0 && !unitInstalled(resolvedService) {
+		return false, fmt.Errorf("%w: systemd-resolved is not installed on this server", ErrNotInstalled)
+	}
 	content := ""
 	if len(servers) > 0 {
 		content = "# Managed by XCP (ADM-SRV-03). Changes are overwritten.\n[Resolve]\nDNS=" + strings.Join(servers, " ") + "\n"
 	}
 	return h.dropIn(ctx, h.resolvedDir(), content, resolvedService)
+}
+
+// systemUnitDirs are where systemd looks for installed units (tests change it).
+var systemUnitDirs = []string{"/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system"}
+
+// unitInstalled reports whether a service's unit file is on this server. A
+// minimal image, such as a container's, may have no systemd-resolved or
+// systemd-timesyncd.
+func unitInstalled(unit string) bool {
+	for _, d := range systemUnitDirs {
+		if _, err := os.Stat(filepath.Join(d, unit)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // dropIn writes (or with no content removes) an XCP drop-in and restarts
@@ -144,6 +163,9 @@ func (h *HostConfig) dropIn(ctx context.Context, dir, content, service string) (
 	}
 	if !changed || h.Run == nil {
 		return changed, nil
+	}
+	if !unitInstalled(service) {
+		return true, nil // nothing to restart: the drop-in was only removed
 	}
 	if _, err := h.Run.Run(ctx, execx.Cmd{Path: SystemctlPath, Args: []string{"restart", service}}); err != nil {
 		return true, err
@@ -214,6 +236,9 @@ func CheckNTPServers(servers []string) error {
 func (h *HostConfig) SetTimeSync(ctx context.Context, enabled bool, servers []string) (bool, error) {
 	if err := CheckNTPServers(servers); err != nil {
 		return false, err
+	}
+	if !unitInstalled(timesyncdService) {
+		return false, fmt.Errorf("%w: systemd-timesyncd is not installed on this server", ErrNotInstalled)
 	}
 	content := ""
 	if len(servers) > 0 {

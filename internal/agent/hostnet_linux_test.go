@@ -18,6 +18,7 @@ func TestResolvers(t *testing.T) {
 	if err := os.WriteFile(run, []byte("# generated\nnameserver 10.0.0.2\nnameserver 2001:db8::53\nsearch example\n"), 0o644); err != nil { //nolint:forbidigo // test fixture
 		t.Fatal(err)
 	}
+	fakeUnits(t, resolvedService)
 	h := &HostConfig{ResolvedDir: filepath.Join(dir, "resolved.conf.d"), ResolvRun: run}
 	r := h.Resolvers()
 	if len(r.Configured) != 0 || strings.Join(r.InUse, ",") != "10.0.0.2,2001:db8::53" {
