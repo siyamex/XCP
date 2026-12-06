@@ -225,3 +225,25 @@ func (db *DB) SetLoginPrefs(ctx context.Context, id, prefs string) error {
 	_, err := db.W.ExecContext(ctx, `UPDATE logins SET prefs = ? WHERE id = ?`, prefs, id)
 	return err
 }
+
+// AdminsWithout2FA returns the user names of the active admins that have
+// neither an authenticator app nor a passkey (a passkey is a second factor
+// too, ADR-0048).
+func (db *DB) AdminsWithout2FA(ctx context.Context) ([]string, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT username FROM logins l
+		WHERE role = ? AND status = ? AND (totp_secret_enc IS NULL OR LENGTH(totp_secret_enc) = 0)
+		AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.login_id = l.id) ORDER BY username`, RoleAdmin, LoginActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}

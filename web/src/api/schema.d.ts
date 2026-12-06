@@ -4613,6 +4613,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security checks of the server, worst first
+         * @description ADM-SEC-06, ADR-0068. Weak settings, read from the server itself where it can be: SSH as sshd runs it, who may run the compilers, whether Postfix relays for anyone, PHP versions without security fixes, admins without two-factor sign-in. A check that could not be made says unknown, never ok. can_fix says a fix button works now.
+         */
+        get: operations["getAdvisor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/advisor/{id}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the fix of a check
+         * @description What is set comes from a fixed table on the server, not from the request. It goes through the server settings, so it is validated and audited. Refused when the check has no fix or it is not safe now.
+         */
+        post: operations["fixAdvisor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/metrics": {
         parameters: {
             query?: never;
@@ -6716,6 +6758,16 @@ export interface components {
             used_bytes: number;
             keys: number;
             job_id?: string;
+        };
+        AdvisorCheck: {
+            id: string;
+            /** @enum {string} */
+            status: "ok" | "info" | "warn" | "crit" | "unknown";
+            params?: {
+                [key: string]: string;
+            };
+            can_fix: boolean;
+            link?: string;
         };
         MalwareScan: {
             id: string;
@@ -15953,6 +16005,54 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getAdvisor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdvisorCheck"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    fixAdvisor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fixed; the check again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorCheck"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getServerMetrics: {

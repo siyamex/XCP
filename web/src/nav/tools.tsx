@@ -185,6 +185,7 @@ const admin: ToolGroup[] = [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected accounts" },
+      { key: "advisor", to: "/advisor", icon: ClipboardCheck, color: "orange", keywords: "security advisor audit weak settings ssh root relay php eol hardening checklist" },
       { key: "countryBlocking", to: "/firewall", hash: "countries", icon: Globe, color: "orange", keywords: "geoip country block allow nations" },
       { key: "smtpRestrict", to: "/firewall", hash: "smtp", icon: Mails, color: "pink", keywords: "port 25 smtp outgoing spam block scripts" },
       { key: "alerts", to: "/alerts", icon: Bell, color: "amber", keywords: "notifications warnings" },

@@ -172,6 +172,9 @@ service AgentService {
   rpc MalwareRestore(MalwareFileRequest) returns (AppsApplyResponse);
   rpc MalwareDelete(MalwareFileRequest) returns (AppsApplyResponse);
 
+  // Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
+  rpc SecurityState(SecurityStateRequest) returns (SecurityStateResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -2145,4 +2148,19 @@ message MalwareQuarantineResponse {
   int64 size = 1;
   uint32 mode = 2;
   string sha256 = 3;
+}
+
+message SecurityStateRequest {}
+
+message SecurityStateResponse {
+  bool ssh_known = 1;
+  string ssh_root_login = 2;
+  bool ssh_password_auth = 3;
+  bool root_has_keys = 4;
+  repeated string compilers_open = 5;
+  int32 compilers_checked = 6;
+  bool postfix_known = 7;
+  string my_networks = 8;
+  string relay_restrictions = 9;
+  repeated string php_versions = 10;
 }

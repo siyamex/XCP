@@ -176,6 +176,16 @@ func (s *Service) Bool(ctx context.Context, key string) bool {
 	return v
 }
 
+// String returns a text or choice setting (its default until saved).
+func (s *Service) String(ctx context.Context, key string) string {
+	d, ok := find(key)
+	if !ok {
+		return ""
+	}
+	v, _ := s.value(ctx, d).(string)
+	return v
+}
+
 // PHPDefaults returns the default PHP version ("" = newest installed) and
 // the upload limit in MB that accounts' PHP gets.
 func (s *Service) PHPDefaults(ctx context.Context) (version string, uploadMB int) {

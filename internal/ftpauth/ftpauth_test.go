@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,9 @@ func TestReadRequest(t *testing.T) {
 }
 
 func TestServe(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows' Unix sockets do not always end a connection the server closes: it can hang; the server runs on Linux")
+	}
 	s, _, _ := setup(t)
 	sock := filepath.Join(t.TempDir(), "a.sock")
 	l, err := net.Listen("unix", sock)
@@ -129,6 +133,7 @@ func TestServe(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(30 * time.Second)) // a hang is a failure, not a stuck run
 	if _, err := io.WriteString(c, "account:all@example.com\npassword:ftp password 1\npeer:::1\nend\n"); err != nil {
 		t.Fatal(err)
 	}

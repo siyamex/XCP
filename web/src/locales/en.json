@@ -1166,6 +1166,125 @@
     "connect": "Connect to it",
     "socket": "socket"
   },
+  "advisor": {
+    "title": "Security advisor",
+    "intro": "Checks of the server for weak settings, read from the server itself where it can be. A fix button changes one setting of the server, which you can change back in Settings. Where no button is shown, a fix could lock you out or break sites, so follow what the check says.",
+    "summary": "{{crit}} dangerous, {{warn}} weak, {{unknown}} not checked, {{info}} suggestions, {{ok}} fine.",
+    "open": "Open the page",
+    "status": { "ok": "fine", "info": "suggestion", "warn": "weak", "crit": "dangerous", "unknown": "not checked" },
+    "checks": {
+      "ssh_root_login": {
+        "title": "SSH login as root",
+        "ok": "Root cannot sign in over SSH with a password.",
+        "problem": "Anyone who guesses root's password gets the whole server. Allow root only with a key.",
+        "noKeys": "Root can sign in over SSH with a password. Root has no SSH key yet, so a button would lock you out: add a key under Settings, Root access, then come back.",
+        "unknown": "Not checked: the server's SSH settings could not be read.",
+        "fix": "Root only with a key",
+        "confirm": "Root will only be able to sign in over SSH with a key. Make sure you have a key that works."
+      },
+      "ssh_password": {
+        "title": "SSH passwords",
+        "ok": "SSH signs in with keys only.",
+        "problem": "SSH accepts passwords, which are tried by robots all day. Allow keys only.",
+        "noKeys": "SSH accepts passwords. Root has no SSH key yet, so a button would lock you out: add a key under Settings, Root access, then come back.",
+        "unknown": "Not checked: the server's SSH settings could not be read.",
+        "fix": "Keys only",
+        "confirm": "SSH will refuse passwords for everyone. Make sure you have a key that works."
+      },
+      "ssh_drift": {
+        "title": "SSH as set and as running",
+        "ok": "What the panel set for SSH is what runs.",
+        "problem": "The panel says root login {{stored_root}} and passwords {{stored_password}}, but SSH runs with root login {{real_root}} and passwords {{real_password}}. A file in /etc/ssh/sshd_config.d or an edit by hand overrides the panel. Find it and remove it.",
+        "unknown": "Not checked: the server's SSH settings could not be read."
+      },
+      "open_relay": {
+        "title": "Open mail relay",
+        "ok": "The mail server relays only for the server and for signed-in users.",
+        "info": "There is no mail server to check.",
+        "problem": "The mail server would relay mail for anyone ({{why}}). Spammers will find it within hours, and the server will be blocked everywhere. Restore Postfix's relay rules.",
+        "unknown": "Not checked: the mail server's settings could not be read."
+      },
+      "compilers": {
+        "title": "Compilers",
+        "ok": "Only accounts that may use compilers can run them.",
+        "problem": "{{count}} compilers can be run by any account. Attackers use them to build exploits on the server. Restrict them to accounts with the Compilers feature.",
+        "unknown": "Not checked: the compilers' permissions could not be read.",
+        "fix": "Restrict compilers",
+        "confirm": "Accounts without the Compilers feature will no longer be able to run gcc, cc, as and the like."
+      },
+      "php_eol": {
+        "title": "PHP versions",
+        "ok": "Every installed PHP version still gets security fixes.",
+        "problem": "PHP {{versions}} no longer gets security fixes. Sites that run on it are open to known attacks. Move the sites to a newer version, then remove it.",
+        "unknown": "PHP {{versions}} is not known to the advisor, so it could not be checked.",
+        "soon": "PHP {{versions}} stops getting security fixes within two months. Plan to move the sites on it."
+      },
+      "two_factor_policy": {
+        "title": "Two-factor sign-in required",
+        "ok": "The panel requires two-factor sign-in.",
+        "problem": "Nobody is required to use two-factor sign-in. Require it for admins.",
+        "unknown": "Not checked.",
+        "fix": "Require it for admins",
+        "confirm": "Admins will have to use two-factor sign-in (an authenticator app or a passkey)."
+      },
+      "admins_2fa": {
+        "title": "Admins' two-factor sign-in",
+        "ok": "Every admin has an authenticator app or a passkey.",
+        "problem": "These admins sign in with a password alone: {{admins}}. Set up two-factor sign-in for them first; then it can be required.",
+        "unknown": "Not checked."
+      },
+      "password_length": {
+        "title": "Password length",
+        "ok": "Passwords must be at least 12 characters.",
+        "problem": "Passwords of {{length}} characters are accepted. Ask for at least 12. Existing passwords stay until changed.",
+        "unknown": "Not checked.",
+        "fix": "Ask for 12 or more",
+        "confirm": "New passwords will need at least 12 characters."
+      },
+      "os_updates": {
+        "title": "Automatic security updates",
+        "ok": "Ubuntu installs security updates by itself.",
+        "problem": "Security updates of the system are not installed automatically.",
+        "unknown": "Not checked.",
+        "fix": "Turn them on",
+        "confirm": "Ubuntu will install security updates by itself."
+      },
+      "process_limit": {
+        "title": "Fork-bomb protection",
+        "ok": "Accounts have a limit on their processes.",
+        "problem": "Accounts whose package sets no process limit can start any number of processes, and one runaway script can take the server down.",
+        "unknown": "Not checked.",
+        "fix": "Limit to 1000",
+        "confirm": "Accounts without a process limit in their package will be limited to 1000 processes."
+      },
+      "firewall": {
+        "title": "Firewall",
+        "ok": "The firewall is on.",
+        "problem": "The firewall is off. Turn it on with the policy that suits the server; this needs care, so there is no button.",
+        "unknown": "Not checked."
+      },
+      "backups": {
+        "title": "Backups",
+        "ok": "Backups are scheduled.",
+        "problem": "No backup is scheduled. A hacked or failed disk loses everything. Schedule backups, with a copy on another server.",
+        "unknown": "Not checked."
+      },
+      "waf": {
+        "title": "Web application firewall",
+        "ok": "ModSecurity watches the sites that follow the server's default.",
+        "problem": "The web application firewall is off for sites that follow the default. In detect mode it logs attacks and blocks nothing.",
+        "unknown": "Not checked.",
+        "fix": "Detect attacks",
+        "confirm": "ModSecurity will log attacks on every site that follows the default. It blocks nothing."
+      },
+      "malware": {
+        "title": "Malware scans",
+        "ok": "Accounts are scanned for malware on a schedule.",
+        "problem": "Scheduled malware scans are off. Turn them on in Settings; ClamAV must be on in the mail settings.",
+        "unknown": "Not checked."
+      }
+    }
+  },
   "malware": {
     "title": "Malware scanner",
     "intro": "ClamAV checks your files for viruses, web shells and other malware. Infected files can be moved into a quarantine where nothing can run or read them, put back if they were harmless, or deleted for good.",
@@ -1735,6 +1854,7 @@
       "waf": "Web application firewall",
       "redis": "Redis",
       "malware": "Malware scanner",
+      "advisor": "Security advisor",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",
       "timeResolvers": "Time and DNS resolvers",

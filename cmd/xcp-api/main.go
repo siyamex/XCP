@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/accounts"
+	"github.com/siyamex/XCP/internal/advisor"
 	agentpkg "github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	agentv1 "github.com/siyamex/XCP/internal/agentrpc/agentv1"
@@ -38,6 +39,7 @@ import (
 	"github.com/siyamex/XCP/internal/files"
 	"github.com/siyamex/XCP/internal/firewall"
 	"github.com/siyamex/XCP/internal/ftp"
+	"github.com/siyamex/XCP/internal/fwcfg"
 	"github.com/siyamex/XCP/internal/gitdeploy"
 	"github.com/siyamex/XCP/internal/httpapi"
 	"github.com/siyamex/XCP/internal/importer"
@@ -227,6 +229,17 @@ func serve(args []string) error {
 	doms.SetWAF(wafs.Vhosts)
 	rds := rediscache.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Cfg.Paths.HomesRoot, setts.RedisMaxMB)
 	accts.Attach("redis", rds)
+	advs := advisor.NewService(advisor.Deps{
+		DB: a.DB, Audit: a.Audit, Agent: agent, Settings: setts,
+		FirewallOn: func(ctx context.Context) (bool, error) {
+			c, err := fwcfg.Load(ctx, a.DB, listenPort(a.Cfg.API.Listen))
+			return c.Enabled, err
+		},
+		BackupScheduled: func(ctx context.Context) (bool, error) {
+			sc, err := bks.GetSchedule(ctx, &auth.Principal{Login: &store.Login{Role: store.RoleAdmin}})
+			return sc.Enabled, err
+		},
+	})
 	mws := malware.NewService(a.DB, a.Audit, a.Plans, queue, agent, malware.Settings{Schedule: setts.MalwareScan, Quarantine: setts.MalwareQuarantine})
 	doms.SetPool(setts.PoolDefaults)
 	bks.SetRestoreDeps(accts, zs)
@@ -338,7 +351,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

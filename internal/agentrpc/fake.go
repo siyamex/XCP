@@ -41,6 +41,7 @@ type Fake struct {
 	waf        fakeWAF
 	redis      fakeRedis
 	malware    fakeMalware
+	security   fakeSecurity
 	recipeRuns []*agentv1.RecipeRunRequest
 	mail       fakeMail
 	ftp        fakeFTP

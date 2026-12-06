@@ -92,6 +92,7 @@ const (
 	AgentService_MalwareQuarantine_FullMethodName      = "/xcp.agent.v1.AgentService/MalwareQuarantine"
 	AgentService_MalwareRestore_FullMethodName         = "/xcp.agent.v1.AgentService/MalwareRestore"
 	AgentService_MalwareDelete_FullMethodName          = "/xcp.agent.v1.AgentService/MalwareDelete"
+	AgentService_SecurityState_FullMethodName          = "/xcp.agent.v1.AgentService/SecurityState"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -291,6 +292,8 @@ type AgentServiceClient interface {
 	MalwareQuarantine(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*MalwareQuarantineResponse, error)
 	MalwareRestore(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	MalwareDelete(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	// Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
+	SecurityState(ctx context.Context, in *SecurityStateRequest, opts ...grpc.CallOption) (*SecurityStateResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -1118,6 +1121,16 @@ func (c *agentServiceClient) MalwareDelete(ctx context.Context, in *MalwareFileR
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppsApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_MalwareDelete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) SecurityState(ctx context.Context, in *SecurityStateRequest, opts ...grpc.CallOption) (*SecurityStateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecurityStateResponse)
+	err := c.cc.Invoke(ctx, AgentService_SecurityState_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1969,6 +1982,8 @@ type AgentServiceServer interface {
 	MalwareQuarantine(context.Context, *MalwareFileRequest) (*MalwareQuarantineResponse, error)
 	MalwareRestore(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error)
 	MalwareDelete(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error)
+	// Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
+	SecurityState(context.Context, *SecurityStateRequest) (*SecurityStateResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2353,6 +2368,9 @@ func (UnimplementedAgentServiceServer) MalwareRestore(context.Context, *MalwareF
 }
 func (UnimplementedAgentServiceServer) MalwareDelete(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MalwareDelete not implemented")
+}
+func (UnimplementedAgentServiceServer) SecurityState(context.Context, *SecurityStateRequest) (*SecurityStateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SecurityState not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3739,6 +3757,24 @@ func _AgentService_MalwareDelete_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MalwareDelete(ctx, req.(*MalwareFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_SecurityState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SecurityStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).SecurityState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_SecurityState_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).SecurityState(ctx, req.(*SecurityStateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5301,6 +5337,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MalwareDelete",
 			Handler:    _AgentService_MalwareDelete_Handler,
+		},
+		{
+			MethodName: "SecurityState",
+			Handler:    _AgentService_SecurityState_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

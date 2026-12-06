@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/accounts"
+	"github.com/siyamex/XCP/internal/advisor"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/announcements"
@@ -78,6 +79,7 @@ type Deps struct {
 	WAF           *waf.Service
 	Redis         *rediscache.Service
 	Malware       *malware.Service
+	Advisor       *advisor.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -381,6 +383,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/backups/{id}/restore", access: authed, roles: adminOnly, h: s.restoreBackup},
 		{method: "GET", path: "/api/v1/server/status", access: authed, roles: adminOnly, h: s.serverStatus},
 		{method: "GET", path: "/api/v1/server/metrics", access: authed, roles: adminOnly, h: s.serverMetrics},
+		{method: "GET", path: "/api/v1/server/advisor", access: authed, roles: adminOnly, h: s.getAdvisor},
+		{method: "POST", path: "/api/v1/server/advisor/{id}/fix", access: authed, roles: adminOnly, h: s.fixAdvisor},
 		{method: "GET", path: "/api/v1/server/services", access: authed, roles: adminOnly, h: s.listServices},
 		{method: "GET", path: "/api/v1/server/services/restarts", access: authed, roles: adminOnly, h: s.serviceRestarts},
 		{method: "POST", path: "/api/v1/server/services/{id}/{action}", access: authed, roles: adminOnly, h: s.serviceAction},

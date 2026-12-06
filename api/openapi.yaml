@@ -5592,6 +5592,44 @@ paths:
               schema: { $ref: "#/components/schemas/ServerStatus" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/advisor:
+    get:
+      tags: [server]
+      summary: Security checks of the server, worst first
+      description: >-
+        ADM-SEC-06, ADR-0068. Weak settings, read from the server itself where it can be: SSH as sshd
+        runs it, who may run the compilers, whether Postfix relays for anyone, PHP versions without
+        security fixes, admins without two-factor sign-in. A check that could not be made says unknown,
+        never ok. can_fix says a fix button works now.
+      operationId: getAdvisor
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The checks.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AdvisorCheck" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/advisor/{id}/fix:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [server]
+      summary: Apply the fix of a check
+      description: What is set comes from a fixed table on the server, not from the request. It goes through the server settings, so it is validated and audited. Refused when the check has no fix or it is not safe now.
+      operationId: fixAdvisor
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: Fixed; the check again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdvisorCheck" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/metrics:
     get:
       tags: [server]
@@ -7989,6 +8027,16 @@ components:
         used_bytes: { type: integer }
         keys: { type: integer }
         job_id: { type: string }
+
+    AdvisorCheck:
+      type: object
+      required: [id, status, can_fix]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [ok, info, warn, crit, unknown] }
+        params: { type: object, additionalProperties: { type: string } }
+        can_fix: { type: boolean }
+        link: { type: string }
 
     MalwareScan:
       type: object
