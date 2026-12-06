@@ -204,14 +204,20 @@ for bad in ({"spam_reject": 3}, {"spam_reject": 500}, {"spam_allow": ["a@b.examp
 try:
     st, r, _ = server_mail(spam_block=["Bad@Blocked.example", "evil.example"], spam_allow=["partner.example"])
     check(st == 200 and r["spam_block"] == ["bad@blocked.example", "evil.example"] and r["spam_allow"] == ["partner.example"], "the lists are saved in lower case", f"{st} {r}")
-    time.sleep(3)  # Rspamd reloads its configuration
-    e = smtp_in("bad@blocked.example", "from a blocked sender")
+    for _ in range(30):  # Rspamd reloads its configuration
+        e = smtp_in("bad@blocked.example", "from a blocked sender")
+        if isinstance(e, smtplib.SMTPException):
+            break
+        time.sleep(1)
     check(isinstance(e, smtplib.SMTPException), "a blocked sender is refused at the score of 15", str(e))
     e = smtp_in("nobody@evil.example", "from a blocked domain")
     check(isinstance(e, smtplib.SMTPException), "so is a blocked domain", str(e))
     st, r, _ = server_mail(spam_reject=100)
-    time.sleep(3)
-    e = smtp_in("bad@blocked.example", "blocked but not refused")
+    for _ in range(30):  # until Rspamd has reloaded
+        e = smtp_in("bad@blocked.example", "blocked but not refused")
+        if e is None:
+            break
+        time.sleep(1)
     check(e is None, "with the refusal score at 100 the blocked sender is accepted", str(e))
     for _ in range(30):
         if has("Junk", "blocked but not refused"):
