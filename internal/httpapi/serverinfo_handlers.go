@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/siyamex/XCP/internal/serverinfo"
 )
 
 func intQuery(r *http.Request, name string, def int) int {
@@ -114,5 +117,17 @@ func (s *Server) serviceRestarts(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return nil
+}
+
+// serverMetrics answers a Prometheus scrape (ADM-SVC-09, ADR-0067).
+func (s *Server) serverMetrics(w http.ResponseWriter, r *http.Request) error {
+	text, err := s.ServerInfo.Metrics(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", serverinfo.MetricsContentType)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, text) //nolint:gosec // G705: text/plain metrics, not HTML
 	return nil
 }

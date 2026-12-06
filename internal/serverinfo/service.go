@@ -32,6 +32,8 @@ type Service struct {
 	agent agentrpc.Client
 	Now   func() time.Time
 
+	metrics metricsCache
+
 	reauth  func(ctx context.Context, c auth.Client, p *auth.Principal, password string) error
 	rebuild func(ctx context.Context, by string) (map[string]int, error)
 }
@@ -129,6 +131,10 @@ func (s *Service) Status(ctx context.Context, p *auth.Principal) (Status, error)
 	if err := admin(p); err != nil {
 		return Status{}, err
 	}
+	return s.status(ctx)
+}
+
+func (s *Service) status(ctx context.Context) (Status, error) {
 	r, err := s.agent.ServerStatus(ctx, &agentv1.ServerStatusRequest{})
 	if err != nil {
 		return Status{}, err

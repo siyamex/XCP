@@ -4613,6 +4613,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metrics for Prometheus
+         * @description ADM-SVC-09, ADR-0067. The host, the services, the jobs and the accounts in the text exposition format 0.0.4. Scrape it with a read-only API token as the bearer token. It answers even when the agent is down (xcp_agent_up is 0 then). The text is kept for ten seconds, so scrape no more often than that.
+         */
+        get: operations["getServerMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/services/restarts": {
         parameters: {
             query?: never;
@@ -15932,6 +15952,28 @@ export interface operations {
                     "application/json": components["schemas"]["ServerStatus"];
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getServerMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };

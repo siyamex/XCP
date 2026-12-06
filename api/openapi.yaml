@@ -5592,6 +5592,26 @@ paths:
               schema: { $ref: "#/components/schemas/ServerStatus" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /server/metrics:
+    get:
+      tags: [server]
+      summary: Metrics for Prometheus
+      description: >-
+        ADM-SVC-09, ADR-0067. The host, the services, the jobs and the accounts in the text exposition
+        format 0.0.4. Scrape it with a read-only API token as the bearer token. It answers even when
+        the agent is down (xcp_agent_up is 0 then). The text is kept for ten seconds, so scrape no
+        more often than that.
+      operationId: getServerMetrics
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The metrics.
+          content:
+            text/plain:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/services/restarts:
     get:
       tags: [system]
