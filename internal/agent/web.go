@@ -721,6 +721,9 @@ type managedFile struct {
 	unit      string // the service that reads it
 	private   bool   // root only (0600): private keys
 	gid       int    // not 0: group owner, and 0640 (htpasswd files)
+	// restartIf, when set, says that this change of the file needs a full
+	// restart of its service, not a graceful reload.
+	restartIf func(was, now []byte) bool
 }
 
 func (f managedFile) mode() fs.FileMode {
@@ -993,6 +996,7 @@ func (w *Web) write(ctx context.Context, files []managedFile, installed []string
 	}
 	var done []prev
 	var changed []managedFile
+	restart := map[string]bool{}
 	restore := func() {
 		for _, p := range done {
 			root, err := fsx.OpenRoot(p.f.dir)
@@ -1045,6 +1049,9 @@ func (w *Web) write(ctx context.Context, files []managedFile, installed []string
 		}
 		done = append(done, prev{f, old, existed})
 		changed = append(changed, f)
+		if f.restartIf != nil && f.restartIf(old, f.content) {
+			restart[f.unit] = true
+		}
 	}
 	if len(changed) == 0 {
 		return false, nil
@@ -1060,7 +1067,11 @@ func (w *Web) write(ctx context.Context, files []managedFile, installed []string
 	// reload-or-restart also starts a service that is not running.
 	var reloaded []string
 	for _, unit := range reloadOrder(changed) {
-		if err := w.Services.Do(ctx, unit, ActionReloadOrRestart); err != nil {
+		act := ActionReloadOrRestart
+		if restart[unit] {
+			act = ActionRestart
+		}
+		if err := w.Services.Do(ctx, unit, act); err != nil {
 			// Put the old files back so that a retry writes and reloads
 			// again, and let what was already reloaded read them again.
 			restore()

@@ -83,6 +83,22 @@ func TestSetApacheGlobal(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, ApacheGlobalConf)); !strings.Contains(string(b), "Protocols h2") {
 		t.Error("the old file was not put back")
 	}
+
+	// Stapling on or off restarts Apache; other changes reload it.
+	fail = false
+	for _, step := range []struct {
+		stapling, http2 bool
+		want            string
+	}{{true, true, "restart"}, {true, false, "reload-or-restart"}, {false, false, "restart"}} {
+		svc.did = nil
+		g.OCSPStapling, g.HTTP2 = step.stapling, step.http2
+		if _, err := w.SetApacheGlobal(context.Background(), g); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Join(svc.did, ",") != step.want+" apache2.service" {
+			t.Errorf("stapling %v http2 %v: %v", step.stapling, step.http2, svc.did)
+		}
+	}
 }
 
 func TestPoolSettings(t *testing.T) {

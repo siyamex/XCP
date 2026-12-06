@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -133,10 +134,18 @@ func (w *Web) SetApacheGlobal(ctx context.Context, g ApacheGlobal) (bool, error)
 	if err := CheckApacheGlobal(g); err != nil {
 		return false, err
 	}
-	f := managedFile{dir: filepath.Dir(w.VhostDir), name: ApacheGlobalConf, content: []byte(renderApacheGlobal(g)), unit: apacheUnit}
+	f := managedFile{dir: filepath.Dir(w.VhostDir), name: ApacheGlobalConf, content: []byte(renderApacheGlobal(g)), unit: apacheUnit, restartIf: staplingToggled}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.write(ctx, []managedFile{f}, w.PHPVersions())
+}
+
+// staplingToggled reports whether OCSP stapling goes on or off. mod_ssl
+// (2.4.58) cannot drop its stapling cache in a graceful restart that
+// follows a few others: its shared memory fails and Apache exits. A full
+// restart is safe.
+func staplingToggled(was, now []byte) bool {
+	return bytes.Contains(was, []byte("SSLStaplingCache")) != bytes.Contains(now, []byte("SSLStaplingCache"))
 }
 
 // PHP-FPM process managers (ADM-WEB-06).
