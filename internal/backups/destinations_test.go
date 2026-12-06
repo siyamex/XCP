@@ -150,7 +150,9 @@ func TestSendAndRetainRemote(t *testing.T) {
 					}
 				}
 			}
-			return len(aliceFiles(e.fake.RemoteFiles(spec))) <= 2 && len(o.Backups) > 0 && len(o.Backups[0].Remote) == 1
+			all := e.fake.RemoteFiles(spec)
+			sys := len(all) - len(aliceFiles(all)) // the system copies are pruned after the account's
+			return len(aliceFiles(all)) <= 2 && sys <= 2 && len(o.Backups) > 0 && len(o.Backups[0].Remote) == 1
 		})
 	}
 	if sys := len(e.fake.RemoteFiles(spec)) - len(aliceFiles(e.fake.RemoteFiles(spec))); sys != 2 {

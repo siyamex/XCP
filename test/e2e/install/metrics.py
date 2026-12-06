@@ -52,6 +52,8 @@ try:
     check(float(s.get("xcp_cpu_cores", 0)) >= 1 and float(s.get("xcp_memory_total_bytes", 0)) > 1e8, "cores and memory are the real ones")
     check(any(k.startswith('xcp_filesystem_size_bytes{mount="/"') for k in s), "the root file system is there")
     check(s.get('xcp_service_up{service="web"}') == "1" and s.get('xcp_service_up{service="panel-api"}') == "1", "running services are up", str([k for k in s if "service_up" in k]))
+    lines = [l for l in body.splitlines() if l and not l.startswith("#")]
+    check(len(lines) == len(s), "no series appears twice", f"{len(lines)} lines, {len(s)} series")
     check(all(body.count(f"# TYPE {n} ") == 1 for n in set(re.findall(r"^# TYPE (\S+)", body, re.M))), "one TYPE line per family")
     check("pid" not in body, "no process labels")
 
