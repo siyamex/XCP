@@ -22,9 +22,23 @@ func TestRelayOpen(t *testing.T) {
 		{"127.0.0.0/8", "permit_mynetworks, permit_sasl_authenticated", true},          // no decision: let through
 		{"127.0.0.0/8", "", true},
 	} {
-		if open, why := RelayOpen(c.nets, c.restr); open != c.open || (open && why == "") {
+		if open, why := RelayOpen(c.nets, c.restr, ""); open != c.open || (open && why == "") {
 			t.Errorf("%q %q: %v %q", c.nets, c.restr, open, why)
 		}
+	}
+}
+
+func TestRelayOpenOldStyle(t *testing.T) {
+	// With no relay restrictions, the recipient restrictions are what relay control is.
+	if open, _ := RelayOpen("127.0.0.0/8", "", "permit_mynetworks, reject_unauth_destination"); open {
+		t.Error("an old style configuration that refuses unknown destinations is open")
+	}
+	if open, _ := RelayOpen("127.0.0.0/8", "", "permit_mynetworks, permit_sasl_authenticated"); !open {
+		t.Error("an old style configuration with no refusal is closed")
+	}
+	// The relay restrictions win when they are there.
+	if open, _ := RelayOpen("127.0.0.0/8", "reject_unauth_destination", "permit"); open {
+		t.Error("the recipient restrictions overrode the relay restrictions")
 	}
 }
 

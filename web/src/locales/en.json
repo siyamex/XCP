@@ -1185,11 +1185,8 @@
       "ssh_password": {
         "title": "SSH passwords",
         "ok": "SSH signs in with keys only.",
-        "problem": "SSH accepts passwords, which are tried by robots all day. Allow keys only.",
-        "noKeys": "SSH accepts passwords. Root has no SSH key yet, so a button would lock you out: add a key under Settings, Root access, then come back.",
-        "unknown": "Not checked: the server's SSH settings could not be read.",
-        "fix": "Keys only",
-        "confirm": "SSH will refuse passwords for everyone. Make sure you have a key that works."
+        "problem": "SSH accepts passwords, which are tried by robots all day. Allow keys only once you and the customers who use SSH have keys: switching it off cuts off everyone who signs in with a password, so there is no button. Settings, Root access.",
+        "unknown": "Not checked: the server's SSH settings could not be read."
       },
       "ssh_drift": {
         "title": "SSH as set and as running",

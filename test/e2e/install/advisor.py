@@ -31,10 +31,12 @@ def setting(key):
     return {i["key"]: i["value"] for i in items["items"]}[key]
 
 
-# SSH settings are applied by reloading sshd, so it has to run for the test.
-ssh_was_active = subprocess.run(["systemctl", "is-active", "ssh"], capture_output=True, text=True).stdout.strip() == "active"
-if not ssh_was_active:
-    subprocess.run(["systemctl", "start", "ssh"], check=True)
+# sshd need not run: Ubuntu starts it on demand, and a stopped one reads its settings when it starts.
+def unit_state(unit):
+    return tuple(subprocess.run(["systemctl", cmd, unit], capture_output=True, text=True).stdout.strip() for cmd in ("is-active", "is-enabled"))
+
+
+ssh_units_before = {u: unit_state(u) for u in ("ssh.service", "ssh.socket")}
 orig = {k: setting(k) for k in ("ssh.root_login", "ssh.password_auth", "security.restrict_compilers")}
 had_keys = os.path.exists(ROOT_KEYS)
 saved_keys = open(ROOT_KEYS, "rb").read() if had_keys else b""
@@ -127,8 +129,8 @@ finally:
         os.remove(ROOT_KEYS)
     elif had_keys:
         open(ROOT_KEYS, "wb").write(saved_keys)
-    if not ssh_was_active:
-        subprocess.run(["systemctl", "stop", "ssh", "ssh.socket"], capture_output=True)
+    after = {u: unit_state(u) for u in ssh_units_before}
+    check(after == ssh_units_before, "the test left sshd as it found it", f"{ssh_units_before} -> {after}")
     st, existing = api("GET", "/accounts")
     for x in existing["items"]:
         if x["username"] == "adv1":

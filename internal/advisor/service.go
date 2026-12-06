@@ -90,7 +90,7 @@ type check struct {
 func (s *Service) checks() []check {
 	return []check{
 		{"ssh_root_login", checkSSHRoot, map[string]any{"ssh.root_login": "prohibit-password"}},
-		{"ssh_password", checkSSHPassword, map[string]any{"ssh.password_auth": false}},
+		{"ssh_password", checkSSHPassword, nil}, // no button: customers who sign in over SSH with a password would be cut off
 		{"ssh_drift", checkSSHDrift, nil},
 		{"open_relay", checkOpenRelay, nil},
 		{"compilers", checkCompilers, map[string]any{"security.restrict_compilers": true}},
@@ -209,7 +209,7 @@ func checkSSHPassword(e *env) Result {
 	if !e.state.GetSshPasswordAuth() {
 		return ok("ssh_password")
 	}
-	return Result{ID: "ssh_password", Status: Warn, CanFix: e.state.GetRootHasKeys(), Params: map[string]string{"has_keys": strconv.FormatBool(e.state.GetRootHasKeys())}, Link: "/settings#root"}
+	return Result{ID: "ssh_password", Status: Warn, Link: "/settings#root"}
 }
 
 // checkSSHDrift: what sshd really does differs from what the panel stored
@@ -230,13 +230,15 @@ func checkSSHDrift(e *env) Result {
 }
 
 func checkOpenRelay(e *env) Result {
-	if e.stateE != nil || !e.state.GetPostfixKnown() {
-		if e.stateE == nil {
-			return Result{ID: "open_relay", Status: Info, Params: map[string]string{"reason": "postfix"}} // no mail server
-		}
+	switch {
+	case e.stateE != nil:
 		return unknown("open_relay", e.stateE)
+	case !e.state.GetPostfixInstalled():
+		return Result{ID: "open_relay", Status: Info, Params: map[string]string{"reason": "postfix"}} // no mail server to check
+	case !e.state.GetPostfixKnown():
+		return unknown("open_relay", nil)
 	}
-	if open, why := RelayOpen(e.state.GetMyNetworks(), e.state.GetRelayRestrictions()); open {
+	if open, why := RelayOpen(e.state.GetMyNetworks(), e.state.GetRelayRestrictions(), e.state.GetRecipientRestrictions()); open {
 		return Result{ID: "open_relay", Status: Crit, Params: map[string]string{"why": why}, Link: "/email"}
 	}
 	return ok("open_relay")

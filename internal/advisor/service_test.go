@@ -97,7 +97,7 @@ func weak(keys bool) *agentv1.SecurityStateResponse {
 	return &agentv1.SecurityStateResponse{
 		SshKnown: true, SshRootLogin: "yes", SshPasswordAuth: true, RootHasKeys: keys,
 		CompilersOpen: []string{"/usr/bin/gcc"}, CompilersChecked: 3,
-		PostfixKnown: true, MyNetworks: "0.0.0.0/0", RelayRestrictions: "permit",
+		PostfixInstalled: true, PostfixKnown: true, MyNetworks: "0.0.0.0/0", RelayRestrictions: "permit",
 		PhpVersions: []string{"8.1", "8.2", "8.4"},
 	}
 }
@@ -131,6 +131,9 @@ func TestWeakServer(t *testing.T) {
 	}
 	if !r["ssh_root_login"].CanFix || !r["compilers"].CanFix || !r["password_length"].CanFix || !r["waf"].CanFix {
 		t.Errorf("fix buttons: %+v", r)
+	}
+	if r["ssh_password"].CanFix {
+		t.Error("a button that would cut off customers who sign in with a password")
 	}
 	if r["open_relay"].CanFix || r["php_eol"].CanFix || r["firewall"].CanFix || r["backups"].CanFix {
 		t.Error("a fix button where only guidance is safe")
@@ -256,6 +259,24 @@ func TestUnknownIsNeverOK(t *testing.T) {
 	var c *apperr.Conflict
 	if _, err := e.svc.Fix(ctx, client, e.admin, "ssh_root_login"); !errors.As(err, &c) {
 		t.Errorf("fix with the agent down: %v", err)
+	}
+}
+
+func TestMailStates(t *testing.T) {
+	e := newEnv(t, nil)
+	for name, c := range map[string]struct {
+		state *agentv1.SecurityStateResponse
+		want  string
+	}{
+		"no postfix":      {&agentv1.SecurityStateResponse{SshKnown: true}, advisor.Info},
+		"postfix unread":  {&agentv1.SecurityStateResponse{SshKnown: true, PostfixInstalled: true}, advisor.Unknown},
+		"old style, open": {&agentv1.SecurityStateResponse{PostfixInstalled: true, PostfixKnown: true, MyNetworks: "127.0.0.0/8", RecipientRestrictions: "permit_mynetworks"}, advisor.Crit},
+		"old style, shut": {&agentv1.SecurityStateResponse{PostfixInstalled: true, PostfixKnown: true, MyNetworks: "127.0.0.0/8", RecipientRestrictions: "permit_mynetworks, reject_unauth_destination"}, advisor.OK},
+	} {
+		e.fake.SetSecurityState(c.state)
+		if got := e.results(t)["open_relay"].Status; got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
 	}
 }
 

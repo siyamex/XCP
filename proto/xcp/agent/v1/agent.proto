@@ -2163,4 +2163,6 @@ message SecurityStateResponse {
   string my_networks = 8;
   string relay_restrictions = 9;
   repeated string php_versions = 10;
+  bool postfix_installed = 11;
+  string recipient_restrictions = 12;
 }

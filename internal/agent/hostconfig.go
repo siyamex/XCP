@@ -22,7 +22,7 @@ type HostConfig struct {
 	ZoneInfo   string // /usr/share/zoneinfo
 
 	// SSH settings; empty: the system's paths (tests set them).
-	SSHDConfDir, SSHKeysGlob, SSHRootKeys string
+	SSHDConfDir, SSHKeysGlob, SSHRootKeys, SSHRunDir string
 	// Resolver and time drop-ins; empty: the system's paths (tests set them).
 	ResolvedDir, ResolvRun, TimesyncdDir string
 	// Log rotation (ADM-WEB-08); empty: the system's paths (tests set them).

@@ -21,8 +21,15 @@ is safe to fix.
   A mismatch between the panel's stored SSH settings and what runs is a
   finding of its own (`ssh_drift`).
 - **A check that cannot be made says "unknown", never "ok".** With the
-  agent down, or `sshd -T` unable to answer (sshd is not running), the
-  checks that need it show "not checked", and the page does not turn green.
+  agent down, or `sshd -T` or `postconf` unable to answer, the checks that
+  need them show "not checked", and the page does not turn green. A mail
+  server that is not installed is a suggestion, not a failure.
+- **sshd need not be running.** Ubuntu starts it on demand from
+  `ssh.socket`, so on many servers `ssh.service` is idle. Its run folder
+  `/run/sshd`, which only the running service has, is made before `sshd -t`
+  and `sshd -T`, so they work on an idle server. A settings change reloads
+  sshd with `try-reload-or-restart`: a running sshd reads it at once, an idle
+  one when it starts.
 - **The checks:**
   - SSH login as root with a password; SSH passwords; the drift above.
   - An open mail relay: `mynetworks` containing a `/0` network, or
@@ -45,17 +52,20 @@ is safe to fix.
     advisor adds its own `advisor.fix` audit entry, then checks again and
     returns the result.
   - A fix is offered only when the check says it is safe now:
-    - Root login and SSH passwords: only while root has an SSH key, so the
-      fix cannot lock root out.
+    - Root login: only while root has an SSH key, so the fix cannot lock
+      root out.
     - Requiring two-factor sign-in: only when every admin already has it.
-  - No button: PHP versions (removing one breaks sites), the open relay,
-    the firewall, backups and malware scans. The check says what to do and
+  - No button: SSH passwords (switching them off also cuts off every
+    customer who signs in over SSH with a password), PHP versions (removing
+    one breaks sites), the open relay, the firewall, backups and malware
+    scans. The check says what to do and
     links to the page.
 
 ## Consequences
 
-- When sshd is stopped, the SSH checks say "not checked". That is true: its
-  effective configuration cannot be read then.
+- `smtpd_relay_restrictions` decides relaying; where it is empty (a
+  configuration from before Postfix 2.10), `smtpd_recipient_restrictions`
+  does, and the advisor reads that instead.
 - The PHP date table must be kept up to date; its comment says where from.
 - Not done: checks that need new agent probes (certificates close to
   expiry are in the alerts; weak TLS settings, world-writable files in

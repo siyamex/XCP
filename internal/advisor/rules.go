@@ -7,8 +7,14 @@ import (
 )
 
 // RelayOpen says whether Postfix would relay mail for anyone, from its
-// mynetworks and smtpd_relay_restrictions, and why.
-func RelayOpen(mynetworks, restrictions string) (bool, string) {
+// mynetworks and smtpd_relay_restrictions, and why. Where the relay
+// restrictions are empty, as in a configuration older than Postfix 2.10,
+// smtpd_recipient_restrictions is what controls relaying.
+func RelayOpen(mynetworks, relay, recipient string) (bool, string) {
+	restrictions := relay
+	if strings.TrimSpace(relay) == "" {
+		restrictions = recipient
+	}
 	for _, n := range strings.FieldsFunc(mynetworks, func(r rune) bool { return r == ' ' || r == ',' || r == '\t' || r == '\n' }) {
 		n = strings.Trim(n, "[]")
 		n = strings.Replace(n, "]/", "/", 1) // [::]/0 is ::/0

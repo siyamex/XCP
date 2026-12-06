@@ -20,7 +20,7 @@ func (s *Server) SecurityState(ctx context.Context, _ *agentv1.SecurityStateRequ
 	return &agentv1.SecurityStateResponse{
 		SshKnown: st.SSHKnown, SshRootLogin: st.SSHRootLogin, SshPasswordAuth: st.SSHPasswordAuth, RootHasKeys: st.RootHasKeys,
 		CompilersOpen: st.CompilersOpen, CompilersChecked: int32(st.CompilersChecked), //nolint:gosec // G115: a count of files
-		PostfixKnown: st.PostfixKnown, MyNetworks: st.MyNetworks, RelayRestrictions: st.RelayRestrict,
+		PostfixInstalled: st.PostfixInstalled, PostfixKnown: st.PostfixKnown, MyNetworks: st.MyNetworks, RelayRestrictions: st.RelayRestrict, RecipientRestrictions: st.RecipientRestrict,
 		PhpVersions: s.Web.PHPVersions(),
 	}, nil
 }
@@ -47,7 +47,7 @@ func (f *Fake) SecurityState(context.Context, *agentv1.SecurityStateRequest, ...
 	}
 	return &agentv1.SecurityStateResponse{
 		SshKnown: true, SshRootLogin: "prohibit-password", SshPasswordAuth: false, RootHasKeys: true, CompilersChecked: 3,
-		PostfixKnown: true, MyNetworks: "127.0.0.0/8 [::1]/128", RelayRestrictions: "permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination",
+		PostfixInstalled: true, PostfixKnown: true, MyNetworks: "127.0.0.0/8 [::1]/128", RelayRestrictions: "permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination",
 		PhpVersions: []string{"8.4"},
 	}, nil
 }

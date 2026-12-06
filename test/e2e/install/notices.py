@@ -77,9 +77,10 @@ try:
     got = queued()
     check(len(got) == 1, "suspending queues a notice", str(got))
     raw = sh("postcat", "-q", got[0]["id"]).stdout if got else ""
+    raw = raw.split("*** HEADER EXTRACTED")[0]  # postcat's own trailer is not part of the message
     msg = email.message_from_string(raw[raw.find("Received:") if "Received:" in raw else 0:])
     text = str(make_header(decode_header(msg.get("Subject", "")))) + "\n" + (msg.get_payload(decode=True) or b"").decode("utf-8", "replace")
-    check("Suspended: ntc1.xcp.test" in text and "payment overdue" in text, "it uses the text and the reason", text[-300:])
+    check("Suspended: ntc1.xcp.test" in text and "payment overdue" in text, "it uses the text and the reason", repr(text[-400:]) + " RAW:" + repr(raw[-600:]))
     sh("postsuper", "-d", "ALL", "deferred")
 
     st, r = api("POST", f"/accounts/{a1['id']}/unsuspend")

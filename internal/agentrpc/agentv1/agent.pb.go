@@ -17341,19 +17341,21 @@ func (*SecurityStateRequest) Descriptor() ([]byte, []int) {
 }
 
 type SecurityStateResponse struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	SshKnown          bool                   `protobuf:"varint,1,opt,name=ssh_known,json=sshKnown,proto3" json:"ssh_known,omitempty"`
-	SshRootLogin      string                 `protobuf:"bytes,2,opt,name=ssh_root_login,json=sshRootLogin,proto3" json:"ssh_root_login,omitempty"`
-	SshPasswordAuth   bool                   `protobuf:"varint,3,opt,name=ssh_password_auth,json=sshPasswordAuth,proto3" json:"ssh_password_auth,omitempty"`
-	RootHasKeys       bool                   `protobuf:"varint,4,opt,name=root_has_keys,json=rootHasKeys,proto3" json:"root_has_keys,omitempty"`
-	CompilersOpen     []string               `protobuf:"bytes,5,rep,name=compilers_open,json=compilersOpen,proto3" json:"compilers_open,omitempty"`
-	CompilersChecked  int32                  `protobuf:"varint,6,opt,name=compilers_checked,json=compilersChecked,proto3" json:"compilers_checked,omitempty"`
-	PostfixKnown      bool                   `protobuf:"varint,7,opt,name=postfix_known,json=postfixKnown,proto3" json:"postfix_known,omitempty"`
-	MyNetworks        string                 `protobuf:"bytes,8,opt,name=my_networks,json=myNetworks,proto3" json:"my_networks,omitempty"`
-	RelayRestrictions string                 `protobuf:"bytes,9,opt,name=relay_restrictions,json=relayRestrictions,proto3" json:"relay_restrictions,omitempty"`
-	PhpVersions       []string               `protobuf:"bytes,10,rep,name=php_versions,json=phpVersions,proto3" json:"php_versions,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SshKnown              bool                   `protobuf:"varint,1,opt,name=ssh_known,json=sshKnown,proto3" json:"ssh_known,omitempty"`
+	SshRootLogin          string                 `protobuf:"bytes,2,opt,name=ssh_root_login,json=sshRootLogin,proto3" json:"ssh_root_login,omitempty"`
+	SshPasswordAuth       bool                   `protobuf:"varint,3,opt,name=ssh_password_auth,json=sshPasswordAuth,proto3" json:"ssh_password_auth,omitempty"`
+	RootHasKeys           bool                   `protobuf:"varint,4,opt,name=root_has_keys,json=rootHasKeys,proto3" json:"root_has_keys,omitempty"`
+	CompilersOpen         []string               `protobuf:"bytes,5,rep,name=compilers_open,json=compilersOpen,proto3" json:"compilers_open,omitempty"`
+	CompilersChecked      int32                  `protobuf:"varint,6,opt,name=compilers_checked,json=compilersChecked,proto3" json:"compilers_checked,omitempty"`
+	PostfixKnown          bool                   `protobuf:"varint,7,opt,name=postfix_known,json=postfixKnown,proto3" json:"postfix_known,omitempty"`
+	MyNetworks            string                 `protobuf:"bytes,8,opt,name=my_networks,json=myNetworks,proto3" json:"my_networks,omitempty"`
+	RelayRestrictions     string                 `protobuf:"bytes,9,opt,name=relay_restrictions,json=relayRestrictions,proto3" json:"relay_restrictions,omitempty"`
+	PhpVersions           []string               `protobuf:"bytes,10,rep,name=php_versions,json=phpVersions,proto3" json:"php_versions,omitempty"`
+	PostfixInstalled      bool                   `protobuf:"varint,11,opt,name=postfix_installed,json=postfixInstalled,proto3" json:"postfix_installed,omitempty"`
+	RecipientRestrictions string                 `protobuf:"bytes,12,opt,name=recipient_restrictions,json=recipientRestrictions,proto3" json:"recipient_restrictions,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *SecurityStateResponse) Reset() {
@@ -17454,6 +17456,20 @@ func (x *SecurityStateResponse) GetPhpVersions() []string {
 		return x.PhpVersions
 	}
 	return nil
+}
+
+func (x *SecurityStateResponse) GetPostfixInstalled() bool {
+	if x != nil {
+		return x.PostfixInstalled
+	}
+	return false
+}
+
+func (x *SecurityStateResponse) GetRecipientRestrictions() string {
+	if x != nil {
+		return x.RecipientRestrictions
+	}
+	return ""
 }
 
 var File_xcp_agent_v1_agent_proto protoreflect.FileDescriptor
@@ -18672,7 +18688,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x04size\x18\x01 \x01(\x03R\x04size\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x12\x16\n" +
 	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"\x16\n" +
-	"\x14SecurityStateRequest\"\x96\x03\n" +
+	"\x14SecurityStateRequest\"\xfa\x03\n" +
 	"\x15SecurityStateResponse\x12\x1b\n" +
 	"\tssh_known\x18\x01 \x01(\bR\bsshKnown\x12$\n" +
 	"\x0essh_root_login\x18\x02 \x01(\tR\fsshRootLogin\x12*\n" +
@@ -18685,7 +18701,9 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"myNetworks\x12-\n" +
 	"\x12relay_restrictions\x18\t \x01(\tR\x11relayRestrictions\x12!\n" +
 	"\fphp_versions\x18\n" +
-	" \x03(\tR\vphpVersions*\xf7\x01\n" +
+	" \x03(\tR\vphpVersions\x12+\n" +
+	"\x11postfix_installed\x18\v \x01(\bR\x10postfixInstalled\x125\n" +
+	"\x16recipient_restrictions\x18\f \x01(\tR\x15recipientRestrictions*\xf7\x01\n" +
 	"\x11ServiceActionKind\x12#\n" +
 	"\x1fSERVICE_ACTION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SERVICE_ACTION_KIND_START\x10\x01\x12\x1c\n" +

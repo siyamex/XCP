@@ -17,11 +17,29 @@ const (
 	sshdConfName  = "00-xcp.conf" // first in order: sshd keeps the first value it reads
 	sshHomeGlob   = "/home/*/.ssh/authorized_keys"
 	sshRootKeys   = "/root/.ssh/authorized_keys"
+	sshdRunDir    = "/run/sshd"
 	sshdService   = "ssh.service"
 	rootLoginYes  = "yes"
 	rootLoginKeys = "prohibit-password"
 	rootLoginNo   = "no"
 )
+
+// sshdReloadArgs reload sshd if it runs and leave it alone if it does not.
+var sshdReloadArgs = []string{"try-reload-or-restart", sshdService}
+
+// ensureSSHRunDir makes sshd's privilege separation folder, which only the
+// running service has (RuntimeDirectory=sshd): without it sshd -t and
+// sshd -T refuse to run on a server where sshd is not running.
+func (h *HostConfig) ensureSSHRunDir() error {
+	dir := h.SSHRunDir
+	if dir == "" {
+		dir = sshdRunDir
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // G301: sshd's own folder, as its unit makes it
+		return fmt.Errorf("sshd's run folder: %w", err)
+	}
+	return nil
+}
 
 // SSHSettings are the SSH server's login rules.
 type SSHSettings struct {
@@ -84,6 +102,9 @@ func (h *HostConfig) SetSSHD(ctx context.Context, s SSHSettings) (bool, error) {
 	if !changed {
 		return false, nil
 	}
+	if err := h.ensureSSHRunDir(); err != nil {
+		return false, err
+	}
 	if _, err := h.Run.Run(ctx, execx.Cmd{Path: SSHDPath, Args: []string{"-t"}}); err != nil {
 		if readErr == nil {
 			_, _ = writeFile(dir, sshdConfName, string(old), 0o644, "")
@@ -92,7 +113,9 @@ func (h *HostConfig) SetSSHD(ctx context.Context, s SSHSettings) (bool, error) {
 		}
 		return false, fmt.Errorf("sshd refused the configuration: %w", err)
 	}
-	if _, err := h.Run.Run(ctx, execx.Cmd{Path: SystemctlPath, Args: []string{"reload", sshdService}}); err != nil {
+	// A running sshd reads the file now; one that is not running (Ubuntu starts it on demand from
+	// ssh.socket) reads it when it starts.
+	if _, err := h.Run.Run(ctx, execx.Cmd{Path: SystemctlPath, Args: sshdReloadArgs}); err != nil {
 		return true, fmt.Errorf("reload sshd: %w", err)
 	}
 	return true, nil
