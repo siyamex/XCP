@@ -4613,6 +4613,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/ddns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's dynamic DNS hosts
+         * @description USR-DNS-06, ADR-0070. A name whose A and AAAA records a secret token keeps pointed at the caller. The token is never listed.
+         */
+        get: operations["listDDNS"];
+        put?: never;
+        /**
+         * Make a dynamic DNS host
+         * @description The token in the answer is shown once. The name must have no records of other types than one A and one AAAA, which the host then takes over.
+         */
+        post: operations["createDDNS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ddns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a dynamic DNS host on or off, or set the TTL of its records */
+        put: operations["changeDDNS"];
+        post?: never;
+        /**
+         * Remove a dynamic DNS host
+         * @description Its token stops working. Its records stay as they are.
+         */
+        delete: operations["deleteDDNS"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ddns/{id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new token for a dynamic DNS host
+         * @description The old token stops working at once. The new one is shown once.
+         */
+        post: operations["renewDDNSToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ddns/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Point a dynamic DNS host at an address
+         * @description For routers, scripts and cameras. No session: the host's token is the credential, sent as a bearer token, as the password of HTTP Basic (any user name), or as the token parameter. Never put it in the path. The address is ip (or myip, for an IPv4 address) and ip6, and when none is given the one the request comes from. It changes the A record for IPv4, the AAAA record for IPv6, and leaves the other as it is. The answer is one line: good (changed) or nochg (as it was), then the host's addresses. A host's addresses change at most once in 10 seconds; wrong tokens are counted per address.
+         */
+        get: operations["updateDDNS"];
+        put?: never;
+        /** Point a dynamic DNS host at an address (the same as GET) */
+        post: operations["updateDDNSPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/team": {
         parameters: {
             query?: never;
@@ -6814,6 +6906,30 @@ export interface components {
             used_bytes: number;
             keys: number;
             job_id?: string;
+        };
+        DDNSHost: {
+            id: string;
+            zone_id: string;
+            zone: string;
+            /** @description Relative to the zone */
+            name: string;
+            fqdn: string;
+            ttl: number;
+            enabled: boolean;
+            /** @description What the A record says */
+            ip4: string;
+            /** @description What the AAAA record says */
+            ip6: string;
+            /** Format: date-time */
+            last_update_at?: string;
+            /** @description The address the last change came from */
+            last_source: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DDNSCreated: components["schemas"]["DDNSHost"] & {
+            /** @description Shown once; keep it like a password */
+            token: string;
         };
         TeamMember: {
             id: string;
@@ -16085,6 +16201,206 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    listDDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hosts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DDNSHost"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createDDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    zone_id: string;
+                    /** @description Relative to the zone, like home */
+                    name: string;
+                    /** @description 60 to 3600, default 120 */
+                    ttl?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DDNSCreated"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    changeDDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    ttl?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DDNSHost"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteDDNS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    renewDDNSToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The host with its new token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DDNSCreated"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateDDNS: {
+        parameters: {
+            query?: {
+                token?: string;
+                ip?: string;
+                myip?: string;
+                ip6?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description good or nochg, and the addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    updateDDNSPost: {
+        parameters: {
+            query?: {
+                token?: string;
+                ip?: string;
+                myip?: string;
+                ip6?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description good or nochg, and the addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     getTeam: {

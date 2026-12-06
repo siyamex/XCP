@@ -26,6 +26,8 @@ var areaPrefixes = map[string]string{
 	"/api/v1/forwarders/{id}":            "email",
 	"/api/v1/domains/{id}/mail":          "email",
 	"/api/v1/dns/":                       "dns",
+	"/api/v1/accounts/{id}/ddns":         "dns",
+	"/api/v1/ddns/{id}":                  "dns",
 	"/api/v1/accounts/{id}/domains":      "websites",
 	"/api/v1/accounts/{id}/redirects":    "websites",
 	"/api/v1/accounts/{id}/domain-verif": "websites",

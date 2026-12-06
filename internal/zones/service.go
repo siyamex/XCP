@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
@@ -59,6 +60,11 @@ type Service struct {
 	// LookupTXT asks the local DNS server for TXT records (ACME DNS-01);
 	// nil = 127.0.0.1:53. Tests set it.
 	LookupTXT func(ctx context.Context, name string) ([]string, error)
+
+	// Dynamic DNS (ADR-0070): wrong tokens per caller address, and one
+	// update at a time.
+	ddnsFails *auth.Limiter
+	ddnsMu    sync.Mutex
 }
 
 // ChangeHook is called inside the transaction of a change that affects an
@@ -71,7 +77,7 @@ func (s *Service) SetMailHook(h ChangeHook) { s.onMail = h }
 
 // NewService returns a zones service.
 func NewService(db *store.DB, rec *audit.Recorder, pl *plans.Service, q *jobs.Queue, ag agentrpc.Client, r HostResolver) *Service {
-	return &Service{db: db, audit: rec, plans: pl, jobs: q, agent: ag, resolver: r}
+	return &Service{db: db, audit: rec, plans: pl, jobs: q, agent: ag, resolver: r, ddnsFails: auth.NewLimiter(ddnsFailsPerIP, ddnsFailsWindow, ddnsFailsLockFor)}
 }
 
 // Zone is the API view of a zone.
@@ -355,6 +361,10 @@ func (s *Service) change(ctx context.Context, c auth.Client, p *auth.Principal, 
 	action string, rec *store.ZoneRecord, removeID string,
 ) (string, error) {
 	var jobID string
+	by := "" // a change made without a user, such as a dynamic DNS update, is the system's
+	if p != nil {
+		by = p.Login.ID
+	}
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		recs, err := store.ZoneRecords(ctx, tx, z.ID)
 		if err != nil {
@@ -388,12 +398,12 @@ func (s *Service) change(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if err := store.TouchZone(ctx, tx, z.ID); err != nil {
 			return err
 		}
-		if jobID, err = s.enqueueApply(ctx, tx, p.Login.ID, *z); err != nil {
+		if jobID, err = s.enqueueApply(ctx, tx, by, *z); err != nil {
 			return err
 		}
 		// "auto" email routing follows the MX and address records.
 		if s.onMail != nil && (rec == nil || slices.Contains([]string{"MX", "A", "AAAA"}, rec.Type)) {
-			if err := s.onMail(ctx, tx, p.Login.ID, a.ID); err != nil {
+			if err := s.onMail(ctx, tx, by, a.ID); err != nil {
 				return err
 			}
 		}

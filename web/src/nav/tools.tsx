@@ -59,6 +59,7 @@ const user: ToolGroup[] = [
       { key: "php", to: "/domains", hash: "php", icon: FileCode2, color: "indigo", keywords: "php version ini memory_limit" },
       { key: "protected", to: "/domains", hash: "protected", icon: FolderLock, color: "amber", keywords: "password protect directory privacy htpasswd" },
       { key: "dns", to: "/dns", icon: Network, color: "teal", keywords: "zone records mx txt cname a" },
+      { key: "ddns", to: "/ddns", icon: Network, color: "teal", keywords: "dynamic dns ddns dyndns changing ip address home server router camera token update" },
       { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "https certificate letsencrypt tls csr" },
     ],
   },
@@ -221,7 +222,7 @@ const admin: ToolGroup[] = [
  * undefined is a page no sub-user has.
  */
 const pageAreas: Record<string, string> = {
-  "/email": "email", "/dns": "dns", "/domains": "websites", "/ssl": "websites", "/waf": "websites",
+  "/email": "email", "/dns": "dns", "/ddns": "dns", "/domains": "websites", "/ssl": "websites", "/waf": "websites",
   "/databases": "databases", "/redis": "databases", "/files": "files", "/ftp": "ftp", "/backups": "backups",
   "/cron": "cron", "/ssh": "ssh", "/git": "apps", "/installer": "apps", "/wordpress": "apps", "/apps": "apps",
   "/devtools": "apps", "/stats": "stats", "/malware": "security", "/account/security": "",

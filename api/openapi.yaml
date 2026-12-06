@@ -5592,6 +5592,127 @@ paths:
               schema: { $ref: "#/components/schemas/ServerStatus" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/ddns:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [dns]
+      summary: The account's dynamic DNS hosts
+      description: "USR-DNS-06, ADR-0070. A name whose A and AAAA records a secret token keeps pointed at the caller. The token is never listed."
+      operationId: listDDNS
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The hosts.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DDNSHost" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [dns]
+      summary: Make a dynamic DNS host
+      description: The token in the answer is shown once. The name must have no records of other types than one A and one AAAA, which the host then takes over.
+      operationId: createDDNS
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [zone_id, name], properties: { zone_id: { type: string }, name: { type: string, description: "Relative to the zone, like home" }, ttl: { type: integer, description: "60 to 3600, default 120" } } }
+      responses:
+        "201": { description: Made., content: { application/json: { schema: { $ref: "#/components/schemas/DDNSCreated" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /ddns/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [dns]
+      summary: Switch a dynamic DNS host on or off, or set the TTL of its records
+      operationId: changeDDNS
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { enabled: { type: boolean }, ttl: { type: integer } } }
+      responses:
+        "200": { description: Changed., content: { application/json: { schema: { $ref: "#/components/schemas/DDNSHost" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [dns]
+      summary: Remove a dynamic DNS host
+      description: Its token stops working. Its records stay as they are.
+      operationId: deleteDDNS
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /ddns/{id}/token:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [dns]
+      summary: Make a new token for a dynamic DNS host
+      description: The old token stops working at once. The new one is shown once.
+      operationId: renewDDNSToken
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The host with its new token., content: { application/json: { schema: { $ref: "#/components/schemas/DDNSCreated" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /ddns/update:
+    get:
+      tags: [dns]
+      summary: Point a dynamic DNS host at an address
+      description: >-
+        For routers, scripts and cameras. No session: the host's token is the credential, sent as a bearer
+        token, as the password of HTTP Basic (any user name), or as the token parameter. Never put it in
+        the path. The address is ip (or myip, for an IPv4 address) and ip6, and when none is given the one the
+        request comes from. It changes the A record for IPv4, the AAAA record for IPv6, and leaves the other
+        as it is. The answer is one line: good (changed) or nochg (as it was), then the host's addresses.
+        A host's addresses change at most once in 10 seconds; wrong tokens are counted per address.
+      operationId: updateDDNS
+      security: []
+      parameters:
+        - { name: token, in: query, required: false, schema: { type: string } }
+        - { name: ip, in: query, required: false, schema: { type: string } }
+        - { name: myip, in: query, required: false, schema: { type: string } }
+        - { name: ip6, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: "good or nochg, and the addresses.", content: { text/plain: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [dns]
+      summary: Point a dynamic DNS host at an address (the same as GET)
+      operationId: updateDDNSPost
+      security: []
+      parameters:
+        - { name: token, in: query, required: false, schema: { type: string } }
+        - { name: ip, in: query, required: false, schema: { type: string } }
+        - { name: myip, in: query, required: false, schema: { type: string } }
+        - { name: ip6, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: "good or nochg, and the addresses.", content: { text/plain: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/team:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -8090,6 +8211,31 @@ components:
         used_bytes: { type: integer }
         keys: { type: integer }
         job_id: { type: string }
+
+    DDNSHost:
+      type: object
+      required: [id, zone_id, zone, name, fqdn, ttl, enabled, ip4, ip6, last_source, created_at]
+      properties:
+        id: { type: string }
+        zone_id: { type: string }
+        zone: { type: string }
+        name: { type: string, description: "Relative to the zone" }
+        fqdn: { type: string }
+        ttl: { type: integer }
+        enabled: { type: boolean }
+        ip4: { type: string, description: What the A record says }
+        ip6: { type: string, description: What the AAAA record says }
+        last_update_at: { type: string, format: date-time }
+        last_source: { type: string, description: The address the last change came from }
+        created_at: { type: string, format: date-time }
+
+    DDNSCreated:
+      allOf:
+        - { $ref: "#/components/schemas/DDNSHost" }
+        - type: object
+          required: [token]
+          properties:
+            token: { type: string, description: "Shown once; keep it like a password" }
 
     TeamMember:
       type: object

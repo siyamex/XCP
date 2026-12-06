@@ -25,6 +25,7 @@ var AccountTables = []struct {
 	{"account_redis", `account_id = ?`},
 	{"dns_zones", `account_id = ?`},
 	{"dns_records", `zone_id IN (SELECT id FROM dns_zones WHERE account_id = ?)`},
+	{"ddns_hosts", `account_id = ?`},
 	{"certificates", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"databases", `account_id = ?`},
 	{"db_users", `account_id = ?`},
