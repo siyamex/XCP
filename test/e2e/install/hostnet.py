@@ -70,5 +70,6 @@ if HAVE_NTP:
     st, t = api("PUT", "/server/time", {"enabled": t0["enabled"], "servers": t0["servers"]})
     check(st == 200 and t["enabled"] == t0["enabled"] and t["servers"] == t0["servers"], "network time is as before", str(t))
 st, a = api("GET", "/audit?action=server.&limit=20")
-check({"server.resolvers", "server.time"} <= {e["action"] for e in a["items"]}, "both are audited", str([e["action"] for e in a["items"]]))
+expected = ({"server.resolvers"} if HAVE_RES else set()) | ({"server.time"} if HAVE_NTP else set())  # a refused change is not audited
+check(expected <= {e["action"] for e in a["items"]}, "what was changed is audited", str([e["action"] for e in a["items"]]))
 finish()
