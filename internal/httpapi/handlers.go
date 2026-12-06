@@ -83,6 +83,9 @@ type meResponse struct {
 	ImpersonatorID     string `json:"impersonator_id,omitempty"`
 	AccountID          string `json:"account_id,omitempty"` // a user login's hosting account
 	CSRFToken          string `json:"csrf_token"`
+	// SubUser: a sub-user of the account, shown as a customer (role user) with only these areas.
+	SubUser     bool     `json:"sub_user,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
@@ -91,6 +94,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 		ID: p.Login.ID, Username: p.Login.Username, Role: p.Login.Role, Email: p.Login.Email,
 		Locale: p.Login.Locale, TOTPEnabled: p.Login.TOTPEnabled(), Passkeys: s.Auth.HasPasskeys(r.Context(), p.Login.ID), MustChangePassword: p.Login.MustChangePassword,
 		MFARequired: s.Auth.MFAEnrollmentRequired(p.Login), ImpersonatorID: p.Session.ImpersonatorID, AccountID: p.Login.AccountID, CSRFToken: auth.CSRFToken(sessionToken(r)),
+		SubUser: p.Login.IsSubUser(), Permissions: p.Login.Permissions,
 	})
 	return nil
 }

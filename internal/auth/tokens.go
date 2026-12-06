@@ -215,6 +215,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, token, ip string) (*Tok
 	if err != nil || l.Status != store.LoginActive {
 		return nil, ErrUnauthenticated
 	}
+	if !s.accountAllows(ctx, l) {
+		return nil, ErrUnauthenticated
+	}
 	if t.LastUsedAt == nil || now.Sub(*t.LastUsedAt) > time.Minute {
 		_ = s.db.TouchToken(ctx, t.ID, ip, now.UTC())
 	}

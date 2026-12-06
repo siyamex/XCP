@@ -152,8 +152,8 @@ func MoveAccount(ctx context.Context, q querier, id, ownerID, packageID, loginOw
 		nullIfEmpty(ownerID), packageID, now, id); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `UPDATE logins SET owner_id = ?, updated_at = ? WHERE account_id = ? AND role = ?`,
-		nullIfEmpty(loginOwner), now, id, RoleUser)
+	_, err := q.ExecContext(ctx, `UPDATE logins SET owner_id = ?, updated_at = ? WHERE account_id = ? AND role IN (?, ?)`,
+		nullIfEmpty(loginOwner), now, id, RoleUser, RoleSubuser)
 	return err
 }
 

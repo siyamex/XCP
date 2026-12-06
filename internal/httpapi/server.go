@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/debug"
-	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/alerts"
 	"github.com/siyamex/XCP/internal/announcements"
-	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/appinstall"
 	"github.com/siyamex/XCP/internal/apptools"
 	"github.com/siyamex/XCP/internal/audit"
@@ -50,6 +48,7 @@ import (
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/team"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/transfer"
 	"github.com/siyamex/XCP/internal/waf"
@@ -80,6 +79,7 @@ type Deps struct {
 	Redis         *rediscache.Service
 	Malware       *malware.Service
 	Advisor       *advisor.Service
+	Team          *team.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -384,6 +384,10 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/status", access: authed, roles: adminOnly, h: s.serverStatus},
 		{method: "GET", path: "/api/v1/server/metrics", access: authed, roles: adminOnly, h: s.serverMetrics},
 		{method: "GET", path: "/api/v1/server/advisor", access: authed, roles: adminOnly, h: s.getAdvisor},
+		{method: "GET", path: "/api/v1/accounts/{id}/team", access: authed, roles: adminOrUser, h: s.listTeam},
+		{method: "POST", path: "/api/v1/accounts/{id}/team", access: authed, roles: adminOrUser, h: s.addTeamMember},
+		{method: "PUT", path: "/api/v1/team/{id}", access: authed, roles: adminOrUser, h: s.updateTeamMember},
+		{method: "DELETE", path: "/api/v1/team/{id}", access: authed, roles: adminOrUser, h: s.removeTeamMember},
 		{method: "POST", path: "/api/v1/server/advisor/{id}/fix", access: authed, roles: adminOnly, h: s.fixAdvisor},
 		{method: "GET", path: "/api/v1/server/services", access: authed, roles: adminOnly, h: s.listServices},
 		{method: "GET", path: "/api/v1/server/services/restarts", access: authed, roles: adminOnly, h: s.serviceRestarts},
@@ -660,8 +664,8 @@ func (s *Server) guard(r *http.Request, rt route) (*http.Request, error) {
 		if err != nil {
 			return r, err
 		}
-		if len(rt.roles) > 0 && !slices.Contains(rt.roles, p.Login.Role) {
-			return r, apperr.ErrForbidden
+		if p, err = authorizeRole(p, rt); err != nil {
+			return r, err
 		}
 		if p.Login.MustChangePassword && !rt.allowMustChange {
 			return r, errMustChangePwd
@@ -696,10 +700,11 @@ func (s *Server) guardToken(r *http.Request, rt route, token string, unsafe bool
 	if err != nil {
 		return r, err
 	}
-	p := tp.Principal
+	p, err := authorizeRole(tp.Principal, rt)
+	if err != nil {
+		return r, err
+	}
 	switch {
-	case len(rt.roles) > 0 && !slices.Contains(rt.roles, p.Login.Role):
-		return r, apperr.ErrForbidden
 	case unsafe && tp.Scope != store.TokenWrite:
 		return r, errTokenReadOnly
 	case !isTokenSafeRoute(rt):

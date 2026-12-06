@@ -4613,6 +4613,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's sub-users and the areas they can be given
+         * @description USR-DASH-07, ADR-0069. For the account's own login and admins; a sub-user cannot manage the team.
+         */
+        get: operations["getTeam"];
+        put?: never;
+        /**
+         * Add a sub-user
+         * @description Its sign-in name is the account's name, a dot and name. It must change the password at its first sign-in.
+         */
+        post: operations["addTeamMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/team/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a sub-user's areas, password, email or whether it may sign in; or reset its two-factor sign-in
+         * @description Only what is sent is changed. A new password ends its sessions. A change of areas applies to its next request.
+         */
+        put: operations["updateTeamMember"];
+        post?: never;
+        /**
+         * Remove a sub-user
+         * @description Its sessions, API tokens and passkeys go with it.
+         */
+        delete: operations["removeTeamMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/advisor": {
         parameters: {
             query?: never;
@@ -6153,6 +6205,10 @@ export interface components {
             /** @description The hosting account of a user login */
             account_id?: string;
             csrf_token: string;
+            /** @description A sub-user of the account. It is shown as role user, with only the areas in permissions. */
+            sub_user?: boolean;
+            /** @description A sub-user's areas */
+            permissions?: string[];
         };
         Session: {
             id: string;
@@ -6758,6 +6814,30 @@ export interface components {
             used_bytes: number;
             keys: number;
             job_id?: string;
+        };
+        TeamMember: {
+            id: string;
+            name: string;
+            /** @description What it types to sign in */
+            username: string;
+            email: string;
+            active: boolean;
+            permissions: string[];
+            must_change_password: boolean;
+            totp: boolean;
+            /** Format: date-time */
+            last_login_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Team: {
+            items: components["schemas"]["TeamMember"][];
+            areas: {
+                name: string;
+                /** @description also reaches the account's code or data beyond its own pages */
+                full: boolean;
+            }[];
+            max: number;
         };
         AdvisorCheck: {
             id: string;
@@ -16005,6 +16085,122 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sub-users. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    addTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    password: string;
+                    email?: string;
+                    permissions: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    permissions?: string[];
+                    password?: string;
+                    email?: string;
+                    active?: boolean;
+                    reset_2fa?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    removeTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getAdvisor: {

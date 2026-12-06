@@ -5592,6 +5592,67 @@ paths:
               schema: { $ref: "#/components/schemas/ServerStatus" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/team:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [accounts]
+      summary: The account's sub-users and the areas they can be given
+      description: "USR-DASH-07, ADR-0069. For the account's own login and admins; a sub-user cannot manage the team."
+      operationId: getTeam
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The sub-users., content: { application/json: { schema: { $ref: "#/components/schemas/Team" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [accounts]
+      summary: Add a sub-user
+      description: Its sign-in name is the account's name, a dot and name. It must change the password at its first sign-in.
+      operationId: addTeamMember
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name, password, permissions], properties: { name: { type: string }, password: { type: string }, email: { type: string }, permissions: { type: array, items: { type: string } } } }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /team/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [accounts]
+      summary: Change a sub-user's areas, password, email or whether it may sign in; or reset its two-factor sign-in
+      description: Only what is sent is changed. A new password ends its sessions. A change of areas applies to its next request.
+      operationId: updateTeamMember
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { permissions: { type: array, items: { type: string } }, password: { type: string }, email: { type: string }, active: { type: boolean }, reset_2fa: { type: boolean } } }
+      responses:
+        "200": { description: Changed., content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [accounts]
+      summary: Remove a sub-user
+      description: Its sessions, API tokens and passkeys go with it.
+      operationId: removeTeamMember
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/advisor:
     get:
       tags: [server]
@@ -7377,6 +7438,8 @@ components:
         impersonator_id: { type: string, description: Set while an admin or reseller is logged in as this user }
         account_id: { type: string, description: The hosting account of a user login }
         csrf_token: { type: string }
+        sub_user: { type: boolean, description: "A sub-user of the account. It is shown as role user, with only the areas in permissions." }
+        permissions: { type: array, items: { type: string }, description: "A sub-user's areas" }
 
     Session:
       type: object
@@ -8027,6 +8090,31 @@ components:
         used_bytes: { type: integer }
         keys: { type: integer }
         job_id: { type: string }
+
+    TeamMember:
+      type: object
+      required: [id, name, username, email, active, permissions, must_change_password, totp, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string, description: What it types to sign in }
+        email: { type: string }
+        active: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+        must_change_password: { type: boolean }
+        totp: { type: boolean }
+        last_login_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    Team:
+      type: object
+      required: [items, areas, max]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TeamMember" } }
+        areas:
+          type: array
+          items: { type: object, required: [name, full], properties: { name: { type: string }, full: { type: boolean, description: "also reaches the account's code or data beyond its own pages" } } }
+        max: { type: integer }
 
     AdvisorCheck:
       type: object

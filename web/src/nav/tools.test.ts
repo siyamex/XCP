@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
-import { allTools, matches, toolGroups } from "./tools";
+import { allTools, matches, subUserHas, toolGroups } from "./tools";
 
 const router = readFileSync(new URL("../router.tsx", import.meta.url), "utf8");
 const pages = ["EmailPage", "WebServerCard", "WebStatusCard", "LogRotationCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
@@ -23,6 +23,29 @@ describe("tools", () => {
       }
     });
   }
+  // A sub-user's menu (ADR-0069): the pages of its areas and its own sign-in settings, nothing else.
+  const everyArea = ["email", "dns", "websites", "databases", "stats", "security", "files", "ftp", "backups", "cron", "apps", "ssh"];
+  it("a sub-user with every area still has no tile the server would refuse", () => {
+    const hidden = allTools("user").filter((t) => !subUserHas(everyArea, t.to)).map((t) => t.key).sort();
+    // Only what is the owner's alone: the team, and the pages of the account's own settings.
+    expect(hidden).toEqual(["apiDocs", "branding", "team"].filter((k) => hidden.includes(k)));
+    expect(hidden).toContain("team");
+  });
+  it("a sub-user sees the tiles of its areas, and no others", () => {
+    const keys = (areas: string[]) => allTools("user", areas).map((t) => t.key);
+    expect(keys(["email"])).toContain("mailboxes");
+    expect(keys(["email"])).not.toContain("fileManager");
+    expect(keys(["email"])).not.toContain("databases");
+    expect(keys(["email"])).not.toContain("team");
+    expect(keys(["email"])).toContain("password"); // its own sign-in settings
+    expect(keys(["files"])).toContain("fileManager");
+    expect(keys(["files"])).not.toContain("mailboxes");
+    expect(keys([])).toEqual(allTools("user", []).map((t) => t.key));
+    expect(keys([]).every((k) => ["twofa", "password", "sessions", "apiTokens"].includes(k))).toBe(true);
+    // An owner (no list) sees everything.
+    expect(allTools("user").length).toBeGreaterThan(keys(everyArea).length);
+    expect(toolGroups("user", ["email"]).every((g) => g.tools.length > 0)).toBe(true);
+  });
   it("search finds by label, section and keywords", () => {
     const fw = allTools("user").find((t) => t.key === "forwarders")!;
     expect(matches(fw, "Forwarders", "Email", "forw")).toBe(true);

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -44,6 +45,11 @@ type Login struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	LastLoginAt        *time.Time
+	// Permissions are the areas of the panel a sub-user may use (role
+	// subuser); nil for every other login. The panel's router lets a
+	// sub-user through to the services as a customer of the account, so a
+	// Login with Permissions != nil is a sub-user whatever its Role says.
+	Permissions []string
 }
 
 // TOTPEnabled reports whether 2FA is active for the login.
@@ -51,16 +57,17 @@ func (l *Login) TOTPEnabled() bool { return len(l.TOTPSecretEnc) > 0 }
 
 const loginColumns = `id, username, role, password_hash, totp_secret_enc, totp_pending_enc, totp_last_step,
 	status, email, locale, must_change_password, COALESCE(owner_id, ''), COALESCE(account_id, ''),
-	created_at, updated_at, last_login_at`
+	created_at, updated_at, last_login_at, permissions`
 
 func scanLogin(s scanner) (*Login, error) {
 	var (
 		l                Login
 		created, updated string
 		lastLogin        sql.NullString
+		perms            sql.NullString
 	)
 	err := s.Scan(&l.ID, &l.Username, &l.Role, &l.PasswordHash, &l.TOTPSecretEnc, &l.TOTPPendingEnc, &l.TOTPLastStep,
-		&l.Status, &l.Email, &l.Locale, &l.MustChangePassword, &l.OwnerID, &l.AccountID, &created, &updated, &lastLogin)
+		&l.Status, &l.Email, &l.Locale, &l.MustChangePassword, &l.OwnerID, &l.AccountID, &created, &updated, &lastLogin, &perms)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -71,6 +78,14 @@ func scanLogin(s scanner) (*Login, error) {
 	l.CreatedAt, errs[0] = ParseTime(created)
 	l.UpdatedAt, errs[1] = ParseTime(updated)
 	l.LastLoginAt, errs[2] = NullTime(lastLogin)
+	if perms.Valid && perms.String != "" {
+		if err := json.Unmarshal([]byte(perms.String), &l.Permissions); err != nil {
+			errs = [3]error{errs[0], errs[1], errors.Join(errs[2], err)}
+		}
+	}
+	if l.Role == RoleSubuser && l.Permissions == nil {
+		l.Permissions = []string{} // a sub-user with nothing granted is still a sub-user
+	}
 	return &l, errors.Join(errs[:]...)
 }
 
@@ -104,11 +119,16 @@ func CreateLogin(ctx context.Context, q querier, l *Login) error {
 		l.Locale = "en"
 	}
 	l.CreatedAt, l.UpdatedAt = now, now
+	var perms any
+	if l.Role == RoleSubuser {
+		b, _ := json.Marshal(append([]string{}, l.Permissions...))
+		perms = string(b)
+	}
 	_, err := q.ExecContext(ctx, `INSERT INTO logins (id, username, role, password_hash, status, email, locale,
-		must_change_password, owner_id, account_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		must_change_password, owner_id, account_id, created_at, updated_at, permissions)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		l.ID, l.Username, l.Role, l.PasswordHash, l.Status, l.Email, l.Locale, l.MustChangePassword,
-		nullIfEmpty(l.OwnerID), nullIfEmpty(l.AccountID), FormatTime(now), FormatTime(now))
+		nullIfEmpty(l.OwnerID), nullIfEmpty(l.AccountID), FormatTime(now), FormatTime(now), perms)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: logins.username") {
 		return ErrConflict
 	}
@@ -246,4 +266,44 @@ func (db *DB) AdminsWithout2FA(ctx context.Context) ([]string, error) {
 		out = append(out, u)
 	}
 	return out, rows.Err()
+}
+
+// IsSubUser reports whether the login is a sub-user of an account.
+func (l *Login) IsSubUser() bool { return l.Permissions != nil }
+
+// ListSubUsers returns an account's sub-users by name.
+func (db *DB) ListSubUsers(ctx context.Context, accountID string) ([]Login, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT `+loginColumns+` FROM logins
+		WHERE account_id = ? AND role = 'subuser' ORDER BY username`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Login
+	for rows.Next() {
+		l, err := scanLogin(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *l)
+	}
+	return out, rows.Err()
+}
+
+// SetLoginPermissions sets what a sub-user may use.
+func SetLoginPermissions(ctx context.Context, q querier, id string, perms []string) error {
+	b, _ := json.Marshal(append([]string{}, perms...))
+	return execOne(ctx, q, `UPDATE logins SET permissions = ?, updated_at = ? WHERE id = ? AND role = 'subuser'`, string(b), FormatTime(time.Now()), id)
+}
+
+// DeleteSubUser removes a sub-user; its sessions, API tokens and passkeys go with it.
+func DeleteSubUser(ctx context.Context, q querier, accountID, id string) error {
+	return execOne(ctx, q, `DELETE FROM logins WHERE id = ? AND account_id = ? AND role = 'subuser'`, id, accountID)
+}
+
+// CountSubUsers returns how many sub-users an account has.
+func CountSubUsers(ctx context.Context, q querier, accountID string) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM logins WHERE account_id = ? AND role = 'subuser'`, accountID).Scan(&n)
+	return n, err
 }

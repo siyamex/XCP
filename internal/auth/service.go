@@ -280,6 +280,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 		_ = s.db.DeleteSession(ctx, sess.IDHash)
 		return nil, ErrUnauthenticated
 	}
+	if !s.accountAllows(ctx, l) {
+		return nil, ErrUnauthenticated // the account is suspended: its sub-users wait, their sessions stay
+	}
 	if now := s.now(); now.Sub(sess.LastSeenAt) > time.Minute { // limit DB writes to one per minute
 		_ = s.db.TouchSession(ctx, sess.IDHash, now)
 		sess.LastSeenAt = now
@@ -512,4 +515,17 @@ func truncate(s string, n int) string {
 		return s[:n]
 	}
 	return s
+}
+
+// accountAllows reports whether a login may sign in as far as its account
+// goes: a sub-user may only while the account's own login is active (a
+// suspended account's is not), without the suspension having to touch the
+// sub-users, so that unsuspending does not wake up one the owner had
+// disabled.
+func (s *Service) accountAllows(ctx context.Context, l *store.Login) bool {
+	if l.Role != store.RoleSubuser {
+		return true
+	}
+	owner, err := s.db.AccountLogin(ctx, l.AccountID)
+	return err == nil && owner.Status == store.LoginActive
 }

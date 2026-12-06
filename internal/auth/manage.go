@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/siyamex/XCP/internal/audit"
@@ -153,13 +154,23 @@ type NewLogin struct {
 	OwnerID            string
 	AccountID          string
 	MustChangePassword bool
+	Permissions        []string // a sub-user's areas (role subuser)
 }
+
+// subUserNameRe is the name of a sub-user: the account's name, a dot and
+// its own name. Accounts have no dot in their names, so a sub-user's name
+// can never take the name of an account that comes later.
+var subUserNameRe = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}\.[a-z][a-z0-9]{0,11}$`)
 
 // CreateLogin validates and creates a login. actor is nil for the installer
 // creating the first admin.
 func (s *Service) CreateLogin(ctx context.Context, c Client, actor *Principal, in NewLogin) (*store.Login, error) {
 	username := strings.ToLower(strings.TrimSpace(in.Username))
-	if err := validate.Username(username); err != nil {
+	if in.Role == store.RoleSubuser {
+		if !subUserNameRe.MatchString(username) || in.AccountID == "" {
+			return nil, &validate.Error{Field: "username", Code: validate.CodeFormat, Message: "a sub-user's name is the account's name, a dot and a name of its own"}
+		}
+	} else if err := validate.Username(username); err != nil {
 		var ve *validate.Error
 		// Admin logins are not Linux users, so names like "admin" or "root" are fine for them.
 		if in.Role != store.RoleAdmin || !errors.As(err, &ve) || ve.Code != validate.CodeReserved {
@@ -187,7 +198,7 @@ func (s *Service) CreateLogin(ctx context.Context, c Client, actor *Principal, i
 	}
 	l := &store.Login{
 		ID: ids.New(), Username: username, Role: in.Role, PasswordHash: hash, Email: email,
-		OwnerID: in.OwnerID, AccountID: in.AccountID, MustChangePassword: in.MustChangePassword,
+		OwnerID: in.OwnerID, AccountID: in.AccountID, MustChangePassword: in.MustChangePassword, Permissions: in.Permissions,
 	}
 	ev := audit.Event{
 		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: "login.create",

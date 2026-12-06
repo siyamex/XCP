@@ -104,6 +104,7 @@ const user: ToolGroup[] = [
       { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp authenticator passkey" },
       { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red", keywords: "change password" },
       { key: "sessions", to: "/account/security", hash: "sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in devices logout" },
+      { key: "team", to: "/team", icon: Users, color: "violet", keywords: "sub-users team members staff colleagues limited logins permissions invite" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity firewall owasp crs attack sql injection xss" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected web shell" },
     ],
@@ -213,18 +214,39 @@ const admin: ToolGroup[] = [
   },
 ];
 
-/** The tool sections of a role. */
-export function toolGroups(role: string | undefined): ToolGroup[] {
-  if (role === "admin") return admin;
-  if (role === "reseller") return reseller;
-  return user;
+/**
+ * The area of the panel a page belongs to, for a sub-user (ADR-0069); the
+ * server decides what a sub-user may do, this only keeps the menu to what
+ * will work. "" is a page every sub-user has (their own sign-in settings);
+ * undefined is a page no sub-user has.
+ */
+const pageAreas: Record<string, string> = {
+  "/email": "email", "/dns": "dns", "/domains": "websites", "/ssl": "websites", "/waf": "websites",
+  "/databases": "databases", "/redis": "databases", "/files": "files", "/ftp": "ftp", "/backups": "backups",
+  "/cron": "cron", "/ssh": "ssh", "/git": "apps", "/installer": "apps", "/wordpress": "apps", "/apps": "apps",
+  "/devtools": "apps", "/stats": "stats", "/malware": "security", "/account/security": "",
+};
+
+/** Whether a sub-user with these areas has a page. */
+export function subUserHas(permissions: readonly string[], to: string): boolean {
+  const area = pageAreas[to];
+  return area !== undefined && (area === "" || permissions.includes(area));
+}
+
+/** The tool sections of a role; a sub-user's only have what it was given. */
+export function toolGroups(role: string | undefined, permissions?: readonly string[]): ToolGroup[] {
+  const groups = role === "admin" ? admin : role === "reseller" ? reseller : user;
+  if (!permissions) return groups;
+  return groups
+    .map((g) => ({ ...g, tools: g.tools.filter((t) => subUserHas(permissions, t.to)) }))
+    .filter((g) => g.tools.length > 0);
 }
 
 /** Every tool of a role once (the first section that has it). */
-export function allTools(role: string | undefined): (Tool & { group: string })[] {
+export function allTools(role: string | undefined, permissions?: readonly string[]): (Tool & { group: string })[] {
   const seen = new Set<string>();
   const out: (Tool & { group: string })[] = [];
-  for (const g of toolGroups(role)) {
+  for (const g of toolGroups(role, permissions)) {
     for (const t of g.tools) {
       const id = `${g.key}:${t.key}`;
       if (!seen.has(id)) {

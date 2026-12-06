@@ -81,7 +81,7 @@ export function AppLayout() {
           <Search className="h-4 w-4" /><span className="flex-1">{t("tools.searchPages")}</span>
           <kbd className="rounded bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
         </button>
-        <SideNav role={me.data.role} path={path} hash={hash} />
+        <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : undefined} path={path} hash={hash} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -124,15 +124,15 @@ export function AppLayout() {
         </main>
         <BrandFooter />
       </div>
-      {palette && <CommandPalette role={me.data.role} onClose={() => setPalette(false)} />}
+      {palette && <CommandPalette role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : undefined} onClose={() => setPalette(false)} />}
     </div>
   );
 }
 
 /** The sidebar: home, then each section of tools; the section of the current page is open. */
-function SideNav({ role, path, hash }: { role: string; path: string; hash: string }) {
+function SideNav({ role, permissions, path, hash }: { role: string; permissions?: string[]; path: string; hash: string }) {
   const { t } = useTranslation();
-  const groups = toolGroups(role);
+  const groups = toolGroups(role, permissions);
   const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
   const [open, setOpen] = useState<string[]>(current ? [current] : []);
   useEffect(() => {
@@ -175,20 +175,20 @@ function SideNav({ role, path, hash }: { role: string; path: string; hash: strin
 }
 
 /** Ctrl+K: find any tool by name or keyword and go there. */
-function CommandPalette({ role, onClose }: { role: string; onClose: () => void }) {
+function CommandPalette({ role, permissions, onClose }: { role: string; permissions?: string[]; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const items = useMemo(
-    () => allTools(role).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
-    [role, q, t],
+    () => allTools(role, permissions).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
+    [role, permissions, q, t],
   );
   const [debounced, setDebounced] = useState("");
   useEffect(() => { const id = setTimeout(() => setDebounced(q.trim()), 200); return () => clearTimeout(id); }, [q]);
   const found = useQuery({
-    queryKey: ["search", debounced], enabled: debounced.length >= 2, staleTime: 30_000,
+    queryKey: ["search", debounced], enabled: debounced.length >= 2 && !permissions, staleTime: 30_000,
     queryFn: () => unwrap(api.GET("/search", { params: { query: { q: debounced } } })),
   });
   const hits = debounced.length >= 2 ? (found.data?.items ?? []) : [];

@@ -237,6 +237,9 @@ func (s *Server) getJob(w http.ResponseWriter, r *http.Request) error {
 	if p.Login.Role == store.RoleUser && (j.AccountID == "" || j.AccountID != p.Login.AccountID) {
 		return store.ErrNotFound // users see only their own account's jobs
 	}
+	if p.Login.IsSubUser() && j.CreatedBy != p.Login.ID {
+		return store.ErrNotFound // a sub-user sees only the jobs it started
+	}
 	writeJSON(w, http.StatusOK, jobJSON{
 		ID: j.ID, Kind: j.Kind, Status: string(j.Status), Progress: j.Progress, Attempts: j.Attempts,
 		Error: j.Error, Result: j.Result, AccountID: j.AccountID, CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
