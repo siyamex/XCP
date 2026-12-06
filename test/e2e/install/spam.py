@@ -210,7 +210,11 @@ try:
             break
         time.sleep(1)
     check(isinstance(e, smtplib.SMTPException), "a blocked sender is refused at the score of 15", str(e))
-    e = smtp_in("nobody@evil.example", "from a blocked domain")
+    for _ in range(30):  # Rspamd's workers reload one after another
+        e = smtp_in("nobody@evil.example", "from a blocked domain")
+        if isinstance(e, smtplib.SMTPException):
+            break
+        time.sleep(1)
     check(isinstance(e, smtplib.SMTPException), "so is a blocked domain", str(e))
     st, r, _ = server_mail(spam_reject=100)
     for _ in range(30):  # until Rspamd has reloaded
