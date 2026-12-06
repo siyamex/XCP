@@ -67,6 +67,17 @@ code as the account or read all its data:
 Anyone given one of those can reach what the other areas hold. The Team
 page marks them "reaches everything" and says so when one is chosen.
 
+The other areas have limits of their own that a person should know when
+giving them:
+
+- DNS can change where the account's mail goes (the MX records).
+- Email can forward copies of every message to an outside address.
+- Websites can publish any folder of the account except the private ones
+  (mail, keys, logs, backups and hidden folders cannot be a document root).
+
+An open terminal is checked again every minute, with the login as it is
+then: taking the SSH area away closes it within a minute.
+
 ## Consequences
 
 - Dashboard figures, global search and the account's settings are not

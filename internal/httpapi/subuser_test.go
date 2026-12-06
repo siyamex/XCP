@@ -161,3 +161,16 @@ func TestAuthorizeRole(t *testing.T) {
 		t.Errorf("an owner on an admin route: %v", err)
 	}
 }
+
+// The open-terminal check uses a route of its own: it must be the one in the table.
+func TestTerminalRouteMatchesTheTable(t *testing.T) {
+	for _, rt := range New(Deps{}).routes {
+		if rt.method == accountTerminalRoute.method && rt.path == accountTerminalRoute.path {
+			if !slices.Equal(rt.roles, accountTerminalRoute.roles) || rt.access != accountTerminalRoute.access {
+				t.Errorf("roles or access differ: %+v", rt)
+			}
+			return
+		}
+	}
+	t.Error("accountTerminalRoute is not a route")
+}

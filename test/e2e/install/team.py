@@ -5,7 +5,7 @@ areas of the panel they choose; the sub-user can use those and nothing
 else, with a session and with an API token; another account's data is not
 theirs; a change of areas applies at once; switching off, deleting and a
 suspended account shut them out; a backup restores them."""
-import json, urllib.error, urllib.request
+import base64, json, os, socket, time, urllib.error, urllib.request
 
 from xcpe2e import API, Session, _ctx, admin, check, finish
 
@@ -25,6 +25,54 @@ def bearer(path, token, method="GET", body=None):
         return e.code
 
 
+def cookie_header(sess):
+    for h in sess.opener.handlers:
+        if isinstance(h, urllib.request.HTTPCookieProcessor):
+            return "; ".join(f"{c.name}={c.value}" for c in h.cookiejar)
+    return ""
+
+
+def open_terminal(sess, account_id):
+    """Opens the account's terminal over a WebSocket; returns the socket, or None when refused."""
+    raw = socket.create_connection(("127.0.0.1", 2443), timeout=15)
+    sock = _ctx.wrap_socket(raw, server_hostname="127.0.0.1")
+    key = base64.b64encode(os.urandom(16)).decode()
+    crlf = chr(13) + chr(10)
+    lines = [f"GET /api/v1/accounts/{account_id}/terminal?cols=80&rows=24 HTTP/1.1", "Host: 127.0.0.1:2443", "Upgrade: websocket", "Connection: Upgrade",
+             f"Sec-WebSocket-Key: {key}", "Sec-WebSocket-Version: 13", "Origin: https://127.0.0.1:2443", f"Cookie: {cookie_header(sess)}"]
+    sock.sendall((crlf.join(lines) + crlf + crlf).encode())
+    head = b""
+    end = (crlf + crlf).encode()
+    while end not in head:
+        b = sock.recv(1)
+        if not b:
+            break
+        head += b
+    if not head or int(head.split(b" ", 2)[1]) != 101:
+        sock.close()
+        return None
+    return sock
+
+
+def closes_within(sock, seconds):
+    """True when the server ends the connection (a close frame or EOF) within the time; shell output is ignored."""
+    end = time.time() + seconds
+    sock.settimeout(5)
+    while time.time() < end:
+        try:
+            data = sock.recv(65536)
+        except socket.timeout:
+            continue
+        except OSError:
+            return True
+        if not data:
+            return True
+        # A close frame starts with 0x88; shell output arrives as binary or text frames.
+        if data[0] & 0x0F == 8:
+            return True
+    return False
+
+
 def clean():
     st, existing = api("GET", "/accounts")
     for a in existing["items"]:
@@ -35,11 +83,25 @@ def clean():
     for o in orph.get("items", []):
         if o["username"] in ("tm1", "tm2"):
             api("DELETE", f"/backups/{o['id']}")
+    st, pk = api("GET", "/packages")
+    for p in pk["items"]:
+        if p["name"] == "Team e2e":
+            api("DELETE", f"/packages/{p['id']}")
+    st, fl = api("GET", "/feature-lists")
+    for f in fl["items"]:
+        if f["name"] == "Team e2e":
+            api("DELETE", f"/feature-lists/{f['id']}")
 
 
 clean()
 st, pk = api("GET", "/packages")
-pkg = next(p for p in pk["items"] if p["name"] == "Default")["id"]
+base = next(p for p in pk["items"] if p["name"] == "Default")
+st, fls = api("GET", "/feature-lists")
+features = next(f for f in fls["items"] if f["id"] == base["feature_list_id"])["features"]
+# A package with the ssh feature and a jailed shell, so that the account has a terminal to open.
+st, fl = api("POST", "/feature-lists", {"name": "Team e2e", "features": sorted(set(features) | {"ssh"})})
+st, p = api("POST", "/packages", {"name": "Team e2e", "feature_list_id": fl["id"], "limits": dict(base["limits"], shell="jailed")})
+pkg = p["id"]
 ids, owners = {}, {}
 for name in ("tm1", "tm2"):
     st, a = api("POST", "/accounts", {"username": name, "domain": f"{name}.xcp.test", "package_id": pkg, "password": PW})
@@ -109,7 +171,8 @@ check(st in (403, 404), "nor another account's mailbox", f"{st}")
 st, r = ann_s.call("PUT", f"/mailboxes/{boxes['tm1']}/password", {"password": PW2})
 check(st in (200, 202), "its own account's mailbox it can change", f"{st} {r}")
 if st in (200, 202) and "job_id" in (r or {}):
-    ann_s.wait_job(r["job_id"])
+    j = ann_s.wait_job(r["job_id"])  # a sub-user sees the jobs it started: this one must be found and finish
+    check(j.get("status") == "succeeded", "the job it started is shown to it and succeeds", str(j)[:200])
 st, owner_jobs = o1.call("POST", f"/accounts/{A1}/mailboxes", {"domain_id": o1.call("GET", f"/accounts/{A1}/mail")[1]["domains"][0]["id"], "local": "sales", "password": PW})
 if st in (200, 201, 202):
     st, j = ann_s.call("GET", f"/jobs/{owner_jobs['job_id']}")
@@ -125,6 +188,21 @@ if st == 201:
     check(bearer(f"/accounts/{A1}/team", secret) == 403, "nor the team")
     check(bearer("/search?q=tm1", secret) == 403, "nor the search")
     check(bearer("/server/status", secret) == 403, "nor the server")
+
+# An open terminal is checked again: take the area away and it closes.
+st, m = o1.call("PUT", f"/team/{ann['id']}", {"permissions": ["ssh", "files"]})
+sock = open_terminal(ann_s, A1)
+check(sock is not None, "with the ssh area it opens a terminal")
+if sock:
+    time.sleep(1)
+    st, m = o1.call("PUT", f"/team/{ann['id']}", {"permissions": ["files"]})
+    check(closes_within(sock, 100), "taking the ssh area away closes the terminal that is open", "still open after 100 seconds")
+    sock.close()
+st, m = o1.call("PUT", f"/team/{ann['id']}", {"permissions": ["files", "stats"]})
+sock = open_terminal(ann_s, A1)
+check(sock is None, "and without it a terminal does not open")
+if sock:
+    sock.close()
 
 # A change of areas applies to the next request, session and token alike.
 st, m = o1.call("PUT", f"/team/{ann['id']}", {"permissions": ["stats", "files"]})

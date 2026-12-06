@@ -46,10 +46,17 @@ func (s *Server) openTerminal(w http.ResponseWriter, r *http.Request) error {
 		Idle:  terminal.Idle,
 		Check: terminal.Check,
 		Alive: func(ctx context.Context) error {
-			if _, err := s.Auth.Authenticate(ctx, token); err != nil {
+			q, err := s.Auth.Authenticate(ctx, token)
+			if err != nil {
 				return err
 			}
-			_, err := s.Terminal.Access(ctx, p, sess.Account.ID)
+			// Again what the router asks at every request, with the login as it is now: a sub-user
+			// whose ssh area was taken away loses a terminal that is already open.
+			q, err = authorizeRole(q, accountTerminalRoute)
+			if err != nil {
+				return err
+			}
+			_, err = s.Terminal.Access(ctx, q, sess.Account.ID)
 			return err
 		},
 	})
@@ -120,3 +127,7 @@ func (s *Server) openRootTerminal(w http.ResponseWriter, r *http.Request) error 
 	sess.Closed(r.Context(), why)
 	return nil
 }
+
+// accountTerminalRoute is the route of an account's terminal, for checking
+// an open one against the login again.
+var accountTerminalRoute = route{method: "GET", path: "/api/v1/accounts/{id}/terminal", access: authed, roles: adminOrUser}
