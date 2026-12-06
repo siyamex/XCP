@@ -241,7 +241,9 @@ check("admin-as=term1" in ws.read_until("admin-as=term1"), "the admin's terminal
 ws.close()
 
 # A jailed shell stays jailed.
-bw = subprocess.run(["/usr/bin/bwrap", "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"], capture_output=True)
+# The jail starts as the account's own user, so that is the user to try it as: root may make
+# namespaces where a user may not (Ubuntu 24.04 hosts such as GitHub's runners refuse unprivileged ones).
+bw = subprocess.run(["runuser", "-u", "term2", "--", "/usr/bin/bwrap", "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"], capture_output=True, cwd="/")
 jailed = Session()
 jailed.login("term2", PW)
 ws = WS(jailed, accts["term2"])
@@ -252,7 +254,7 @@ out += ws.read_until(" end", timeout=5)
 if bw.returncode != 0:
     print("NOTE bubblewrap cannot make namespaces here; jail checks skipped:", bw.stderr.decode()[:200])
 else:
-    check("homes=term2, users=3 shadow=no" in out, "the web terminal's shell is jailed", out[-300:])
+    check("homes=term2, users=3 shadow=no" in out, "the web terminal's shell is jailed", repr(out[-300:]))
 ws.close()
 
 # Suspending the account ends its open terminals.
