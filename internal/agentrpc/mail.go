@@ -122,7 +122,7 @@ func (s *Server) ClamAVStatus(ctx context.Context, _ *agentv1.ClamAVStatusReques
 func (f *Fake) ClamAVStatus(_ context.Context, _ *agentv1.ClamAVStatusRequest, _ ...grpc.CallOption) (*agentv1.ClamAVStatusResponse, error) {
 	f.mail.mu.Lock()
 	defer f.mail.mu.Unlock()
-	on := f.mail.settings != nil && f.mail.settings.Antivirus
+	on := f.mail.clamOn || (f.mail.settings != nil && f.mail.settings.Antivirus)
 	r := &agentv1.ClamAVStatusResponse{Installed: true, Running: on, Updater: on, MemoryMb: 8192}
 	if on {
 		r.Version, r.Signatures, r.UpdatedUnix = 27500, 2070000, 1764460800
@@ -162,6 +162,20 @@ type fakeMail struct {
 	mu       sync.Mutex
 	accounts map[string]agent.MailAccount
 	settings *agent.MailSettings
+	clamOn   bool // SetClamAV
+}
+
+// SetClamAV makes clamd run (or not) whatever the mail settings say (tests).
+func (f *Fake) SetClamAV(on bool) {
+	f.mail.mu.Lock()
+	defer f.mail.mu.Unlock()
+	f.mail.clamOn = on
+}
+
+func (f *Fake) clamRunning() bool {
+	f.mail.mu.Lock()
+	defer f.mail.mu.Unlock()
+	return f.mail.clamOn || (f.mail.settings != nil && f.mail.settings.Antivirus)
 }
 
 // MailAccount returns the mail the fake agent holds for an account, for tests.

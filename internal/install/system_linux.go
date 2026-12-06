@@ -320,6 +320,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		pkgs = append(pkgs, "clamav-daemon", "clamav-freshclam") // mail antivirus, off until the admin turns it on (ADM-MAIL-06)
 		newClam = true
 	}
+	if _, err := os.Stat(agent.ClamdscanPath); err != nil {
+		pkgs = append(pkgs, "clamdscan") // the malware scanner's client (ADR-0066)
+	}
 	if len(pkgs) > 0 {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
 		lock := []string{"-o", "DPkg::Lock::Timeout=600"}

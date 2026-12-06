@@ -35,6 +35,7 @@ import (
 	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/mail"
+	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/prefs"
@@ -76,6 +77,7 @@ type Deps struct {
 	Transfers     *transfer.Service
 	WAF           *waf.Service
 	Redis         *rediscache.Service
+	Malware       *malware.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
 	SSH           *sshkeys.Service
@@ -429,6 +431,13 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/redis", access: authed, roles: adminOrUser, h: s.getRedis},
 		{method: "PUT", path: "/api/v1/accounts/{id}/redis", access: authed, roles: adminOrUser, h: s.setRedis},
 		{method: "POST", path: "/api/v1/accounts/{id}/redis/flush", access: authed, roles: adminOrUser, h: s.flushRedis},
+		{method: "GET", path: "/api/v1/accounts/{id}/malware", access: authed, roles: adminOrUser, h: s.getAccountMalware},
+		{method: "POST", path: "/api/v1/accounts/{id}/malware/scans", access: authed, roles: adminOrUser, h: s.startMalwareScan},
+		{method: "POST", path: "/api/v1/malware/findings/{id}/quarantine", access: authed, roles: adminOrUser, h: s.quarantineMalware},
+		{method: "POST", path: "/api/v1/malware/findings/{id}/restore", access: authed, roles: adminOrUser, h: s.restoreMalware},
+		{method: "DELETE", path: "/api/v1/malware/findings/{id}", access: authed, roles: adminOrUser, h: s.deleteMalware},
+		{method: "GET", path: "/api/v1/server/malware", access: authed, roles: adminOnly, h: s.getServerMalware},
+		{method: "POST", path: "/api/v1/server/malware/scans", access: authed, roles: adminOnly, h: s.scanAllMalware},
 		{method: "GET", path: "/api/v1/accounts/{id}/waf/log", access: authed, roles: adminOrUser, h: s.accountWAFLog},
 		{method: "PUT", path: "/api/v1/domains/{id}/waf", access: authed, roles: adminOrUser, h: s.setWAF},
 		{method: "GET", path: "/api/v1/server/waf/log", access: authed, roles: adminOnly, h: s.serverWAFLog},

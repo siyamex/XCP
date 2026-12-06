@@ -88,6 +88,10 @@ const (
 	AgentService_RedisRemove_FullMethodName            = "/xcp.agent.v1.AgentService/RedisRemove"
 	AgentService_RedisStatus_FullMethodName            = "/xcp.agent.v1.AgentService/RedisStatus"
 	AgentService_RedisFlush_FullMethodName             = "/xcp.agent.v1.AgentService/RedisFlush"
+	AgentService_MalwareScan_FullMethodName            = "/xcp.agent.v1.AgentService/MalwareScan"
+	AgentService_MalwareQuarantine_FullMethodName      = "/xcp.agent.v1.AgentService/MalwareQuarantine"
+	AgentService_MalwareRestore_FullMethodName         = "/xcp.agent.v1.AgentService/MalwareRestore"
+	AgentService_MalwareDelete_FullMethodName          = "/xcp.agent.v1.AgentService/MalwareDelete"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -282,6 +286,11 @@ type AgentServiceClient interface {
 	RedisRemove(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	RedisStatus(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*RedisStatusResponse, error)
 	RedisFlush(ctx context.Context, in *RedisRef, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	// Malware scanner (ADM-SEC-05, USR-ADV-04, ADR-0066).
+	MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error)
+	MalwareQuarantine(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*MalwareQuarantineResponse, error)
+	MalwareRestore(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
+	MalwareDelete(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -1069,6 +1078,46 @@ func (c *agentServiceClient) RedisFlush(ctx context.Context, in *RedisRef, opts 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppsApplyResponse)
 	err := c.cc.Invoke(ctx, AgentService_RedisFlush_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareScan(ctx context.Context, in *MalwareScanRequest, opts ...grpc.CallOption) (*MalwareScanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareScanResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareScan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareQuarantine(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*MalwareQuarantineResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MalwareQuarantineResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareQuarantine_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareRestore(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareRestore_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MalwareDelete(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppsApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_MalwareDelete_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1915,6 +1964,11 @@ type AgentServiceServer interface {
 	RedisRemove(context.Context, *RedisRef) (*AppsApplyResponse, error)
 	RedisStatus(context.Context, *RedisRef) (*RedisStatusResponse, error)
 	RedisFlush(context.Context, *RedisRef) (*AppsApplyResponse, error)
+	// Malware scanner (ADM-SEC-05, USR-ADV-04, ADR-0066).
+	MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error)
+	MalwareQuarantine(context.Context, *MalwareFileRequest) (*MalwareQuarantineResponse, error)
+	MalwareRestore(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error)
+	MalwareDelete(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2287,6 +2341,18 @@ func (UnimplementedAgentServiceServer) RedisStatus(context.Context, *RedisRef) (
 }
 func (UnimplementedAgentServiceServer) RedisFlush(context.Context, *RedisRef) (*AppsApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RedisFlush not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareScan(context.Context, *MalwareScanRequest) (*MalwareScanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareScan not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareQuarantine(context.Context, *MalwareFileRequest) (*MalwareQuarantineResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareQuarantine not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareRestore(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareRestore not implemented")
+}
+func (UnimplementedAgentServiceServer) MalwareDelete(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MalwareDelete not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3601,6 +3667,78 @@ func _AgentService_RedisFlush_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).RedisFlush(ctx, req.(*RedisRef))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareScan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareScanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareScan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareScan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareScan(ctx, req.(*MalwareScanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareQuarantine_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareQuarantine(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareQuarantine_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareQuarantine(ctx, req.(*MalwareFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareRestore_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareRestore(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareRestore_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareRestore(ctx, req.(*MalwareFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MalwareDelete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MalwareFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MalwareDelete(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MalwareDelete_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MalwareDelete(ctx, req.(*MalwareFileRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5147,6 +5285,22 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RedisFlush",
 			Handler:    _AgentService_RedisFlush_Handler,
+		},
+		{
+			MethodName: "MalwareScan",
+			Handler:    _AgentService_MalwareScan_Handler,
+		},
+		{
+			MethodName: "MalwareQuarantine",
+			Handler:    _AgentService_MalwareQuarantine_Handler,
+		},
+		{
+			MethodName: "MalwareRestore",
+			Handler:    _AgentService_MalwareRestore_Handler,
+		},
+		{
+			MethodName: "MalwareDelete",
+			Handler:    _AgentService_MalwareDelete_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

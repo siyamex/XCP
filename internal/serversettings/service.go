@@ -100,6 +100,8 @@ var defs = []def{
 	{Key: "security.password_classes", Group: "security", Type: "int", Default: 1, Min: 0, Max: 4},
 	{Key: "security.max_processes", Group: "security", Type: "int", Default: 1000, Min: 0, Max: 100000},
 	{Key: "security.restrict_compilers", Group: "security", Type: "bool", Default: false},
+	{Key: "security.malware_scan", Group: "security", Type: "enum", Default: "off", Options: []string{"off", "daily", "weekly"}},
+	{Key: "security.malware_quarantine", Group: "security", Type: "bool", Default: false},
 	{Key: "notices.enabled", Group: "notices", Type: "bool", Default: true},
 	{Key: "notices.percent", Group: "notices", Type: "int", Default: 80, Min: 50, Max: 99},
 	{Key: "ssh.password_auth", Group: "ssh", Type: "bool", Default: true},
@@ -201,6 +203,20 @@ func (s *Service) RedisMaxMB(ctx context.Context) int {
 		return int(v)
 	}
 	return 128
+}
+
+// MalwareScan is how often every account is scanned for malware: off,
+// daily or weekly (ADR-0066).
+func (s *Service) MalwareScan(ctx context.Context) string {
+	d, _ := find("security.malware_scan")
+	v, _ := s.value(ctx, d).(string)
+	return v
+}
+
+// MalwareQuarantine reports whether scheduled scans move what they find into
+// the quarantine.
+func (s *Service) MalwareQuarantine(ctx context.Context) bool {
+	return s.Bool(ctx, "security.malware_quarantine")
 }
 
 // WAFDefault is the firewall mode of the domains that follow the server (ADR-0064).

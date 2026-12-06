@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/siyamex/XCP/internal/execx"
@@ -56,14 +55,7 @@ func CheckTool(folder, tool, action string) error {
 	if _, ok := ToolActions[tool][action]; !ok {
 		return invalid("%s %s is not an action XCP runs", tool, action)
 	}
-	if folder == "" {
-		return nil
-	}
-	clean := filepath.ToSlash(filepath.Clean(folder))
-	if clean != folder || strings.HasPrefix(clean, "/") || clean == ".." || strings.HasPrefix(clean, "../") || strings.ContainsAny(folder, "\x00\n\r") {
-		return invalid("folder %q is not a clean folder below the home folder", folder)
-	}
-	return nil
+	return CheckHomeFolder(folder)
 }
 
 func toolBinary(tool string) string {
@@ -91,15 +83,16 @@ func (a *Accounts) RunTool(ctx context.Context, username, folder, tool, action s
 // runAsUser runs argv as the account, in its slice and limits, in a folder
 // of its home ("" = the home folder), and returns the end of the output.
 func (a *Accounts) runAsUser(ctx context.Context, username, folder string, argv, env []string, limit time.Duration) (ToolResult, error) {
-	return a.runAs(ctx, username, folder, argv, env, nil, limit)
+	return a.runAsMax(ctx, username, folder, argv, env, nil, limit, toolOutput)
 }
 
 // runAsUserStdin is runAsUser with standard input.
 func (a *Accounts) runAsUserStdin(ctx context.Context, username, folder string, argv []string, stdin io.Reader, limit time.Duration) (ToolResult, error) {
-	return a.runAs(ctx, username, folder, argv, nil, stdin, limit)
+	return a.runAsMax(ctx, username, folder, argv, nil, stdin, limit, toolOutput)
 }
 
-func (a *Accounts) runAs(ctx context.Context, username, folder string, argv, env []string, stdin io.Reader, limit time.Duration) (ToolResult, error) {
+// runAsMax runs argv as the account and keeps the last maxOut bytes of output.
+func (a *Accounts) runAsMax(ctx context.Context, username, folder string, argv, env []string, stdin io.Reader, limit time.Duration, maxOut int) (ToolResult, error) {
 	u, err := lookup(username)
 	if err != nil {
 		return ToolResult{}, err
@@ -124,8 +117,8 @@ func (a *Accounts) runAs(ctx context.Context, username, folder string, argv, env
 		args = append(args, "--setenv="+e)
 	}
 	args = append(append(args, "--"), argv...)
-	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Stdin: stdin, Timeout: limit + time.Minute, MaxOutput: toolOutput})
-	out := ToolResult{Output: tailBytes(string(res.Stdout)+string(res.Stderr), toolOutput)}
+	res, err := a.Run.Run(ctx, execx.Cmd{Path: SystemdRunPath, Args: args, Stdin: stdin, Timeout: limit + time.Minute, MaxOutput: maxOut})
+	out := ToolResult{Output: tailBytes(string(res.Stdout)+string(res.Stderr), maxOut)}
 	var ee *execx.ExitError
 	switch {
 	case err == nil:

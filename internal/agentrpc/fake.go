@@ -40,6 +40,7 @@ type Fake struct {
 	imports    fakeImports
 	waf        fakeWAF
 	redis      fakeRedis
+	malware    fakeMalware
 	recipeRuns []*agentv1.RecipeRunRequest
 	mail       fakeMail
 	ftp        fakeFTP

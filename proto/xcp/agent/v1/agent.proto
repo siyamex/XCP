@@ -166,6 +166,12 @@ service AgentService {
   rpc RedisStatus(RedisRef) returns (RedisStatusResponse);
   rpc RedisFlush(RedisRef) returns (AppsApplyResponse);
 
+  // Malware scanner (ADM-SEC-05, USR-ADV-04, ADR-0066).
+  rpc MalwareScan(MalwareScanRequest) returns (MalwareScanResponse);
+  rpc MalwareQuarantine(MalwareFileRequest) returns (MalwareQuarantineResponse);
+  rpc MalwareRestore(MalwareFileRequest) returns (AppsApplyResponse);
+  rpc MalwareDelete(MalwareFileRequest) returns (AppsApplyResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -2110,4 +2116,33 @@ message RedisStatusResponse {
   int64 used_bytes = 2;
   int64 keys = 3;
   int64 max_memory = 4;
+}
+
+message MalwareScanRequest {
+  string username = 1;
+  string folder = 2; // below the home; "" the home
+}
+
+message MalwareHit {
+  string path = 1; // relative to the home
+  string signature = 2;
+}
+
+message MalwareScanResponse {
+  repeated MalwareHit hits = 1;
+  int32 errors = 2;
+  bool truncated = 3;
+}
+
+message MalwareFileRequest {
+  string username = 1;
+  string path = 2; // relative to the home
+  string id = 3;   // the quarantined copy's name
+  uint32 mode = 4; // for a restore
+}
+
+message MalwareQuarantineResponse {
+  int64 size = 1;
+  uint32 mode = 2;
+  string sha256 = 3;
 }

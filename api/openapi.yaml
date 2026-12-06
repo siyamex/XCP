@@ -2831,6 +2831,104 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/malware:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [server]
+      summary: The account's malware scans and the infected files they found
+      description: "USR-ADV-04, ADR-0066. Customers need malware_scanner in their feature list."
+      operationId: getAccountMalware
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The last scans and every finding., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /accounts/{id}/malware/scans:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [server]
+      summary: Scan the account's home, or a folder of it, with ClamAV
+      operationId: startMalwareScan
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { folder: { type: string, description: "Below the home folder; empty: all of it" } } }
+      responses:
+        "202": { description: Started; job_id runs it., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareScan" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /malware/findings/{id}/quarantine:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [server]
+      summary: Move an infected file into the quarantine
+      operationId: quarantineMalware
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Quarantined., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareFinding" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /malware/findings/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [server]
+      summary: Put a quarantined file back where it was
+      operationId: restoreMalware
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Restored., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareFinding" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /malware/findings/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [server]
+      summary: Delete a quarantined file for good
+      operationId: deleteMalware
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Deleted., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareFinding" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/malware:
+    get:
+      tags: [server]
+      summary: Every account's last scans and the files still found or quarantined
+      description: "ADM-SEC-05, ADR-0066. Scheduled scans are the settings security.malware_scan and security.malware_quarantine."
+      operationId: getServerMalware
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The overview., content: { application/json: { schema: { $ref: "#/components/schemas/MalwareOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/malware/scans:
+    post:
+      tags: [server]
+      summary: Scan every active account now
+      operationId: scanAllMalware
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Started., content: { application/json: { schema: { type: object, required: [scans], properties: { scans: { type: integer } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/postgresql:
     get:
       tags: [databases]
@@ -7871,6 +7969,49 @@ components:
         used_bytes: { type: integer }
         keys: { type: integer }
         job_id: { type: string }
+
+    MalwareScan:
+      type: object
+      required: [id, account_id, folder, status, found, errors, truncated, message, scheduled, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        username: { type: string }
+        folder: { type: string }
+        status: { type: string, enum: [running, done, failed] }
+        found: { type: integer }
+        errors: { type: integer, description: Files ClamAV could not read }
+        truncated: { type: boolean }
+        message: { type: string }
+        job_id: { type: string }
+        scheduled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+
+    MalwareFinding:
+      type: object
+      required: [id, account_id, path, signature, status, size, created_at, updated_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        username: { type: string }
+        path: { type: string, description: Relative to the home folder }
+        signature: { type: string }
+        status: { type: string, enum: [found, quarantined, restored, deleted, gone] }
+        size: { type: integer }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MalwareOverview:
+      type: object
+      required: [ready, schedule, quarantine, scans, findings]
+      properties:
+        ready: { type: boolean, description: ClamAV runs }
+        schedule: { type: string, enum: [off, daily, weekly] }
+        quarantine: { type: boolean }
+        scans: { type: array, items: { $ref: "#/components/schemas/MalwareScan" } }
+        findings: { type: array, items: { $ref: "#/components/schemas/MalwareFinding" } }
 
     PGStatus:
       type: object

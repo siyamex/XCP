@@ -109,6 +109,8 @@ type Accounts struct {
 	HTTPClient     *http.Client // downloads app archives; nil: the default
 	ImportDir      string       // ImportDir; tests change it
 	RedisConfDir   string       // RedisConfDir; tests change it
+	QuarantineDir  string       // QuarantineDir; tests change it
+	ClamdSocket    string       // ClamdSocket; tests change it
 	// SkipUserCheck lets tests apply apps for users that do not exist.
 	SkipUserCheck bool
 }
@@ -444,6 +446,9 @@ func (a *Accounts) Delete(ctx context.Context, username string) (bool, error) {
 		if !errors.As(err, &ee) || ee.ExitCode != 12 {
 			return false, fmt.Errorf("userdel: %w", err)
 		}
+	}
+	if err := a.malwareRemoveAccount(username); err != nil {
+		return true, err
 	}
 	root, err := fsx.OpenRoot(a.UnitDir)
 	if err != nil {

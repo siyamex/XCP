@@ -40,7 +40,8 @@ var Catalog = []Feature{
 	{"terminal", "advanced"},
 	{"git", "advanced"},
 	{"apps", "advanced"},
-	{"compilers", "advanced"}, // may run the compilers when the server restricts them (ADM-SEC-09)
+	{"malware_scanner", "advanced"}, // scan its own files (USR-ADV-04)
+	{"compilers", "advanced"},       // may run the compilers when the server restricts them (ADM-SEC-09)
 	{"stats", "stats"},
 	{"logs", "stats"},
 }
