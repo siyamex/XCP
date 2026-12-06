@@ -217,18 +217,27 @@ try:
         time.sleep(1)
     check(isinstance(e, smtplib.SMTPException), "so is a blocked domain", str(e))
     st, r, _ = server_mail(spam_reject=100)
-    for _ in range(30):  # until Rspamd has reloaded
-        e = smtp_in("bad@blocked.example", "blocked but not refused")
-        if e is None:
+    # While Rspamd reloads its configuration its workers restart, and Postfix, which accepts mail when
+    # the scanner is away (ADM-MAIL-06: a broken scanner must not stop mail), lets a message through
+    # unscanned into the inbox. So each try has its own subject, and only a message that was scanned
+    # (it reaches Junk) counts; one that arrives in the inbox is the reload's, and is tried again.
+    subject = ""
+    for n in range(20):
+        subject = f"blocked but not refused {n}"
+        e = smtp_in("bad@blocked.example", subject)
+        if e is not None:  # still refused: the new score is not loaded yet
+            time.sleep(1)
+            continue
+        for _ in range(15):
+            if has("Junk", subject) or has("INBOX", subject):
+                break
+            time.sleep(1)
+        if has("Junk", subject):
             break
-        time.sleep(1)
+        time.sleep(2)
     check(e is None, "with the refusal score at 100 the blocked sender is accepted", str(e))
-    for _ in range(30):
-        if has("Junk", "blocked but not refused"):
-            break
-        time.sleep(1)
-    check(has("Junk", "blocked but not refused"), "and its mail goes to the mailbox's Junk folder")
-    check(not has("INBOX", "blocked but not refused"), "not to the inbox")
+    check(has("Junk", subject), "and its mail goes to the mailbox's Junk folder", subject)
+    check(not has("INBOX", subject), "not to the inbox", subject)
 finally:
     server_mail(spam_reject=15, spam_block=[], spam_allow=[])
 
