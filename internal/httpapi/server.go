@@ -309,6 +309,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/mail", access: authed, roles: adminOrUser, h: s.mailOverview},
 		{method: "GET", path: "/api/v1/accounts/{id}/mail/deliveries", access: authed, roles: adminOrUser, h: s.mailDeliveries},
 		{method: "POST", path: "/api/v1/accounts/{id}/mailboxes", access: authed, roles: adminOrUser, h: s.createMailbox},
+		{method: "POST", path: "/api/v1/accounts/{id}/mail/import", access: authed, roles: adminOrUser, h: s.importMail},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}", access: authed, roles: adminOrUser, h: s.updateMailbox},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}/password", access: authed, roles: adminOrUser, h: s.setMailboxPassword},
 		{method: "GET", path: "/api/v1/mailboxes/{id}/usage", access: authed, roles: adminOrUser, h: s.mailboxUsage},

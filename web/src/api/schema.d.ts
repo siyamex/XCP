@@ -3703,6 +3703,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/mail/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make many mailboxes and forwarders from a CSV text
+         * @description USR-MAIL-15, ADR-0072. The first line names the columns: address (or email), and type (mailbox or forwarder; by default a forwarder when it has to or reject), password and quota_mb for mailboxes, to (addresses separated by semicolons) or reject (a message) for forwarders. Commas, semicolons or tabs may separate the columns. Every row is checked with the rules of the single forms, and the rows are made all together or not at all: any error in the answer means nothing was made. A mailbox without a password gets one, which the answer shows once. With dry_run nothing is made. At most 200 rows and 100 mailboxes.
+         */
+        post: operations["importMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/mailboxes": {
         parameters: {
             query?: never;
@@ -6952,6 +6974,28 @@ export interface components {
         DDNSCreated: components["schemas"]["DDNSHost"] & {
             /** @description Shown once; keep it like a password */
             token: string;
+        };
+        MailImport: {
+            /** @description The rows were made */
+            applied: boolean;
+            dry_run: boolean;
+            /** @description How many mailboxes the rows make */
+            mailboxes: number;
+            forwarders: number;
+            /** @description Rows with an error; when there are any, nothing was made */
+            errors: number;
+            job_id?: string;
+            rows: {
+                /** @description In the text, the header being line 1 */
+                line: number;
+                type: string;
+                address: string;
+                /** @enum {string} */
+                status: "ok" | "created" | "error";
+                error?: string;
+                /** @description The password made for a mailbox that had none; shown once */
+                password?: string;
+            }[];
         };
         TeamMember: {
             id: string;
@@ -14629,6 +14673,39 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    importMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    csv: string;
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What was checked and */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailImport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     createMailbox: {

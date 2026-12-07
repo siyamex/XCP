@@ -4461,6 +4461,34 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/mail/import:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [mail]
+      summary: Make many mailboxes and forwarders from a CSV text
+      description: >-
+        USR-MAIL-15, ADR-0072. The first line names the columns: address (or email), and type (mailbox or
+        forwarder; by default a forwarder when it has to or reject), password and quota_mb for mailboxes,
+        to (addresses separated by semicolons) or reject (a message) for forwarders. Commas, semicolons
+        or tabs may separate the columns. Every row is checked with the rules of the single forms, and the
+        rows are made all together or not at all: any error in the answer means nothing was made. A mailbox
+        without a password gets one, which the answer shows once. With dry_run nothing is made. At most
+        200 rows and 100 mailboxes.
+      operationId: importMail
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [csv], properties: { csv: { type: string }, dry_run: { type: boolean } } }
+      responses:
+        "200": { description: What was checked and, when applied is true, made., content: { application/json: { schema: { $ref: "#/components/schemas/MailImport" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/mailboxes:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -8261,6 +8289,29 @@ components:
           required: [token]
           properties:
             token: { type: string, description: "Shown once; keep it like a password" }
+
+    MailImport:
+      type: object
+      required: [applied, dry_run, mailboxes, forwarders, errors, rows]
+      properties:
+        applied: { type: boolean, description: The rows were made }
+        dry_run: { type: boolean }
+        mailboxes: { type: integer, description: How many mailboxes the rows make }
+        forwarders: { type: integer }
+        errors: { type: integer, description: "Rows with an error; when there are any, nothing was made" }
+        job_id: { type: string }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [line, type, address, status]
+            properties:
+              line: { type: integer, description: "In the text, the header being line 1" }
+              type: { type: string }
+              address: { type: string }
+              status: { type: string, enum: [ok, created, error] }
+              error: { type: string }
+              password: { type: string, description: "The password made for a mailbox that had none; shown once" }
 
     TeamMember:
       type: object

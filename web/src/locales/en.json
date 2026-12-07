@@ -1941,6 +1941,7 @@
       "redis": "Redis",
       "malware": "Malware scanner",
       "advisor": "Security advisor",
+      "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",
       "ddns": "Dynamic DNS",
@@ -2331,6 +2332,27 @@
     "setRoot": "Set root password"
   },
   "email": {
+    "import": {
+      "title": "Import from a CSV file",
+      "intro": "Make many mailboxes and forwarders at once. The first line names the columns: address, and type (mailbox or forwarder), password and quota_mb for mailboxes, to (addresses separated by semicolons) or reject (a message) for forwarders. A mailbox without a password gets one that is shown once. Everything is checked first, and made together or not at all, so a mistake in one row makes nothing: correct it and try again. At most 200 rows and 100 mailboxes at a time.",
+      "choose": "Choose a file",
+      "template": "Download a template",
+      "check": "Check",
+      "apply": "Import",
+      "line": "Line",
+      "type": "Type",
+      "address": "Address",
+      "result": "Result",
+      "ok": "will be made",
+      "created": "made",
+      "types": { "mailbox": "mailbox", "forwarder": "forwarder" },
+      "ready": "All good: this makes {{mailboxes}} mailboxes and {{forwarders}} forwarders. Nothing is made until you press Import.",
+      "errors": "{{count}} rows have a mistake. Nothing was made. Correct them and check again.",
+      "done": "Made {{mailboxes}} mailboxes and {{forwarders}} forwarders. They work within a few seconds.",
+      "madePasswords": "Passwords made for {{count}} mailboxes",
+      "once": "This is the only time they are shown. Save them now and hand them out; each person can change theirs in webmail.",
+      "savePasswords": "Download as CSV"
+    },
     "holds": {
       "title": "Held outgoing mail",
       "help": "While an account is held, the mail its mailboxes send is deferred: their programs try again later, and it goes once you release the account. The panel holds an account by itself when, within an hour, at least the given number of recipients were tried and the given share or more of them bounced or were deferred, which is what spam sent from a broken password looks like. A share of 0 switches that off.",

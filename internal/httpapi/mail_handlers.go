@@ -323,3 +323,17 @@ func (s *Server) mailAntivirus(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+func (s *Server) importMail(w http.ResponseWriter, r *http.Request) error {
+	var in mail.ImportInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.Mail.ImportCSV(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store") // it can hold the passwords that were made
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}

@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice, useJob } from "../components/JobNotice";
+import { MailImportCard } from "./MailImportCard";
 import { MailQueueCard } from "./MailQueueCard";
 import { FiltersCard } from "./FiltersCard";
 import { SpamCard } from "./SpamCard";
@@ -74,6 +75,7 @@ export function AccountMail({ accountId }: { accountId: string }) {
       )}
       <Mailboxes accountId={accountId} o={o} domains={own} onStarted={started} />
       <Forwarders accountId={accountId} o={o} domains={own} onStarted={started} />
+      <MailImportCard accountId={accountId} onStarted={started} />
       {o.mailboxes.length > 0 && <SpamCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
       {o.mailboxes.length > 0 && <FiltersCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
       <Card className="space-y-4">

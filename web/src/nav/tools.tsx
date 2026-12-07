@@ -41,6 +41,7 @@ const user: ToolGroup[] = [
   {
     key: "email", icon: Mails, color: "orange", tools: [
       { key: "mailboxes", to: "/email", hash: "mailboxes", icon: Mails, color: "orange", keywords: "email accounts mailbox quota password" },
+      { key: "mailImport", to: "/email", hash: "import", icon: Upload, color: "orange", keywords: "import csv bulk many mailboxes forwarders spreadsheet migrate" },
       { key: "webmail", to: "/email", hash: "mailboxes", icon: Inbox, color: "amber", keywords: "roundcube read mail" },
       { key: "forwarders", to: "/email", hash: "forwarders", icon: Forward, color: "cyan", keywords: "alias redirect pipe" },
       { key: "autoresponders", to: "/email", hash: "mailboxes", icon: Reply, color: "violet", keywords: "vacation away out of office" },
