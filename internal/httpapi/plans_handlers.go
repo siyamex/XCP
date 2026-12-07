@@ -110,3 +110,31 @@ func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+// Import and export of packages as JSON (ADM-PKG-04, ADR-0074).
+
+func (s *Server) exportPackages(w http.ResponseWriter, r *http.Request) error {
+	b, err := s.Plans.Export(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="xcp-packages.json"`)
+	writeJSON(w, http.StatusOK, b)
+	return nil
+}
+
+func (s *Server) importPackages(w http.ResponseWriter, r *http.Request) error {
+	var b plans.Bundle
+	if err := decodeJSON(w, r, &b); err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	res, err := s.Plans.Import(r.Context(), client(r), principal(r), b, plans.ImportOptions{
+		DryRun: q.Get("dry_run") == "true", Overwrite: q.Get("overwrite") == "true",
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}

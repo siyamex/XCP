@@ -452,6 +452,43 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /packages/export:
+    get:
+      tags: [plans]
+      summary: Download the packages and the feature lists they use as a JSON document
+      description: >-
+        ADM-PKG-04, ADR-0074. An admin's document has every feature list; a reseller's has their own
+        packages and the lists those use. Names, never ids, so it can be imported on another server.
+      operationId: exportPackages
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The document., content: { application/json: { schema: { $ref: "#/components/schemas/PackageBundle" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /packages/import:
+    post:
+      tags: [plans]
+      summary: Make or update packages and feature lists from a JSON document
+      description: >-
+        ADM-PKG-04, ADR-0074. Every entry is checked with the rules of the forms; if any has a mistake
+        nothing is made and every row says why. A name that exists with the same settings is unchanged;
+        with other settings it is an error unless overwrite is true. Only admins can make feature lists.
+      operationId: importPackages
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: dry_run, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: overwrite, in: query, required: false, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PackageBundle" }
+      responses:
+        "200": { description: What was done, or would be., content: { application/json: { schema: { $ref: "#/components/schemas/PackageImportResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /packages:
     get:
       tags: [plans]
@@ -7463,6 +7500,49 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    PackageBundle:
+      type: object
+      required: [format, version, feature_lists, packages]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [xcp-packages] }
+        version: { type: integer, enum: [1] }
+        feature_lists:
+          type: array
+          items:
+            type: object
+            required: [name, features]
+            additionalProperties: false
+            properties:
+              name: { type: string }
+              features: { type: array, items: { type: string } }
+        packages:
+          type: array
+          items:
+            type: object
+            required: [name, feature_list, limits]
+            additionalProperties: false
+            properties:
+              name: { type: string }
+              feature_list: { type: string, description: The name of one of the feature lists. }
+              limits: { $ref: "#/components/schemas/Limits" }
+    PackageImportResult:
+      type: object
+      required: [applied, dry_run, errors, rows]
+      properties:
+        applied: { type: boolean }
+        dry_run: { type: boolean }
+        errors: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [kind, name, action]
+            properties:
+              kind: { type: string, enum: [feature_list, package] }
+              name: { type: string }
+              action: { type: string, enum: [create, update, unchanged, error] }
+              error: { type: string }
     ResourcePoint:
       type: object
       required: [at, cpu_percent, throttled_percent, mem_bytes, pids, read_bps, write_bps, hits, oom_kills]

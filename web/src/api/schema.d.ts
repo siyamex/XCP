@@ -318,6 +318,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/packages/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the packages and the feature lists they use as a JSON document
+         * @description ADM-PKG-04, ADR-0074. An admin's document has every feature list; a reseller's has their own packages and the lists those use. Names, never ids, so it can be imported on another server.
+         */
+        get: operations["exportPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packages/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make or update packages and feature lists from a JSON document
+         * @description ADM-PKG-04, ADR-0074. Every entry is checked with the rules of the forms; if any has a mistake nothing is made and every row says why. A name that exists with the same settings is unchanged; with other settings it is an error unless overwrite is true. Only admins can make feature lists.
+         */
+        post: operations["importPackages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/packages": {
         parameters: {
             query?: never;
@@ -6197,6 +6237,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PackageBundle: {
+            /** @enum {string} */
+            format: "xcp-packages";
+            /** @enum {integer} */
+            version: 1;
+            feature_lists: {
+                name: string;
+                features: string[];
+            }[];
+            packages: {
+                name: string;
+                /** @description The name of one of the feature lists. */
+                feature_list: string;
+                limits: components["schemas"]["Limits"];
+            }[];
+        };
+        PackageImportResult: {
+            applied: boolean;
+            dry_run: boolean;
+            errors: number;
+            rows: {
+                /** @enum {string} */
+                kind: "feature_list" | "package";
+                name: string;
+                /** @enum {string} */
+                action: "create" | "update" | "unchanged" | "error";
+                error?: string;
+            }[];
+        };
         ResourcePoint: {
             /**
              * Format: int64
@@ -8933,6 +9002,57 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    exportPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageBundle"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    importPackages: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+                overwrite?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageBundle"];
+            };
+        };
+        responses: {
+            /** @description What was done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageImportResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

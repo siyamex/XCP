@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { bytes } from "./UsagePage";
+import { PackageTransferCard } from "./PackageTransferCard";
 
 type Limits = components["schemas"]["Limits"];
 type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip">;
@@ -88,6 +89,7 @@ export function PackagesPage() {
           </table>
         </Card>
       )}
+      <PackageTransferCard />
       <SkeletonCard />
     </div>
   );

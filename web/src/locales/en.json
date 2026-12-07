@@ -1371,6 +1371,23 @@
       "ssh": { "name": "SSH and terminal", "hint": "A shell as the account." }
     }
   },
+  "packageTransfer": {
+    "title": "Export and import packages",
+    "help": "Download the packages and the feature lists they use as a file, to keep or to load on another server. An import is checked first: if any entry has a mistake nothing is made. A name that already exists with the same settings is left alone.",
+    "export": "Download packages",
+    "choose": "Choose a file",
+    "placeholder": "The contents of an exported file",
+    "overwrite": "Replace packages and feature lists that exist with other settings",
+    "check": "Check",
+    "import": "Import",
+    "notJson": "This is not a JSON file.",
+    "errors_one": "{{count}} entry has a mistake, so nothing was made.",
+    "errors_other": "{{count}} entries have mistakes, so nothing was made.",
+    "done": "Imported.",
+    "dryOk": "Everything is fine. Nothing was changed yet.",
+    "kinds": { "feature_list": "Feature list", "package": "Package" },
+    "actions": { "create": "will be made", "update": "will be replaced", "unchanged": "is the same already", "error": "has a mistake" }
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
