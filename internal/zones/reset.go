@@ -44,7 +44,11 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 	if err != nil {
 		return ResetResult{}, err
 	}
-	want, err := set.render(set.Template, z.Name)
+	tpl, err := s.templateFor(ctx, set, a.OwnerID)
+	if err != nil {
+		return ResetResult{}, err
+	}
+	want, err := set.render(tpl, z.Name)
 	if err != nil {
 		return ResetResult{}, err
 	}

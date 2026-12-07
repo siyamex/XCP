@@ -5720,6 +5720,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Reseller" }
         "404": { $ref: "#/components/responses/Problem" }
+  /reseller/dns-template:
+    get:
+      tags: [resellers]
+      summary: The zone template of the reseller's customers' new domains
+      description: "RSL-DNS-03, ADR-0081. custom is false while the server's template applies; records is the one in use and server the server's, to start from."
+      operationId: getResellerDNSTemplate
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The template., content: { application/json: { schema: { $ref: "#/components/schemas/ResellerDNSTemplate" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [resellers]
+      summary: Set the reseller's own zone template, or none to use the server's
+      description: >-
+        RSL-DNS-03, ADR-0081. The records the zones of the reseller's customers' new domains start with, and a reset of
+        one of their zones. Names and values may use {domain}, {ip4} and {ip6}. NS and SOA records are given by the
+        server and refused. Zones that exist are not changed.
+      operationId: putResellerDNSTemplate
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [records]
+              additionalProperties: false
+              properties:
+                records: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/ZoneTemplateRecord" } }
+      responses:
+        "200": { description: The template., content: { application/json: { schema: { $ref: "#/components/schemas/ResellerDNSTemplate" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /reseller/overview:
     get:
       tags: [resellers]
@@ -7718,6 +7751,21 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    ZoneTemplateRecord:
+      type: object
+      required: [name, type, content]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        content: { type: string, description: "May use {domain}, {ip4} and {ip6}" }
+    ResellerDNSTemplate:
+      type: object
+      required: [custom, records, server, max_records]
+      properties:
+        custom: { type: boolean }
+        records: { type: array, items: { $ref: "#/components/schemas/ZoneTemplateRecord" } }
+        server: { type: array, items: { $ref: "#/components/schemas/ZoneTemplateRecord" } }
+        max_records: { type: integer }
     UsageHistory:
       type: object
       required: [account_id, username, days, disk_mb, bandwidth_mb, items]

@@ -1450,6 +1450,18 @@
     "perMonth": "{{limit}} a month allowed",
     "noDisk": "The disk use is recorded once an hour. The first figures appear within the hour."
   },
+  "resellerDns": {
+    "title": "Zone template for your customers",
+    "intro": "The DNS records a customer's new domain starts with. Your own template replaces the server's for your customers; zones that exist are not changed, and a customer can reset a zone to the template.",
+    "server": "You use the server's template.",
+    "custom": "You use your own template.",
+    "records": "Template records",
+    "help": "Use {domain} for the domain and {ip4} and {ip6} for the address the customer's websites use. NS and SOA records are given by the server.",
+    "startFromServer": "Start from the server's template",
+    "useServer": "Use the server's template again",
+    "confirmClear": "Remove your template? New domains will start with the server's.",
+    "saved": "Saved. New domains use it."
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
@@ -2053,6 +2065,7 @@
       "team": "Team members",
       "maintenance": "Maintenance page",
       "envVars": "Environment variables",
+      "dnsTemplate": "Zone template for customers",
       "ddns": "Dynamic DNS",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",

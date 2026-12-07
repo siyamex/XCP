@@ -827,3 +827,101 @@ func TestDNSCheck(t *testing.T) {
 		t.Error("bob checked alice's zone")
 	}
 }
+
+func TestResellerTemplate(t *testing.T) {
+	e := newEnv(t)
+	if err := store.CreateLogin(ctx, e.db.W, &store.Login{ID: "LR1", Username: "res1", Role: store.RoleReseller, PasswordHash: "x", Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetResellerLimits(ctx, e.db.W, store.ResellerLimits{LoginID: "LR1"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	res := &auth.Principal{Login: &store.Login{ID: "LR1", Role: store.RoleReseller}, Session: &store.Session{}}
+	lists, err := e.plans.ListFeatureLists(ctx, res)
+	if err != nil || len(lists) == 0 {
+		t.Fatal(lists, err)
+	}
+	pk, err := e.plans.SavePackage(ctx, client, res, "", plans.PackageInput{Name: "R", FeatureListID: lists[0].ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := func(user string) accounts.Account {
+		a, err := e.accts.Create(ctx, client, res, accounts.CreateInput{Username: user, Domain: user + ".example", PackageID: pk.ID, Password: pw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, func() bool { got, _ := e.accts.Get(ctx, e.admin, a.ID); return got.Status == store.AccountActive })
+		return a
+	}
+
+	// Without their own template, the server's applies.
+	v, err := e.svc.ResellerTemplate(ctx, res)
+	if err != nil || v.Custom || len(v.Records) != len(zones.DefaultTemplate()) {
+		t.Fatalf("%+v %v", v, err)
+	}
+	plain := mk("plain")
+	e.waitServed(t, "plain.example", has("@ MX 10 mail.plain.example."))
+
+	own := []zones.TemplateRecord{{Name: "@", Type: "A", Content: "{ip4}"}, {Name: "www", Type: "CNAME", Content: "{domain}"}, {Name: "@", Type: "TXT", Content: "v=spf1 -all"}}
+	v, err = e.svc.SetResellerTemplate(ctx, client, res, own)
+	if err != nil || !v.Custom || len(v.Records) != 3 || len(v.Server) != len(zones.DefaultTemplate()) {
+		t.Fatalf("%+v %v", v, err)
+	}
+	mk("custom")
+	got := e.waitServed(t, "custom.example", has("@ TXT \"v=spf1 -all\""))
+	if slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, " MX ") }) {
+		t.Errorf("the reseller's zone has the server's MX: %q", got)
+	}
+	// The admin's own customers still start from the server's; zones that exist are not changed.
+	mkAdmin, _ := e.account(t, "adminy", "adminy.example")
+	_ = mkAdmin
+	e.waitServed(t, "adminy.example", has("@ MX 10 mail.adminy.example."))
+	if got := e.served("plain.example"); !slices.Contains(got, "@ MX 10 mail.plain.example.") {
+		t.Errorf("an existing zone changed: %q", got)
+	}
+
+	// Refused.
+	var ve *validate.Error
+	for name, in := range map[string][]zones.TemplateRecord{
+		"an NS record":  {{Name: "@", Type: "NS", Content: "ns.evil.example."}},
+		"a SOA record":  {{Name: "@", Type: "SOA", Content: "x"}},
+		"a bad record":  {{Name: "@", Type: "A", Content: "not-an-address"}},
+		"a bad type":    {{Name: "@", Type: "NOPE", Content: "x"}},
+		"too many":      make([]zones.TemplateRecord, zones.MaxTemplateRecords+1),
+		"a bad name":    {{Name: "a b", Type: "A", Content: "{ip4}"}},
+		"a bad content": {{Name: "@", Type: "MX", Content: "ten mail"}},
+	} {
+		if _, err := e.svc.SetResellerTemplate(ctx, client, res, in); !errors.As(err, &ve) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.svc.SetResellerTemplate(ctx, client, e.admin, own); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("an admin: %v", err)
+	}
+	if _, err := e.svc.ResellerTemplate(ctx, nil); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("nobody: %v", err)
+	}
+
+	// Resetting a zone of theirs uses it; clearing goes back to the server's.
+	zs, err := store.AccountZones(ctx, e.db.R, plain.ID)
+	if err != nil || len(zs) != 1 {
+		t.Fatal(zs, err)
+	}
+	cl, err := e.db.AccountLogin(ctx, plain.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Reset(ctx, client, &auth.Principal{Login: cl, Session: &store.Session{}}, zs[0].ID, "plain.example"); err != nil {
+		t.Fatal(err)
+	}
+	reset := e.waitServed(t, "plain.example", has("@ TXT \"v=spf1 -all\""))
+	if slices.ContainsFunc(reset, func(l string) bool { return strings.Contains(l, " MX ") }) {
+		t.Errorf("a reset zone has the server's MX: %q", reset)
+	}
+	v, err = e.svc.SetResellerTemplate(ctx, client, res, nil)
+	if err != nil || v.Custom || len(v.Records) != len(zones.DefaultTemplate()) {
+		t.Fatalf("cleared: %+v %v", v, err)
+	}
+	mk("again")
+	e.waitServed(t, "again.example", has("@ MX 10 mail.again.example."))
+}

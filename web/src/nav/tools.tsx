@@ -130,6 +130,7 @@ const reseller: ToolGroup[] = [
   {
     key: "customization", icon: Palette, color: "pink", tools: [
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo colour white label" },
+      { key: "dnsTemplate", to: "/dns-template", icon: Route, color: "cyan", keywords: "dns zone template default records spf mx new domains customers" },
     ],
   },
   {

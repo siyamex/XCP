@@ -526,7 +526,11 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 		} else if err != nil {
 			return nil, err
 		}
-		recs, err := set.render(set.Template, z.Name)
+		tpl, err := s.templateFor(ctx, set, s.ownerOf(ctx, tx, d.AccountID))
+		if err != nil {
+			return nil, err
+		}
+		recs, err := set.render(tpl, z.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -587,4 +591,14 @@ func (s *Service) DomainRemoving(ctx context.Context, tx *sql.Tx, d *store.Domai
 		apply = append(apply, *z)
 	}
 	return remove, apply, nil
+}
+
+// ownerOf is the owner of an account ("" for the admins), "" when unknown;
+// it reads inside the transaction that may have made the account.
+func (s *Service) ownerOf(ctx context.Context, tx *sql.Tx, accountID string) string {
+	var owner string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(owner_id, '') FROM accounts WHERE id = ?`, accountID).Scan(&owner); err != nil {
+		return ""
+	}
+	return owner
 }

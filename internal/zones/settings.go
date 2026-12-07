@@ -174,22 +174,33 @@ func (set Settings) check() (Settings, error) {
 	if out.TTL < dnsrr.MinTTL || out.TTL > dnsrr.MaxTTL {
 		return out, badField("ttl", validate.CodeOutOfRange, fmt.Sprintf("TTL must be %d to %d seconds", dnsrr.MinTTL, dnsrr.MaxTTL))
 	}
-	if len(set.Template) > MaxTemplateRecords {
-		return out, badField("template", validate.CodeOutOfRange, fmt.Sprintf("at most %d template records", MaxTemplateRecords))
+	tpl, err := checkTemplate(set.Template, out.TTL)
+	if err != nil {
+		return out, err
 	}
-	for _, tr := range set.Template {
+	out.Template = tpl
+	return out, nil
+}
+
+// checkTemplate normalises a zone template and checks that it gives a valid
+// zone, with every placeholder filled.
+func checkTemplate(in []TemplateRecord, ttl uint32) ([]TemplateRecord, error) {
+	if len(in) > MaxTemplateRecords {
+		return nil, badField("template", validate.CodeOutOfRange, fmt.Sprintf("at most %d template records", MaxTemplateRecords))
+	}
+	var out []TemplateRecord
+	for _, tr := range in {
 		tr.Type = strings.ToUpper(strings.TrimSpace(tr.Type))
 		tr.Name, tr.Content = strings.TrimSpace(tr.Name), strings.TrimSpace(tr.Content)
-		out.Template = append(out.Template, tr)
+		out = append(out, tr)
 	}
-	// The template must give a valid zone, with every placeholder filled.
-	sample := Settings{IPv4: "192.0.2.1", IPv6: "2001:db8::1", TTL: out.TTL}
-	recs, err := sample.render(out.Template, "example.com")
+	sample := Settings{IPv4: "192.0.2.1", IPv6: "2001:db8::1", TTL: ttl}
+	recs, err := sample.render(out, "example.com")
 	if err != nil {
-		return out, badField("template", validate.CodeFormat, err.Error())
+		return nil, badField("template", validate.CodeFormat, err.Error())
 	}
 	if err := dnsrr.CheckZone("example.com", toDNSRR(recs)); err != nil {
-		return out, field("template", err)
+		return nil, field("template", err)
 	}
 	return out, nil
 }

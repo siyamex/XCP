@@ -386,6 +386,8 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/resellers/{id}/limits", access: authed, roles: adminOnly, h: s.setResellerLimits},
 		{method: "POST", path: "/api/v1/resellers/{id}/suspend", access: authed, roles: adminOnly, h: s.suspendReseller},
 		{method: "POST", path: "/api/v1/resellers/{id}/unsuspend", access: authed, roles: adminOnly, h: s.unsuspendReseller},
+		{method: "GET", path: "/api/v1/reseller/dns-template", access: authed, roles: resellerOnly, h: s.getResellerDNSTemplate},
+		{method: "PUT", path: "/api/v1/reseller/dns-template", access: authed, roles: resellerOnly, h: s.putResellerDNSTemplate},
 		{method: "GET", path: "/api/v1/reseller/overview", access: authed, roles: resellerOnly, h: s.resellerOverview},
 		{method: "GET", path: "/api/v1/server/settings", access: authed, roles: adminOnly, h: s.getSettings},
 		{method: "PUT", path: "/api/v1/server/settings", access: authed, roles: adminOnly, h: s.putSettings},
