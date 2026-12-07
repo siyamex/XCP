@@ -5322,6 +5322,25 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/mail/trace:
+    get:
+      tags: [mail]
+      summary: How mail to an address is routed, step by step (admins)
+      description: >-
+        ADM-MAIL-09, ADR-0085. Follows the address the way the mail server decides: what the domain's MX says, whether
+        the domain is one of the server's (an alias shows another domain), where its DNS sends its mail, then a mailbox,
+        a forwarder (refusing, running a script or forwarding, each destination followed in turn), the default address,
+        or a refusal as an unknown user. outcome is what happens to the address itself. recent is what the server did
+        with mail to or from it lately.
+      operationId: traceMail
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: address, in: query, required: true, schema: { type: string, maxLength: 254 } }
+      responses:
+        "200": { description: The trace., content: { application/json: { schema: { $ref: "#/components/schemas/MailTrace" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/mail/stats:
     get:
       tags: [mail]
@@ -7771,6 +7790,23 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    MailTrace:
+      type: object
+      required: [address, outcome, steps, recent]
+      properties:
+        address: { type: string }
+        outcome: { type: string, enum: [delivered, forwarded, external, rejected] }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [depth, kind, status, detail]
+            properties:
+              depth: { type: integer, description: "0 for the address asked about; each forward is one deeper" }
+              kind: { type: string, enum: [dns, domain, alias, routing, account, mailbox, forwarder, catch_all, domain_forward, result] }
+              status: { type: string, enum: [ok, warning, error, info] }
+              detail: { type: string }
+        recent: { type: array, items: { $ref: "#/components/schemas/MailDelivery" } }
     MailCounts:
       type: object
       required: [sent, received, rejected, bounced, deferred]

@@ -1482,6 +1482,21 @@
     "topSenders": "Busiest senders",
     "cols": { "sent": "Sent", "received": "Received", "rejected": "Rejected", "bounced": "Bounced", "deferred": "Deferred" }
   },
+  "mailTrace": {
+    "title": "Mail troubleshooter",
+    "help": "Type an address to see how mail to it is routed: what its domain's MX records say, which mailbox, forwarder or default address takes it, where forwards lead, and what the server did with mail for it lately.",
+    "address": "Address",
+    "trace": "Trace",
+    "recent": "Recent mail",
+    "noRecent": "Nothing to or from this address in the last two weeks.",
+    "outcomes": {
+      "delivered": "Mail to {{address}} is delivered here.",
+      "forwarded": "Mail to {{address}} is forwarded; see where it goes below.",
+      "external": "{{address}} is not handled by this server: it passes the mail on to the server the domain's DNS names.",
+      "rejected": "Mail to {{address}} is refused, or goes nowhere. The step in red says why."
+    },
+    "status": { "ok": "fine", "warning": "check", "error": "problem", "info": "note" }
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
@@ -2083,6 +2098,7 @@
       "resourceUse": "Resource use",
       "dbProcesses": "Database connections",
       "mailStats": "Mail statistics",
+      "mailTrace": "Mail troubleshooter",
       "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",

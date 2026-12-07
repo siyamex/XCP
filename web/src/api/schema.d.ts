@@ -4376,6 +4376,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mail/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How mail to an address is routed, step by step (admins)
+         * @description ADM-MAIL-09, ADR-0085. Follows the address the way the mail server decides: what the domain's MX says, whether the domain is one of the server's (an alias shows another domain), where its DNS sends its mail, then a mailbox, a forwarder (refusing, running a script or forwarding, each destination followed in turn), the default address, or a refusal as an unknown user. outcome is what happens to the address itself. recent is what the server did with mail to or from it lately.
+         */
+        get: operations["traceMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mail/stats": {
         parameters: {
             query?: never;
@@ -6452,6 +6472,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MailTrace: {
+            address: string;
+            /** @enum {string} */
+            outcome: "delivered" | "forwarded" | "external" | "rejected";
+            steps: {
+                /** @description 0 for the address asked about; each forward is one deeper */
+                depth: number;
+                /** @enum {string} */
+                kind: "dns" | "domain" | "alias" | "routing" | "account" | "mailbox" | "forwarder" | "catch_all" | "domain_forward" | "result";
+                /** @enum {string} */
+                status: "ok" | "warning" | "error" | "info";
+                detail: string;
+            }[];
+            recent: components["schemas"]["MailDelivery"][];
+        };
         MailCounts: {
             /** Format: int64 */
             sent: number;
@@ -16329,6 +16364,30 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    traceMail: {
+        parameters: {
+            query: {
+                address: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTrace"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getMailStatistics: {

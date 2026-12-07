@@ -9,6 +9,7 @@ import { JobNotice, useJob } from "../components/JobNotice";
 import { MailImportCard } from "./MailImportCard";
 import { MailQueueCard } from "./MailQueueCard";
 import { MailStatsCard } from "./MailStatsCard";
+import { MailTraceCard } from "./MailTraceCard";
 import { FiltersCard } from "./FiltersCard";
 import { SpamCard } from "./SpamCard";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
@@ -38,7 +39,7 @@ export function EmailPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("email.title")}</h1>
-      {me.data?.role === "admin" ? <><SettingsCard /><HoldsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><MailStatsCard /><DeliveriesCard /></>
+      {me.data?.role === "admin" ? <><SettingsCard /><HoldsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><MailStatsCard /><MailTraceCard /><DeliveriesCard /></>
         : me.data?.account_id ? <AccountMail accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );

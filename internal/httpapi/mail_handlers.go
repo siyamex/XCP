@@ -356,3 +356,13 @@ func (s *Server) getMailStatistics(w http.ResponseWriter, r *http.Request) error
 	writeJSON(w, http.StatusOK, st)
 	return nil
 }
+
+// traceMail follows an address through the mail server's rules (ADM-MAIL-09).
+func (s *Server) traceMail(w http.ResponseWriter, r *http.Request) error {
+	res, err := s.Mail.Trace(r.Context(), principal(r), r.URL.Query().Get("address"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}

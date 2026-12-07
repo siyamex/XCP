@@ -995,3 +995,89 @@ func TestMailStatistics(t *testing.T) {
 		t.Errorf("a customer: %v", err)
 	}
 }
+
+func TestMailTrace(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice")
+	o, _ := e.svc.Overview(ctx, alice, a.ID)
+	dom, name := o.Domains[0].ID, o.Domains[0].Name
+	mk := func(local string) {
+		m, err := e.svc.CreateMailbox(ctx, client, alice, a.ID, mail.MailboxInput{DomainID: dom, Local: local, Password: pw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.waitJob(t, m.JobID)
+	}
+	fw := func(local string, to []string, fail string) {
+		f, err := e.svc.CreateForwarder(ctx, client, alice, a.ID, mail.ForwarderInput{DomainID: dom, Local: local, To: to, Fail: fail})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.waitJob(t, f.JobID)
+	}
+	mk("info")
+	fw("sales", []string{"info@" + name, "partner@elsewhere.example"}, "")
+	fw("old", nil, "This address is no longer used")
+	fw("ping", []string{"pong@" + name}, "")
+	fw("pong", []string{"ping@" + name}, "")
+	trace := func(addr string) mail.TraceResult {
+		r, err := e.svc.Trace(ctx, e.admin, addr)
+		if err != nil {
+			t.Fatalf("%s: %v", addr, err)
+		}
+		return r
+	}
+	kinds := func(r mail.TraceResult, kind, status string) bool {
+		for _, s := range r.Steps {
+			if s.Kind == kind && (status == "" || s.Status == status) {
+				return true
+			}
+		}
+		return false
+	}
+
+	if r := trace("INFO@" + strings.ToUpper(name)); r.Outcome != mail.OutcomeDelivered || r.Address != "info@"+name || !kinds(r, "mailbox", "ok") || !kinds(r, "dns", "") {
+		t.Errorf("a mailbox: %+v", r)
+	}
+	if r := trace("sales@" + name); r.Outcome != mail.OutcomeForwarded || !kinds(r, "forwarder", "ok") || !kinds(r, "mailbox", "ok") || !kinds(r, "domain", "info") {
+		t.Errorf("a forwarder to a mailbox and another server: %+v", r)
+	}
+	if r := trace("old@" + name); r.Outcome != mail.OutcomeRejected || !kinds(r, "forwarder", "error") {
+		t.Errorf("a refusing forwarder: %+v", r)
+	}
+	if r := trace("nobody@" + name); r.Outcome != mail.OutcomeRejected || !kinds(r, "result", "error") {
+		t.Errorf("an unknown address: %+v", r)
+	}
+	if r := trace("ping@" + name); r.Outcome != mail.OutcomeRejected || !kinds(r, "result", "error") {
+		t.Errorf("a loop: %+v", r)
+	}
+	if r := trace("someone@not-ours.example"); r.Outcome != mail.OutcomeExternal || !kinds(r, "domain", "info") {
+		t.Errorf("another domain: %+v", r)
+	}
+	// With a default address, unknown names go there.
+	j, err := e.svc.SetCatchAll(ctx, client, alice, dom, []string{"info@" + name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, j)
+	if r := trace("whoever@" + name); r.Outcome != mail.OutcomeForwarded || !kinds(r, "catch_all", "") || !kinds(r, "mailbox", "ok") {
+		t.Errorf("the default address: %+v", r)
+	}
+	// What happened to mail for it lately.
+	if err := store.AddMailDeliveries(ctx, e.db.W, []store.MailDelivery{{At: time.Now().UTC(), Sender: "x@example.org", Recipient: "info@" + name, Status: store.DeliverySent, Relay: "panel[private/dovecot-lmtp]"}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := trace("info@" + name); len(r.Recent) != 1 || r.Recent[0].Status != store.DeliverySent {
+		t.Errorf("recent: %+v", r.Recent)
+	}
+	// Bad input and access.
+	var ve *validate.Error
+	for _, in := range []string{"", "nobody", "@x.example", "a@", "a b@x.example", "a@bad_domain"} {
+		if _, err := e.svc.Trace(ctx, e.admin, in); !errors.As(err, &ve) {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+	if _, err := e.svc.Trace(ctx, alice, "info@"+name); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer: %v", err)
+	}
+}

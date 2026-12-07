@@ -188,6 +188,7 @@ const admin: ToolGroup[] = [
       { key: "mariadbSettings", to: "/databases", hash: "tuning", icon: SlidersHorizontal, color: "orange", keywords: "mariadb mysql my.cnf tuning buffer pool connections" },
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
       { key: "mailStats", to: "/email", hash: "mail-stats", icon: BarChart3, color: "cyan", keywords: "mail statistics sent received rejected bounced top senders domains" },
+      { key: "mailTrace", to: "/email", hash: "mail-trace", icon: Route, color: "amber", keywords: "mail troubleshooter trace route address why not delivered mx forwarder" },
       { key: "antivirus", to: "/email", hash: "antivirus", icon: ShieldAlert, color: "red", keywords: "clamav virus malware scan freshclam" },
     ],
   },
