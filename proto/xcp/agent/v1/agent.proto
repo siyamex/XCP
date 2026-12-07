@@ -752,6 +752,15 @@ message WebOptions {
   repeated ProtectedDir protected_dirs = 9;
   repeated string indexes = 10;  // folders that list their files; "/" = the whole site
   HSTS hsts = 11;
+  Maintenance maintenance = 12;  // the site answers 503 with a page (USR-WEB-12)
+}
+
+message Maintenance {
+  bool enabled = 1;
+  string title = 2;
+  string message = 3;
+  uint32 retry_minutes = 4;
+  repeated string allow = 5;  // addresses and networks that see the site as usual
 }
 
 message HSTS {

@@ -104,3 +104,113 @@ func TestProtectedDirsClean(t *testing.T) {
 		t.Error("a folder listed twice")
 	}
 }
+
+func TestMaintenanceClean(t *testing.T) {
+	m, err := Maintenance{Enabled: true}.Clean()
+	if err != nil || m.Title != DefaultMaintenanceTitle || m.Message != DefaultMaintenanceMessage || m.RetryMinutes != DefaultRetryMinutes || m.Allow == nil || len(m.Allow) != 0 {
+		t.Fatalf("defaults: %+v %v", m, err)
+	}
+	m, err = Maintenance{
+		Enabled: true, Title: "  We are\n updating  ", Message: "Back at\t10:00.\n\nThanks!", RetryMinutes: 15,
+		Allow: []string{"203.0.113.9", "203.0.113.9/32", "198.51.100.0/24", " 2001:db8::7 ", "::ffff:192.0.2.5"},
+	}.Clean()
+	if err != nil || m.Title != "We are updating" || m.Message != "Back at 10:00. Thanks!" || m.RetryMinutes != 15 {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if got := strings.Join(m.Allow, ","); got != "203.0.113.9,198.51.100.0/24,2001:db8::7,192.0.2.5" {
+		t.Errorf("allow: %s", got)
+	}
+	for name, in := range map[string]Maintenance{
+		"long title":      {Title: strings.Repeat("a", MaxMaintenanceTitle+1)},
+		"long message":    {Message: strings.Repeat("a", MaxMaintenanceMessage+1)},
+		"control":         {Title: "a\x00b"},
+		"escape":          {Message: "a\x1bb"},
+		"retry too long":  {RetryMinutes: MaxRetryMinutes + 1},
+		"retry negative":  {RetryMinutes: -5},
+		"not an address":  {Allow: []string{"home"}},
+		"everyone":        {Allow: []string{"0.0.0.0/0"}},
+		"everyone (IPv6)": {Allow: []string{"::/0"}},
+		"too many":        {Allow: manyAddresses(MaxMaintenanceAllow + 1)},
+		"injection":       {Allow: []string{"1.2.3.4' || true || '"}},
+	} {
+		if _, err := in.Clean(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// Whole options keep it through Clean.
+	o, err := WebOptions{Maintenance: Maintenance{Enabled: true, Title: "Soon"}}.Clean()
+	if err != nil || !o.Maintenance.Enabled || o.Maintenance.Title != "Soon" {
+		t.Errorf("%+v %v", o.Maintenance, err)
+	}
+}
+
+func manyAddresses(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "203.0.113." + string(rune('0'+i/10)) + string(rune('0'+i%10))
+	}
+	return out
+}
+
+func TestMaintenanceDirectives(t *testing.T) {
+	m, err := Maintenance{Enabled: true, Title: `Back <soon> "really" \o/`, Message: "Updating & 100% done.", RetryMinutes: 120, Allow: []string{"203.0.113.9", "198.51.100.0/24"}}.Clean()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := WebOptions{Maintenance: m, Hotlink: Hotlink{Enabled: true, Extensions: []string{"jpg"}}, ErrorPages: map[string]string{"404": "/e.html"}}
+	got := o.directives("shop.example")
+	for _, want := range []string{
+		"RewriteEngine On\n",
+		`RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/`,
+		`RewriteCond expr "! ( %{REMOTE_ADDR} -ipmatch '203.0.113.9' || %{REMOTE_ADDR} -ipmatch '198.51.100.0/24' )"`,
+		"RewriteRule ^ - [R=503,L]",
+		`Header always set Retry-After "7200" "expr=%{REQUEST_STATUS} == 503"`,
+		"&lt;soon&gt;", "&amp; 100% done.", `\o/`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+	}
+	// The page is one line, and no raw markup or quote gets out of it.
+	var page string
+	for _, l := range strings.Split(got, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "ErrorDocument 503 ") {
+			page = l
+		}
+	}
+	if page == "" || strings.Contains(page, "<soon>") || strings.Count(strings.TrimPrefix(strings.TrimSpace(page), "ErrorDocument 503 "), `"`) != strings.Count(page, `\"`)+2 {
+		t.Errorf("the page line: %s", page)
+	}
+	// Maintenance comes before everything else that can answer, and the user's own 404 page stays.
+	if strings.Index(got, "R=503") > strings.Index(got, "[F,NC]") || !strings.Contains(got, `ErrorDocument 404 "/e.html"`) {
+		t.Errorf("order or error pages:\n%s", got)
+	}
+	// Without addresses there is no condition on them; off renders nothing.
+	m.Allow = nil
+	if got := (WebOptions{Maintenance: m}).directives("x.example"); strings.Contains(got, "ipmatch") || !strings.Contains(got, "R=503") {
+		t.Errorf("no addresses:\n%s", got)
+	}
+	m.Enabled = false
+	if got := (WebOptions{Maintenance: m}).directives("x.example"); got != "" {
+		t.Errorf("off still renders: %s", got)
+	}
+}
+
+func TestVhostMaintenance(t *testing.T) {
+	s := demoSite()
+	m, _ := Maintenance{Enabled: true, Title: "Back soon", Allow: []string{"203.0.113.9"}}.Clean()
+	s.Vhosts[1].Web.Maintenance = m
+	if err := CheckSite(s); err != nil {
+		t.Fatal(err)
+	}
+	out := string(render(vhostTmpl, testWeb().data(s, false)))
+	// Only the domain that has it is in maintenance.
+	if n := strings.Count(out, "RewriteRule ^ - [R=503,L]"); n != 1 {
+		t.Errorf("%d maintenance rules:\n%s", n, out)
+	}
+	i := strings.Index(out, "ServerName shop.example")
+	j := strings.Index(out[i:], "</VirtualHost>")
+	if !strings.Contains(out[i:i+j], "R=503") || strings.Contains(out[:i], "R=503") {
+		t.Errorf("the rule is not in shop.example's vhost:\n%s", out)
+	}
+}

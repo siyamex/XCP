@@ -522,6 +522,7 @@ type vhostData struct {
 	Listed                     []string // folders that list their files
 	HSTS                       string   // the Strict-Transport-Security value, "" = none
 	Blocked                    []string // addresses refused
+	Maintenance                bool     // the site answers 503 (USR-WEB-12)
 	CertFile, KeyFile          string   // set when also served over HTTPS
 	HTTPSOnly                  bool     // HTTP only redirects to HTTPS
 	Include                    string   // the domain's custom directives, indented
@@ -610,7 +611,7 @@ func (w *Web) userDirAllowed(d *siteData) bool {
 	}
 	for _, v := range all {
 		inPub := v.DocRoot == pub || strings.HasPrefix(v.DocRoot, pub+"/") || strings.HasPrefix(pub, v.DocRoot+"/")
-		if inPub && len(v.Blocked) > 0 {
+		if inPub && (len(v.Blocked) > 0 || v.Maintenance) { // a site in maintenance is not for previews either
 			return false
 		}
 		for _, p := range v.Protected {
@@ -667,6 +668,7 @@ func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
 	}
 	if o, err := v.Web.Clean(); err == nil {
 		d.Options, d.Blocked = o.directives(v.Name), o.Blocked
+		d.Maintenance = o.Maintenance.Enabled
 		for _, pd := range o.ProtectedDirs {
 			d.Protected = append(d.Protected, protectedData{Dir: d.DocRoot + pd.Path, Realm: pd.Realm, File: path.Join(w.AuthFileDir, s.Username, htpasswdName(v.Name, pd.Path))})
 		}

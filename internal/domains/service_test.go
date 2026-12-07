@@ -518,3 +518,77 @@ func TestProtectedDirs(t *testing.T) {
 		t.Errorf("request: %+v", w)
 	}
 }
+
+func TestMaintenance(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	list, err := e.svc.List(ctx, alice, a.ID)
+	if err != nil || len(list) == 0 {
+		t.Fatal(list, err)
+	}
+	dm := list[0]
+
+	// On, with the default texts and an address that may still see the site.
+	ws, err := e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{Enabled: true, Allow: []string{"203.0.113.9"}})
+	if err != nil || !ws.Maintenance.Enabled || ws.Maintenance.Title != agent.DefaultMaintenanceTitle || ws.Maintenance.RetryMinutes != agent.DefaultRetryMinutes || ws.JobID == "" {
+		t.Fatalf("%+v %v", ws, err)
+	}
+	e.waitJob(t, ws.JobID)
+	if m := e.vhosts(t, "alice")["alice.example"].Web.Maintenance; !m.Enabled || m.Title != agent.DefaultMaintenanceTitle || len(m.Allow) != 1 || m.RetryMinutes != 60 {
+		t.Fatalf("the agent got %+v", m)
+	}
+	got, err := e.svc.WebSettings(ctx, alice, dm.ID)
+	if err != nil || !got.Maintenance.Enabled {
+		t.Fatalf("%+v %v", got, err)
+	}
+
+	// Saving other web settings leaves the switch alone, both ways.
+	if _, err := e.svc.SetWebSettings(ctx, client, alice, dm.ID, agent.WebOptions{Compress: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.WebSettings(ctx, alice, dm.ID); !got.Maintenance.Enabled || !got.Compress {
+		t.Errorf("the general form changed the maintenance: %+v", got.Maintenance)
+	}
+	if _, err := e.svc.SetWebSettings(ctx, client, alice, dm.ID, agent.WebOptions{Compress: true, Maintenance: agent.Maintenance{Enabled: false}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.WebSettings(ctx, alice, dm.ID); !got.Maintenance.Enabled {
+		t.Error("the general form turned it off")
+	}
+	ws, err = e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{Enabled: true, Title: "Updating", Message: "Back at ten."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.WebSettings(ctx, alice, dm.ID); !got.Compress || got.Maintenance.Title != "Updating" {
+		t.Errorf("changing the text lost the other settings: %+v", got)
+	}
+
+	// Bad input is refused, and nothing of another account is reachable.
+	for name, in := range map[string]agent.Maintenance{
+		"everyone": {Enabled: true, Allow: []string{"0.0.0.0/0"}},
+		"retry":    {Enabled: true, RetryMinutes: 99999},
+		"title":    {Enabled: true, Title: strings.Repeat("x", 200)},
+	} {
+		if _, err := e.svc.SetMaintenance(ctx, client, alice, dm.ID, in); !field(err, "maintenance") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.svc.SetMaintenance(ctx, client, bob, dm.ID, agent.Maintenance{Enabled: true}); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account: %v", err)
+	}
+
+	// Off.
+	ws, err = e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{})
+	if err != nil || ws.Maintenance.Enabled {
+		t.Fatalf("%+v %v", ws, err)
+	}
+	e.waitJob(t, ws.JobID)
+	if m := e.vhosts(t, "alice")["alice.example"].Web.Maintenance; m.Enabled {
+		t.Errorf("still on at the agent: %+v", m)
+	}
+	var n int
+	if err := e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action = 'domain.maintenance'`).Scan(&n); err != nil || n < 3 {
+		t.Errorf("audited changes: %d %v", n, err)
+	}
+}

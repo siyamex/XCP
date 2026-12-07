@@ -56,6 +56,7 @@ const user: ToolGroup[] = [
       { key: "addDomain", to: "/domains", hash: "add-domain", icon: PlusCircle, color: "green", keywords: "subdomain alias parked addon" },
       { key: "redirects", to: "/domains", hash: "redirects", icon: Forward, color: "cyan", keywords: "301 302 redirect url" },
       { key: "webSettings", to: "/domains", hash: "web", icon: SlidersHorizontal, color: "violet", keywords: "https hsts error pages cache gzip hotlink ip block index" },
+      { key: "maintenance", to: "/domains", hash: "maintenance", icon: Wrench, color: "amber", keywords: "maintenance mode offline closed back soon 503 under construction update site down" },
       { key: "php", to: "/domains", hash: "php", icon: FileCode2, color: "indigo", keywords: "php version ini memory_limit" },
       { key: "protected", to: "/domains", hash: "protected", icon: FolderLock, color: "amber", keywords: "password protect directory privacy htpasswd" },
       { key: "dns", to: "/dns", icon: Network, color: "teal", keywords: "zone records mx txt cname a" },

@@ -152,3 +152,16 @@ func (s *Server) deleteRedirect(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": jobID})
 	return nil
 }
+
+func (s *Server) putMaintenance(w http.ResponseWriter, r *http.Request) error {
+	var in agent.Maintenance
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	ws, err := s.Domains.SetMaintenance(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, ws)
+	return nil
+}

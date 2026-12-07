@@ -29,9 +29,10 @@ func TestUserDirRendering(t *testing.T) {
 	}
 
 	for name, change := range map[string]func(*Site){
-		"suspended":         func(s *Site) { s.Suspended = true },
-		"protected folder":  func(s *Site) { s.Vhosts[0].Web.ProtectedDirs = []ProtectedDir{{Path: "/private"}} },
-		"blocked addresses": func(s *Site) { s.Vhosts[0].Web.Blocked = []string{"192.0.2.1"} },
+		"suspended":             func(s *Site) { s.Suspended = true },
+		"protected folder":      func(s *Site) { s.Vhosts[0].Web.ProtectedDirs = []ProtectedDir{{Path: "/private"}} },
+		"blocked addresses":     func(s *Site) { s.Vhosts[0].Web.Blocked = []string{"192.0.2.1"} },
+		"a site in maintenance": func(s *Site) { s.Vhosts[0].Web.Maintenance = Maintenance{Enabled: true} },
 		"protected subdomain in public_html": func(s *Site) {
 			s.Vhosts = append(s.Vhosts, Vhost{Name: "blog.demo1.example", DocRoot: "public_html/blog", Web: WebOptions{ProtectedDirs: []ProtectedDir{{Path: "/private"}}}})
 		},

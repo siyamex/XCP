@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"html"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -22,6 +23,104 @@ type WebOptions struct {
 	ProtectedDirs []ProtectedDir    `json:"protected_dirs"` // folders behind a password
 	Indexes       []string          `json:"indexes"`        // folders that list their files (USR-WEB-06); "/" = the whole site
 	HSTS          HSTS              `json:"hsts"`           // over HTTPS (USR-SSL-05)
+	Maintenance   Maintenance       `json:"maintenance"`    // the site answers "back soon" (USR-WEB-12)
+}
+
+// Maintenance makes a site answer every request with 503 and a page that
+// says it is down for maintenance (USR-WEB-12, ADR-0071), except for the
+// addresses in Allow and for the certificate checks.
+type Maintenance struct {
+	Enabled      bool     `json:"enabled"`
+	Title        string   `json:"title"`
+	Message      string   `json:"message"`
+	RetryMinutes int      `json:"retry_minutes"` // Retry-After, for browsers and search engines
+	Allow        []string `json:"allow"`         // addresses and networks that see the site as usual
+}
+
+// Bounds of the maintenance page.
+const (
+	MaxMaintenanceTitle   = 80
+	MaxMaintenanceMessage = 500
+	MaxMaintenanceAllow   = 20
+	DefaultRetryMinutes   = 60
+	MaxRetryMinutes       = 1440
+)
+
+// Default texts of the maintenance page.
+const (
+	DefaultMaintenanceTitle   = "Back soon"
+	DefaultMaintenanceMessage = "This site is down for maintenance. Please try again in a little while."
+)
+
+// Clean checks the maintenance settings and returns them in their normal
+// form, with the default texts where they are empty.
+func (m Maintenance) Clean() (Maintenance, error) {
+	out := Maintenance{Enabled: m.Enabled, Allow: []string{}}
+	clean := func(field, s string, limit int) (string, error) {
+		s = strings.Join(strings.Fields(s), " ") // one line: no new lines, tabs or runs of spaces
+		if len([]rune(s)) > limit {
+			return "", fmt.Errorf("maintenance %s: at most %d characters", field, limit)
+		}
+		for _, r := range s {
+			if r < ' ' || r == 0x7f {
+				return "", fmt.Errorf("maintenance %s: control characters are not allowed", field)
+			}
+		}
+		return s, nil
+	}
+	var err error
+	if out.Title, err = clean("title", m.Title, MaxMaintenanceTitle); err != nil {
+		return out, err
+	}
+	if out.Message, err = clean("message", m.Message, MaxMaintenanceMessage); err != nil {
+		return out, err
+	}
+	if out.Title == "" {
+		out.Title = DefaultMaintenanceTitle
+	}
+	if out.Message == "" {
+		out.Message = DefaultMaintenanceMessage
+	}
+	out.RetryMinutes = m.RetryMinutes
+	if out.RetryMinutes == 0 {
+		out.RetryMinutes = DefaultRetryMinutes
+	}
+	if out.RetryMinutes < 1 || out.RetryMinutes > MaxRetryMinutes {
+		return out, fmt.Errorf("maintenance: the time to try again is 1 to %d minutes", MaxRetryMinutes)
+	}
+	if len(m.Allow) > MaxMaintenanceAllow {
+		return out, fmt.Errorf("maintenance: at most %d addresses", MaxMaintenanceAllow)
+	}
+	for _, a := range m.Allow {
+		p, err := addrOrPrefix(strings.TrimSpace(a))
+		if err != nil {
+			return out, fmt.Errorf("maintenance: %q is not an IP address or network", a)
+		}
+		s := p.String()
+		if p.IsSingleIP() {
+			s = p.Addr().String()
+		}
+		if p.Bits() == 0 {
+			return out, fmt.Errorf("maintenance: %q would let everyone in", a)
+		}
+		if !slices.Contains(out.Allow, s) {
+			out.Allow = append(out.Allow, s)
+		}
+	}
+	return out, nil
+}
+
+// page is the maintenance page as the one line Apache's ErrorDocument takes:
+// the text is escaped for HTML, then for the quoted directive.
+func (m Maintenance) page() string {
+	esc := func(s string) string {
+		s = html.EscapeString(s)
+		// In the quoted text of the directive only the backslash and the quote need a backslash.
+		return strings.NewReplacer("\\", "\\\\", "\"", "\\\"").Replace(s)
+	}
+	return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>` + esc(m.Title) +
+		`</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a}main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.6rem}p{color:#475569;line-height:1.5}</style></head><body><main><h1>` +
+		esc(m.Title) + `</h1><p>` + esc(m.Message) + `</p></main></body></html>`
 }
 
 // HSTS tells browsers to use only HTTPS for the site (Strict-Transport-Security).
@@ -281,6 +380,10 @@ func (o WebOptions) Clean() (WebOptions, error) {
 	slices.Sort(out.Blocked)
 	slices.Sort(out.Hotlink.Hosts)
 	slices.Sort(out.Hotlink.Extensions)
+	var merr error
+	if out.Maintenance, merr = o.Maintenance.Clean(); merr != nil {
+		return out, merr
+	}
 	return out, nil
 }
 
@@ -288,6 +391,22 @@ func (o WebOptions) Clean() (WebOptions, error) {
 // of a virtual host. Clean must have accepted them. host is the vhost's name.
 func (o WebOptions) directives(host string) string {
 	var b strings.Builder
+	if m := o.Maintenance; m.Enabled {
+		// First, so that nothing else is tried: every request but the certificate checks, and the
+		// addresses that may see the site, gets 503 with the page and a time to try again.
+		b.WriteString("    RewriteEngine On\n")
+		b.WriteString("    RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/\n")
+		if len(m.Allow) > 0 {
+			parts := make([]string, len(m.Allow))
+			for i, a := range m.Allow {
+				parts[i] = "%{REMOTE_ADDR} -ipmatch '" + a + "'"
+			}
+			fmt.Fprintf(&b, "    RewriteCond expr \"! ( %s )\"\n", strings.Join(parts, " || "))
+		}
+		b.WriteString("    RewriteRule ^ - [R=503,L]\n")
+		fmt.Fprintf(&b, "    ErrorDocument 503 \"%s\"\n", m.page())
+		fmt.Fprintf(&b, "    Header always set Retry-After \"%d\" \"expr=%%{REQUEST_STATUS} == 503\"\n", m.RetryMinutes*60)
+	}
 	for _, code := range ErrorCodes {
 		if p := o.ErrorPages[code]; p != "" {
 			fmt.Fprintf(&b, "    ErrorDocument %s \"%s\"\n", code, p)

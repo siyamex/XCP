@@ -428,6 +428,22 @@
         "308": "308 permanent (keeps method)"
       }
     },
+    "maintenance": {
+      "title": "Maintenance page",
+      "hint": "While it is on, visitors of the domain see a page that says it is down for maintenance, with a request to try again later (search engines are told it is temporary, so your ranking is safe). The addresses you list still see the site as usual, so you can work on it. Certificate renewals keep working.",
+      "isOn": "{{domain}} is in maintenance: visitors see the page below.",
+      "pageTitle": "Title of the page",
+      "titleDefault": "Back soon",
+      "message": "Message",
+      "messageDefault": "This site is down for maintenance. Please try again in a little while.",
+      "retry": "Tell browsers to try again after (minutes)",
+      "allow": "Addresses that see the site as usual",
+      "allowHint": "Your own address, and your office's, one per line or separated by commas; networks like 198.51.100.0/24 work too. Visitors from anywhere else get the page. If you list nothing, nobody sees the site, you included.",
+      "turnOn": "Turn on maintenance mode",
+      "turnOff": "Turn off: open the site",
+      "saveText": "Save the text and addresses",
+      "confirmOn": "Close {{domain}} to visitors now? They will see the maintenance page until you turn it off."
+    },
     "web": {
       "title": "Web settings",
       "hint": "Per domain. Changes are applied to the web server within a few seconds.",
@@ -1926,6 +1942,7 @@
       "malware": "Malware scanner",
       "advisor": "Security advisor",
       "team": "Team members",
+      "maintenance": "Maintenance page",
       "ddns": "Dynamic DNS",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",

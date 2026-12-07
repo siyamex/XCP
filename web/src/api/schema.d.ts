@@ -756,6 +756,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn the maintenance page of a domain on or off, or change its text
+         * @description USR-WEB-12, ADR-0071. While it is on, the site answers every request with 503 and a page with the title and message, and a Retry-After; the addresses in allow see the site as usual, and certificate checks still work. It has its own switch: saving the other web settings does not change it. An alias follows the domain it shows.
+         */
+        put: operations["setMaintenance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/web": {
         parameters: {
             query?: never;
@@ -7110,6 +7132,18 @@ export interface components {
                 fetched_at: string;
             }[];
         };
+        /** @description The maintenance page of a domain (USR-WEB-12): 503 for everyone but the allowed addresses */
+        Maintenance: {
+            enabled: boolean;
+            /** @description Empty: Back soon */
+            title: string;
+            /** @description Plain text, one line; empty: a standard message */
+            message: string;
+            /** @description The Retry-After for browsers and search engines; 0: 60 */
+            retry_minutes: number;
+            /** @description Addresses and networks that see the site as usual */
+            allow: string[];
+        };
         WebSettings: {
             /** @description Status code (400, 401, 403, 404, 500, 502, 503) to the URL path of the page, like /errors/404.html */
             error_pages: {
@@ -7140,6 +7174,7 @@ export interface components {
             }[];
             /** @description Folders that list their files when they have no index page (USR-WEB-06); / is the whole site */
             indexes?: string[];
+            maintenance?: components["schemas"]["Maintenance"];
             /** @description Strict-Transport-Security over HTTPS (USR-SSL-05); only served where the domain has a certificate */
             hsts?: {
                 enabled: boolean;
@@ -9542,6 +9577,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DomainPHP"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Maintenance"];
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSettings"];
                 };
             };
             400: components["responses"]["Problem"];

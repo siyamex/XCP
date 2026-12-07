@@ -77,6 +77,7 @@ func (s *Service) SetWebSettings(ctx context.Context, c auth.Client, p *auth.Pri
 		return WebSettings{}, err
 	}
 	in.ProtectedDirs = decodeWeb(raw0).ProtectedDirs
+	in.Maintenance = decodeWeb(raw0).Maintenance // its own switch: saving other settings does not change it
 	clean, err := in.Clean()
 	if err != nil {
 		return WebSettings{}, badField("options", validate.CodeFormat, err.Error())
@@ -104,6 +105,52 @@ func (s *Service) SetWebSettings(ctx context.Context, c auth.Client, p *auth.Pri
 	return WebSettings{WebOptions: stripHashes(clean), JobID: jobID}, nil
 }
 
+// SetMaintenance turns a domain's maintenance page on or off, or changes its
+// text, and applies it (USR-WEB-12, ADR-0071).
+func (s *Service) SetMaintenance(ctx context.Context, c auth.Client, p *auth.Principal, domainID string, in agent.Maintenance) (WebSettings, error) {
+	d, a, err := s.domainForChange(ctx, p, domainID, FeatureDomains)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	if d.Kind == store.DomainAlias {
+		return WebSettings{}, badField("domain", validate.CodeFormat, "an alias shows another domain's site: set it there")
+	}
+	m, err := in.Clean()
+	if err != nil {
+		return WebSettings{}, badField("maintenance", validate.CodeFormat, err.Error())
+	}
+	raw0, err := s.db.DomainWeb(ctx, d.ID)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	cur := decodeWeb(raw0)
+	cur.Maintenance = m
+	clean, err := cur.Clean()
+	if err != nil {
+		return WebSettings{}, badField("options", validate.CodeFormat, err.Error())
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetDomainWeb(ctx, tx, d.ID, string(raw), time.Now().UTC()); err != nil {
+			return err
+		}
+		if jobID, err = s.enqueue(ctx, tx, p, a.ID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "domain.maintenance", a.ID, "domain", d.ID, map[string]any{
+			"domain": d.Name, "enabled": m.Enabled, "allow": len(m.Allow),
+		}))
+	})
+	if err != nil {
+		return WebSettings{}, err
+	}
+	return WebSettings{WebOptions: stripHashes(clean), JobID: jobID}, nil
+}
+
 // protoWeb converts saved web settings for the agent request.
 func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 	w := &agentv1.WebOptions{
@@ -121,6 +168,9 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 		w.CacheRules = append(w.CacheRules, &agentv1.CacheRule{Exts: r.Extensions, Days: uint32(r.Days)}) //nolint:gosec // G115: 1..365 by Clean
 	}
 	w.Indexes = o.Indexes
+	if m := o.Maintenance; m.Enabled {
+		w.Maintenance = &agentv1.Maintenance{Enabled: true, Title: m.Title, Message: m.Message, RetryMinutes: uint32(m.RetryMinutes), Allow: m.Allow} //nolint:gosec // G115: 1..1440 by Clean
+	}
 	if o.HSTS.Enabled {
 		w.Hsts = &agentv1.HSTS{Enabled: true, MaxAgeDays: uint32(o.HSTS.MaxAgeDays), Subdomains: o.HSTS.Subdomains, Preload: o.HSTS.Preload} //nolint:gosec // G115: 1..730 by Clean
 	}
