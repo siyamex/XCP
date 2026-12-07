@@ -2206,6 +2206,11 @@
     }
   },
   "ips": {
+    "sharedBadge": "shared",
+    "makeShared": "Use as the shared address",
+    "stopShared": "Back to the server's address",
+    "confirmShared": "Point the websites of all your customers that have no address of their own to {{ip}}? Their address records change at once.",
+    "sharedHelp": "A shared address is the one your customers' websites use when they have none of their own, instead of the server's main address.",
     "reseller": "Reseller",
     "notDelegated": "Not delegated",
     "noneDelegated": "The admin has delegated no address to you yet.",

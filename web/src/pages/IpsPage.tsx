@@ -25,6 +25,14 @@ export function IpsPage() {
     mutationFn: ({ id, reseller }: { id: string; reseller: string }) => unwrap(api.PUT("/server/ips/{id}/reseller", { params: { path: { id } }, body: { reseller_id: reseller } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["server-ips"] }),
   });
+  const isReseller = useMe().data?.role === "reseller";
+  // The shared address of each family now; choosing one changes that family only.
+  const mainId = (family: number) => q.data?.items.find((ip) => ip.main && ip.family === family)?.id ?? "";
+  const setMain = useMutation({
+    mutationFn: ({ family, id }: { family: number; id: string }) =>
+      unwrap(api.PUT("/server/ips/main", { body: { ipv4: family === 4 ? id : mainId(4), ipv6: family === 6 ? id : mainId(6) } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["server-ips"] }),
+  });
   const [form, setForm] = useState({ address: "", public: "", note: "" });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["server-ips"] });
   const add = useMutation({
@@ -55,6 +63,7 @@ export function IpsPage() {
                 <td className="px-4 py-2 font-mono">
                   {ip.address}
                   {!ip.on_server && <span className="ml-2 rounded bg-red-100 px-1.5 text-xs text-red-800 dark:bg-red-900 dark:text-red-200">{t("ips.missing")}</span>}
+                  {ip.main && <span className="ml-2 rounded bg-green-100 px-1.5 text-xs text-green-800 dark:bg-green-900 dark:text-green-200">{t("ips.sharedBadge")}</span>}
                 </td>
                 <td className="px-4 py-2 font-mono">{ip.public || "—"}</td>
                 <td className="px-4 py-2">
@@ -73,15 +82,17 @@ export function IpsPage() {
                 )}
                 <td className="px-4 py-2">{ip.note}</td>
                 <td className="px-4 py-2 text-right">
-                  {isAdmin && !ip.account && <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("ips.confirmRemove", { ip: ip.address })) && remove.mutate(ip.id)}>{t("common.delete")}</Button>}
+                  {isReseller && ip.main && <Button variant="ghost" disabled={setMain.isPending} onClick={() => setMain.mutate({ family: ip.family, id: "" })}>{t("ips.stopShared")}</Button>}
+                  {isReseller && !ip.main && !ip.account && <Button variant="ghost" disabled={setMain.isPending} onClick={() => window.confirm(t("ips.confirmShared", { ip: ip.address })) && setMain.mutate({ family: ip.family, id: ip.id })}>{t("ips.makeShared")}</Button>}
+                  {isAdmin && !ip.account && !ip.main && <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("ips.confirmRemove", { ip: ip.address })) && remove.mutate(ip.id)}>{t("common.delete")}</Button>}
                 </td>
               </tr>
             ))}
             {o.items.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t(isAdmin ? "ips.none" : "ips.noneDelegated")}</td></tr>}
           </tbody>
         </table>
-        {delegate.error && <div className="px-4 pb-2"><ErrorAlert error={delegate.error} /></div>}
-        {!isAdmin && <p className="px-4 pb-4 text-sm text-slate-500">{t("ips.resellerHelp")}</p>}
+        {(delegate.error || setMain.error) && <div className="px-4 pb-2"><ErrorAlert error={delegate.error ?? setMain.error} /></div>}
+        {!isAdmin && <p className="px-4 pb-4 text-sm text-slate-500">{t("ips.resellerHelp")} {t("ips.sharedHelp")}</p>}
         {isAdmin && <form onSubmit={(e) => { e.preventDefault(); add.mutate(); }} className="space-y-3 border-t border-slate-100 p-4 dark:border-slate-800">
           <p className="text-sm text-slate-500">{t("ips.addHelp")}</p>
           <div className="flex flex-wrap items-end gap-2">

@@ -52,7 +52,7 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 	if err != nil {
 		return ResetResult{}, err
 	}
-	ded, err := store.AccountServerIPs(ctx, s.db.R, a.ID)
+	ded, err := store.AccountWebIPs(ctx, s.db.R, a.ID)
 	if err != nil {
 		return ResetResult{}, err
 	}

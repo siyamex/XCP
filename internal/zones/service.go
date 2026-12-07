@@ -501,7 +501,7 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 	if err != nil {
 		return nil, err
 	}
-	ded, err := store.AccountServerIPs(ctx, tx, d.AccountID)
+	ded, err := store.AccountWebIPs(ctx, tx, d.AccountID)
 	if err != nil {
 		return nil, err
 	}

@@ -3747,6 +3747,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/ips/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose a reseller's shared addresses
+         * @description RSL-IP-02, ADR-0080. A reseller picks, from the addresses delegated to them, the address their customers' websites use when the customer has none of its own; an admin may do it for a reseller (reseller_id). An empty ipv4 or ipv6 gives the server's main address back. The address records of the websites of all their customers without a dedicated address of that family move to it (records_moved), and new domains get it. An address that is the shared address cannot be taken back or removed until another is chosen (409 in_use).
+         */
+        put: operations["setMainIPs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/ips/{id}/reseller": {
         parameters: {
             query?: never;
@@ -6726,6 +6746,8 @@ export interface components {
             note: string;
             /** @description On one of the server's interfaces now */
             on_server: boolean;
+            /** @description The shared address of the reseller it is delegated to (RSL-IP-02) */
+            main?: boolean;
             account: null | {
                 id: string;
                 username: string;
@@ -15180,6 +15202,41 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    setMainIPs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Admins only; a reseller's own */
+                    reseller_id?: string;
+                    /** @description A pool ID, or empty */
+                    ipv4: string;
+                    /** @description A pool ID, or empty */
+                    ipv6: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        records_moved: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     delegateServerIP: {

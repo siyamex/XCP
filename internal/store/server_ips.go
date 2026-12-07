@@ -15,6 +15,7 @@ type ServerIP struct {
 	Family    int    // 4 or 6
 	AccountID string // "" = not dedicated
 	Reseller  string // "" = the admins'; a reseller's login ID: theirs to dedicate
+	MainFor   string // "" = no; a reseller's login ID: their shared address (RSL-IP-02)
 	Note      string
 	CreatedAt time.Time
 }
@@ -27,12 +28,12 @@ func (ip ServerIP) Seen() string {
 	return ip.Address
 }
 
-const serverIPColumns = `id, address, public, family, COALESCE(account_id, ''), COALESCE(reseller_id, ''), note, created_at`
+const serverIPColumns = `id, address, public, family, COALESCE(account_id, ''), COALESCE(reseller_id, ''), COALESCE(main_for, ''), note, created_at`
 
 func scanServerIP(sc interface{ Scan(...any) error }) (*ServerIP, error) {
 	var ip ServerIP
 	var at string
-	err := sc.Scan(&ip.ID, &ip.Address, &ip.Public, &ip.Family, &ip.AccountID, &ip.Reseller, &ip.Note, &at)
+	err := sc.Scan(&ip.ID, &ip.Address, &ip.Public, &ip.Family, &ip.AccountID, &ip.Reseller, &ip.MainFor, &ip.Note, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -131,4 +132,34 @@ func SetServerIPReseller(ctx context.Context, q querier, id, resellerID string) 
 // ResellerServerIPs returns the addresses delegated to a reseller.
 func ResellerServerIPs(ctx context.Context, q querier, resellerID string) ([]ServerIP, error) {
 	return queryServerIPs(ctx, q, `SELECT `+serverIPColumns+` FROM server_ips WHERE reseller_id = ? ORDER BY family, address`, resellerID)
+}
+
+// ResellerMainIPs returns the addresses that are a reseller's shared addresses.
+func ResellerMainIPs(ctx context.Context, q querier, resellerID string) ([]ServerIP, error) {
+	return queryServerIPs(ctx, q, `SELECT `+serverIPColumns+` FROM server_ips WHERE main_for = ? ORDER BY family`, resellerID)
+}
+
+// SetServerIPMain makes an address a reseller's shared address, or ends that
+// (resellerID ""). ErrConflict means the reseller has one of that family.
+func SetServerIPMain(ctx context.Context, q querier, id, resellerID string) error {
+	var r any
+	if resellerID != "" {
+		r = resellerID
+	}
+	_, err := q.ExecContext(ctx, `UPDATE server_ips SET main_for = ? WHERE id = ?`, r, id)
+	if uniqueViolation(err) {
+		return ErrConflict
+	}
+	return err
+}
+
+// AccountWebIPs returns the addresses an account's websites are on: its
+// dedicated ones and, for a family it has none of, the shared address of its
+// reseller (RSL-IP-02). The main addresses of the server are the rest.
+func AccountWebIPs(ctx context.Context, q querier, accountID string) ([]ServerIP, error) {
+	return queryServerIPs(ctx, q, `SELECT `+serverIPColumns+` FROM server_ips WHERE account_id = ?1
+		UNION ALL
+		SELECT `+serverIPColumns+` FROM server_ips WHERE main_for = (SELECT owner_id FROM accounts WHERE id = ?1)
+			AND family NOT IN (SELECT family FROM server_ips WHERE account_id = ?1)
+		ORDER BY 4`, accountID)
 }

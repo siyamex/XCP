@@ -262,6 +262,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/alert-contacts/{id}/test", access: authed, roles: adminOnly, h: s.testAlertContact},
 		{method: "POST", path: "/api/v1/server/ips", access: authed, roles: adminOnly, h: s.addServerIP},
 		{method: "DELETE", path: "/api/v1/server/ips/{id}", access: authed, roles: adminOnly, h: s.removeServerIP},
+		{method: "PUT", path: "/api/v1/server/ips/main", access: authed, roles: adminOrReseller, h: s.setMainIPs},
 		{method: "PUT", path: "/api/v1/server/ips/{id}/reseller", access: authed, roles: adminOnly, h: s.delegateServerIP},
 		{method: "PUT", path: "/api/v1/accounts/{id}/ips", access: authed, roles: adminOrReseller, h: s.assignAccountIPs},
 		{method: "GET", path: "/api/v1/server/dns/orphans", access: authed, roles: adminOnly, h: s.listOrphanZones},

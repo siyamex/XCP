@@ -81,6 +81,7 @@ type IP struct {
 	OnServer bool        `json:"on_server"` // on one of the interfaces now
 	Account  *AccountRef `json:"account"`   // nil = free
 	Reseller *AccountRef `json:"reseller"`  // delegated to (ADM-RSL-04); nil = the admins'
+	Main     bool        `json:"main"`      // the shared address of that reseller (RSL-IP-02)
 	Created  time.Time   `json:"created_at"`
 }
 
@@ -148,7 +149,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal) (Overview, error)
 	}
 	have := s.Interfaces()
 	for _, ip := range pool {
-		v := IP{ID: ip.ID, Address: ip.Address, Public: ip.Public, Family: ip.Family, Note: ip.Note, Created: ip.CreatedAt, OnServer: slices.Contains(have, ip.Address)}
+		v := IP{ID: ip.ID, Address: ip.Address, Public: ip.Public, Family: ip.Family, Note: ip.Note, Created: ip.CreatedAt, OnServer: slices.Contains(have, ip.Address), Main: ip.MainFor != ""}
 		if ip.AccountID != "" {
 			a, err := s.db.AccountByID(ctx, ip.AccountID)
 			if err != nil {
@@ -286,6 +287,9 @@ func (s *Service) Remove(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if ip.AccountID != "" {
 		return apperr.NewConflict("in_use", "the address is dedicated to an account; give the account another one or none first")
 	}
+	if ip.MainFor != "" {
+		return apperr.NewConflict("in_use", "the address is a reseller's shared address; the reseller must choose another first")
+	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.DeleteServerIP(ctx, tx, id); err != nil {
 			return err
@@ -333,6 +337,17 @@ func (s *Service) Assign(ctx context.Context, c auth.Client, p *auth.Principal, 
 		cur, err := store.AccountServerIPs(ctx, tx, a.ID)
 		if err != nil {
 			return err
+		}
+		shared, err := store.ResellerMainIPs(ctx, tx, a.OwnerID) // the addresses of its websites when it has no dedicated one
+		if err != nil {
+			return err
+		}
+		for _, m := range shared {
+			if m.Family == 4 {
+				set.IPv4 = m.Seen()
+			} else {
+				set.IPv6 = m.Seen()
+			}
 		}
 		var moves []zones.AddressMove
 		details := map[string]any{"username": a.Username}
@@ -426,6 +441,9 @@ func (s *Service) Delegate(ctx context.Context, c auth.Client, p *auth.Principal
 		}
 		name = l.Username
 	}
+	if ip.MainFor != "" && ip.MainFor != resellerID {
+		return IP{}, apperr.NewConflict("in_use", "the address is a reseller's shared address; the reseller must choose another first")
+	}
 	if ip.AccountID != "" {
 		a, err := s.db.AccountByID(ctx, ip.AccountID)
 		if err != nil {
@@ -454,4 +472,128 @@ func (s *Service) Delegate(ctx context.Context, c auth.Client, p *auth.Principal
 		}
 	}
 	return IP{}, store.ErrNotFound
+}
+
+// MainInput is a reseller's shared addresses: pool IDs of addresses delegated
+// to them, "" = the server's main address.
+type MainInput struct {
+	ResellerID string `json:"reseller_id"` // admins only; a reseller's own
+	IPv4       string `json:"ipv4"`
+	IPv6       string `json:"ipv6"`
+}
+
+// MainResult tells what changed.
+type MainResult struct {
+	RecordsMoved int `json:"records_moved"`
+}
+
+// SetMain chooses the shared addresses of a reseller (RSL-IP-02, ADR-0080):
+// from the addresses delegated to them, or the server's main ones when empty.
+// The address records of the websites of all their customers that have no
+// dedicated address of that family move to it, as they do for a dedicated one.
+func (s *Service) SetMain(ctx context.Context, c auth.Client, p *auth.Principal, in MainInput) (MainResult, error) {
+	isAdmin := p != nil && p.Login.Role == store.RoleAdmin
+	if !isAdmin && (p == nil || p.Login.Role != store.RoleReseller) {
+		return MainResult{}, apperr.ErrForbidden
+	}
+	rid := in.ResellerID
+	if !isAdmin {
+		rid = p.Login.ID
+	}
+	l, err := s.db.LoginByID(ctx, rid)
+	if errors.Is(err, store.ErrNotFound) || err == nil && l.Role != store.RoleReseller {
+		return MainResult{}, badField("reseller_id", validate.CodeFormat, "not a reseller")
+	} else if err != nil {
+		return MainResult{}, err
+	}
+	set, err := s.zones.Settings(ctx)
+	if err != nil {
+		return MainResult{}, err
+	}
+	customers, err := s.db.ListAccounts(ctx, store.AccountFilter{OwnerID: rid})
+	if err != nil {
+		return MainResult{}, err
+	}
+	var res MainResult
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		cur, err := store.ResellerMainIPs(ctx, tx, rid)
+		if err != nil {
+			return err
+		}
+		details := map[string]any{"reseller": l.Username}
+		changed := false
+		for _, f := range []struct {
+			family int
+			field  string
+			want   string
+			main   string
+			typ    string
+		}{{4, "ipv4", in.IPv4, set.IPv4, "A"}, {6, "ipv6", in.IPv6, set.IPv6, "AAAA"}} {
+			var old *store.ServerIP
+			for i := range cur {
+				if cur[i].Family == f.family {
+					old = &cur[i]
+				}
+			}
+			if (old == nil && f.want == "") || (old != nil && old.ID == f.want) {
+				continue
+			}
+			from, to := f.main, f.main
+			if old != nil {
+				from = old.Seen()
+				if err := store.SetServerIPMain(ctx, tx, old.ID, ""); err != nil {
+					return err
+				}
+			}
+			if f.want != "" {
+				ip, err := store.ServerIPByID(ctx, tx, f.want)
+				if errors.Is(err, store.ErrNotFound) {
+					return badField(f.field, validate.CodeFormat, "no such address in the list")
+				} else if err != nil {
+					return err
+				}
+				switch {
+				case ip.Reseller != rid:
+					return badField(f.field, validate.CodeFormat, "no such address in the list") // not delegated to them
+				case ip.Family != f.family:
+					return badField(f.field, validate.CodeFormat, "not an IPv"+map[int]string{4: "4", 6: "6"}[f.family]+" address")
+				case ip.AccountID != "":
+					return badField(f.field, "taken", "the address is dedicated to an account; a shared address is not")
+				case !slices.Contains(s.Interfaces(), ip.Address):
+					return badField(f.field, "not_on_server", "the address is not on the server's network interfaces now")
+				}
+				if err := store.SetServerIPMain(ctx, tx, ip.ID, rid); err != nil {
+					return err
+				}
+				to = ip.Seen()
+				details[f.field] = ip.Address
+			} else {
+				details[f.field] = "server's main"
+			}
+			changed = true
+			if from == to {
+				continue
+			}
+			for _, a := range customers {
+				ded, err := store.AccountServerIPs(ctx, tx, a.ID)
+				if err != nil {
+					return err
+				}
+				if slices.ContainsFunc(ded, func(ip store.ServerIP) bool { return ip.Family == f.family }) {
+					continue // its own address, not the shared one
+				}
+				n, err := s.zones.MoveWebAddresses(ctx, tx, p.Login.ID, a.ID, []zones.AddressMove{{Type: f.typ, From: from, To: to}})
+				if err != nil {
+					return err
+				}
+				res.RecordsMoved += n
+			}
+		}
+		if !changed {
+			return nil
+		}
+		details["records_moved"] = res.RecordsMoved
+		return s.audit.RecordTx(ctx, tx, event(c, p, "reseller.main_ip", "", rid, details))
+	})
+	return res, err
 }

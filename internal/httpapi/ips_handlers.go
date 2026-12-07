@@ -64,3 +64,17 @@ func (s *Server) delegateServerIP(w http.ResponseWriter, r *http.Request) error 
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+// setMainIPs chooses a reseller's shared addresses (RSL-IP-02).
+func (s *Server) setMainIPs(w http.ResponseWriter, r *http.Request) error {
+	var in ips.MainInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.IPs.SetMain(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}

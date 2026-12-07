@@ -345,3 +345,127 @@ func conflict(err error, code string) bool {
 	var c *apperr.Conflict
 	return errors.As(err, &c) && c.Code == code
 }
+
+func TestResellerSharedAddress(t *testing.T) {
+	e := newEnv(t)
+	rl, err := e.au.CreateLogin(ctx, client, e.admin, auth.NewLogin{Username: "resell", Password: pw, Role: store.RoleReseller})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := &auth.Principal{Login: rl, Session: &store.Session{}}
+	cust, ded := e.account(t, "cust"), e.account(t, "ded")
+	_ = e.account(t, "admins")
+	for _, id := range []string{cust.ID, ded.ID} {
+		if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET owner_id = ? WHERE id = ?`, rl.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a6, _ := e.svc.Add(ctx, client, e.admin, ips.AddInput{Address: "10.0.0.6", Public: "198.51.100.6"})
+	a7, _ := e.svc.Add(ctx, client, e.admin, ips.AddInput{Address: "10.0.0.7", Public: "198.51.100.7"})
+	v6, _ := e.svc.Add(ctx, client, e.admin, ips.AddInput{Address: "2001:db8::20"})
+	if _, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, rl.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Delegate(ctx, client, e.admin, v6.ID, rl.ID); err != nil {
+		t.Fatal(err)
+	}
+	var ve *validate.Error
+
+	// One customer has an address of its own; the others share the main.
+	if _, err := e.svc.Delegate(ctx, client, e.admin, a7.ID, rl.ID); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.svc.Assign(ctx, client, res, ded.ID, ips.AssignInput{IPv4: a7.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, r.JobID)
+	if got := e.addr(t, "cust.example", "cust.example", "A"); got != "192.0.2.10" {
+		t.Fatalf("before: %s", got)
+	}
+
+	// Refused: an address that is not delegated to them, the wrong family, dedicated, another reseller's choice.
+	if _, err := e.svc.SetMain(ctx, client, res, ips.MainInput{IPv4: "nope"}); !errors.As(err, &ve) {
+		t.Errorf("no such address: %v", err)
+	}
+	if _, err := e.svc.SetMain(ctx, client, res, ips.MainInput{IPv4: v6.ID}); !errors.As(err, &ve) {
+		t.Errorf("an IPv6 address as IPv4: %v", err)
+	}
+	if _, err := e.svc.SetMain(ctx, client, res, ips.MainInput{IPv4: a7.ID}); !errors.As(err, &ve) {
+		t.Errorf("an address dedicated to an account: %v", err)
+	}
+	if _, err := e.svc.SetMain(ctx, client, e.admin, ips.MainInput{ResellerID: e.admin.Login.ID, IPv4: a6.ID}); !errors.As(err, &ve) {
+		t.Errorf("for someone who is not a reseller: %v", err)
+	}
+	if _, err := e.svc.SetMain(ctx, client, &auth.Principal{Login: &store.Login{ID: "u", Role: store.RoleUser}, Session: &store.Session{}}, ips.MainInput{}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer: %v", err)
+	}
+
+	// Choosing: the records of the customer that shares move; the one with its own and the admin's stay.
+	r2, err := e.svc.SetMain(ctx, client, res, ips.MainInput{IPv4: a6.ID, IPv6: v6.ID})
+	if err != nil || r2.RecordsMoved != 3 { // cust A and AAAA, and the AAAA of the one whose IPv4 is its own
+		t.Fatalf("%+v %v", r2, err)
+	}
+	if got := e.addr(t, "cust.example", "cust.example", "A"); got != "198.51.100.6" {
+		t.Errorf("the customer's A: %s", got)
+	}
+	if got := e.addr(t, "cust.example", "cust.example", "AAAA"); got != "2001:db8::20" {
+		t.Errorf("the customer's AAAA: %s", got)
+	}
+	if got := e.addr(t, "ded.example", "ded.example", "A"); got != "198.51.100.7" {
+		t.Errorf("the one with its own address: %s", got)
+	}
+	if got := e.addr(t, "ded.example", "ded.example", "AAAA"); got != "2001:db8::20" {
+		t.Errorf("its IPv6 shares: %s", got)
+	}
+	if got := e.addr(t, "admins.example", "admins.example", "A"); got != "192.0.2.10" {
+		t.Errorf("the admin's customer: %s", got)
+	}
+	o, _ := e.svc.List(ctx, res)
+	mains := 0
+	for _, it := range o.Items {
+		if it.Main {
+			mains++
+		}
+	}
+	if mains != 2 {
+		t.Errorf("list: %d shared addresses", mains)
+	}
+	// A new domain of the customer gets the shared address too.
+	custLogin, err := e.db.AccountLogin(ctx, cust.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.doms.Add(ctx, client, &auth.Principal{Login: custLogin, Session: &store.Session{}}, cust.ID, domains.AddInput{Kind: store.DomainAddon, Name: "second.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.addr(t, "second.example", "second.example", "A"); got != "198.51.100.6" {
+		t.Errorf("a new domain: %s", got)
+	}
+
+	// Taking it away or removing it is refused while it is the shared address.
+	if _, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, ""); !conflict(err, "in_use") {
+		t.Errorf("take back: %v", err)
+	}
+	if err := e.svc.Remove(ctx, client, e.admin, a6.ID); !conflict(err, "in_use") {
+		t.Errorf("remove: %v", err)
+	}
+	// A dedicated address that is freed goes back to the shared one, not the server's.
+	if _, err := e.svc.Assign(ctx, client, res, ded.ID, ips.AssignInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.addr(t, "ded.example", "ded.example", "A"); got != "198.51.100.6" {
+		t.Errorf("freed: %s", got)
+	}
+
+	// Back to the server's: everything that shares moves back.
+	if r3, err := e.svc.SetMain(ctx, client, res, ips.MainInput{}); err != nil || r3.RecordsMoved == 0 {
+		t.Fatalf("%+v %v", r3, err)
+	}
+	if got := e.addr(t, "cust.example", "cust.example", "A"); got != "192.0.2.10" {
+		t.Errorf("back: %s", got)
+	}
+	if v, err := e.svc.Delegate(ctx, client, e.admin, a6.ID, ""); err != nil || v.Reseller != nil {
+		t.Errorf("take back after: %+v %v", v, err)
+	}
+}

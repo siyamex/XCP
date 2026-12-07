@@ -4509,6 +4509,39 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/ips/main:
+    put:
+      tags: [server]
+      summary: Choose a reseller's shared addresses
+      description: >-
+        RSL-IP-02, ADR-0080. A reseller picks, from the addresses delegated to them, the address their customers'
+        websites use when the customer has none of its own; an admin may do it for a reseller (reseller_id). An empty
+        ipv4 or ipv6 gives the server's main address back. The address records of the websites of all their customers
+        without a dedicated address of that family move to it (records_moved), and new domains get it. An address
+        that is the shared address cannot be taken back or removed until another is chosen (409 in_use).
+      operationId: setMainIPs
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ipv4, ipv6]
+              properties:
+                reseller_id: { type: string, description: "Admins only; a reseller's own" }
+                ipv4: { type: string, description: "A pool ID, or empty" }
+                ipv6: { type: string, description: "A pool ID, or empty" }
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { type: object, required: [records_moved], properties: { records_moved: { type: integer } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/ips/{id}/reseller:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -7999,6 +8032,7 @@ components:
         family: { type: integer, enum: [4, 6] }
         note: { type: string }
         on_server: { type: boolean, description: On one of the server's interfaces now }
+        main: { type: boolean, description: "The shared address of the reseller it is delegated to (RSL-IP-02)" }
         account:
           oneOf:
             - type: "null"
