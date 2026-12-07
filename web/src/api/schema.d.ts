@@ -4376,6 +4376,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mail/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail sent, received and refused, per domain, per account and by the busiest senders (admins)
+         * @description ADM-MAIL-08, ADR-0084. Counted from the deliveries the server keeps for two weeks. For each domain of an account: sent (mail from its addresses that was delivered or handed on), received (delivered into one of its mailboxes), rejected (refused on arrival, to or from it), bounced (returned or expired) and deferred (waiting). Mail of domains that are not an account's here is not counted. top_senders are the 20 addresses at those domains that sent the most.
+         */
+        get: operations["getMailStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mail/deliveries": {
         parameters: {
             query?: never;
@@ -6432,6 +6452,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MailCounts: {
+            /** Format: int64 */
+            sent: number;
+            /** Format: int64 */
+            received: number;
+            /** Format: int64 */
+            rejected: number;
+            /** Format: int64 */
+            bounced: number;
+            /** Format: int64 */
+            deferred: number;
+        };
+        MailStatistics: {
+            days: number;
+            totals: components["schemas"]["MailCounts"];
+            domains: (components["schemas"]["MailCounts"] & {
+                domain: string;
+                account_id: string;
+                account: string;
+            })[];
+            accounts: (components["schemas"]["MailCounts"] & {
+                account_id: string;
+                account: string;
+            })[];
+            top_senders: {
+                address: string;
+                account_id: string;
+                account: string;
+                /** Format: int64 */
+                sent: number;
+                /** Format: int64 */
+                bounced: number;
+                /** Format: int64 */
+                deferred: number;
+                /** Format: int64 */
+                rejected: number;
+            }[];
+        };
         ZoneTemplateRecord: {
             name: string;
             type: string;
@@ -16271,6 +16329,30 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getMailStatistics: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatistics"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     allMailDeliveries: {

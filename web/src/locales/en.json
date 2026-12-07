@@ -1469,6 +1469,19 @@
     "confirmClear": "Remove your template? New domains will start with the server's.",
     "saved": "Saved. New domains use it."
   },
+  "mailStats": {
+    "title": "Mail statistics",
+    "period": "Period",
+    "days_one": "Last {{count}} day",
+    "days_other": "Last {{count}} days",
+    "help": "Counted from what the mail server did, kept for two weeks. Sent is mail from a domain's addresses that was delivered or handed on; received is mail delivered into its mailboxes; rejected is mail refused on arrival to or from it; bounced was returned or expired; deferred is still waiting.",
+    "none": "No mail of the server's domains in this period.",
+    "domain": "Domain",
+    "account": "Account",
+    "address": "Address",
+    "topSenders": "Busiest senders",
+    "cols": { "sent": "Sent", "received": "Received", "rejected": "Rejected", "bounced": "Bounced", "deferred": "Deferred" }
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
@@ -2069,6 +2082,7 @@
       "advisor": "Security advisor",
       "resourceUse": "Resource use",
       "dbProcesses": "Database connections",
+      "mailStats": "Mail statistics",
       "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",

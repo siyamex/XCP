@@ -5322,6 +5322,25 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/mail/stats:
+    get:
+      tags: [mail]
+      summary: Mail sent, received and refused, per domain, per account and by the busiest senders (admins)
+      description: >-
+        ADM-MAIL-08, ADR-0084. Counted from the deliveries the server keeps for two weeks. For each domain of an
+        account: sent (mail from its addresses that was delivered or handed on), received (delivered into one of its
+        mailboxes), rejected (refused on arrival, to or from it), bounced (returned or expired) and deferred (waiting).
+        Mail of domains that are not an account's here is not counted. top_senders are the 20 addresses at those
+        domains that sent the most.
+      operationId: getMailStatistics
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 14, default: 7 } }
+      responses:
+        "200": { description: The report., content: { application/json: { schema: { $ref: "#/components/schemas/MailStatistics" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/mail/deliveries:
     get:
       tags: [mail]
@@ -7752,6 +7771,46 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    MailCounts:
+      type: object
+      required: [sent, received, rejected, bounced, deferred]
+      properties:
+        sent: { type: integer, format: int64 }
+        received: { type: integer, format: int64 }
+        rejected: { type: integer, format: int64 }
+        bounced: { type: integer, format: int64 }
+        deferred: { type: integer, format: int64 }
+    MailStatistics:
+      type: object
+      required: [days, totals, domains, accounts, top_senders]
+      properties:
+        days: { type: integer }
+        totals: { $ref: "#/components/schemas/MailCounts" }
+        domains:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/MailCounts" }
+              - { type: object, required: [domain, account_id, account], properties: { domain: { type: string }, account_id: { type: string }, account: { type: string } } }
+        accounts:
+          type: array
+          items:
+            allOf:
+              - { $ref: "#/components/schemas/MailCounts" }
+              - { type: object, required: [account_id, account], properties: { account_id: { type: string }, account: { type: string } } }
+        top_senders:
+          type: array
+          items:
+            type: object
+            required: [address, account_id, account, sent, bounced, deferred, rejected]
+            properties:
+              address: { type: string }
+              account_id: { type: string }
+              account: { type: string }
+              sent: { type: integer, format: int64 }
+              bounced: { type: integer, format: int64 }
+              deferred: { type: integer, format: int64 }
+              rejected: { type: integer, format: int64 }
     ZoneTemplateRecord:
       type: object
       required: [name, type, content]

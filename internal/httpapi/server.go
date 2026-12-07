@@ -340,6 +340,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/domains/{id}/mail/deliverability", access: authed, roles: adminOrUser, h: s.mailDeliverability},
 		{method: "POST", path: "/api/v1/domains/{id}/mail/repair", access: authed, roles: adminOrUser, h: s.repairMailDNS},
 		{method: "GET", path: "/api/v1/server/mail/deliverability", access: authed, roles: adminOnly, h: s.mailDeliverabilityAll},
+		{method: "GET", path: "/api/v1/server/mail/stats", access: authed, roles: adminOnly, h: s.getMailStatistics},
 		{method: "GET", path: "/api/v1/server/mail/deliveries", access: authed, roles: adminOnly, h: s.allMailDeliveries},
 		{method: "GET", path: "/api/v1/server/mail/holds", access: authed, roles: adminOnly, h: s.mailHolds},
 		{method: "PUT", path: "/api/v1/server/mail/holds/settings", access: authed, roles: adminOnly, h: s.putMailHoldSettings},

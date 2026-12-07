@@ -917,3 +917,81 @@ func TestMailClientSetup(t *testing.T) {
 		t.Error("bob got alice's profile")
 	}
 }
+
+func TestMailStatistics(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice")
+	b, _ := e.account(t, "bob")
+	oa, _ := e.svc.Overview(ctx, alice, a.ID)
+	ob, _ := e.svc.Overview(ctx, e.admin, b.ID)
+	da, db := oa.Domains[0].Name, ob.Domains[0].Name
+	now := time.Now().UTC()
+	lmtp, out := "panel[private/dovecot-lmtp]", "mx.example.net[192.0.2.1]:25"
+	var list []store.MailDelivery
+	add := func(n int, sender, rcpt, status, relay string, at time.Time) {
+		for range n {
+			list = append(list, store.MailDelivery{At: at, Sender: sender, Recipient: rcpt, Status: status, Relay: relay})
+		}
+	}
+	recent := now.Add(-time.Hour)
+	add(30, "info@"+da, "x@example.net", store.DeliverySent, out, recent)                       // alice sends 30 out
+	add(5, "sales@"+da, "y@example.net", store.DeliverySent, out, recent)                       // 5 more from another address
+	add(4, "info@"+da, "z@example.net", store.DeliveryBounced, "none", recent)                  // 4 bounce
+	add(2, "info@"+da, "z@example.net", store.DeliveryExpired, "none", recent)                  // 2 expire: counted as bounced
+	add(3, "info@"+da, "w@example.net", store.DeliveryDeferred, "none", recent)                 // 3 wait
+	add(20, "friend@example.org", "info@"+da, store.DeliverySent, lmtp, recent)                 // alice receives 20
+	add(7, "friend@example.org", "info@"+db, store.DeliverySent, lmtp, recent)                  // bob receives 7
+	add(9, "spam@example.org", "info@"+da, store.DeliveryRejected, "", recent)                  // 9 refused on the way to alice
+	add(2, "bob@"+db, "q@example.net", store.DeliveryRejected, "", recent)                      // 2 refused on the way out of bob
+	add(6, "stranger@example.org", "nobody@elsewhere.example", store.DeliverySent, out, recent) // not a domain of the panel
+	add(100, "info@"+da, "x@example.net", store.DeliverySent, out, now.Add(-10*24*time.Hour))   // 10 days ago
+	if err := store.AddMailDeliveries(ctx, e.db.W, list); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := e.svc.Statistics(ctx, e.admin, 7)
+	if err != nil || st.Days != 7 {
+		t.Fatalf("%+v %v", st, err)
+	}
+	by := map[string]mail.DomainStats{}
+	for _, d := range st.Domains {
+		by[d.Domain] = d
+	}
+	want := mail.Counts{Sent: 35, Received: 20, Rejected: 9, Bounced: 6, Deferred: 3}
+	if got := by[da]; got.Counts != want || got.Account != "alice" || got.AccountID != a.ID {
+		t.Errorf("alice's domain: %+v", got)
+	}
+	if got := by[db]; got.Counts != (mail.Counts{Received: 7, Rejected: 2}) || got.Account != "bob" {
+		t.Errorf("bob's domain: %+v", got)
+	}
+	if len(st.Domains) != 2 || st.Domains[0].Domain != da {
+		t.Errorf("busiest first: %+v", st.Domains)
+	}
+	if len(st.Accounts) != 2 || st.Accounts[0].Account != "alice" || st.Accounts[0].Counts != want {
+		t.Errorf("accounts: %+v", st.Accounts)
+	}
+	if st.Totals != (mail.Counts{Sent: 35, Received: 27, Rejected: 11, Bounced: 6, Deferred: 3}) {
+		t.Errorf("totals: %+v", st.Totals)
+	}
+	if len(st.Senders) != 3 || st.Senders[2].Address != "bob@"+db || st.Senders[2].Rejected != 2 || st.Senders[0].Address != "info@"+da || st.Senders[0].Sent != 30 || st.Senders[0].Bounced != 6 || st.Senders[0].Deferred != 3 ||
+		st.Senders[0].Account != "alice" || st.Senders[1].Address != "sales@"+da {
+		t.Errorf("top senders (local domains only, strangers left out): %+v", st.Senders)
+	}
+	// A longer period includes the older mail.
+	if long, err := e.svc.Statistics(ctx, e.admin, 14); err != nil || long.Totals.Sent != 135 {
+		t.Errorf("14 days: %+v %v", long.Totals, err)
+	}
+	// Bounds, and only admins.
+	var ve *validate.Error
+	for _, d := range []int{-1, 15} {
+		if _, err := e.svc.Statistics(ctx, e.admin, d); !errors.As(err, &ve) {
+			t.Errorf("%d days: %v", d, err)
+		}
+	}
+	if st, err := e.svc.Statistics(ctx, e.admin, 0); err != nil || st.Days != 7 {
+		t.Errorf("the default: %+v %v", st.Days, err)
+	}
+	if _, err := e.svc.Statistics(ctx, alice, 7); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer: %v", err)
+	}
+}

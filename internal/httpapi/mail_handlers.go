@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/siyamex/XCP/internal/mail"
@@ -335,5 +336,23 @@ func (s *Server) importMail(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Cache-Control", "no-store") // it can hold the passwords that were made
 	writeJSON(w, http.StatusOK, res)
+	return nil
+}
+
+// getMailStatistics counts the server's mail by domain, account and sender (ADM-MAIL-08).
+func (s *Server) getMailStatistics(w http.ResponseWriter, r *http.Request) error {
+	days := 0
+	if v := r.URL.Query().Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			n = -1
+		}
+		days = n
+	}
+	st, err := s.Mail.Statistics(r.Context(), principal(r), days)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, st)
 	return nil
 }

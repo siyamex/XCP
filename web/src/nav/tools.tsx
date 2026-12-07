@@ -187,6 +187,7 @@ const admin: ToolGroup[] = [
       { key: "dbProcesses", to: "/databases", hash: "processes", icon: ListTodo, color: "red", keywords: "mariadb mysql processlist kill query slow query log long running stuck connections" },
       { key: "mariadbSettings", to: "/databases", hash: "tuning", icon: SlidersHorizontal, color: "orange", keywords: "mariadb mysql my.cnf tuning buffer pool connections" },
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
+      { key: "mailStats", to: "/email", hash: "mail-stats", icon: BarChart3, color: "cyan", keywords: "mail statistics sent received rejected bounced top senders domains" },
       { key: "antivirus", to: "/email", hash: "antivirus", icon: ShieldAlert, color: "red", keywords: "clamav virus malware scan freshclam" },
     ],
   },
