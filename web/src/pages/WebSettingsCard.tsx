@@ -54,6 +54,8 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
   const [blocked, setBlocked] = useState(initial.blocked.join("\n"));
   const [compress, setCompress] = useState(initial.compress);
   const [cache, setCache] = useState(initial.cache_rules.map((r) => `${r.extensions.join(",")} ${r.days}`).join("\n"));
+  const [mimes, setMimes] = useState((initial.mime_types ?? []).map((r) => `${r.extensions.join(",")} ${r.type}`).join("\n"));
+  const [handlers, setHandlers] = useState((initial.handlers ?? []).map((r) => `${r.extensions.join(",")} ${r.handler}`).join("\n"));
   const [indexes, setIndexes] = useState((initial.indexes ?? []).join("\n"));
   const [hsts, setHsts] = useState(initial.hsts ?? { enabled: false, max_age_days: 180, subdomains: false, preload: false });
   const save = useMutation({
@@ -62,11 +64,17 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
         const parts = l.split(/\s+/);
         return { extensions: lines(parts[0] ?? ""), days: Number(parts[1] ?? 0) };
       });
+      const rules = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+        const parts = l.split(/\s+/);
+        return { extensions: lines(parts[0] ?? ""), value: parts[1] ?? "" };
+      });
+      const mime_types = rules(mimes).map((r) => ({ extensions: r.extensions, type: r.value }));
+      const handler_rules = rules(handlers).map((r) => ({ extensions: r.extensions, handler: r.value as "php" | "static" | "download" }));
       const error_pages = Object.fromEntries(Object.entries(pages).filter(([, v]) => v.trim() !== ""));
       return unwrap(api.PUT("/domains/{id}/web", {
         params: { path: { id: domainId } },
         body: {
-          error_pages, blocked: lines(blocked), compress, cache_rules, protected_dirs: [], indexes: lines(indexes), hsts,
+          error_pages, blocked: lines(blocked), compress, cache_rules, mime_types, handlers: handler_rules, protected_dirs: [], indexes: lines(indexes), hsts,
           hotlink: { enabled: hot, hosts: lines(hotHosts), extensions: lines(hotExts), allow_empty: hotEmpty },
         },
       }));
@@ -103,6 +111,16 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} />{t("domains.web.compress")}</label>
         <Field id="ws-cache" label={t("domains.web.cache")}>
           <textarea id="ws-cache" rows={3} className={areaClass} placeholder="css,js 30&#10;jpg,png,gif 90" value={cache} onChange={(e) => setCache(e.target.value)} />
+        </Field>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("domains.web.types")}</legend>
+        <p className="text-sm text-slate-500">{t("domains.web.typesHint")}</p>
+        <Field id="ws-mimes" label={t("domains.web.mimeTypes")}>
+          <textarea id="ws-mimes" rows={2} className={areaClass} placeholder="wasm application/wasm&#10;webmanifest application/manifest+json" value={mimes} onChange={(e) => setMimes(e.target.value)} />
+        </Field>
+        <Field id="ws-handlers" label={t("domains.web.handlers")}>
+          <textarea id="ws-handlers" rows={2} className={areaClass} placeholder="html,htm php&#10;pdf download&#10;inc static" value={handlers} onChange={(e) => setHandlers(e.target.value)} />
         </Field>
       </fieldset>
       <Field id="ws-indexes" label={t("domains.web.indexes")}>

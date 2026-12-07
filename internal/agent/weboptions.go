@@ -24,6 +24,29 @@ type WebOptions struct {
 	Indexes       []string          `json:"indexes"`        // folders that list their files (USR-WEB-06); "/" = the whole site
 	HSTS          HSTS              `json:"hsts"`           // over HTTPS (USR-SSL-05)
 	Maintenance   Maintenance       `json:"maintenance"`    // the site answers "back soon" (USR-WEB-12)
+	MimeTypes     []MimeType        `json:"mime_types"`     // content types of file types (USR-WEB-07)
+	Handlers      []Handler         `json:"handlers"`       // what the server does with file types (USR-WEB-07)
+}
+
+// MimeType gives files of some types a content type (Apache AddType).
+type MimeType struct {
+	Extensions []string `json:"extensions"`
+	Type       string   `json:"type"`
+}
+
+// The handlers a file type can be given (USR-WEB-07, ADR-0075): run as PHP
+// (the account's PHP-FPM pool), send as it is even when the type is
+// normally run, or force a download.
+const (
+	HandlerPHP      = "php"
+	HandlerStatic   = "static"
+	HandlerDownload = "download"
+)
+
+// Handler tells the server what to do with files of some types.
+type Handler struct {
+	Extensions []string `json:"extensions"`
+	Handler    string   `json:"handler"`
 }
 
 // Maintenance makes a site answer every request with 503 and a page that
@@ -195,6 +218,7 @@ const (
 	MaxExtensions   = 30
 	MaxCacheRules   = 20
 	MaxIndexDirs    = 20
+	MaxMimeRules    = 20
 )
 
 // ErrorCodes are the statuses that can have a page of their own.
@@ -203,6 +227,7 @@ var ErrorCodes = []string{"400", "401", "403", "404", "500", "502", "503"}
 var (
 	errorPathRe = regexp.MustCompile(`^/[A-Za-z0-9._~/-]{1,200}$`)
 	extRe       = regexp.MustCompile(`^[a-z0-9]{1,10}$`)
+	mimeRe      = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,60}/[a-z0-9][a-z0-9.+-]{0,60}$`)
 )
 
 func cleanExts(field string, in []string) ([]string, error) {
@@ -380,6 +405,10 @@ func (o WebOptions) Clean() (WebOptions, error) {
 	slices.Sort(out.Blocked)
 	slices.Sort(out.Hotlink.Hosts)
 	slices.Sort(out.Hotlink.Extensions)
+	var terr error
+	if out.MimeTypes, out.Handlers, terr = cleanTypes(o.MimeTypes, o.Handlers); terr != nil {
+		return out, terr
+	}
 	var merr error
 	if out.Maintenance, merr = o.Maintenance.Clean(); merr != nil {
 		return out, merr
@@ -387,9 +416,80 @@ func (o WebOptions) Clean() (WebOptions, error) {
 	return out, nil
 }
 
+// cleanTypes checks the content types and handlers: each file type in at most
+// one rule of its kind, known handlers, and nothing that would show a script's
+// source (php and phtml are never sent as they are).
+func cleanTypes(mt []MimeType, hs []Handler) ([]MimeType, []Handler, error) {
+	if len(mt) > MaxMimeRules || len(hs) > MaxMimeRules {
+		return nil, nil, fmt.Errorf("at most %d content type rules and %d handler rules", MaxMimeRules, MaxMimeRules)
+	}
+	outM, outH := []MimeType{}, []Handler{}
+	seen := map[string]bool{}
+	for _, r := range mt {
+		exts, err := cleanExts("content type", r.Extensions)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(exts) == 0 {
+			return nil, nil, fmt.Errorf("content type %q: name at least one file type", r.Type)
+		}
+		typ := strings.ToLower(strings.TrimSpace(r.Type))
+		if !mimeRe.MatchString(typ) {
+			return nil, nil, fmt.Errorf("content type %q is not like text/plain or application/x-custom", r.Type)
+		}
+		for _, e := range exts {
+			if seen[e] {
+				return nil, nil, fmt.Errorf("content type: file type %s is in two rules", e)
+			}
+			seen[e] = true
+		}
+		slices.Sort(exts)
+		outM = append(outM, MimeType{Extensions: exts, Type: typ})
+	}
+	seen = map[string]bool{}
+	for _, r := range hs {
+		exts, err := cleanExts("handler", r.Extensions)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(exts) == 0 {
+			return nil, nil, fmt.Errorf("handler %q: name at least one file type", r.Handler)
+		}
+		if !slices.Contains([]string{HandlerPHP, HandlerStatic, HandlerDownload}, r.Handler) {
+			return nil, nil, fmt.Errorf("handler %q: use %s, %s or %s", r.Handler, HandlerPHP, HandlerStatic, HandlerDownload)
+		}
+		for _, e := range exts {
+			if seen[e] {
+				return nil, nil, fmt.Errorf("handler: file type %s is in two rules", e)
+			}
+			seen[e] = true
+			if r.Handler == HandlerStatic && (e == "php" || e == "phtml") {
+				return nil, nil, fmt.Errorf("handler: %s files cannot be sent as they are, that would show the code", e)
+			}
+		}
+		slices.Sort(exts)
+		outH = append(outH, Handler{Extensions: exts, Handler: r.Handler})
+	}
+	slices.SortFunc(outM, func(a, b MimeType) int { return strings.Compare(a.Extensions[0], b.Extensions[0]) })
+	slices.SortFunc(outH, func(a, b Handler) int { return strings.Compare(a.Extensions[0], b.Extensions[0]) })
+	return outM, outH, nil
+}
+
+// PHPExtensions are the extra file types the options have run as PHP, which
+// the PHP-FPM pool must also accept.
+func (o WebOptions) PHPExtensions() []string {
+	var out []string
+	for _, h := range o.Handlers {
+		if h.Handler == HandlerPHP {
+			out = append(out, h.Extensions...)
+		}
+	}
+	return out
+}
+
 // directives renders the options that are not an access rule, for the body
 // of a virtual host. Clean must have accepted them. host is the vhost's name.
-func (o WebOptions) directives(host string) string {
+func (o WebOptions) directives(host, socket string) string {
 	var b strings.Builder
 	if m := o.Maintenance; m.Enabled {
 		// First, so that nothing else is tried: every request but the certificate checks, and the
@@ -429,6 +529,22 @@ func (o WebOptions) directives(host string) string {
 	}
 	for _, r := range o.CacheRules {
 		fmt.Fprintf(&b, "    <IfModule mod_expires.c>\n        <FilesMatch \"\\.(%s)$\">\n            ExpiresActive On\n            ExpiresDefault \"access plus %d days\"\n        </FilesMatch>\n    </IfModule>\n", strings.Join(r.Extensions, "|"), r.Days)
+	}
+	for _, r := range o.MimeTypes {
+		fmt.Fprintf(&b, "    AddType %s .%s\n", r.Type, strings.Join(r.Extensions, " ."))
+	}
+	for _, h := range o.Handlers {
+		re := strings.Join(h.Extensions, "|")
+		switch h.Handler {
+		case HandlerPHP:
+			if socket != "" {
+				fmt.Fprintf(&b, "    <FilesMatch \"\\.(%s)$\">\n        SetHandler \"proxy:unix:%s|fcgi://localhost\"\n    </FilesMatch>\n", re, socket)
+			}
+		case HandlerStatic:
+			fmt.Fprintf(&b, "    <FilesMatch \"\\.(%s)$\">\n        SetHandler None\n    </FilesMatch>\n", re)
+		case HandlerDownload:
+			fmt.Fprintf(&b, "    <FilesMatch \"\\.(%s)$\">\n        ForceType application/octet-stream\n        Header set Content-Disposition attachment\n    </FilesMatch>\n", re)
+		}
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }

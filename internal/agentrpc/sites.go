@@ -58,6 +58,12 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 				vh.Web.CacheRules = append(vh.Web.CacheRules, agent.CacheRule{Extensions: r.GetExts(), Days: int(r.GetDays())})
 			}
 			vh.Web.Indexes = w.GetIndexes()
+			for _, r := range w.GetMimeTypes() {
+				vh.Web.MimeTypes = append(vh.Web.MimeTypes, agent.MimeType{Extensions: r.GetExts(), Type: r.GetType()})
+			}
+			for _, r := range w.GetHandlers() {
+				vh.Web.Handlers = append(vh.Web.Handlers, agent.Handler{Extensions: r.GetExts(), Handler: r.GetHandler()})
+			}
 			if m := w.GetMaintenance(); m != nil {
 				vh.Web.Maintenance = agent.Maintenance{Enabled: m.GetEnabled(), Title: m.GetTitle(), Message: m.GetMessage(), RetryMinutes: int(m.GetRetryMinutes()), Allow: m.GetAllow()}
 			}

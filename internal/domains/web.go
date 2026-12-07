@@ -96,7 +96,7 @@ func (s *Service) SetWebSettings(ctx context.Context, c auth.Client, p *auth.Pri
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "domain.web", a.ID, "domain", d.ID, map[string]any{
 			"domain": d.Name, "blocked": len(clean.Blocked), "hotlink": clean.Hotlink.Enabled, "compress": clean.Compress,
-			"error_pages": len(clean.ErrorPages), "cache_rules": len(clean.CacheRules),
+			"error_pages": len(clean.ErrorPages), "cache_rules": len(clean.CacheRules), "mime_types": len(clean.MimeTypes), "handlers": len(clean.Handlers),
 		}))
 	})
 	if err != nil {
@@ -168,6 +168,12 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 		w.CacheRules = append(w.CacheRules, &agentv1.CacheRule{Exts: r.Extensions, Days: uint32(r.Days)}) //nolint:gosec // G115: 1..365 by Clean
 	}
 	w.Indexes = o.Indexes
+	for _, r := range o.MimeTypes {
+		w.MimeTypes = append(w.MimeTypes, &agentv1.MimeRule{Exts: r.Extensions, Type: r.Type})
+	}
+	for _, r := range o.Handlers {
+		w.Handlers = append(w.Handlers, &agentv1.HandlerRule{Exts: r.Extensions, Handler: r.Handler})
+	}
 	if m := o.Maintenance; m.Enabled {
 		w.Maintenance = &agentv1.Maintenance{Enabled: true, Title: m.Title, Message: m.Message, RetryMinutes: uint32(m.RetryMinutes), Allow: m.Allow} //nolint:gosec // G115: 1..1440 by Clean
 	}

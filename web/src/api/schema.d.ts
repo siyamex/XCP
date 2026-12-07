@@ -7437,6 +7437,18 @@ export interface components {
             /** @description Folders that list their files when they have no index page (USR-WEB-06); / is the whole site */
             indexes?: string[];
             maintenance?: components["schemas"]["Maintenance"];
+            /** @description Content types of file types (USR-WEB-07, ADR-0075); a file type is in one rule only */
+            mime_types?: {
+                extensions: string[];
+                /** @description Like application/wasm */
+                type: string;
+            }[];
+            /** @description What the server does with file types (USR-WEB-07, ADR-0075): run as PHP, send as they are (never php or phtml), or force a download */
+            handlers?: {
+                extensions: string[];
+                /** @enum {string} */
+                handler: "php" | "static" | "download";
+            }[];
             /** @description Strict-Transport-Security over HTTPS (USR-SSL-05); only served where the domain has a certificate */
             hsts?: {
                 enabled: boolean;

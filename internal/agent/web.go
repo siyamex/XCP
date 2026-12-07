@@ -481,7 +481,7 @@ pm.max_requests = {{$.MaxRequests}}
 request_terminate_timeout = {{$.TerminateTimeout}}s
 {{- end}}
 chdir = /
-security.limit_extensions = .php .phtml
+security.limit_extensions = .php .phtml{{range $.PHPExts}} .{{.}}{{end}}
 php_admin_value[open_basedir] = {{$.Home}}/:/usr/share/php/
 php_admin_value[upload_tmp_dir] = {{$.Home}}/tmp
 php_admin_value[session.save_path] = {{$.Home}}/tmp
@@ -506,6 +506,7 @@ type siteData struct {
 	SlowlogTimeout                              string // PHP-FPM's request_slowlog_timeout
 	Vhosts                                      []vhostData
 	Pools                                       []phpPool // all pools, the site's first
+	PHPExts                                     []string  // more file types that run as PHP (USR-WEB-07)
 	UserDirUser                                 string    // "": no ~user URL for this account
 	GlobalInclude                               string    // the file of the global custom directives
 	AccountInclude                              string    // the account's, indented
@@ -578,6 +579,16 @@ func (w *Web) data(s Site, wildcards bool) siteData {
 	d.PostMB = d.UploadMB + 8
 	d.SlowlogTimeout = SlowlogTimeout
 	d.Pools = []phpPool{{Name: "xcp-" + s.Username, Socket: d.Socket, Version: s.PHPVersion}}
+	for _, v := range s.Vhosts {
+		if o, err := v.Web.Clean(); err == nil {
+			for _, e := range o.PHPExtensions() {
+				if e != "php" && e != "phtml" && !slices.Contains(d.PHPExts, e) {
+					d.PHPExts = append(d.PHPExts, e)
+				}
+			}
+		}
+	}
+	slices.Sort(d.PHPExts)
 	for _, v := range s.Vhosts {
 		if p, own := w.poolOf(s, v); own && !slices.ContainsFunc(d.Pools, func(x phpPool) bool { return x.Name == p.Name }) {
 			d.Pools = append(d.Pools, p)
@@ -667,7 +678,7 @@ func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
 		d.Canonical = &canonicalRule{From: regexp.QuoteMeta("www." + v.Name), To: v.Name}
 	}
 	if o, err := v.Web.Clean(); err == nil {
-		d.Options, d.Blocked = o.directives(v.Name), o.Blocked
+		d.Options, d.Blocked = o.directives(v.Name, p.Socket), o.Blocked
 		d.Maintenance = o.Maintenance.Enabled
 		for _, pd := range o.ProtectedDirs {
 			d.Protected = append(d.Protected, protectedData{Dir: d.DocRoot + pd.Path, Realm: pd.Realm, File: path.Join(w.AuthFileDir, s.Username, htpasswdName(v.Name, pd.Path))})

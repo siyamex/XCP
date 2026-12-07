@@ -50,7 +50,7 @@ func TestWebOptionsRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := o.directives("shop.example")
+	got := o.directives("shop.example", "")
 	for _, want := range []string{
 		`ErrorDocument 404 "/errors/404.html"`,
 		`RewriteCond %{HTTP_REFERER} !^$`,
@@ -63,7 +63,7 @@ func TestWebOptionsRender(t *testing.T) {
 			t.Errorf("lacks %q:\n%s", want, got)
 		}
 	}
-	if (WebOptions{}).directives("x.example") != "" {
+	if (WebOptions{}).directives("x.example", "") != "" {
 		t.Error("empty options render something")
 	}
 }
@@ -158,7 +158,7 @@ func TestMaintenanceDirectives(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := WebOptions{Maintenance: m, Hotlink: Hotlink{Enabled: true, Extensions: []string{"jpg"}}, ErrorPages: map[string]string{"404": "/e.html"}}
-	got := o.directives("shop.example")
+	got := o.directives("shop.example", "")
 	for _, want := range []string{
 		"RewriteEngine On\n",
 		`RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/`,
@@ -187,11 +187,11 @@ func TestMaintenanceDirectives(t *testing.T) {
 	}
 	// Without addresses there is no condition on them; off renders nothing.
 	m.Allow = nil
-	if got := (WebOptions{Maintenance: m}).directives("x.example"); strings.Contains(got, "ipmatch") || !strings.Contains(got, "R=503") {
+	if got := (WebOptions{Maintenance: m}).directives("x.example", ""); strings.Contains(got, "ipmatch") || !strings.Contains(got, "R=503") {
 		t.Errorf("no addresses:\n%s", got)
 	}
 	m.Enabled = false
-	if got := (WebOptions{Maintenance: m}).directives("x.example"); got != "" {
+	if got := (WebOptions{Maintenance: m}).directives("x.example", ""); got != "" {
 		t.Errorf("off still renders: %s", got)
 	}
 }
@@ -212,5 +212,56 @@ func TestVhostMaintenance(t *testing.T) {
 	j := strings.Index(out[i:], "</VirtualHost>")
 	if !strings.Contains(out[i:i+j], "R=503") || strings.Contains(out[:i], "R=503") {
 		t.Errorf("the rule is not in shop.example's vhost:\n%s", out)
+	}
+}
+
+func TestMimeTypesAndHandlers(t *testing.T) {
+	o, err := WebOptions{
+		MimeTypes: []MimeType{{Extensions: []string{".Wasm", "mjs"}, Type: "Application/Wasm+X"}},
+		Handlers: []Handler{
+			{Extensions: []string{"html", "htm"}, Handler: HandlerPHP},
+			{Extensions: []string{"inc"}, Handler: HandlerStatic},
+			{Extensions: []string{"pdf"}, Handler: HandlerDownload},
+		},
+	}.Clean()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.MimeTypes[0].Type != "application/wasm+x" || o.MimeTypes[0].Extensions[0] != "mjs" {
+		t.Errorf("not normalised: %+v", o.MimeTypes)
+	}
+	got := o.directives("x.example", "/run/php/xcp-a-8.3.sock")
+	for _, want := range []string{
+		"AddType application/wasm+x .mjs .wasm\n",
+		`<FilesMatch "\.(htm|html)$">` + "\n        SetHandler \"proxy:unix:/run/php/xcp-a-8.3.sock|fcgi://localhost\"",
+		`<FilesMatch "\.(inc)$">` + "\n        SetHandler None",
+		"ForceType application/octet-stream\n        Header set Content-Disposition attachment",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if x := o.PHPExtensions(); len(x) != 2 || x[0] != "htm" {
+		t.Errorf("php extensions: %v", x)
+	}
+	if strings.Contains((WebOptions{Handlers: o.Handlers}).directives("x", ""), "proxy:unix") {
+		t.Error("a PHP handler with no pool was rendered")
+	}
+	for name, w := range map[string]WebOptions{
+		"no types":        {MimeTypes: []MimeType{{Type: "text/plain"}}},
+		"bad type":        {MimeTypes: []MimeType{{Extensions: []string{"x"}, Type: "text/plain\nRequire all granted"}}},
+		"no slash":        {MimeTypes: []MimeType{{Extensions: []string{"x"}, Type: "plain"}}},
+		"two rules":       {MimeTypes: []MimeType{{Extensions: []string{"x"}, Type: "a/b"}, {Extensions: []string{"x"}, Type: "a/c"}}},
+		"bad extension":   {MimeTypes: []MimeType{{Extensions: []string{"a b"}, Type: "a/b"}}},
+		"unknown handler": {Handlers: []Handler{{Extensions: []string{"x"}, Handler: "cgi-script"}}},
+		"handler twice":   {Handlers: []Handler{{Extensions: []string{"x"}, Handler: HandlerPHP}, {Extensions: []string{"x"}, Handler: HandlerDownload}}},
+		"php as text":     {Handlers: []Handler{{Extensions: []string{"php"}, Handler: HandlerStatic}}},
+		"phtml as text":   {Handlers: []Handler{{Extensions: []string{"PHTML"}, Handler: HandlerStatic}}},
+		"no extensions":   {Handlers: []Handler{{Handler: HandlerPHP}}},
+		"too many":        {MimeTypes: make([]MimeType, MaxMimeRules+1)},
+	} {
+		if _, err := w.Clean(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }

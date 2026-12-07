@@ -756,6 +756,18 @@ message WebOptions {
   repeated string indexes = 10;  // folders that list their files; "/" = the whole site
   HSTS hsts = 11;
   Maintenance maintenance = 12;  // the site answers 503 with a page (USR-WEB-12)
+  repeated MimeRule mime_types = 13;  // content types of file types (USR-WEB-07)
+  repeated HandlerRule handlers = 14;  // what the server does with file types (USR-WEB-07)
+}
+
+message MimeRule {
+  repeated string exts = 1;
+  string type = 2;
+}
+
+message HandlerRule {
+  repeated string exts = 1;
+  string handler = 2;  // php, static or download
 }
 
 message Maintenance {

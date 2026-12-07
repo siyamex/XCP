@@ -8741,6 +8741,26 @@ components:
               days: { type: integer, minimum: 1, maximum: 365 }
         indexes: { type: array, items: { type: string }, description: "Folders that list their files when they have no index page (USR-WEB-06); / is the whole site" }
         maintenance: { $ref: "#/components/schemas/Maintenance" }
+        mime_types:
+          type: array
+          maxItems: 20
+          description: "Content types of file types (USR-WEB-07, ADR-0075); a file type is in one rule only"
+          items:
+            type: object
+            required: [extensions, type]
+            properties:
+              extensions: { type: array, items: { type: string } }
+              type: { type: string, description: "Like application/wasm" }
+        handlers:
+          type: array
+          maxItems: 20
+          description: "What the server does with file types (USR-WEB-07, ADR-0075): run as PHP, send as they are (never php or phtml), or force a download"
+          items:
+            type: object
+            required: [extensions, handler]
+            properties:
+              extensions: { type: array, items: { type: string } }
+              handler: { type: string, enum: [php, static, download] }
         hsts:
           type: object
           description: "Strict-Transport-Security over HTTPS (USR-SSL-05); only served where the domain has a certificate"

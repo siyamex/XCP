@@ -606,3 +606,23 @@ func TestTailPHPMessages(t *testing.T) {
 		t.Errorf("both: %q", got)
 	}
 }
+
+func TestPoolAcceptsTheFileTypesRunAsPHP(t *testing.T) {
+	s := demoSite()
+	s.Vhosts = append(s.Vhosts, Vhost{Name: "legacy.example", DocRoot: "public_html", Web: WebOptions{
+		Handlers: []Handler{{Extensions: []string{"html", "php"}, Handler: HandlerPHP}, {Extensions: []string{"pdf"}, Handler: HandlerDownload}},
+	}})
+	d := testWeb().data(s, false)
+	pool := string(render(poolTmpl, d))
+	if !strings.Contains(pool, "security.limit_extensions = .php .phtml .html\n") {
+		t.Errorf("pool:\n%s", pool)
+	}
+	vh := string(render(vhostTmpl, d))
+	if !strings.Contains(vh, `<FilesMatch "\.(html|php)$">`) || !strings.Contains(vh, "ForceType application/octet-stream") {
+		t.Errorf("vhost:\n%s", vh)
+	}
+	// Without such rules the pool is as before.
+	if p := string(render(poolTmpl, testWeb().data(demoSite(), false))); !strings.Contains(p, "limit_extensions = .php .phtml\n") {
+		t.Errorf("default pool:\n%s", p)
+	}
+}
