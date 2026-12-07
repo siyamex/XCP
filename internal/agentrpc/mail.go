@@ -340,3 +340,18 @@ func (f *Fake) MailWebmailExpire(context.Context, *agentv1.MailWebmailExpireRequ
 	f.recordf("MailWebmailExpire")
 	return &agentv1.MailWebmailExpireResponse{}, nil
 }
+
+// MailRepairPermissions implements agentv1.AgentServiceServer.
+func (s *Server) MailRepairPermissions(ctx context.Context, req *agentv1.MailRepairPermissionsRequest) (*agentv1.MailRepairPermissionsResponse, error) {
+	r, err := s.Mail.RepairPermissions(ctx, req.GetUsername(), int(req.GetUid()))
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.MailRepairPermissionsResponse{Checked: r.Checked, Fixed: r.Fixed, Skipped: r.Skipped}, nil
+}
+
+// MailRepairPermissions implements Client: ten entries looked at, two fixed.
+func (f *Fake) MailRepairPermissions(_ context.Context, req *agentv1.MailRepairPermissionsRequest, _ ...grpc.CallOption) (*agentv1.MailRepairPermissionsResponse, error) {
+	f.recordf("MailRepairPermissions %s", req.GetUsername())
+	return &agentv1.MailRepairPermissionsResponse{Checked: 10, Fixed: 2, Skipped: 1}, nil
+}

@@ -189,6 +189,7 @@ const admin: ToolGroup[] = [
       { key: "mailServer", to: "/email", icon: Mails, color: "pink", keywords: "postfix queue holds spam" },
       { key: "mailStats", to: "/email", hash: "mail-stats", icon: BarChart3, color: "cyan", keywords: "mail statistics sent received rejected bounced top senders domains" },
       { key: "mailTrace", to: "/email", hash: "mail-trace", icon: Route, color: "amber", keywords: "mail troubleshooter trace route address why not delivered mx forwarder" },
+      { key: "mailPermissions", to: "/email", hash: "mail-permissions", icon: Wrench, color: "slate", keywords: "mail permissions repair owner chmod chown dovecot permission denied maildir" },
       { key: "antivirus", to: "/email", hash: "antivirus", icon: ShieldAlert, color: "red", keywords: "clamav virus malware scan freshclam" },
     ],
   },

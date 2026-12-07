@@ -1497,6 +1497,15 @@
     },
     "status": { "ok": "fine", "warning": "check", "error": "problem", "info": "note" }
   },
+  "mailPermissions": {
+    "title": "Repair mailbox permissions",
+    "help": "Gives the mail files of an account the owner and permissions Dovecot creates them with. Use it when mail restored or copied as another user makes Dovecot log \"permission denied\". Links are left alone.",
+    "account": "Account",
+    "all": "All accounts",
+    "run": "Repair",
+    "confirmOne": "Repair the mail files of this account?",
+    "confirmAll": "Repair the mail files of every account? This can take a while on a big server."
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
@@ -2099,6 +2108,7 @@
       "dbProcesses": "Database connections",
       "mailStats": "Mail statistics",
       "mailTrace": "Mail troubleshooter",
+      "mailPermissions": "Repair mail permissions",
       "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",

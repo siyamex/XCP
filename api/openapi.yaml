@@ -5322,6 +5322,26 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/mail/repair-permissions:
+    post:
+      tags: [mail]
+      summary: Give the mail files of an account, or of all, the owner and modes Dovecot creates them with (admins)
+      description: >-
+        ADM-MAIL-10, ADR-0086. Every folder and file below an account's mail folder becomes the account's with mode
+        0700 (folders) or 0600 (files). Links and special files are left alone and never followed. A job; its result
+        has the numbers of accounts, entries checked, fixed and skipped. An empty account_id repairs every account.
+      operationId: repairMailPermissions
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [account_id], additionalProperties: false, properties: { account_id: { type: string } } }
+      responses:
+        "202": { description: Queued., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/mail/trace:
     get:
       tags: [mail]

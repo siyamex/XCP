@@ -123,6 +123,7 @@ const (
 	AgentService_MailAccountRemove_FullMethodName      = "/xcp.agent.v1.AgentService/MailAccountRemove"
 	AgentService_MailSettingsApply_FullMethodName      = "/xcp.agent.v1.AgentService/MailSettingsApply"
 	AgentService_MailQueueList_FullMethodName          = "/xcp.agent.v1.AgentService/MailQueueList"
+	AgentService_MailRepairPermissions_FullMethodName  = "/xcp.agent.v1.AgentService/MailRepairPermissions"
 	AgentService_MailboxUsage_FullMethodName           = "/xcp.agent.v1.AgentService/MailboxUsage"
 	AgentService_MailboxCleanup_FullMethodName         = "/xcp.agent.v1.AgentService/MailboxCleanup"
 	AgentService_MailQueueAction_FullMethodName        = "/xcp.agent.v1.AgentService/MailQueueAction"
@@ -377,6 +378,9 @@ type AgentServiceClient interface {
 	MailSettingsApply(ctx context.Context, in *MailSettingsApplyRequest, opts ...grpc.CallOption) (*MailSettingsApplyResponse, error)
 	// MailQueueList returns Postfix's queue (newest first, at most 500).
 	MailQueueList(ctx context.Context, in *MailQueueListRequest, opts ...grpc.CallOption) (*MailQueueListResponse, error)
+	// MailRepairPermissions gives the files of an account's mailboxes the owner
+	// and modes Dovecot creates them with (ADM-MAIL-10).
+	MailRepairPermissions(ctx context.Context, in *MailRepairPermissionsRequest, opts ...grpc.CallOption) (*MailRepairPermissionsResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -1450,6 +1454,16 @@ func (c *agentServiceClient) MailQueueList(ctx context.Context, in *MailQueueLis
 	return out, nil
 }
 
+func (c *agentServiceClient) MailRepairPermissions(ctx context.Context, in *MailRepairPermissionsRequest, opts ...grpc.CallOption) (*MailRepairPermissionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailRepairPermissionsResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailRepairPermissions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailboxUsageResponse)
@@ -2116,6 +2130,9 @@ type AgentServiceServer interface {
 	MailSettingsApply(context.Context, *MailSettingsApplyRequest) (*MailSettingsApplyResponse, error)
 	// MailQueueList returns Postfix's queue (newest first, at most 500).
 	MailQueueList(context.Context, *MailQueueListRequest) (*MailQueueListResponse, error)
+	// MailRepairPermissions gives the files of an account's mailboxes the owner
+	// and modes Dovecot creates them with (ADM-MAIL-10).
+	MailRepairPermissions(context.Context, *MailRepairPermissionsRequest) (*MailRepairPermissionsResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2523,6 +2540,9 @@ func (UnimplementedAgentServiceServer) MailSettingsApply(context.Context, *MailS
 }
 func (UnimplementedAgentServiceServer) MailQueueList(context.Context, *MailQueueListRequest) (*MailQueueListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailQueueList not implemented")
+}
+func (UnimplementedAgentServiceServer) MailRepairPermissions(context.Context, *MailRepairPermissionsRequest) (*MailRepairPermissionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailRepairPermissions not implemented")
 }
 func (UnimplementedAgentServiceServer) MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailboxUsage not implemented")
@@ -4393,6 +4413,24 @@ func _AgentService_MailQueueList_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_MailRepairPermissions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailRepairPermissionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailRepairPermissions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailRepairPermissions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailRepairPermissions(ctx, req.(*MailRepairPermissionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MailboxUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MailboxUsageRequest)
 	if err := dec(in); err != nil {
@@ -5607,6 +5645,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MailQueueList",
 			Handler:    _AgentService_MailQueueList_Handler,
+		},
+		{
+			MethodName: "MailRepairPermissions",
+			Handler:    _AgentService_MailRepairPermissions_Handler,
 		},
 		{
 			MethodName: "MailboxUsage",

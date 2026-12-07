@@ -283,6 +283,10 @@ service AgentService {
   rpc MailSettingsApply(MailSettingsApplyRequest) returns (MailSettingsApplyResponse);
   // MailQueueList returns Postfix's queue (newest first, at most 500).
   rpc MailQueueList(MailQueueListRequest) returns (MailQueueListResponse);
+  // MailRepairPermissions gives the files of an account's mailboxes the owner
+  // and modes Dovecot creates them with (ADM-MAIL-10).
+  rpc MailRepairPermissions(MailRepairPermissionsRequest) returns (MailRepairPermissionsResponse);
+
   // MailboxUsage lists a mailbox's folders with their messages and size.
   rpc MailboxUsage(MailboxUsageRequest) returns (MailboxUsageResponse);
   // MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2275,4 +2279,15 @@ message MySQLSlowLogResponse {
   double long_query_time = 3;
   bool missing = 4;  // on, but the file is not there yet
   repeated MySQLSlowQuery entries = 5;  // the newest first
+}
+
+message MailRepairPermissionsRequest {
+  string username = 1;
+  uint32 uid = 2;  // the account's: owner and group of its mail
+}
+
+message MailRepairPermissionsResponse {
+  int64 checked = 1;  // folders and files looked at
+  int64 fixed = 2;    // of those, changed
+  int64 skipped = 3;  // links and special files, left alone
 }

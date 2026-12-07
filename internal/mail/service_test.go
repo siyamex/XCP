@@ -1081,3 +1081,58 @@ func TestMailTrace(t *testing.T) {
 		t.Errorf("a customer: %v", err)
 	}
 }
+
+func TestRepairPermissions(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice")
+	b, _ := e.account(t, "bob")
+	repairs := func() []string {
+		var out []string
+		for _, c := range e.fake.Calls() {
+			if strings.HasPrefix(c, "MailRepairPermissions ") {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	job := func(id string) mail.RepairResult {
+		e.waitJob(t, id)
+		j, err := e.q.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r mail.RepairResult
+		if err := json.Unmarshal(j.Result, &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	id, err := e.svc.RepairPermissions(ctx, client, e.admin, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := job(id); r.Accounts != 1 || r.Checked != 10 || r.Fixed != 2 || r.Skipped != 1 || r.Failed != 0 {
+		t.Errorf("one account: %+v", r)
+	}
+	if got := repairs(); len(got) != 1 || got[0] != "MailRepairPermissions alice" {
+		t.Errorf("calls: %v", got)
+	}
+	id, err = e.svc.RepairPermissions(ctx, client, e.admin, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := job(id); r.Accounts != 2 || r.Fixed != 4 {
+		t.Errorf("every account: %+v", r)
+	}
+	_ = b
+	var n int
+	if err := e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action = 'mail.repair_permissions'`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("audited: %d %v", n, err)
+	}
+	if _, err := e.svc.RepairPermissions(ctx, client, e.admin, "no-such-account"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown account: %v", err)
+	}
+	if _, err := e.svc.RepairPermissions(ctx, client, alice, a.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a customer: %v", err)
+	}
+}

@@ -366,3 +366,19 @@ func (s *Server) traceMail(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, res)
 	return nil
 }
+
+// repairMailPermissions queues a repair of the owner and modes of mail files (ADM-MAIL-10).
+func (s *Server) repairMailPermissions(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		AccountID string `json:"account_id"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	id, err := s.Mail.RepairPermissions(r.Context(), client(r), principal(r), in.AccountID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": id})
+	return nil
+}

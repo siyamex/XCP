@@ -4376,6 +4376,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mail/repair-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the mail files of an account, or of all, the owner and modes Dovecot creates them with (admins)
+         * @description ADM-MAIL-10, ADR-0086. Every folder and file below an account's mail folder becomes the account's with mode 0700 (folders) or 0600 (files). Links and special files are left alone and never followed. A job; its result has the numbers of accounts, entries checked, fixed and skipped. An empty account_id repairs every account.
+         */
+        post: operations["repairMailPermissions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mail/trace": {
         parameters: {
             query?: never;
@@ -16361,6 +16381,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    repairMailPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    account_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
