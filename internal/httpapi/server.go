@@ -205,6 +205,8 @@ func New(d Deps) *Server {
 
 		{method: "GET", path: "/api/v1/accounts", access: authed, roles: adminOrReseller, h: s.listAccounts},
 		{method: "POST", path: "/api/v1/accounts", access: authed, roles: adminOrReseller, h: s.createAccount},
+		{method: "POST", path: "/api/v1/accounts/bulk", access: authed, roles: adminOrReseller, h: s.bulkAccounts},
+		{method: "POST", path: "/api/v1/accounts/message", access: authed, roles: adminOrReseller, h: s.messageAccounts},
 		{method: "GET", path: "/api/v1/accounts/{id}", access: authed, roles: adminOrReseller, h: s.getAccount},
 		{method: "PUT", path: "/api/v1/accounts/{id}", access: authed, roles: adminOrReseller, h: s.updateAccount},
 		{method: "GET", path: "/api/v1/accounts/{id}/note", access: authed, roles: adminOnly, h: s.getAccountNote},

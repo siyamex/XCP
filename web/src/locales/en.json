@@ -314,6 +314,24 @@
     "resetPassword": "Reset password",
     "newPassword": "New password",
     "mustChange": "Require a new password at next login",
+    "bulk": {
+      "action": "Do",
+      "actions": { "suspend": "Suspend", "unsuspend": "Unsuspend", "change_package": "Change the package", "message": "Send an email" },
+      "go": "Do it",
+      "confirm": {
+        "suspend": "Suspend {{count}} accounts? Their sites go offline and their customers cannot sign in.",
+        "unsuspend": "Unsuspend {{count}} accounts?",
+        "change_package": "Change the package of {{count}} accounts? Their limits change at once."
+      },
+      "done_one": "Done for {{count}} account.",
+      "done_other": "Done for {{count}} accounts.",
+      "someFailed": "{{failed}} of {{count}} accounts were not changed:",
+      "subject": "Subject",
+      "body": "Message",
+      "variables": "You can use {{name}}, {{username}}, {{domain}} and the other variables of the welcome message. Accounts without an email address are skipped.",
+      "send": "Send",
+      "queued": "Queued for {{count}} accounts; {{skipped}} skipped (no email address)."
+    },
     "move": {
       "all": "Pick all",
       "picked_one": "{{count}} account picked.",

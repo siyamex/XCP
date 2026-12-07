@@ -14,6 +14,7 @@ import { DomainsPanel } from "./DomainsPage";
 import { usePackages } from "./PackagesPage";
 import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
+import { BulkAccountsBar } from "./BulkAccountsBar";
 import { AccountIncludeCard } from "./CustomDirectives";
 import { fmtDate, fmtDateTime } from "../lib/format";
 
@@ -38,7 +39,9 @@ export function AccountsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [tag, setTag] = useState("");
-  const isAdmin = useMe().data?.role === "admin";
+  const role = useMe().data?.role;
+  const isAdmin = role === "admin";
+  const canPick = isAdmin || role === "reseller";
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const list = useQuery({
@@ -63,12 +66,13 @@ export function AccountsPage() {
         {tag && <Button type="button" variant="secondary" onClick={() => setTag("")}>{t("accounts.note.tagFilter", { tag })} ×</Button>}
       </div>
       <ErrorAlert error={list.error} />
+      {canPick && picked.size > 0 && <BulkAccountsBar ids={[...picked]} onDone={() => setPicked(new Set())} />}
       {isAdmin && picked.size > 0 && <MoveBar ids={[...picked]} onDone={() => setPicked(new Set())} />}
       {list.isPending ? <Spinner /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-              <tr>{isAdmin && (
+              <tr>{canPick && (
                 <th className="w-8 px-4 py-3">
                   <input type="checkbox" aria-label={t("accounts.move.all")} checked={!!list.data?.items.length && list.data.items.every((a) => picked.has(a.id))}
                     onChange={(e) => setPicked(e.target.checked ? new Set(list.data?.items.map((a) => a.id)) : new Set())} />
@@ -78,7 +82,7 @@ export function AccountsPage() {
             <tbody>
               {list.data?.items.map((a) => (
                 <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
-                  {isAdmin && <td className="px-4 py-3"><input type="checkbox" aria-label={a.username} checked={picked.has(a.id)} onChange={() => toggle(a.id)} /></td>}
+                  {canPick && <td className="px-4 py-3"><input type="checkbox" aria-label={a.username} checked={picked.has(a.id)} onChange={() => toggle(a.id)} /></td>}
                   <td className="px-4 py-3">
                     <Link to="/accounts/$accountId" params={{ accountId: a.id }} className="font-medium text-brand hover:underline">{a.username}</Link>
                     {a.tags?.map((g) => (
@@ -93,7 +97,7 @@ export function AccountsPage() {
                 </tr>
               ))}
               {list.data?.items.length === 0 && (
-                <tr><td colSpan={isAdmin ? 6 : 5} className="px-4 py-6 text-center text-slate-500">{t("accounts.empty")}</td></tr>
+                <tr><td colSpan={canPick ? 6 : 5} className="px-4 py-6 text-center text-slate-500">{t("accounts.empty")}</td></tr>
               )}
             </tbody>
           </table>

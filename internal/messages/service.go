@@ -380,6 +380,58 @@ func (s *Service) Broadcast(ctx context.Context, c auth.Client, p *auth.Principa
 	return id, s.audit.Record(ctx, event(c, p, "messages.broadcast", id, map[string]any{"subject": subject, "recipients": n}))
 }
 
+// MaxChosen is the most accounts a message to chosen accounts may name.
+const MaxChosen = 100
+
+// SendToAccounts queues a message to chosen accounts: the sender's own
+// customers (admins: any account). Accounts without an email address are
+// skipped and counted. Unlike Broadcast it has no waiting time, as the list is
+// short and chosen by the sender (RSL-ACC-07, ADR-0078).
+func (s *Service) SendToAccounts(ctx context.Context, c auth.Client, p *auth.Principal, ids []string, in BroadcastInput) (jobID string, recipients, skipped int, err error) {
+	own, err := scopeOf(p)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	subject, body, err := checkText(in.Subject, in.Body)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	if len(ids) == 0 || len(ids) > MaxChosen {
+		return "", 0, 0, &validate.Error{Field: "account_ids", Code: validate.CodeFormat, Message: fmt.Sprintf("choose 1 to %d accounts", MaxChosen)}
+	}
+	var chosen []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		a, err := s.db.AccountByID(ctx, id)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && p.Login.Role != store.RoleAdmin && a.OwnerID != own) {
+			skipped++ // another's customer looks like no account
+			continue
+		}
+		if err != nil {
+			return "", 0, 0, err
+		}
+		if a.Email == "" {
+			skipped++
+			continue
+		}
+		chosen = append(chosen, a.ID)
+	}
+	if len(chosen) == 0 {
+		return "", 0, skipped, apperr.NewConflict("no_recipients", "none of the chosen accounts has an email address")
+	}
+	jobID, err = s.jobs.Enqueue(ctx, JobBroadcast, map[string]string{"sender_id": p.Login.ID, "ids": strings.Join(chosen, ","), "subject": subject, "body": body},
+		jobs.EnqueueOptions{MaxAttempts: 1, CreatedBy: p.Login.ID})
+	if err != nil {
+		return "", 0, 0, err
+	}
+	err = s.audit.Record(ctx, event(c, p, "messages.send", jobID, map[string]any{"subject": subject, "recipients": len(chosen), "skipped": skipped}))
+	return jobID, len(chosen), skipped, err
+}
+
 func (s *Service) broadcastJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
 	var p struct {
 		SenderID, Filter, Subject, Body string
@@ -389,7 +441,18 @@ func (s *Service) broadcastJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return nil, jobs.Permanent(err)
 	}
 	p.SenderID, p.Filter, p.Subject, p.Body = raw["sender_id"], raw["filter"], raw["subject"], raw["body"]
-	accts, err := s.db.ListAccounts(ctx, store.AccountFilter{OwnerID: p.Filter})
+	var accts []store.Account
+	var err error
+	if raw["ids"] != "" {
+		for _, id := range strings.Split(raw["ids"], ",") {
+			a, gerr := s.db.AccountByID(ctx, id)
+			if gerr == nil {
+				accts = append(accts, *a)
+			}
+		}
+	} else {
+		accts, err = s.db.ListAccounts(ctx, store.AccountFilter{OwnerID: p.Filter})
+	}
 	if err != nil {
 		return nil, err
 	}

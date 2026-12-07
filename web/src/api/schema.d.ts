@@ -501,6 +501,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend, unsuspend or change the package of many accounts at once
+         * @description RSL-ACC-07, ADR-0078. Up to 100 accounts. Each is changed on its own, with the same checks, audit entry and job as a single change, so one that cannot be changed (not the caller's customer, in the wrong state, a package over the reseller's quota) does not stop the others; the answer has a row for each, in the order asked, and failed counts the rows that are not ok. The caller needs the same privilege as for the single change (suspend, or modify).
+         */
+        post: operations["bulkAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an email to chosen accounts
+         * @description RSL-ACC-07, ADR-0078. Up to 100 accounts of the caller's (an admin's: any). The text may use the variables of the welcome message. Accounts without an email address, and accounts that are not the caller's, are skipped and counted. It has no waiting time, unlike the message to all customers.
+         */
+        post: operations["messageAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/suspend": {
         parameters: {
             query?: never;
@@ -9567,6 +9607,84 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    bulkAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "suspend" | "unsuspend" | "change_package";
+                    account_ids: string[];
+                    /** @description For suspend */
+                    reason?: string;
+                    /** @description For change_package; one of the caller's packages */
+                    package_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What happened to each account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            account_id: string;
+                            username: string;
+                            ok: boolean;
+                            error?: string;
+                            job_id?: string;
+                        }[];
+                        failed: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    messageAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    account_ids: string[];
+                    subject: string;
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                        recipients: number;
+                        skipped: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

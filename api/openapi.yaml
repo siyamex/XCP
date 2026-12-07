@@ -769,6 +769,93 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/bulk:
+    post:
+      tags: [accounts]
+      summary: Suspend, unsuspend or change the package of many accounts at once
+      description: >-
+        RSL-ACC-07, ADR-0078. Up to 100 accounts. Each is changed on its own, with the same checks, audit entry and
+        job as a single change, so one that cannot be changed (not the caller's customer, in the wrong state, a
+        package over the reseller's quota) does not stop the others; the answer has a row for each, in the order
+        asked, and failed counts the rows that are not ok. The caller needs the same privilege as for the single
+        change (suspend, or modify).
+      operationId: bulkAccounts
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, account_ids]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [suspend, unsuspend, change_package] }
+                account_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+                reason: { type: string, maxLength: 500, description: "For suspend" }
+                package_id: { type: string, description: "For change_package; one of the caller's packages" }
+      responses:
+        "200":
+          description: What happened to each account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, failed]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, username, ok]
+                      properties:
+                        account_id: { type: string }
+                        username: { type: string }
+                        ok: { type: boolean }
+                        error: { type: string }
+                        job_id: { type: string }
+                  failed: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /accounts/message:
+    post:
+      tags: [accounts]
+      summary: Send an email to chosen accounts
+      description: >-
+        RSL-ACC-07, ADR-0078. Up to 100 accounts of the caller's (an admin's: any). The text may use the variables
+        of the welcome message. Accounts without an email address, and accounts that are not the caller's, are
+        skipped and counted. It has no waiting time, unlike the message to all customers.
+      operationId: messageAccounts
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account_ids, subject, body]
+              additionalProperties: false
+              properties:
+                account_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+                subject: { type: string, maxLength: 200 }
+                body: { type: string, maxLength: 8000 }
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id, recipients, skipped]
+                properties:
+                  job_id: { type: string }
+                  recipients: { type: integer }
+                  skipped: { type: integer }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/suspend:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
