@@ -415,5 +415,9 @@ func (s *Service) SampleNow(ctx context.Context, p *auth.Principal) (int, error)
 	if p == nil || p.Login.Role != store.RoleAdmin {
 		return 0, apperr.ErrForbidden
 	}
-	return s.Sample(ctx)
+	n, err := s.Sample(ctx)
+	if err == nil {
+		_, _ = s.RecordDisk(ctx) // the day's disk figure as well, if the agent has measured it
+	}
+	return n, err
 }

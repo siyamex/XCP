@@ -3058,6 +3058,26 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/usage-history:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 366, default: 30 } }
+    get:
+      tags: [accounts]
+      summary: An account's disk use and traffic by day
+      description: >-
+        RSL-USE-02, ADR-0079. One row for each of the last days days, oldest first: the disk the home used at the
+        end of the day (null on a day without a measure; the measure is taken every hour) and the web, mail and FTP
+        traffic. For admins, the account's reseller, and the account itself with the stats feature. disk_mb and
+        bandwidth_mb (a month) are the package's limits, null when it has none.
+      operationId: getUsageHistory
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The history., content: { application/json: { schema: { $ref: "#/components/schemas/UsageHistory" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/resources:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -7665,6 +7685,26 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    UsageHistory:
+      type: object
+      required: [account_id, username, days, disk_mb, bandwidth_mb, items]
+      properties:
+        account_id: { type: string }
+        username: { type: string }
+        days: { type: integer }
+        disk_mb: { type: [integer, "null"], format: int64 }
+        bandwidth_mb: { type: [integer, "null"], format: int64 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [day, disk_bytes, web_bytes, mail_bytes, ftp_bytes]
+            properties:
+              day: { type: string, format: date }
+              disk_bytes: { type: [integer, "null"], format: int64 }
+              web_bytes: { type: integer, format: int64 }
+              mail_bytes: { type: integer, format: int64 }
+              ftp_bytes: { type: integer, format: int64 }
     MySQLProcess:
       type: object
       required: [id, user, host, db, command, state, info, time_sec, protected]

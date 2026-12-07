@@ -145,6 +145,9 @@ var resellerOnly = []string{store.RoleReseller}
 // reach only their own account.
 var adminOrUser = []string{store.RoleAdmin, store.RoleUser}
 
+// anyAccountRole is for what an account's owner, its reseller and the admins may all see.
+var anyAccountRole = []string{store.RoleAdmin, store.RoleReseller, store.RoleUser}
+
 // Server is the xcp-api HTTP handler.
 type Server struct {
 	Deps
@@ -395,6 +398,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/backups/{id}/restore", access: authed, roles: adminOnly, h: s.restoreBackup},
 		{method: "GET", path: "/api/v1/server/status", access: authed, roles: adminOnly, h: s.serverStatus},
 		{method: "GET", path: "/api/v1/server/metrics", access: authed, roles: adminOnly, h: s.serverMetrics},
+		{method: "GET", path: "/api/v1/accounts/{id}/usage-history", access: authed, roles: anyAccountRole, h: s.getUsageHistory},
 		{method: "GET", path: "/api/v1/accounts/{id}/resources", access: authed, roles: adminOrUser, h: s.getAccountResources},
 		{method: "GET", path: "/api/v1/server/resources", access: authed, roles: adminOnly, h: s.getServerResources},
 		{method: "POST", path: "/api/v1/server/resources/sample", access: authed, roles: adminOnly, h: s.sampleServerResources},

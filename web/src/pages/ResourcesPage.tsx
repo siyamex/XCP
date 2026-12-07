@@ -7,6 +7,7 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
+import { UsageHistoryCard } from "./UsageHistoryCard";
 
 type Series = components["schemas"]["ResourceSeries"];
 type Point = components["schemas"]["ResourcePoint"];
@@ -25,7 +26,7 @@ export function ResourcesPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("resources.title")}</h1>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t(admin ? "resources.introAdmin" : "resources.intro")}</p>
-      {admin ? <ServerResources /> : id ? <AccountResources accountId={id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {admin ? <ServerResources /> : id ? <><AccountResources accountId={id} /><UsageHistoryCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

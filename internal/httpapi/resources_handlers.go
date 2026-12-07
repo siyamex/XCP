@@ -45,3 +45,20 @@ func (s *Server) sampleServerResources(w http.ResponseWriter, r *http.Request) e
 	writeJSON(w, http.StatusOK, map[string]any{"accounts": n})
 	return nil
 }
+
+func (s *Server) getUsageHistory(w http.ResponseWriter, r *http.Request) error {
+	days := 0
+	if v := r.URL.Query().Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			n = -1
+		}
+		days = n
+	}
+	h, err := s.Resources.History(r.Context(), principal(r), r.PathValue("id"), days)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, h)
+	return nil
+}

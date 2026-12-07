@@ -308,6 +308,7 @@ func serve(args []string) error {
 	rds.RegisterJobs(worker)
 	mws.RegisterJobs(worker)
 	ress.RegisterJobs(worker)
+	ress.RegisterHistoryJobs(worker)
 	sshs.RegisterJobs(worker)
 	bks.UseBox(a.Box)
 	bks.RegisterJobs(worker)
@@ -348,6 +349,9 @@ func serve(args []string) error {
 		return err
 	}
 	if err := ress.Schedule(sched); err != nil {
+		return err
+	}
+	if err := ress.ScheduleHistory(sched); err != nil {
 		return err
 	}
 	go sched.Run(ctx)

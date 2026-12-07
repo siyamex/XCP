@@ -1439,6 +1439,17 @@
     "slowMissing": "It is on, but nothing has been logged yet.",
     "slowCols": { "when": "When", "user": "User", "db": "Database", "seconds": "Seconds", "rows": "Rows read", "statement": "Statement" }
   },
+  "usageHistory": {
+    "title": "Disk and traffic by day",
+    "range": "Period",
+    "days_one": "Last {{count}} day",
+    "days_other": "Last {{count}} days",
+    "disk": "Disk used",
+    "traffic": "Traffic per day",
+    "trafficTotal": "{{total}} in this period",
+    "perMonth": "{{limit}} a month allowed",
+    "noDisk": "The disk use is recorded once an hour. The first figures appear within the hour."
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",

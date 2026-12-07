@@ -15,6 +15,7 @@ import { usePackages } from "./PackagesPage";
 import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
 import { BulkAccountsBar } from "./BulkAccountsBar";
+import { UsageHistoryCard } from "./UsageHistoryCard";
 import { AccountIncludeCard } from "./CustomDirectives";
 import { fmtDate, fmtDateTime } from "../lib/format";
 
@@ -322,6 +323,8 @@ export function AccountDetailPage() {
       )}
       {(a.status === "active" || a.status === "suspended") && <AccountSSL accountId={a.id} />}
       {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountIncludeCard accountId={a.id} />}
+
+      <UsageHistoryCard accountId={a.id} />
 
       <Card>
         <CardTitle>{t("accounts.change")}</CardTitle>

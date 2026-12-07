@@ -2407,6 +2407,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/usage-history": {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * An account's disk use and traffic by day
+         * @description RSL-USE-02, ADR-0079. One row for each of the last days days, oldest first: the disk the home used at the end of the day (null on a day without a measure; the measure is taken every hour) and the web, mail and FTP traffic. For admins, the account's reseller, and the account itself with the stats feature. disk_mb and bandwidth_mb (a month) are the package's limits, null when it has none.
+         */
+        get: operations["getUsageHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/resources": {
         parameters: {
             query?: {
@@ -6361,6 +6385,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UsageHistory: {
+            account_id: string;
+            username: string;
+            days: number;
+            /** Format: int64 */
+            disk_mb: number | null;
+            /** Format: int64 */
+            bandwidth_mb: number | null;
+            items: {
+                /** Format: date */
+                day: string;
+                /** Format: int64 */
+                disk_bytes: number | null;
+                /** Format: int64 */
+                web_bytes: number;
+                /** Format: int64 */
+                mail_bytes: number;
+                /** Format: int64 */
+                ftp_bytes: number;
+            }[];
+        };
         MySQLProcess: {
             /** Format: int64 */
             id: number;
@@ -12820,6 +12865,33 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getUsageHistory: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getAccountResources: {
