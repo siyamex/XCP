@@ -50,6 +50,9 @@ type Login struct {
 	// sub-user through to the services as a customer of the account, so a
 	// Login with Permissions != nil is a sub-user whatever its Role says.
 	Permissions []string
+	// StaffAreas are the areas of the admin's panel a staff login (role admin)
+	// may use; nil for a full admin and for every other login (ADR-0089).
+	StaffAreas []string
 }
 
 // TOTPEnabled reports whether 2FA is active for the login.
@@ -57,17 +60,17 @@ func (l *Login) TOTPEnabled() bool { return len(l.TOTPSecretEnc) > 0 }
 
 const loginColumns = `id, username, role, password_hash, totp_secret_enc, totp_pending_enc, totp_last_step,
 	status, email, locale, must_change_password, COALESCE(owner_id, ''), COALESCE(account_id, ''),
-	created_at, updated_at, last_login_at, permissions`
+	created_at, updated_at, last_login_at, permissions, staff_areas`
 
 func scanLogin(s scanner) (*Login, error) {
 	var (
 		l                Login
 		created, updated string
 		lastLogin        sql.NullString
-		perms            sql.NullString
+		perms, staff     sql.NullString
 	)
 	err := s.Scan(&l.ID, &l.Username, &l.Role, &l.PasswordHash, &l.TOTPSecretEnc, &l.TOTPPendingEnc, &l.TOTPLastStep,
-		&l.Status, &l.Email, &l.Locale, &l.MustChangePassword, &l.OwnerID, &l.AccountID, &created, &updated, &lastLogin, &perms)
+		&l.Status, &l.Email, &l.Locale, &l.MustChangePassword, &l.OwnerID, &l.AccountID, &created, &updated, &lastLogin, &perms, &staff)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -81,6 +84,14 @@ func scanLogin(s scanner) (*Login, error) {
 	if perms.Valid && perms.String != "" {
 		if err := json.Unmarshal([]byte(perms.String), &l.Permissions); err != nil {
 			errs = [3]error{errs[0], errs[1], errors.Join(errs[2], err)}
+		}
+	}
+	if l.Role == RoleAdmin && staff.Valid && staff.String != "" {
+		if err := json.Unmarshal([]byte(staff.String), &l.StaffAreas); err != nil {
+			return nil, err
+		}
+		if l.StaffAreas == nil {
+			l.StaffAreas = []string{}
 		}
 	}
 	if l.Role == RoleSubuser && l.Permissions == nil {
@@ -124,11 +135,16 @@ func CreateLogin(ctx context.Context, q querier, l *Login) error {
 		b, _ := json.Marshal(append([]string{}, l.Permissions...))
 		perms = string(b)
 	}
+	var staff any
+	if l.Role == RoleAdmin && l.StaffAreas != nil {
+		b, _ := json.Marshal(append([]string{}, l.StaffAreas...))
+		staff = string(b)
+	}
 	_, err := q.ExecContext(ctx, `INSERT INTO logins (id, username, role, password_hash, status, email, locale,
-		must_change_password, owner_id, account_id, created_at, updated_at, permissions)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		must_change_password, owner_id, account_id, created_at, updated_at, permissions, staff_areas)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		l.ID, l.Username, l.Role, l.PasswordHash, l.Status, l.Email, l.Locale, l.MustChangePassword,
-		nullIfEmpty(l.OwnerID), nullIfEmpty(l.AccountID), FormatTime(now), FormatTime(now), perms)
+		nullIfEmpty(l.OwnerID), nullIfEmpty(l.AccountID), FormatTime(now), FormatTime(now), perms, staff)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: logins.username") {
 		return ErrConflict
 	}
@@ -306,4 +322,50 @@ func CountSubUsers(ctx context.Context, q querier, accountID string) (int, error
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM logins WHERE account_id = ? AND role = 'subuser'`, accountID).Scan(&n)
 	return n, err
+}
+
+// IsStaff reports a login of role admin that may use only some areas.
+func (l *Login) IsStaff() bool { return l.Role == RoleAdmin && l.StaffAreas != nil }
+
+// SetStaffAreas changes the areas of a staff login. ErrNotFound: not a staff login.
+func SetStaffAreas(ctx context.Context, q querier, id string, areas []string) error {
+	b, err := json.Marshal(append([]string{}, areas...))
+	if err != nil {
+		return err
+	}
+	res, err := q.ExecContext(ctx, `UPDATE logins SET staff_areas = ?, updated_at = ? WHERE id = ? AND role = ? AND staff_areas IS NOT NULL`,
+		string(b), FormatTime(time.Now().UTC()), id, RoleAdmin)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// StaffLogins returns the staff logins, by name.
+func (db *DB) StaffLogins(ctx context.Context) ([]Login, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE role = ? AND staff_areas IS NOT NULL ORDER BY username`, RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Login
+	for rows.Next() {
+		l, err := scanLogin(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *l)
+	}
+	return out, rows.Err()
+}
+
+// DeleteStaffLogin removes a staff login (and what hangs on it by foreign keys).
+func DeleteStaffLogin(ctx context.Context, q querier, id string) error {
+	if err := DeleteLoginSessions(ctx, q, id, nil); err != nil {
+		return err
+	}
+	return execOne(ctx, q, `DELETE FROM logins WHERE id = ? AND role = ? AND staff_areas IS NOT NULL`, id, RoleAdmin)
 }

@@ -1,0 +1,115 @@
+package httpapi
+
+import (
+	"slices"
+	"strings"
+)
+
+// Staff (ADM-RSL-07, ADR-0089). A staff login is an admin that may use only
+// some areas of the admin's panel: the support desk, DNS, mail, the database
+// server and the read-only monitoring pages. The router decides, for every
+// request, whether the route is in one of its areas; **a route that is in no
+// area is closed to it**, so a new admin route is closed to staff until it is
+// added here on purpose. The services see a normal admin, so they need no
+// knowledge of staff.
+
+// Staff areas.
+const (
+	StaffAccounts   = "accounts"   // the support desk: customers, packages to choose from, suspend, passwords, sign-in
+	StaffDNS        = "dns"        // zones and the server's DNS
+	StaffMail       = "mail"       // the mail server's queue, deliveries, holds, statistics, troubleshooter
+	StaffDatabases  = "databases"  // MariaDB connections, slow queries, the database map
+	StaffMonitoring = "monitoring" // status, metrics, services, jobs and the audit log: reading only
+)
+
+// StaffAreaList is every area, in the order the page shows them.
+var StaffAreaList = []string{StaffAccounts, StaffDNS, StaffMail, StaffDatabases, StaffMonitoring}
+
+// staffRoutes are the routes of a single method and path in an area. What is
+// not here and not in staffPrefixes is closed: terminating accounts,
+// impersonating, moving, bulk changes, resellers, the server's settings,
+// firewall, SSL, backups, the root terminal and managing staff.
+var staffRoutes = map[string]string{
+	"GET /api/v1/accounts":                                       StaffAccounts,
+	"POST /api/v1/accounts":                                      StaffAccounts,
+	"GET /api/v1/accounts/{id}":                                  StaffAccounts,
+	"PUT /api/v1/accounts/{id}":                                  StaffAccounts,
+	"GET /api/v1/accounts/usage":                                 StaffAccounts,
+	"GET /api/v1/accounts/{id}/note":                             StaffAccounts,
+	"PUT /api/v1/accounts/{id}/note":                             StaffAccounts,
+	"POST /api/v1/accounts/{id}/suspend":                         StaffAccounts,
+	"POST /api/v1/accounts/{id}/unsuspend":                       StaffAccounts,
+	"POST /api/v1/accounts/{id}/password":                        StaffAccounts,
+	"GET /api/v1/accounts/{id}/sign-in":                          StaffAccounts,
+	"POST /api/v1/accounts/{id}/sign-in/require-password-change": StaffAccounts,
+	"POST /api/v1/accounts/{id}/sign-in/reset-2fa":               StaffAccounts,
+	"GET /api/v1/packages":                                       StaffAccounts,
+	"GET /api/v1/packages/{id}":                                  StaffAccounts,
+	"GET /api/v1/feature-lists":                                  StaffAccounts,
+	"GET /api/v1/feature-lists/{id}":                             StaffAccounts,
+	"GET /api/v1/features":                                       StaffAccounts,
+	"GET /api/v1/server/php-versions":                            StaffAccounts,
+	"GET /api/v1/server/status":                                  StaffMonitoring,
+	"GET /api/v1/server/metrics":                                 StaffMonitoring,
+	"GET /api/v1/server/resources":                               StaffMonitoring,
+	"GET /api/v1/server/advisor":                                 StaffMonitoring,
+	"GET /api/v1/server/services":                                StaffMonitoring,
+	"GET /api/v1/server/services/restarts":                       StaffMonitoring,
+	"GET /api/v1/server/services/{id}/log":                       StaffMonitoring,
+	"GET /api/v1/server/jobs":                                    StaffMonitoring,
+	"GET /api/v1/server/alerts":                                  StaffMonitoring,
+	"GET /api/v1/server/malware":                                 StaffMonitoring,
+	"GET /api/v1/server/web/status":                              StaffMonitoring,
+	"GET /api/v1/server/backups":                                 StaffMonitoring,
+	"GET /api/v1/server/backups/report":                          StaffMonitoring,
+	"GET /api/v1/audit":                                          StaffMonitoring,
+	"PUT /api/v1/accounts/{id}/mail-hold":                        StaffMail,
+	"DELETE /api/v1/accounts/{id}/mail-hold":                     StaffMail,
+	"GET /api/v1/server/mail/deliverability":                     StaffMail,
+	"GET /api/v1/server/mail/deliveries":                         StaffMail,
+	"GET /api/v1/server/mail/holds":                              StaffMail,
+	"GET /api/v1/server/mail/stats":                              StaffMail,
+	"GET /api/v1/server/mail/trace":                              StaffMail,
+	"GET /api/v1/server/mail/queue":                              StaffMail,
+	"POST /api/v1/server/mail/queue":                             StaffMail,
+	"POST /api/v1/server/mail/repair-permissions":                StaffMail,
+	"GET /api/v1/server/dns":                                     StaffDNS,
+	"GET /api/v1/server/dns/orphans":                             StaffDNS,
+	"GET /api/v1/server/dns/sync":                                StaffDNS,
+	"POST /api/v1/server/dns/sync":                               StaffDNS,
+	"GET /api/v1/server/mysql":                                   StaffDatabases,
+	"GET /api/v1/server/mysql/processes":                         StaffDatabases,
+	"POST /api/v1/server/mysql/processes/{id}/kill":              StaffDatabases,
+	"GET /api/v1/server/mysql/slow-log":                          StaffDatabases,
+	"GET /api/v1/server/mysql/map":                               StaffDatabases,
+	"GET /api/v1/server/mysql/settings":                          StaffDatabases,
+}
+
+// staffPrefixes are whole families of routes (every method) in an area: the
+// DNS zones and their records, which are the customers' own pages as well.
+// The server's own settings (MariaDB's root password and remote access, the
+// mail server's settings, DNS settings and bulk changes) are listed one by
+// one above, or closed.
+var staffPrefixes = []struct{ prefix, area string }{
+	{"/api/v1/dns/", StaffDNS},
+}
+
+// staffBase are the routes every staff login has: its own sign-in pages,
+// tokens and announcements, and the jobs it started.
+func staffBase(pattern string) bool { return subUserBase(pattern) }
+
+// StaffMay reports whether a staff login with these areas may use a route.
+func StaffMay(areas []string, method, pattern string) bool {
+	if staffBase(pattern) {
+		return true
+	}
+	if a, ok := staffRoutes[method+" "+pattern]; ok {
+		return slices.Contains(areas, a)
+	}
+	for _, p := range staffPrefixes {
+		if strings.HasPrefix(pattern, p.prefix) {
+			return slices.Contains(areas, p.area)
+		}
+	}
+	return false
+}

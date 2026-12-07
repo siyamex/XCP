@@ -199,6 +199,7 @@ const admin: ToolGroup[] = [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected accounts" },
+      { key: "staff", to: "/staff", icon: UserCog, color: "violet", keywords: "staff support helpdesk limited admin team permissions areas" },
       { key: "advisor", to: "/advisor", icon: ClipboardCheck, color: "orange", keywords: "security advisor audit weak settings ssh root relay php eol hardening checklist" },
       { key: "countryBlocking", to: "/firewall", hash: "countries", icon: Globe, color: "orange", keywords: "geoip country block allow nations" },
       { key: "smtpRestrict", to: "/firewall", hash: "smtp", icon: Mails, color: "pink", keywords: "port 25 smtp outgoing spam block scripts" },
@@ -240,6 +241,19 @@ const pageAreas: Record<string, string> = {
   "/devtools": "apps", "/stats": "stats", "/resources": "stats", "/malware": "security", "/account/security": "",
 };
 
+/** The staff area of each admin page (ADM-RSL-07): what the server lets a staff login use. */
+const staffPageAreas: Record<string, string> = {
+  "/accounts": "accounts", "/accounts/new": "accounts", "/packages": "accounts", "/feature-lists": "accounts", "/usage": "accounts",
+  "/dns": "dns", "/dns/settings": "dns", "/email": "mail", "/databases": "databases",
+  "/services": "monitoring", "/jobs": "monitoring", "/audit": "monitoring", "/account/security": "",
+};
+
+/** Whether a staff login with these areas has a page. */
+export function staffHas(areas: readonly string[], to: string): boolean {
+  const area = staffPageAreas[to];
+  return area !== undefined && (area === "" || areas.includes(area));
+}
+
 /** Whether a sub-user with these areas has a page. */
 export function subUserHas(permissions: readonly string[], to: string): boolean {
   const area = pageAreas[to];
@@ -247,19 +261,20 @@ export function subUserHas(permissions: readonly string[], to: string): boolean 
 }
 
 /** The tool sections of a role; a sub-user's only have what it was given. */
-export function toolGroups(role: string | undefined, permissions?: readonly string[]): ToolGroup[] {
+export function toolGroups(role: string | undefined, permissions?: readonly string[], staff = false): ToolGroup[] {
   const groups = role === "admin" ? admin : role === "reseller" ? reseller : user;
   if (!permissions) return groups;
+  const has = staff ? staffHas : subUserHas;
   return groups
-    .map((g) => ({ ...g, tools: g.tools.filter((t) => subUserHas(permissions, t.to)) }))
+    .map((g) => ({ ...g, tools: g.tools.filter((t) => has(permissions, t.to)) }))
     .filter((g) => g.tools.length > 0);
 }
 
 /** Every tool of a role once (the first section that has it). */
-export function allTools(role: string | undefined, permissions?: readonly string[]): (Tool & { group: string })[] {
+export function allTools(role: string | undefined, permissions?: readonly string[], staff = false): (Tool & { group: string })[] {
   const seen = new Set<string>();
   const out: (Tool & { group: string })[] = [];
-  for (const g of toolGroups(role, permissions)) {
+  for (const g of toolGroups(role, permissions, staff)) {
     for (const t of g.tools) {
       const id = `${g.key}:${t.key}`;
       if (!seen.has(id)) {

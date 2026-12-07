@@ -61,8 +61,15 @@ check(st == 403, "an admin has no reseller overview", f"{st}")
 st, fl = a1.call("GET", "/feature-lists")
 check(st == 200 and len(fl["items"]) > 0, "a reseller sees the admin's feature lists", f"{st}")
 fl_id = fl["items"][0]["id"]
-st, _ = a1.call("POST", "/feature-lists", {"name": "mine", "features": []})
-check(st == 403, "but cannot make one", f"{st}")
+for f in fl["items"]:  # left by an earlier run
+    if f["own"] and f["name"] == "mine":
+        a1.call("DELETE", f"/feature-lists/{f['id']}")
+st, mine = a1.call("POST", "/feature-lists", {"name": "mine", "features": []})
+check(st == 201 and mine["own"], "and can make one of their own (RSL-PKG-02)", f"{st}")
+if st == 201:
+    a1.call("DELETE", f"/feature-lists/{mine['id']}")
+st, _ = a1.call("PUT", f"/feature-lists/{fl_id}", {"name": "changed", "features": []})
+check(st == 403, "but cannot change the admin's", f"{st}")
 st, p1 = a1.call("GET", "/packages")
 for p in p1["items"]:
     a1.call("DELETE", f"/packages/{p['id']}")

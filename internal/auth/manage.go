@@ -155,6 +155,7 @@ type NewLogin struct {
 	AccountID          string
 	MustChangePassword bool
 	Permissions        []string // a sub-user's areas (role subuser)
+	StaffAreas         []string // a staff login's areas (role admin); nil: a full admin
 }
 
 // subUserNameRe is the name of a sub-user: the account's name, a dot and
@@ -198,7 +199,7 @@ func (s *Service) CreateLogin(ctx context.Context, c Client, actor *Principal, i
 	}
 	l := &store.Login{
 		ID: ids.New(), Username: username, Role: in.Role, PasswordHash: hash, Email: email,
-		OwnerID: in.OwnerID, AccountID: in.AccountID, MustChangePassword: in.MustChangePassword, Permissions: in.Permissions,
+		OwnerID: in.OwnerID, AccountID: in.AccountID, MustChangePassword: in.MustChangePassword, Permissions: in.Permissions, StaffAreas: in.StaffAreas,
 	}
 	ev := audit.Event{
 		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: "login.create",

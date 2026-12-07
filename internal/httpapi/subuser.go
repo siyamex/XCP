@@ -100,6 +100,13 @@ func SubUserMay(areas []string, pattern string) bool {
 // handler sees. A sub-user gets a copy of its login in the role of a
 // customer: the stored login is never changed.
 func authorizeRole(p *auth.Principal, rt route) (*auth.Principal, error) {
+	if p.Login.IsStaff() {
+		// An admin with only some areas: the route must be one of them, and an admin's.
+		if (len(rt.roles) > 0 && !slices.Contains(rt.roles, store.RoleAdmin)) || !StaffMay(p.Login.StaffAreas, rt.method, rt.path) {
+			return nil, apperr.ErrForbidden
+		}
+		return p, nil
+	}
 	if p.Login.Role != store.RoleSubuser {
 		if len(rt.roles) > 0 && !slices.Contains(rt.roles, p.Login.Role) {
 			return nil, apperr.ErrForbidden

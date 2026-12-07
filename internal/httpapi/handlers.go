@@ -86,6 +86,8 @@ type meResponse struct {
 	// SubUser: a sub-user of the account, shown as a customer (role user) with only these areas.
 	SubUser     bool     `json:"sub_user,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
+	// StaffAreas: a staff login, an admin with only these areas (ADM-RSL-07).
+	StaffAreas []string `json:"staff_areas,omitempty"`
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
@@ -94,7 +96,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
 		ID: p.Login.ID, Username: p.Login.Username, Role: p.Login.Role, Email: p.Login.Email,
 		Locale: p.Login.Locale, TOTPEnabled: p.Login.TOTPEnabled(), Passkeys: s.Auth.HasPasskeys(r.Context(), p.Login.ID), MustChangePassword: p.Login.MustChangePassword,
 		MFARequired: s.Auth.MFAEnrollmentRequired(p.Login), ImpersonatorID: p.Session.ImpersonatorID, AccountID: p.Login.AccountID, CSRFToken: auth.CSRFToken(sessionToken(r)),
-		SubUser: p.Login.IsSubUser(), Permissions: p.Login.Permissions,
+		SubUser: p.Login.IsSubUser(), Permissions: p.Login.Permissions, StaffAreas: p.Login.StaffAreas,
 	})
 	return nil
 }

@@ -5205,6 +5205,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The staff logins and the areas they can be given (full admins only)
+         * @description ADM-RSL-07, ADR-0089. A staff login is an admin that may use only some areas of the admin's panel. Staff cannot manage staff.
+         */
+        get: operations["listStaff"];
+        put?: never;
+        /**
+         * Add a staff login
+         * @description It must change its password at the first sign-in. Areas: accounts (the support desk), dns, mail, databases and monitoring (reading only).
+         */
+        post: operations["addStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a staff login's areas, password, email or state
+         * @description Only what is sent changes. A new password or a reset of two-factor sign-in ends its sessions; a change of areas takes effect at once; deactivating ends its sessions.
+         */
+        put: operations["updateStaff"];
+        post?: never;
+        /** Remove a staff login */
+        delete: operations["deleteStaff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/advisor": {
         parameters: {
             query?: never;
@@ -6540,6 +6587,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StaffMember: {
+            id: string;
+            username: string;
+            email: string;
+            areas: ("accounts" | "dns" | "mail" | "databases" | "monitoring")[];
+            active: boolean;
+            totp: boolean;
+            must_change_password: boolean;
+            /** Format: date-time */
+            last_login_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        StaffList: {
+            items: components["schemas"]["StaffMember"][];
+            areas: string[];
+            max: number;
+        };
+        StaffNew: {
+            username: string;
+            password: string;
+            email?: string;
+            areas: string[];
+        };
+        StaffChange: {
+            areas?: string[];
+            password?: string;
+            email?: string;
+            active?: boolean;
+            reset_2fa?: boolean;
+        };
         UserDirectives: {
             content: string;
             job_id?: string;
@@ -7009,6 +7087,8 @@ export interface components {
             sub_user?: boolean;
             /** @description A sub-user's areas */
             permissions?: string[];
+            /** @description A staff login: an admin that may use only these areas of the admin's panel (ADM-RSL-07). Absent for a full admin. */
+            staff_areas?: string[];
         };
         Session: {
             id: string;
@@ -17936,6 +18016,105 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffNew"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffChange"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getAdvisor: {

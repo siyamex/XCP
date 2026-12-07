@@ -66,8 +66,8 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
     setClosed(next);
     store.set("xcp.home.closed", next.join(","));
   };
-  const sub = me?.sub_user ? me.permissions ?? [] : undefined; // a sub-user has the tools it was given, not the overview
-  const groups = toolGroups(me?.role, sub).map((g) => ({
+  const sub = me?.sub_user ? me.permissions ?? [] : me?.staff_areas; // a sub-user or a staff login has the tools it was given, not the overview
+  const groups = toolGroups(me?.role, sub, !!me?.staff_areas).map((g) => ({
     ...g,
     tools: g.tools.filter((tool) => matches(tool, t(`tools.items.${tool.key}`), t(`tools.groups.${g.key}`), q)),
   })).filter((g) => g.tools.length > 0);
