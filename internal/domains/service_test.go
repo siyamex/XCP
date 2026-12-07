@@ -747,3 +747,78 @@ func TestUserDirectives(t *testing.T) {
 		t.Errorf("removed: %q", inc)
 	}
 }
+
+func TestPreviewName(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	list, err := e.svc.List(ctx, alice, a.ID)
+	if err != nil || len(list) == 0 {
+		t.Fatal(list, err)
+	}
+	dm := list[0]
+
+	// Without a preview domain on the server: refused, and the settings say it is not available.
+	if _, err := e.svc.SetPreview(ctx, client, alice, dm.ID, true); !conflict(err, "no_preview_domain") {
+		t.Errorf("no preview domain: %v", err)
+	}
+	if w, _ := e.svc.WebSettings(ctx, alice, dm.ID); w.PreviewAvailable {
+		t.Error("available without a preview domain")
+	}
+	pd := "preview.host.example"
+	e.svc.SetPreviewDomain(func(context.Context) string { return pd })
+	if w, _ := e.svc.WebSettings(ctx, alice, dm.ID); !w.PreviewAvailable || w.Preview || w.PreviewHost != "" {
+		t.Errorf("before: %+v", w)
+	}
+
+	w, err := e.svc.SetPreview(ctx, client, alice, dm.ID, true)
+	if err != nil || !w.Preview || w.JobID == "" {
+		t.Fatalf("%+v %v", w, err)
+	}
+	host := w.PreviewHost
+	tail := strings.ToLower(dm.ID[len(dm.ID)-6:])
+	if host != "alice-example-"+tail+"."+pd {
+		t.Errorf("the name: %q", host)
+	}
+	e.waitJob(t, w.JobID)
+	if got := e.vhosts(t, "alice")["alice.example"].PreviewHost; got != host {
+		t.Errorf("the agent got %q, want %q", got, host)
+	}
+	// Other web settings keep it; the preview domain changing renames it.
+	if _, err := e.svc.SetWebSettings(ctx, client, alice, dm.ID, agent.WebOptions{Compress: true}); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := e.svc.WebSettings(ctx, alice, dm.ID); !w.Preview || w.PreviewHost != host || !w.Compress {
+		t.Errorf("another form changed it: %+v", w)
+	}
+	e.svc.SetPreviewDomain(func(context.Context) string { return "p2.example.net" })
+	if w, _ := e.svc.WebSettings(ctx, alice, dm.ID); w.PreviewHost != "alice-example-"+tail+".p2.example.net" {
+		t.Errorf("renamed: %q", w.PreviewHost)
+	}
+	e.svc.SetPreviewDomain(func(context.Context) string { return "" })
+	if w, _ := e.svc.WebSettings(ctx, alice, dm.ID); w.PreviewAvailable || w.PreviewHost != "" {
+		t.Errorf("without the domain: %+v", w)
+	}
+	e.svc.SetPreviewDomain(func(context.Context) string { return pd })
+
+	// Another account, an alias, and off.
+	if _, err := e.svc.SetPreview(ctx, client, bob, dm.ID, true); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account: %v", err)
+	}
+	al, err := e.svc.Add(ctx, client, alice, a.ID, domains.AddInput{Kind: store.DomainAlias, Name: "alias.example", ParentID: dm.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ve *validate.Error
+	if _, err := e.svc.SetPreview(ctx, client, alice, al.ID, true); !errors.As(err, &ve) {
+		t.Errorf("an alias: %v", err)
+	}
+	off, err := e.svc.SetPreview(ctx, client, alice, dm.ID, false)
+	if err != nil || off.Preview || off.PreviewHost != "" {
+		t.Fatalf("%+v %v", off, err)
+	}
+	e.waitJob(t, off.JobID)
+	if got := e.vhosts(t, "alice")["alice.example"].PreviewHost; got != "" {
+		t.Errorf("still on at the agent: %q", got)
+	}
+}

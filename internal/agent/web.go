@@ -91,19 +91,20 @@ const MaxSiteAddresses = 2
 
 // Vhost is the website of one domain.
 type Vhost struct {
-	Name       string // "*.example.com" for a wildcard subdomain
-	DocRoot    string // relative to the home folder
-	Canonical  string // "", CanonicalWWW or CanonicalBare
-	Redirects  []Redirect
-	TLS        *TLS // served over HTTPS too; nil = HTTP only
-	ForceHTTPS bool // HTTP redirects to HTTPS; needs TLS
-	Web        WebOptions
-	PHPVersion string            // "" = the site's
-	PHPIni     map[string]string // php.ini values (PHPIniKeys)
-	Include    string            // the admin's custom directives for this domain (ADM-WEB-03)
-	AppPort    int               // an app answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
-	WAF        string            // ModSecurity for this site (ADR-0064): WAFOn, WAFDetect or "" (off)
-	WAFOff     []int             // CRS rules switched off for it
+	Name        string // "*.example.com" for a wildcard subdomain
+	DocRoot     string // relative to the home folder
+	Canonical   string // "", CanonicalWWW or CanonicalBare
+	Redirects   []Redirect
+	TLS         *TLS // served over HTTPS too; nil = HTTP only
+	ForceHTTPS  bool // HTTP redirects to HTTPS; needs TLS
+	Web         WebOptions
+	PHPVersion  string            // "" = the site's
+	PHPIni      map[string]string // php.ini values (PHPIniKeys)
+	Include     string            // the admin's custom directives for this domain (ADM-WEB-03)
+	AppPort     int               // an app answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
+	WAF         string            // ModSecurity for this site (ADR-0064): WAFOn, WAFDetect or "" (off)
+	WAFOff      []int             // CRS rules switched off for it
+	PreviewHost string            // a temporary name that shows the site as well (USR-DOM-08); "": none
 }
 
 // ModSecurity engine settings of a vhost (ADR-0064).
@@ -442,6 +443,15 @@ var (
 {{- template "site" .}}
 {{- end}}
 </VirtualHost>
+{{- if .Preview}}
+# A temporary name to look at the site before its DNS points here (USR-DOM-08): over HTTP only, never indexed.
+<VirtualHost {{.S.Bind 80}}>
+    ServerName {{.Preview}}
+{{- template "nouserdir" .}}
+    Header set X-Robots-Tag "noindex, nofollow"
+{{- template "site" .}}
+</VirtualHost>
+{{- end}}
 {{- if .CertFile}}
 <VirtualHost {{.S.Bind 443}}>
     ServerName {{.ServerName}}
@@ -529,6 +539,7 @@ type vhostData struct {
 	Include                    string   // the domain's custom directives, indented
 	AppPort                    int      // proxied to an app on 127.0.0.1 (ADR-0059)
 	WAF                        string   // SecRuleEngine; "" leaves the global Off
+	Preview                    string   // the temporary name of the site (USR-DOM-08)
 	WAFOff                     []int
 }
 
@@ -660,7 +671,7 @@ func (w *Web) poolOf(s Site, v Vhost) (phpPool, bool) {
 }
 
 func (w *Web) vhostOf(s *siteData, v Vhost) vhostData {
-	d := vhostData{S: s, ServerName: v.Name, Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include), AppPort: v.AppPort, WAF: v.WAF, WAFOff: v.WAFOff}
+	d := vhostData{S: s, ServerName: v.Name, Preview: previewName(v.PreviewHost), Alias: "www." + v.Name, DocRoot: s.Home + "/" + v.DocRoot, Include: indentInclude(v.Include), AppPort: v.AppPort, WAF: v.WAF, WAFOff: v.WAFOff}
 	p, _ := w.poolOf(s.Site, v)
 	d.Socket = p.Socket
 	if v.TLS != nil {

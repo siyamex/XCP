@@ -1286,6 +1286,31 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/preview:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [domains]
+      summary: Turn the temporary preview name of a domain on or off
+      description: >-
+        USR-DOM-08, ADR-0088. While it is on, the site also answers on a name under the server's preview domain (see
+        preview_host in the web settings), so it can be looked at before the domain's DNS points here. Over HTTP only,
+        and sent with X-Robots-Tag noindex. The server needs a preview domain (a setting with a wildcard DNS record);
+        without one turning it on is a 409. Not for aliases and wildcard domains.
+      operationId: setPreview
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [enabled], additionalProperties: false, properties: { enabled: { type: boolean } } }
+      responses:
+        "202": { description: "Saved; job_id applies it.", content: { application/json: { schema: { $ref: "#/components/schemas/WebSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/env:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -9250,6 +9275,9 @@ components:
               days: { type: integer, minimum: 1, maximum: 365 }
         indexes: { type: array, items: { type: string }, description: "Folders that list their files when they have no index page (USR-WEB-06); / is the whole site" }
         maintenance: { $ref: "#/components/schemas/Maintenance" }
+        preview: { type: boolean, description: "The temporary preview name is on (USR-DOM-08); set with PUT /domains/{id}/preview, not here" }
+        preview_host: { type: string, description: "The preview name while it is on" }
+        preview_available: { type: boolean, description: "The server has a preview domain and this domain can have a preview" }
         env: { type: array, items: { $ref: "#/components/schemas/EnvVar" }, description: "Environment variables (USR-ADV-05); set with PUT /domains/{id}/env, not here" }
         mime_types:
           type: array

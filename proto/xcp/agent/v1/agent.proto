@@ -754,6 +754,7 @@ message VirtualHost {
   uint32 app_port = 11;             // proxied to an app on 127.0.0.1 (ADR-0059); 0: none
   string waf = 12;                  // ModSecurity: "On", "DetectionOnly" or "" (off) (ADR-0064)
   repeated uint32 waf_disabled = 13; // CRS rules switched off
+  string preview_host = 14;          // a temporary name that also shows the site (USR-DOM-08); "" = none
 }
 
 // WebOptions are the per-domain web settings of a user.

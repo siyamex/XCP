@@ -117,20 +117,21 @@ func (m StaticTXT) LookupTXT(_ context.Context, name string) ([]string, error) {
 
 // Service manages domains and redirects.
 type Service struct {
-	db       *store.DB
-	audit    *audit.Recorder
-	plans    *plans.Service
-	jobs     *jobs.Queue
-	agent    agentrpc.Client
-	zones    *zones.Service
-	certs    CertSource
-	resolver TXTResolver
-	key      []byte // signs verification tokens
-	onMail   zones.ChangeHook
-	defaults func(ctx context.Context) (phpVersion string, uploadMB int)
-	userDir  func(ctx context.Context) bool
-	waf      func(ctx context.Context, accountID string) (map[string]WAFVhost, error)
-	pool     func(ctx context.Context) (pm string, maxChildren, idle, maxRequests, terminate uint32)
+	db            *store.DB
+	audit         *audit.Recorder
+	plans         *plans.Service
+	jobs          *jobs.Queue
+	agent         agentrpc.Client
+	zones         *zones.Service
+	certs         CertSource
+	resolver      TXTResolver
+	key           []byte // signs verification tokens
+	onMail        zones.ChangeHook
+	defaults      func(ctx context.Context) (phpVersion string, uploadMB int)
+	userDir       func(ctx context.Context) bool
+	previewDomain func(ctx context.Context) string
+	waf           func(ctx context.Context, accountID string) (map[string]WAFVhost, error)
+	pool          func(ctx context.Context) (pm string, maxChildren, idle, maxRequests, terminate uint32)
 }
 
 // SetMailHook connects the mail service: it hears when a domain is added
@@ -148,6 +149,9 @@ func (s *Service) SetPool(f func(ctx context.Context) (pm string, maxChildren, i
 
 // SetUserDir connects the server setting for ~user URLs (ADM-WEB-10).
 func (s *Service) SetUserDir(f func(ctx context.Context) bool) { s.userDir = f }
+
+// SetPreviewDomain connects the server setting for temporary preview names (USR-DOM-08).
+func (s *Service) SetPreviewDomain(f func(ctx context.Context) string) { s.previewDomain = f }
 
 // WAFVhost is a domain's firewall as its vhost gets it (ADR-0064).
 type WAFVhost struct {

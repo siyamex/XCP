@@ -887,6 +887,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn the temporary preview name of a domain on or off
+         * @description USR-DOM-08, ADR-0088. While it is on, the site also answers on a name under the server's preview domain (see preview_host in the web settings), so it can be looked at before the domain's DNS points here. Over HTTP only, and sent with X-Robots-Tag noindex. The server needs a preview domain (a setting with a wildcard DNS record); without one turning it on is a 409. Not for aliases and wildcard domains.
+         */
+        put: operations["setPreview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/env": {
         parameters: {
             query?: never;
@@ -7867,6 +7889,12 @@ export interface components {
             /** @description Folders that list their files when they have no index page (USR-WEB-06); / is the whole site */
             indexes?: string[];
             maintenance?: components["schemas"]["Maintenance"];
+            /** @description The temporary preview name is on (USR-DOM-08); set with PUT /domains/{id}/preview, not here */
+            preview?: boolean;
+            /** @description The preview name while it is on */
+            preview_host?: string;
+            /** @description The server has a preview domain and this domain can have a preview */
+            preview_available?: boolean;
             /** @description Environment variables (USR-ADV-05); set with PUT /domains/{id}/env, not here */
             env?: components["schemas"]["EnvVar"][];
             /** @description Content types of file types (USR-WEB-07, ADR-0075); a file type is in one rule only */
@@ -10498,6 +10526,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserDirectives"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSettings"];
                 };
             };
             400: components["responses"]["Problem"];

@@ -27,6 +27,7 @@ type WebOptions struct {
 	MimeTypes     []MimeType        `json:"mime_types"`     // content types of file types (USR-WEB-07)
 	Handlers      []Handler         `json:"handlers"`       // what the server does with file types (USR-WEB-07)
 	Env           []EnvVar          `json:"env"`            // environment variables of the site's scripts (USR-ADV-05)
+	Preview       bool              `json:"preview"`        // the site also answers on a temporary name (USR-DOM-08)
 }
 
 // EnvVar is an environment variable given to the site's scripts and apps.
@@ -311,7 +312,7 @@ func cleanExts(field string, in []string) ([]string, error) {
 // Clean checks the options and returns them in their normal form
 // (lower-case, sorted, without duplicates).
 func (o WebOptions) Clean() (WebOptions, error) {
-	out := WebOptions{ErrorPages: map[string]string{}, Compress: o.Compress, Blocked: []string{}, CacheRules: []CacheRule{}}
+	out := WebOptions{ErrorPages: map[string]string{}, Compress: o.Compress, Preview: o.Preview, Blocked: []string{}, CacheRules: []CacheRule{}}
 	if len(o.ErrorPages) > MaxErrorPages {
 		return out, fmt.Errorf("at most %d error pages", MaxErrorPages)
 	}

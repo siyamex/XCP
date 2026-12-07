@@ -206,3 +206,19 @@ func (s *Server) putUserDirectives(w http.ResponseWriter, r *http.Request) error
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+// putPreview turns a domain's temporary preview name on or off (USR-DOM-08).
+func (s *Server) putPreview(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	ws, err := s.Domains.SetPreview(r.Context(), client(r), principal(r), r.PathValue("id"), in.Enabled)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, ws)
+	return nil
+}

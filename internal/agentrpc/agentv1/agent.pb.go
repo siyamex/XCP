@@ -2730,6 +2730,7 @@ type VirtualHost struct {
 	AppPort       uint32                 `protobuf:"varint,11,opt,name=app_port,json=appPort,proto3" json:"app_port,omitempty"`                                                                      // proxied to an app on 127.0.0.1 (ADR-0059); 0: none
 	Waf           string                 `protobuf:"bytes,12,opt,name=waf,proto3" json:"waf,omitempty"`                                                                                              // ModSecurity: "On", "DetectionOnly" or "" (off) (ADR-0064)
 	WafDisabled   []uint32               `protobuf:"varint,13,rep,packed,name=waf_disabled,json=wafDisabled,proto3" json:"waf_disabled,omitempty"`                                                   // CRS rules switched off
+	PreviewHost   string                 `protobuf:"bytes,14,opt,name=preview_host,json=previewHost,proto3" json:"preview_host,omitempty"`                                                           // a temporary name that also shows the site (USR-DOM-08); "" = none
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2853,6 +2854,13 @@ func (x *VirtualHost) GetWafDisabled() []uint32 {
 		return x.WafDisabled
 	}
 	return nil
+}
+
+func (x *VirtualHost) GetPreviewHost() string {
+	if x != nil {
+		return x.PreviewHost
+	}
+	return ""
 }
 
 // WebOptions are the per-domain web settings of a user.
@@ -18760,7 +18768,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x0ejournal_max_mb\x18\x04 \x01(\x05R\fjournalMaxMb\x12!\n" +
 	"\fjournal_days\x18\x05 \x01(\x05R\vjournalDays\"2\n" +
 	"\x16LogRotationSetResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\bR\achanged\"\xa1\x04\n" +
+	"\achanged\x18\x01 \x01(\bR\achanged\"\xc4\x04\n" +
 	"\vVirtualHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bdoc_root\x18\x02 \x01(\tR\adocRoot\x125\n" +
@@ -18777,7 +18785,8 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	" \x01(\tR\ainclude\x12\x19\n" +
 	"\bapp_port\x18\v \x01(\rR\aappPort\x12\x10\n" +
 	"\x03waf\x18\f \x01(\tR\x03waf\x12!\n" +
-	"\fwaf_disabled\x18\r \x03(\rR\vwafDisabled\x1a9\n" +
+	"\fwaf_disabled\x18\r \x03(\rR\vwafDisabled\x12!\n" +
+	"\fpreview_host\x18\x0e \x01(\tR\vpreviewHost\x1a9\n" +
 	"\vPhpIniEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf0\x05\n" +

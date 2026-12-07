@@ -154,7 +154,11 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 			wid = d.ParentID
 		}
 		if raw, ok := webs[wid]; ok {
-			v.Web = protoWeb(decodeWeb(raw))
+			o := decodeWeb(raw)
+			v.Web = protoWeb(o)
+			if o.Preview && d.Kind != store.DomainAlias && s.previewDomain != nil {
+				v.PreviewHost = previewHost(&d, s.previewDomain(ctx))
+			}
 		}
 		if ph, ok := phps[wid]; ok {
 			v.PhpVersion, v.PhpIni = ph.Version, ph.Ini

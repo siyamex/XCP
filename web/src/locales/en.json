@@ -895,6 +895,8 @@
       "security_password_classes": "0 to 4 of: lower case, upper case, digits, other characters. Existing passwords stay until changed.",
       "notices_enabled": "Suspension and reactivation notices, and warnings when disk space or monthly traffic runs low. Off sends none of them.",
       "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached.",
+      "web_preview_domain": "A domain with a wildcard DNS record (*.preview.example.com) that points here. Customers can then turn on a temporary name for each of their sites, like shop-example-com-a1b2c3.preview.example.com, to look at it before the real domain points to this server. Over HTTP only, and never indexed by search engines. Empty: no previews.",
+      "web_preview_domain": "A domain with a wildcard DNS record (*.preview.example.com) that points here. Customers can then turn on a temporary name for each of their sites, like shop-example-com-a1b2c3.preview.example.com, to look at it before the real domain points to this server. Over HTTP only, and never indexed by search engines. Empty: no previews.",
       "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains.",
       "web_redis_max_mb": "Customers with Redis in their feature list choose their Redis's memory up to this.",
       "web_waf_default": "ModSecurity with the OWASP Core Rule Set for every domain that does not choose for itself: off; detect (logs attacks, blocks nothing); on (attacks get 403).",
@@ -1882,6 +1884,18 @@
     "help": "These apply to every HTTPS website. The default HSTS header is sent only where a site sends none of its own. Let's Encrypt has no OCSP any more, so stapling only helps with other CAs' certificates.",
     "saved": "Saved. Apache was reloaded."
   },
+  "preview": {
+    "title": "Preview a site before its DNS points here",
+    "hint": "A temporary address that shows the site from this server, so you can test it after moving files and before you change the domain's DNS records. It works over HTTP only.",
+    "on": "The preview is on:",
+    "turnOn": "Turn on the preview",
+    "turnOff": "Turn off the preview",
+    "note": "Search engines are told not to index it. Turn it off when the domain points here."
+  },
+  "userDirectives": {
+    "title": "Your own web server directives",
+    "help": "A few Apache directives for this domain: extra headers, caching times, content types, error pages, redirects, compression, access by address. Others, such as handlers, aliases, includes and rewrites, are not allowed. They are tried on your sites first and saved only if the web server accepts them."
+  },
   "includes": {
     "title": "Custom Apache directives",
     "editor": "Apache directives",
@@ -2114,6 +2128,7 @@
       "team": "Team members",
       "maintenance": "Maintenance page",
       "envVars": "Environment variables",
+      "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",
       "ddns": "Dynamic DNS",
       "apps": "Node.js and Python apps",

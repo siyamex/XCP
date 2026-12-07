@@ -626,3 +626,37 @@ func TestPoolAcceptsTheFileTypesRunAsPHP(t *testing.T) {
 		t.Errorf("default pool:\n%s", p)
 	}
 }
+
+func TestPreviewHostGetsItsOwnVhost(t *testing.T) {
+	s := demoSite()
+	s.Vhosts = append(s.Vhosts, Vhost{Name: "shop.example", DocRoot: "public_html", PreviewHost: "shop-example-abc123.preview.host.example"})
+	got := string(render(vhostTmpl, testWeb().data(s, false)))
+	i := strings.Index(got, "ServerName shop-example-abc123.preview.host.example")
+	if i < 0 {
+		t.Fatalf("no preview vhost:\n%s", got)
+	}
+	// Its own block: the site's root and PHP, over HTTP, marked not to be indexed.
+	block := got[strings.LastIndex(got[:i], "<VirtualHost"):]
+	block = block[:strings.Index(block, "</VirtualHost>")]
+	for _, want := range []string{"X-Robots-Tag \"noindex, nofollow\"", "DocumentRoot", "proxy:unix"} {
+		if !strings.Contains(block, want) {
+			t.Errorf("preview vhost lacks %q:\n%s", want, block)
+		}
+	}
+	if strings.Count(got, "shop-example-abc123") != 1 {
+		t.Errorf("the name is in more than one place:\n%s", got)
+	}
+	// A site that redirects to HTTPS still shows its preview over HTTP.
+	s.Vhosts[len(s.Vhosts)-1].TLS = &TLS{CertPEM: "c", KeyPEM: "k"}
+	s.Vhosts[len(s.Vhosts)-1].ForceHTTPS = true
+	if got := string(render(vhostTmpl, testWeb().data(s, false))); !strings.Contains(got, "ServerName shop-example-abc123.preview.host.example") {
+		t.Errorf("no preview next to a forced HTTPS site")
+	}
+	// Anything that is not a host name is dropped, not written.
+	for _, bad := range []string{"x\nRequire all granted", "a b.example", "nodots", "UPPER.example", "a..b", strings.Repeat("a", 64) + ".example"} {
+		s.Vhosts[len(s.Vhosts)-1].PreviewHost = bad
+		if got := string(render(vhostTmpl, testWeb().data(s, false))); strings.Contains(got, "X-Robots-Tag") {
+			t.Errorf("%q was written:\n%s", bad, got)
+		}
+	}
+}

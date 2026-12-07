@@ -227,6 +227,7 @@ func serve(args []string) error {
 	setts.Start(ctx)
 	doms.SetDefaults(setts.PHPDefaults)
 	doms.SetUserDir(setts.UserDir)
+	doms.SetPreviewDomain(setts.PreviewDomain)
 	wafs := waf.NewService(a.DB, a.Audit, a.Plans, agent, doms, setts.WAFDefault)
 	doms.SetWAF(wafs.Vhosts)
 	rds := rediscache.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Cfg.Paths.HomesRoot, setts.RedisMaxMB)

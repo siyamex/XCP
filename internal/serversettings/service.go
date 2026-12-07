@@ -91,6 +91,7 @@ var defs = []def{
 	{Key: "php.default_version", Group: "php", Type: "string", Default: ""},
 	{Key: "php.upload_max_mb", Group: "php", Type: "int", Default: 64, Min: 1, Max: 2048},
 	{Key: "web.userdir", Group: "web", Type: "bool", Default: false},
+	{Key: "web.preview_domain", Group: "web", Type: "string", Default: ""},
 	{Key: "web.waf_default", Group: "web", Type: "enum", Default: "off", Options: []string{"off", "detect", "on"}},
 	{Key: "web.redis_max_mb", Group: "web", Type: "int", Default: 128, Min: 8, Max: 8192},
 	{Key: "auth.session_idle_minutes", Group: "panel", Type: "int", Default: 30, Min: 5, Max: 1440},
@@ -201,6 +202,14 @@ func (s *Service) UserDir(ctx context.Context) bool {
 	return v
 }
 
+// PreviewDomain is the domain whose names show customers' sites before their
+// DNS points here (USR-DOM-08); "" means no previews.
+func (s *Service) PreviewDomain(ctx context.Context) string {
+	d, _ := find("web.preview_domain")
+	v, _ := s.value(ctx, d).(string)
+	return v
+}
+
 // RedisMaxMB is the most memory an account's Redis may have (ADR-0065).
 func (s *Service) RedisMaxMB(ctx context.Context) int {
 	d, _ := find("web.redis_max_mb")
@@ -282,6 +291,12 @@ func (s *Service) check(d def, v any) (any, error) {
 		return nil, badField(field, "one of: "+strings.Join(d.Options, ", "))
 	case d.Key == "php.default_version" && str != "" && !phpVersionRe.MatchString(str):
 		return nil, badField(field, "a PHP version like 8.3, or empty for the newest installed")
+	case d.Key == "web.preview_domain" && str != "":
+		name, err := validate.Domain(str)
+		if err != nil || strings.HasPrefix(name, "*.") || len(name) > 120 {
+			return nil, badField(field, "a domain with a wildcard DNS record, like preview.example.com, or empty for no previews")
+		}
+		return name, nil
 	}
 	return str, nil
 }
@@ -340,6 +355,9 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	if _, ok := changed["web.waf_default"]; ok {
 		php = true // every site that follows the default is applied again
+	}
+	if _, ok := changed["web.preview_domain"]; ok {
+		php = true // every site with a preview gets its new name
 	}
 	for k := range changed {
 		php = php || strings.HasPrefix(k, "php.")

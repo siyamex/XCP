@@ -12,6 +12,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/agent"
 	agentv1 "github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
@@ -21,6 +22,10 @@ import (
 type WebSettings struct {
 	agent.WebOptions
 	JobID string `json:"job_id,omitempty"`
+	// PreviewHost is the temporary name of the site while its preview is on and the
+	// server has a preview domain (USR-DOM-08); PreviewAvailable says the server has one.
+	PreviewHost      string `json:"preview_host,omitempty"`
+	PreviewAvailable bool   `json:"preview_available"`
 }
 
 func decodeWeb(raw string) agent.WebOptions {
@@ -45,7 +50,82 @@ func (s *Service) WebSettings(ctx context.Context, p *auth.Principal, domainID s
 	if err != nil {
 		return WebSettings{}, err
 	}
-	return WebSettings{WebOptions: stripHashes(decodeWeb(raw))}, nil
+	return s.withPreview(ctx, d, WebSettings{WebOptions: stripHashes(decodeWeb(raw))}), nil
+}
+
+// previewHost is the temporary name of a domain under the server's preview
+// domain: its name with dashes for dots, and the tail of its ID so that two
+// domains never share a name.
+func previewHost(d *store.Domain, previewDomain string) string {
+	if previewDomain == "" || d.Kind == store.DomainAlias || strings.HasPrefix(d.Name, "*.") {
+		return ""
+	}
+	tail := strings.ToLower(d.ID)
+	if len(tail) > 6 {
+		tail = tail[len(tail)-6:]
+	}
+	label := strings.ReplaceAll(d.Name, ".", "-")
+	if len(label) > 63-len(tail)-1 {
+		label = strings.Trim(label[:63-len(tail)-1], "-")
+	}
+	return label + "-" + tail + "." + previewDomain
+}
+
+func (s *Service) withPreview(ctx context.Context, d *store.Domain, w WebSettings) WebSettings {
+	if s.previewDomain == nil {
+		return w
+	}
+	if pd := s.previewDomain(ctx); pd != "" {
+		w.PreviewAvailable = d.Kind != store.DomainAlias && !strings.HasPrefix(d.Name, "*.")
+		if w.Preview {
+			w.PreviewHost = previewHost(d, pd)
+		}
+	}
+	return w
+}
+
+// SetPreview turns a domain's temporary preview name on or off and applies
+// it (USR-DOM-08, ADR-0088). The server must have a preview domain.
+func (s *Service) SetPreview(ctx context.Context, c auth.Client, p *auth.Principal, domainID string, on bool) (WebSettings, error) {
+	d, a, err := s.domainForChange(ctx, p, domainID, FeatureDomains)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	if d.Kind == store.DomainAlias || strings.HasPrefix(d.Name, "*.") {
+		return WebSettings{}, badField("domain", validate.CodeFormat, "a preview is for a domain with a site of its own, not an alias or a wildcard")
+	}
+	if on && (s.previewDomain == nil || s.previewDomain(ctx) == "") {
+		return WebSettings{}, apperr.NewConflict("no_preview_domain", "this server has no preview domain: ask your host to set one")
+	}
+	raw0, err := s.db.DomainWeb(ctx, d.ID)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	cur := decodeWeb(raw0)
+	cur.Preview = on
+	clean, err := cur.Clean()
+	if err != nil {
+		return WebSettings{}, badField("options", validate.CodeFormat, err.Error())
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetDomainWeb(ctx, tx, d.ID, string(raw), time.Now().UTC()); err != nil {
+			return err
+		}
+		if jobID, err = s.enqueue(ctx, tx, p, a.ID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "domain.preview", a.ID, "domain", d.ID, map[string]any{"domain": d.Name, "enabled": on}))
+	})
+	if err != nil {
+		return WebSettings{}, err
+	}
+	w := s.withPreview(ctx, d, WebSettings{WebOptions: stripHashes(clean), JobID: jobID})
+	return w, nil
 }
 
 // stripHashes removes the password hashes: the API never shows them.
@@ -78,6 +158,7 @@ func (s *Service) SetWebSettings(ctx context.Context, c auth.Client, p *auth.Pri
 	}
 	in.ProtectedDirs = decodeWeb(raw0).ProtectedDirs
 	in.Env = decodeWeb(raw0).Env                 // its own form: saving other settings does not change them
+	in.Preview = decodeWeb(raw0).Preview         // its own switch
 	in.Maintenance = decodeWeb(raw0).Maintenance // its own switch: saving other settings does not change it
 	clean, err := in.Clean()
 	if err != nil {

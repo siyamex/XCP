@@ -7,6 +7,7 @@ import { useMe } from "../auth";
 import { ProtectedDirsCard } from "./ProtectedDirsCard";
 import { UserDirectivesCard } from "./CustomDirectives";
 import { EnvCard } from "./EnvCard";
+import { PreviewCard } from "./PreviewCard";
 import { MaintenanceCard } from "./MaintenanceCard";
 import { WebSettingsCard } from "./WebSettingsCard";
 import { DomainPHPCard } from "./DomainPHPCard";
@@ -69,6 +70,7 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
       <AddDomain accountId={accountId} domains={list} onStarted={started} />
       <WebSettingsCard domains={list} onStarted={started} />
       <MaintenanceCard domains={list} onStarted={started} />
+      <PreviewCard domains={list} />
       <EnvCard domains={list} onStarted={started} />
       <UserDirectivesCard domains={list} />
       <DomainPHPCard domains={list} onStarted={started} />
