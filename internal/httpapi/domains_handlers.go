@@ -165,3 +165,18 @@ func (s *Server) putMaintenance(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, ws)
 	return nil
 }
+
+func (s *Server) putDomainEnv(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Vars []agent.EnvVar `json:"vars"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	ws, err := s.Domains.SetEnv(r.Context(), client(r), principal(r), r.PathValue("id"), in.Vars)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, ws)
+	return nil
+}

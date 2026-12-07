@@ -592,3 +592,52 @@ func TestMaintenance(t *testing.T) {
 		t.Errorf("audited changes: %d %v", n, err)
 	}
 }
+
+func TestEnvVars(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	list, err := e.svc.List(ctx, alice, a.ID)
+	if err != nil || len(list) == 0 {
+		t.Fatal(list, err)
+	}
+	dm := list[0]
+	ws, err := e.svc.SetEnv(ctx, client, alice, dm.ID, []agent.EnvVar{{Name: "DB_PASSWORD", Value: "s3cret-value"}, {Name: "APP_ENV", Value: "production"}})
+	if err != nil || len(ws.Env) != 2 || ws.Env[0].Name != "APP_ENV" || ws.JobID == "" {
+		t.Fatalf("%+v %v", ws, err)
+	}
+	e.waitJob(t, ws.JobID)
+	if env := e.vhosts(t, "alice")["alice.example"].Web.Env; len(env) != 2 || env[1].Value != "s3cret-value" {
+		t.Fatalf("the agent got %+v", env)
+	}
+	// The other forms leave them alone.
+	if _, err := e.svc.SetWebSettings(ctx, client, alice, dm.ID, agent.WebOptions{Compress: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.WebSettings(ctx, alice, dm.ID); len(got.Env) != 2 || !got.Compress {
+		t.Errorf("another form changed them: %+v", got)
+	}
+	// Refused, and not reachable by another account.
+	if _, err := e.svc.SetEnv(ctx, client, alice, dm.ID, []agent.EnvVar{{Name: "LD_PRELOAD", Value: "x"}}); !field(err, "env") {
+		t.Errorf("a reserved name: %v", err)
+	}
+	if _, err := e.svc.SetEnv(ctx, client, bob, dm.ID, nil); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account: %v", err)
+	}
+	// The values are never in the audit log.
+	var n int
+	if err := e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE details LIKE '%s3cret%'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("a value is in the audit log: %d %v", n, err)
+	}
+	if err := e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action = 'domain.env' AND details LIKE '%DB_PASSWORD%'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("the names are audited: %d %v", n, err)
+	}
+	// Taking them all away.
+	ws, err = e.svc.SetEnv(ctx, client, alice, dm.ID, nil)
+	if err != nil || len(ws.Env) != 0 {
+		t.Fatalf("%+v %v", ws, err)
+	}
+}

@@ -5,6 +5,7 @@ import { ApiError, api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ProtectedDirsCard } from "./ProtectedDirsCard";
+import { EnvCard } from "./EnvCard";
 import { MaintenanceCard } from "./MaintenanceCard";
 import { WebSettingsCard } from "./WebSettingsCard";
 import { DomainPHPCard } from "./DomainPHPCard";
@@ -67,6 +68,7 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
       <AddDomain accountId={accountId} domains={list} onStarted={started} />
       <WebSettingsCard domains={list} onStarted={started} />
       <MaintenanceCard domains={list} onStarted={started} />
+      <EnvCard domains={list} onStarted={started} />
       <DomainPHPCard domains={list} onStarted={started} />
       <ProtectedDirsCard domains={list} onStarted={started} />
       {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}

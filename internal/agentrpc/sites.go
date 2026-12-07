@@ -61,6 +61,9 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 			for _, r := range w.GetMimeTypes() {
 				vh.Web.MimeTypes = append(vh.Web.MimeTypes, agent.MimeType{Extensions: r.GetExts(), Type: r.GetType()})
 			}
+			for _, e := range w.GetEnv() {
+				vh.Web.Env = append(vh.Web.Env, agent.EnvVar{Name: e.GetName(), Value: e.GetValue()})
+			}
 			for _, r := range w.GetHandlers() {
 				vh.Web.Handlers = append(vh.Web.Handlers, agent.Handler{Extensions: r.GetExts(), Handler: r.GetHandler()})
 			}

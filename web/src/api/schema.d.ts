@@ -818,6 +818,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the environment variables of a domain's scripts and apps
+         * @description USR-ADV-05, ADR-0076. Replaces the whole list. The variables reach PHP ($_SERVER and getenv) as Apache SetEnv. Names that belong to the server (PATH, LD_*, PHP*, HTTP*, ...) and ${...} in a value are refused. Values are stored as they are and never written to the audit log. It has its own form: saving the other web settings does not change them.
+         */
+        put: operations["setDomainEnv"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/web": {
         parameters: {
             query?: never;
@@ -7406,6 +7428,10 @@ export interface components {
             /** @description Addresses and networks that see the site as usual */
             allow: string[];
         };
+        EnvVar: {
+            name: string;
+            value: string;
+        };
         WebSettings: {
             /** @description Status code (400, 401, 403, 404, 500, 502, 503) to the URL path of the page, like /errors/404.html */
             error_pages: {
@@ -7437,6 +7463,8 @@ export interface components {
             /** @description Folders that list their files when they have no index page (USR-WEB-06); / is the whole site */
             indexes?: string[];
             maintenance?: components["schemas"]["Maintenance"];
+            /** @description Environment variables (USR-ADV-05); set with PUT /domains/{id}/env, not here */
+            env?: components["schemas"]["EnvVar"][];
             /** @description Content types of file types (USR-WEB-07, ADR-0075); a file type is in one rule only */
             mime_types?: {
                 extensions: string[];
@@ -9922,6 +9950,38 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Maintenance"];
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setDomainEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    vars: components["schemas"]["EnvVar"][];
+                };
             };
         };
         responses: {

@@ -428,6 +428,18 @@
         "308": "308 permanent (keeps method)"
       }
     },
+    "env": {
+      "title": "Environment variables",
+      "hint": "Values your scripts and apps read, like database passwords and API keys, so they need not be written into files. PHP reads them from $_SERVER and getenv().",
+      "none": "No variables yet.",
+      "name": "Name",
+      "value": "Value",
+      "add": "Add a variable",
+      "remove": "Remove",
+      "show": "Show the values",
+      "saved": "Saved. The site picks them up in a moment.",
+      "reserved": "Names that belong to the server, like PATH, LD_*, PHP*, HTTP* and REMOTE_*, cannot be used. A value is one line of at most 1024 characters, without ${...}."
+    },
     "maintenance": {
       "title": "Maintenance page",
       "hint": "While it is on, visitors of the domain see a page that says it is down for maintenance, with a request to try again later (search engines are told it is temporary, so your ranking is safe). The addresses you list still see the site as usual, so you can work on it. Certificate renewals keep working.",
@@ -1993,6 +2005,7 @@
       "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",
+      "envVars": "Environment variables",
       "ddns": "Dynamic DNS",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",

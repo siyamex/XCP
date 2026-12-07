@@ -758,6 +758,12 @@ message WebOptions {
   Maintenance maintenance = 12;  // the site answers 503 with a page (USR-WEB-12)
   repeated MimeRule mime_types = 13;  // content types of file types (USR-WEB-07)
   repeated HandlerRule handlers = 14;  // what the server does with file types (USR-WEB-07)
+  repeated EnvVar env = 15;  // environment variables of the site (USR-ADV-05)
+}
+
+message EnvVar {
+  string name = 1;
+  string value = 2;
 }
 
 message MimeRule {

@@ -265,3 +265,49 @@ func TestMimeTypesAndHandlers(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvVars(t *testing.T) {
+	o, err := WebOptions{Env: []EnvVar{{Name: "STRIPE_KEY", Value: `sk "live" \ 1`}, {Name: " app_env ", Value: "production"}, {Name: "EMPTY", Value: ""}}}.Clean()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Env[0].Name != "EMPTY" || o.Env[1].Name != "STRIPE_KEY" || o.Env[2].Name != "app_env" {
+		t.Errorf("not sorted and trimmed: %+v", o.Env)
+	}
+	got := o.directives("x.example", "")
+	for _, want := range []string{
+		`SetEnv STRIPE_KEY "sk \"live\" ` + `\\` + ` 1"` + "\n",
+		`SetEnv app_env "production"`,
+		`SetEnv EMPTY ""` + "\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	long := strings.Repeat("x", MaxEnvValue+1)
+	many := make([]EnvVar, MaxEnvVars+1)
+	for i := range many {
+		many[i] = EnvVar{Name: "V" + strings.Repeat("A", i%5) + string(rune('A'+i%26)) + string(rune('a'+i/26))}
+	}
+	for name, v := range map[string][]EnvVar{
+		"empty name":      {{Name: ""}},
+		"digit first":     {{Name: "1A"}},
+		"dash":            {{Name: "A-B"}},
+		"injection name":  {{Name: "A B"}},
+		"newline value":   {{Name: "A", Value: "x\nRequire all granted"}},
+		"tab value":       {{Name: "A", Value: "x\ty"}},
+		"substitution":    {{Name: "A", Value: "${APACHE_RUN_USER}"}},
+		"long value":      {{Name: "A", Value: long}},
+		"twice":           {{Name: "A"}, {Name: "A"}},
+		"path":            {{Name: "PATH", Value: "/tmp"}},
+		"preload":         {{Name: "ld_preload", Value: "/tmp/x.so"}},
+		"php ini scan":    {{Name: "PHPRC", Value: "/tmp"}},
+		"httpoxy":         {{Name: "HTTP_PROXY", Value: "http://evil"}},
+		"server variable": {{Name: "REMOTE_ADDR", Value: "1.2.3.4"}},
+		"too many":        many,
+	} {
+		if _, err := (WebOptions{Env: v}).Clean(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

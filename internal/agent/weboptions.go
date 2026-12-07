@@ -26,6 +26,67 @@ type WebOptions struct {
 	Maintenance   Maintenance       `json:"maintenance"`    // the site answers "back soon" (USR-WEB-12)
 	MimeTypes     []MimeType        `json:"mime_types"`     // content types of file types (USR-WEB-07)
 	Handlers      []Handler         `json:"handlers"`       // what the server does with file types (USR-WEB-07)
+	Env           []EnvVar          `json:"env"`            // environment variables of the site's scripts (USR-ADV-05)
+}
+
+// EnvVar is an environment variable given to the site's scripts and apps.
+type EnvVar struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// Bounds of the environment variables (ADR-0076).
+const (
+	MaxEnvVars  = 50
+	MaxEnvValue = 1024
+)
+
+var envNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
+
+// envReserved are names, and starts of names, that a site may not set: the
+// server's and the request's own variables and what changes how programs load.
+var envReserved = []string{
+	"LD_", "XCP_", "PHP", "APACHE_", "HTTP", "SSL_", "REMOTE_", "SERVER_", "REQUEST_", "DOCUMENT_", "SCRIPT_", "QUERY_", "CONTENT_",
+	"GATEWAY_", "REDIRECT_", "PATH", "HOME", "USER", "LOGNAME", "SHELL", "IFS", "BASH", "PWD", "TMPDIR", "LANG", "LC_", "TZ", "ORIG_",
+	"AUTH_TYPE", "CONTEXT_", "UNIQUE_ID", "PYTHON", "NODE_OPTIONS", "RUBY", "PERL", "GCONV_", "LOCALDOMAIN", "RES_OPTIONS", "HOSTALIASES",
+}
+
+func cleanEnv(in []EnvVar) ([]EnvVar, error) {
+	if len(in) > MaxEnvVars {
+		return nil, fmt.Errorf("at most %d environment variables", MaxEnvVars)
+	}
+	out := make([]EnvVar, 0, len(in))
+	seen := map[string]bool{}
+	for _, v := range in {
+		name := strings.TrimSpace(v.Name)
+		if !envNameRe.MatchString(name) {
+			return nil, fmt.Errorf("environment variable %q: letters, digits and underscores, not starting with a digit, up to 64", v.Name)
+		}
+		up := strings.ToUpper(name)
+		for _, r := range envReserved {
+			if strings.HasPrefix(up, r) {
+				return nil, fmt.Errorf("environment variable %s: names starting with %s belong to the server", name, r)
+			}
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("environment variable %s is listed twice", name)
+		}
+		seen[name] = true
+		if len(v.Value) > MaxEnvValue {
+			return nil, fmt.Errorf("environment variable %s: the value is at most %d bytes", name, MaxEnvValue)
+		}
+		for _, r := range v.Value {
+			if r < ' ' || r == 0x7f {
+				return nil, fmt.Errorf("environment variable %s: the value has a control character or a new line", name)
+			}
+		}
+		if strings.Contains(v.Value, "${") {
+			return nil, fmt.Errorf("environment variable %s: ${...} is not allowed in a value", name)
+		}
+		out = append(out, EnvVar{Name: name, Value: v.Value})
+	}
+	slices.SortFunc(out, func(a, b EnvVar) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
 }
 
 // MimeType gives files of some types a content type (Apache AddType).
@@ -405,6 +466,10 @@ func (o WebOptions) Clean() (WebOptions, error) {
 	slices.Sort(out.Blocked)
 	slices.Sort(out.Hotlink.Hosts)
 	slices.Sort(out.Hotlink.Extensions)
+	var eerr error
+	if out.Env, eerr = cleanEnv(o.Env); eerr != nil {
+		return out, eerr
+	}
 	var terr error
 	if out.MimeTypes, out.Handlers, terr = cleanTypes(o.MimeTypes, o.Handlers); terr != nil {
 		return out, terr
@@ -529,6 +594,9 @@ func (o WebOptions) directives(host, socket string) string {
 	}
 	for _, r := range o.CacheRules {
 		fmt.Fprintf(&b, "    <IfModule mod_expires.c>\n        <FilesMatch \"\\.(%s)$\">\n            ExpiresActive On\n            ExpiresDefault \"access plus %d days\"\n        </FilesMatch>\n    </IfModule>\n", strings.Join(r.Extensions, "|"), r.Days)
+	}
+	for _, v := range o.Env {
+		fmt.Fprintf(&b, "    SetEnv %s \"%s\"\n", v.Name, strings.NewReplacer("\\", "\\\\", "\"", "\\\"").Replace(v.Value))
 	}
 	for _, r := range o.MimeTypes {
 		fmt.Fprintf(&b, "    AddType %s .%s\n", r.Type, strings.Join(r.Extensions, " ."))

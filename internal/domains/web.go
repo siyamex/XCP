@@ -77,6 +77,7 @@ func (s *Service) SetWebSettings(ctx context.Context, c auth.Client, p *auth.Pri
 		return WebSettings{}, err
 	}
 	in.ProtectedDirs = decodeWeb(raw0).ProtectedDirs
+	in.Env = decodeWeb(raw0).Env                 // its own form: saving other settings does not change them
 	in.Maintenance = decodeWeb(raw0).Maintenance // its own switch: saving other settings does not change it
 	clean, err := in.Clean()
 	if err != nil {
@@ -151,6 +152,50 @@ func (s *Service) SetMaintenance(ctx context.Context, c auth.Client, p *auth.Pri
 	return WebSettings{WebOptions: stripHashes(clean), JobID: jobID}, nil
 }
 
+// SetEnv saves the environment variables of a domain's scripts and apps and
+// applies them (USR-ADV-05, ADR-0076). The values never go to the audit log.
+func (s *Service) SetEnv(ctx context.Context, c auth.Client, p *auth.Principal, domainID string, vars []agent.EnvVar) (WebSettings, error) {
+	d, a, err := s.domainForChange(ctx, p, domainID, FeatureDomains)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	if d.Kind == store.DomainAlias {
+		return WebSettings{}, badField("domain", validate.CodeFormat, "an alias shows another domain's site: set it there")
+	}
+	raw0, err := s.db.DomainWeb(ctx, d.ID)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	cur := decodeWeb(raw0)
+	cur.Env = vars
+	clean, err := cur.Clean()
+	if err != nil {
+		return WebSettings{}, badField("env", validate.CodeFormat, err.Error())
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return WebSettings{}, err
+	}
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetDomainWeb(ctx, tx, d.ID, string(raw), time.Now().UTC()); err != nil {
+			return err
+		}
+		if jobID, err = s.enqueue(ctx, tx, p, a.ID); err != nil {
+			return err
+		}
+		names := make([]string, len(clean.Env))
+		for i, v := range clean.Env {
+			names[i] = v.Name
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "domain.env", a.ID, "domain", d.ID, map[string]any{"domain": d.Name, "names": names}))
+	})
+	if err != nil {
+		return WebSettings{}, err
+	}
+	return WebSettings{WebOptions: stripHashes(clean), JobID: jobID}, nil
+}
+
 // protoWeb converts saved web settings for the agent request.
 func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 	w := &agentv1.WebOptions{
@@ -168,6 +213,9 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 		w.CacheRules = append(w.CacheRules, &agentv1.CacheRule{Exts: r.Extensions, Days: uint32(r.Days)}) //nolint:gosec // G115: 1..365 by Clean
 	}
 	w.Indexes = o.Indexes
+	for _, e := range o.Env {
+		w.Env = append(w.Env, &agentv1.EnvVar{Name: e.Name, Value: e.Value})
+	}
 	for _, r := range o.MimeTypes {
 		w.MimeTypes = append(w.MimeTypes, &agentv1.MimeRule{Exts: r.Extensions, Type: r.Type})
 	}

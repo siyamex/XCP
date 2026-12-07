@@ -1161,6 +1161,36 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/env:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [domains]
+      summary: Set the environment variables of a domain's scripts and apps
+      description: >-
+        USR-ADV-05, ADR-0076. Replaces the whole list. The variables reach PHP ($_SERVER and getenv) as Apache
+        SetEnv. Names that belong to the server (PATH, LD_*, PHP*, HTTP*, ...) and ${...} in a value are refused.
+        Values are stored as they are and never written to the audit log. It has its own form: saving the other web
+        settings does not change them.
+      operationId: setDomainEnv
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vars]
+              additionalProperties: false
+              properties:
+                vars: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/EnvVar" } }
+      responses:
+        "202": { description: "Saved; job_id applies it.", content: { application/json: { schema: { $ref: "#/components/schemas/WebSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/web:
     get:
       tags: [domains]
@@ -8707,6 +8737,12 @@ components:
         retry_minutes: { type: integer, minimum: 0, maximum: 1440, description: "The Retry-After for browsers and search engines; 0: 60" }
         allow: { type: array, maxItems: 20, items: { type: string }, description: "Addresses and networks that see the site as usual" }
 
+    EnvVar:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, maxLength: 64, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
+        value: { type: string, maxLength: 1024 }
     WebSettings:
       type: object
       required: [error_pages, hotlink, blocked, compress, cache_rules, protected_dirs]
@@ -8741,6 +8777,7 @@ components:
               days: { type: integer, minimum: 1, maximum: 365 }
         indexes: { type: array, items: { type: string }, description: "Folders that list their files when they have no index page (USR-WEB-06); / is the whole site" }
         maintenance: { $ref: "#/components/schemas/Maintenance" }
+        env: { type: array, items: { $ref: "#/components/schemas/EnvVar" }, description: "Environment variables (USR-ADV-05); set with PUT /domains/{id}/env, not here" }
         mime_types:
           type: array
           maxItems: 20
