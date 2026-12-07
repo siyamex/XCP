@@ -861,6 +861,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/custom-directives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The customer's own Apache directives of a domain
+         * @description USR-DOM-10, ADR-0087. Needs the web_directives feature in the package (403 without).
+         */
+        get: operations["getUserDirectives"];
+        /**
+         * Set the customer's own Apache directives of a domain
+         * @description Only a short list of directives that change how the site answers is accepted (Header, Expires*, AddType and the other Add* directives, ForceType, DirectoryIndex, ErrorDocument, Redirect*, AddOutputFilterByType DEFLATE, Require ip / all, LimitRequestBody, Options +/-Indexes and MultiViews, FileETag), in IfModule, Files, FilesMatch, Location and LocationMatch sections. Handlers, aliases, includes, modules, rewrites, proxies, expressions and access to files are refused with the line. The directives are tried on the account's websites first and saved only if Apache accepts them. They come after the admin's. "" removes them.
+         */
+        put: operations["setUserDirectives"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/env": {
         parameters: {
             query?: never;
@@ -6492,6 +6518,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UserDirectives: {
+            content: string;
+            job_id?: string;
+        };
         MailTrace: {
             address: string;
             /** @enum {string} */
@@ -10412,6 +10442,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getUserDirectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The directives. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDirectives"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setUserDirectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; job_id applies it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDirectives"];
                 };
             };
             400: components["responses"]["Problem"];

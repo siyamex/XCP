@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, unwrap } from "../api/client";
+import { ApiError, api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Spinner } from "../components/ui";
@@ -12,7 +12,7 @@ const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 
 const MAX = 16384;
 
 /** A text editor for custom Apache directives; saves only what Apache accepts. */
-function IncludeEditor({ queryKey, load, save, placeholder }: {
+export function IncludeEditor({ queryKey, load, save, placeholder }: {
   queryKey: unknown[]; load: () => Promise<Include>; save: (content: string) => Promise<Include>; placeholder: string;
 }) {
   const { t } = useTranslation();
@@ -88,6 +88,38 @@ export function AccountIncludeCard({ accountId }: { accountId: string }) {
           load={() => unwrap(api.GET("/domains/{id}/web-include", { params: { path: { id: target } } }))}
           save={(content) => unwrap(api.PUT("/domains/{id}/web-include", { params: { path: { id: target } }, body: { content } }))} />
       )}
+    </Card>
+  );
+}
+
+type Domain = { id: string; name: string; display_name?: string; kind: string };
+
+/** The customer's own Apache directives of a domain, from a short list (USR-DOM-10, ADR-0087).
+ *  The card is not shown when the package does not have the feature. */
+export function UserDirectivesCard({ domains }: { domains: Domain[] }) {
+  const { t } = useTranslation();
+  const own = domains.filter((d) => d.kind !== "alias");
+  const [domainId, setDomainId] = useState("");
+  const domain = own.find((d) => d.id === domainId) ?? own[0];
+  const probe = useQuery({
+    queryKey: ["user-directives", domain?.id],
+    queryFn: () => unwrap(api.GET("/domains/{id}/custom-directives", { params: { path: { id: domain!.id } } })),
+    enabled: !!domain,
+    retry: false,
+  });
+  if (!domain || (probe.error instanceof ApiError && probe.error.status === 403)) return null;
+  return (
+    <Card className="space-y-3">
+      <CardTitle id="custom-directives" className="scroll-mt-24">{t("userDirectives.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("userDirectives.help")}</p>
+      <Field id="ud-domain" label={t("domains.web.domain")}>
+        <select id="ud-domain" className={selectCls} value={domain.id} onChange={(e) => setDomainId(e.target.value)}>
+          {own.map((d) => <option key={d.id} value={d.id}>{d.display_name || d.name}</option>)}
+        </select>
+      </Field>
+      <IncludeEditor key={domain.id} queryKey={["user-directives", domain.id]} placeholder={'Header set X-Frame-Options "SAMEORIGIN"' + String.fromCharCode(10) + 'ExpiresActive On'}
+        load={() => unwrap(api.GET("/domains/{id}/custom-directives", { params: { path: { id: domain.id } } }))}
+        save={(content) => unwrap(api.PUT("/domains/{id}/custom-directives", { params: { path: { id: domain.id } }, body: { content } }))} />
     </Card>
   );
 }

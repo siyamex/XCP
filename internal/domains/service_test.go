@@ -641,3 +641,109 @@ func TestEnvVars(t *testing.T) {
 		t.Fatalf("%+v %v", ws, err)
 	}
 }
+
+func TestUserDirectives(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	list, err := e.svc.List(ctx, alice, a.ID)
+	if err != nil || len(list) == 0 {
+		t.Fatal(list, err)
+	}
+	dm := list[0]
+	setFeature := func(on bool) {
+		t.Helper()
+		lists, err := e.plans.ListFeatureLists(ctx, e.admin)
+		if err != nil || len(lists) == 0 {
+			t.Fatal(lists, err)
+		}
+		var feats []string
+		for _, f := range lists[0].Features {
+			if f != domains.FeatureDirectives {
+				feats = append(feats, f)
+			}
+		}
+		if on {
+			feats = append(feats, domains.FeatureDirectives)
+		}
+		if _, err := e.plans.SaveFeatureList(ctx, client, e.admin, lists[0].ID, plans.FeatureListInput{Name: lists[0].Name, Features: feats}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Without the feature in the package: refused, for the read too.
+	if _, err := e.svc.SetUserDirectives(ctx, client, alice, dm.ID, "Header set X-A 1"); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("without the feature: %v", err)
+	}
+	if _, err := e.svc.UserDirectives(ctx, alice, dm.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("read without the feature: %v", err)
+	}
+	setFeature(true)
+
+	// The admin's directives and the customer's both reach the agent, the admin's first.
+	if _, err := e.svc.SetWebInclude(ctx, client, e.admin, store.IncludeDomain, dm.ID, "Header set X-Admin 1"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.svc.SetUserDirectives(ctx, client, alice, dm.ID, "Header set X-User 2\nExpiresActive On")
+	if err != nil || r.JobID == "" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	e.waitJob(t, r.JobID)
+	inc := e.vhosts(t, "alice")["alice.example"].Include
+	if i, j := strings.Index(inc, "X-Admin"), strings.Index(inc, "X-User"); i < 0 || j < i || !strings.Contains(inc, "ExpiresActive On") {
+		t.Errorf("what the agent got: %q", inc)
+	}
+	if got, err := e.svc.UserDirectives(ctx, alice, dm.ID); err != nil || got.Content != "Header set X-User 2\nExpiresActive On" {
+		t.Errorf("read back: %+v %v", got, err)
+	}
+	// The admin's own copy is not changed by the customer's, and the customer cannot read it.
+	if got, _ := e.svc.GetWebInclude(ctx, e.admin, store.IncludeDomain, dm.ID); got.Content != "Header set X-Admin 1" {
+		t.Errorf("the admin's: %+v", got)
+	}
+	if _, err := e.svc.GetWebInclude(ctx, alice, store.IncludeDomain, dm.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("the customer read the admin's: %v", err)
+	}
+
+	// Refused: anything outside the list, an alias, another account's domain.
+	var ve *validate.Error
+	for _, bad := range []string{"SetHandler server-status", "Include /etc/passwd", "RewriteEngine On", "Header set A \"expr=%{file:/etc/passwd}\"", "<Directory />\n</Directory>"} {
+		if _, err := e.svc.SetUserDirectives(ctx, client, alice, dm.ID, bad); !errors.As(err, &ve) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if got, _ := e.svc.UserDirectives(ctx, alice, dm.ID); got.Content != "Header set X-User 2\nExpiresActive On" {
+		t.Errorf("a refused save changed them: %q", got.Content)
+	}
+	if _, err := e.svc.SetUserDirectives(ctx, client, bob, dm.ID, "Header set A b"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account: %v", err)
+	}
+
+	// The feature taken away: they stop applying, and come back with it.
+	setFeature(false)
+	r2, err := e.svc.SetWebInclude(ctx, client, e.admin, store.IncludeDomain, dm.ID, "Header set X-Admin 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, r2.JobID)
+	if inc := e.vhosts(t, "alice")["alice.example"].Include; strings.Contains(inc, "X-User") {
+		t.Errorf("without the feature they still apply: %q", inc)
+	}
+	setFeature(true)
+	r3, err := e.svc.SetWebInclude(ctx, client, e.admin, store.IncludeDomain, dm.ID, "Header set X-Admin 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, r3.JobID)
+	if inc := e.vhosts(t, "alice")["alice.example"].Include; !strings.Contains(inc, "X-User") {
+		t.Errorf("with the feature again: %q", inc)
+	}
+	// Taking them away.
+	r4, err := e.svc.SetUserDirectives(ctx, client, alice, dm.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, r4.JobID)
+	if inc := e.vhosts(t, "alice")["alice.example"].Include; strings.Contains(inc, "X-User") || !strings.Contains(inc, "X-Admin") {
+		t.Errorf("removed: %q", inc)
+	}
+}

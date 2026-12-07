@@ -19,6 +19,7 @@ var AccountTables = []struct {
 	{"redirects", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"domain_web", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"domain_web_includes", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
+	{"domain_user_includes", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"account_web_includes", `account_id = ?`},
 	{"git_repos", `account_id = ?`},
 	{"web_apps", `account_id = ?`},

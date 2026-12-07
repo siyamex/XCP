@@ -31,8 +31,9 @@ import (
 
 // Features of the feature list that switch domain management on.
 const (
-	FeatureDomains   = "domains"
-	FeatureRedirects = "redirects"
+	FeatureDomains    = "domains"
+	FeatureDirectives = "web_directives" // a customer's own Apache directives (USR-DOM-10)
+	FeatureRedirects  = "redirects"
 )
 
 // Domain is the API view of a domain.

@@ -1249,6 +1249,43 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/custom-directives:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: The customer's own Apache directives of a domain
+      description: "USR-DOM-10, ADR-0087. Needs the web_directives feature in the package (403 without)."
+      operationId: getUserDirectives
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The directives., content: { application/json: { schema: { $ref: "#/components/schemas/UserDirectives" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [domains]
+      summary: Set the customer's own Apache directives of a domain
+      description: >-
+        Only a short list of directives that change how the site answers is accepted (Header, Expires*, AddType and
+        the other Add* directives, ForceType, DirectoryIndex, ErrorDocument, Redirect*, AddOutputFilterByType DEFLATE,
+        Require ip / all, LimitRequestBody, Options +/-Indexes and MultiViews, FileETag), in IfModule, Files,
+        FilesMatch, Location and LocationMatch sections. Handlers, aliases, includes, modules, rewrites, proxies,
+        expressions and access to files are refused with the line. The directives are tried on the account's
+        websites first and saved only if Apache accepts them. They come after the admin's. "" removes them.
+      operationId: setUserDirectives
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [content], additionalProperties: false, properties: { content: { type: string, maxLength: 8192 } } }
+      responses:
+        "200": { description: Saved; job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/UserDirectives" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/env:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -7810,6 +7847,12 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    UserDirectives:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
+        job_id: { type: string }
     MailTrace:
       type: object
       required: [address, outcome, steps, recent]

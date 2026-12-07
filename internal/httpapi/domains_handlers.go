@@ -180,3 +180,29 @@ func (s *Server) putDomainEnv(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, ws)
 	return nil
 }
+
+// A customer's own Apache directives for a domain (USR-DOM-10, ADR-0087).
+
+func (s *Server) getUserDirectives(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Domains.UserDirectives(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putUserDirectives(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Content string `json:"content"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Domains.SetUserDirectives(r.Context(), client(r), principal(r), r.PathValue("id"), in.Content)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -106,6 +107,21 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 	}
 	if patch != nil {
 		patch(&acctInc, domInc)
+	}
+	// The customer's own directives come after the admin's, if the package allows them (USR-DOM-10).
+	if _, features, err := s.plans.Entitlements(ctx, a.PackageID); err != nil {
+		return nil, err
+	} else if slices.Contains(features, FeatureDirectives) {
+		own, err := store.AccountUserIncludes(ctx, s.db.R, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		for id, c := range own {
+			if domInc[id] != "" {
+				c = domInc[id] + string(rune(10)) + c
+			}
+			domInc[id] = c
+		}
 	}
 	byID := index(ds)
 	phpVersion, uploadMB := a.PHPVersion, 0

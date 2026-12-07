@@ -73,3 +73,43 @@ func AccountWebIncludes(ctx context.Context, q querier, accountID string) (strin
 	}
 	return acct, out, rows.Err()
 }
+
+// UserInclude returns a customer's own directives of a domain.
+func UserInclude(ctx context.Context, q querier, domainID string) (string, error) {
+	var c string
+	err := q.QueryRowContext(ctx, `SELECT content FROM domain_user_includes WHERE domain_id = ?`, domainID).Scan(&c)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return c, err
+}
+
+// SetUserInclude saves a customer's own directives of a domain; "" removes them.
+func SetUserInclude(ctx context.Context, q querier, domainID, content string, t time.Time) error {
+	if content == "" {
+		_, err := q.ExecContext(ctx, `DELETE FROM domain_user_includes WHERE domain_id = ?`, domainID)
+		return err
+	}
+	_, err := q.ExecContext(ctx, `INSERT INTO domain_user_includes (domain_id, content, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT (domain_id) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at`, domainID, content, FormatTime(t))
+	return err
+}
+
+// AccountUserIncludes returns the customer's directives of an account's domains, by domain id.
+func AccountUserIncludes(ctx context.Context, q querier, accountID string) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT i.domain_id, i.content FROM domain_user_includes i
+		JOIN domains d ON d.id = i.domain_id WHERE d.account_id = ?`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, c string
+		if err := rows.Scan(&id, &c); err != nil {
+			return nil, err
+		}
+		out[id] = c
+	}
+	return out, rows.Err()
+}

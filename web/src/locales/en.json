@@ -270,6 +270,7 @@
     "error_pages": "Custom error pages",
     "hotlink_protection": "Hotlink protection",
     "waf": "Web application firewall",
+    "web_directives": "Own web server directives for a domain",
     "redis": "Redis",
     "ip_blocker": "IP blocker",
     "cron": "Cron jobs",

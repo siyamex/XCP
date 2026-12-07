@@ -233,6 +233,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/domains/{id}/redirects", access: authed, roles: adminOrUser, h: s.addRedirect},
 		{method: "GET", path: "/api/v1/domains/{id}/web", access: authed, roles: adminOrUser, h: s.getWebSettings},
 		{method: "PUT", path: "/api/v1/domains/{id}/web", access: authed, roles: adminOrUser, h: s.putWebSettings},
+		{method: "GET", path: "/api/v1/domains/{id}/custom-directives", access: authed, roles: adminOrUser, h: s.getUserDirectives},
+		{method: "PUT", path: "/api/v1/domains/{id}/custom-directives", access: authed, roles: adminOrUser, h: s.putUserDirectives},
 		{method: "PUT", path: "/api/v1/domains/{id}/env", access: authed, roles: adminOrUser, h: s.putDomainEnv},
 		{method: "PUT", path: "/api/v1/domains/{id}/maintenance", access: authed, roles: adminOrUser, h: s.putMaintenance},
 		{method: "GET", path: "/api/v1/domains/{id}/php", access: authed, roles: adminOrUser, h: s.getDomainPHP},
