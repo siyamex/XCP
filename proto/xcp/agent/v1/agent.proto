@@ -175,6 +175,9 @@ service AgentService {
   // Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
   rpc SecurityState(SecurityStateRequest) returns (SecurityStateResponse);
 
+  // Resource use of the accounts (ADM-SVC-06, USR-DASH-09, ADR-0073).
+  rpc ResourceSample(ResourceSampleRequest) returns (ResourceSampleResponse);
+
   // WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
   rpc WebFrontSet(WebFrontSetRequest) returns (WebFrontSetResponse);
   rpc WebFrontGet(WebFrontGetRequest) returns (WebFrontGetResponse);
@@ -2174,4 +2177,28 @@ message SecurityStateResponse {
   repeated string php_versions = 10;
   bool postfix_installed = 11;
   string recipient_restrictions = 12;
+}
+
+message ResourceSampleRequest {}
+
+message ResourceSampleResponse {
+  bool available = 1;  // the host has cgroups the agent can read
+  repeated AccountResources accounts = 2;
+}
+
+// The counters of one account's slice since it was made; -1 is not measured.
+message AccountResources {
+  string username = 1;
+  int64 cpu_usec = 2;
+  int64 throttled_usec = 3;
+  int64 mem_bytes = 4;
+  int64 mem_hits = 5;
+  int64 oom_kills = 6;
+  int64 pids = 7;
+  int64 pid_hits = 8;
+  int64 read_bytes = 9;
+  int64 write_bytes = 10;
+  int64 mem_limit_bytes = 11;
+  int64 pid_limit = 12;
+  int64 cpu_quota_micros = 13;
 }

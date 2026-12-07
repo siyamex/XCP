@@ -68,6 +68,7 @@ func TestExportAccountHasEveryTableAndOnlyTheAccountsRows(t *testing.T) {
 		"passkeys":                true, // a login's authenticators; a restored account's owner adds them again
 		"ssl_pending_keys":        true, // a request in progress; make it again after a restore
 		"imports":                 true, // the server's log of how an account came here
+		"usage_samples":           true, // measurements of the server, not the account's state
 		"malware_scans":           true, // the quarantine stays on this server
 		"malware_findings":        true,
 	}

@@ -2243,6 +2243,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/resources": {
+        parameters: {
+            query?: {
+                range?: "hour" | "day" | "week";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * How much CPU, memory, processes and disk the account used over a range
+         * @description ADM-SVC-06, USR-DASH-09, ADR-0073. Read from the account's cgroup every five minutes. A value of -1 means this server does not keep that counter. Customers need the stats feature.
+         */
+        get: operations["getAccountResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/malware": {
         parameters: {
             query?: never;
@@ -4801,6 +4825,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What every account used lately, the busiest first
+         * @description ADM-SVC-06, ADR-0073. Admins only.
+         */
+        get: operations["getServerResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/resources/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the counters now instead of at the next five-minute mark */
+        post: operations["sampleServerResources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/advisor": {
         parameters: {
             query?: never;
@@ -6136,6 +6197,94 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ResourcePoint: {
+            /**
+             * Format: int64
+             * @description Unix seconds
+             */
+            at: number;
+            /** @description 100 is one core all the time; -1 when there is no interval to measure */
+            cpu_percent: number;
+            throttled_percent: number;
+            /** Format: int64 */
+            mem_bytes: number;
+            /** Format: int64 */
+            pids: number;
+            read_bps: number;
+            write_bps: number;
+            /** Format: int64 */
+            hits: number;
+            /** Format: int64 */
+            oom_kills: number;
+        };
+        ResourceSeries: {
+            /** @enum {string} */
+            range: "hour" | "day" | "week";
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
+            interval_seconds: number;
+            limits: {
+                /** Format: int64 */
+                cpu_percent: number | null;
+                /** Format: int64 */
+                memory_mb: number | null;
+                /** Format: int64 */
+                processes: number | null;
+                /** Format: int64 */
+                io_mbps: number | null;
+            };
+            measured: {
+                cpu: boolean;
+                memory: boolean;
+                pids: boolean;
+                io: boolean;
+                throttle: boolean;
+            };
+            points: components["schemas"]["ResourcePoint"][];
+            totals: {
+                cpu_seconds: number;
+                /** Format: int64 */
+                mem_peak_bytes: number;
+                /** Format: int64 */
+                pids_peak: number;
+                /** Format: int64 */
+                read_bytes: number;
+                /** Format: int64 */
+                write_bytes: number;
+                /** Format: int64 */
+                hits: number;
+            };
+        };
+        ResourceRow: {
+            account_id: string;
+            username: string;
+            cpu_percent: number;
+            throttled_percent: number;
+            /** Format: int64 */
+            mem_peak_bytes: number;
+            /** Format: int64 */
+            pids_peak: number;
+            /** Format: int64 */
+            hits: number;
+            /** Format: int64 */
+            read_bytes: number;
+            /** Format: int64 */
+            write_bytes: number;
+            /** Format: int64 */
+            cpu_percent_limit: number | null;
+            /** Format: int64 */
+            memory_mb_limit: number | null;
+        };
+        ResourceOverview: {
+            minutes: number;
+            available: boolean;
+            cores: number;
+            rows: components["schemas"]["ResourceRow"][];
+            /** Format: int64 */
+            sampled_at: number;
+        };
         PasskeyOptions: {
             /** @description Pass back with the answer; valid five minutes */
             ceremony: string;
@@ -12183,6 +12332,33 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    getAccountResources: {
+        parameters: {
+            query?: {
+                range?: "hour" | "day" | "week";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceSeries"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     getAccountMalware: {
         parameters: {
             query?: never;
@@ -16659,6 +16835,53 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getServerResources: {
+        parameters: {
+            query?: {
+                minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceOverview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    sampleServerResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many accounts were sampled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accounts: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getAdvisor: {

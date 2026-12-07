@@ -93,6 +93,7 @@ const (
 	AgentService_MalwareRestore_FullMethodName         = "/xcp.agent.v1.AgentService/MalwareRestore"
 	AgentService_MalwareDelete_FullMethodName          = "/xcp.agent.v1.AgentService/MalwareDelete"
 	AgentService_SecurityState_FullMethodName          = "/xcp.agent.v1.AgentService/SecurityState"
+	AgentService_ResourceSample_FullMethodName         = "/xcp.agent.v1.AgentService/ResourceSample"
 	AgentService_WebFrontSet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontSet"
 	AgentService_WebFrontGet_FullMethodName            = "/xcp.agent.v1.AgentService/WebFrontGet"
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
@@ -294,6 +295,8 @@ type AgentServiceClient interface {
 	MalwareDelete(ctx context.Context, in *MalwareFileRequest, opts ...grpc.CallOption) (*AppsApplyResponse, error)
 	// Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
 	SecurityState(ctx context.Context, in *SecurityStateRequest, opts ...grpc.CallOption) (*SecurityStateResponse, error)
+	// Resource use of the accounts (ADM-SVC-06, USR-DASH-09, ADR-0073).
+	ResourceSample(ctx context.Context, in *ResourceSampleRequest, opts ...grpc.CallOption) (*ResourceSampleResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(ctx context.Context, in *WebFrontSetRequest, opts ...grpc.CallOption) (*WebFrontSetResponse, error)
 	WebFrontGet(ctx context.Context, in *WebFrontGetRequest, opts ...grpc.CallOption) (*WebFrontGetResponse, error)
@@ -1131,6 +1134,16 @@ func (c *agentServiceClient) SecurityState(ctx context.Context, in *SecurityStat
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SecurityStateResponse)
 	err := c.cc.Invoke(ctx, AgentService_SecurityState_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ResourceSample(ctx context.Context, in *ResourceSampleRequest, opts ...grpc.CallOption) (*ResourceSampleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResourceSampleResponse)
+	err := c.cc.Invoke(ctx, AgentService_ResourceSample_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1984,6 +1997,8 @@ type AgentServiceServer interface {
 	MalwareDelete(context.Context, *MalwareFileRequest) (*AppsApplyResponse, error)
 	// Security advisor (ADM-SEC-06, ADR-0068): what the server really does.
 	SecurityState(context.Context, *SecurityStateRequest) (*SecurityStateResponse, error)
+	// Resource use of the accounts (ADM-SVC-06, USR-DASH-09, ADR-0073).
+	ResourceSample(context.Context, *ResourceSampleRequest) (*ResourceSampleResponse, error)
 	// WebFrontSet puts Nginx in front of Apache or takes it away (ADM-WEB-01).
 	WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error)
 	WebFrontGet(context.Context, *WebFrontGetRequest) (*WebFrontGetResponse, error)
@@ -2371,6 +2386,9 @@ func (UnimplementedAgentServiceServer) MalwareDelete(context.Context, *MalwareFi
 }
 func (UnimplementedAgentServiceServer) SecurityState(context.Context, *SecurityStateRequest) (*SecurityStateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SecurityState not implemented")
+}
+func (UnimplementedAgentServiceServer) ResourceSample(context.Context, *ResourceSampleRequest) (*ResourceSampleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResourceSample not implemented")
 }
 func (UnimplementedAgentServiceServer) WebFrontSet(context.Context, *WebFrontSetRequest) (*WebFrontSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebFrontSet not implemented")
@@ -3775,6 +3793,24 @@ func _AgentService_SecurityState_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).SecurityState(ctx, req.(*SecurityStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ResourceSample_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResourceSampleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ResourceSample(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ResourceSample_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ResourceSample(ctx, req.(*ResourceSampleRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5341,6 +5377,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SecurityState",
 			Handler:    _AgentService_SecurityState_Handler,
+		},
+		{
+			MethodName: "ResourceSample",
+			Handler:    _AgentService_ResourceSample_Handler,
 		},
 		{
 			MethodName: "WebFrontSet",

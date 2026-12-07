@@ -40,6 +40,7 @@ import (
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
 	"github.com/siyamex/XCP/internal/resellers"
+	"github.com/siyamex/XCP/internal/resources"
 	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
@@ -79,6 +80,7 @@ type Deps struct {
 	Redis         *rediscache.Service
 	Malware       *malware.Service
 	Advisor       *advisor.Service
+	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
 	Prefs         *prefs.Service
@@ -385,6 +387,9 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/server/backups/{id}/restore", access: authed, roles: adminOnly, h: s.restoreBackup},
 		{method: "GET", path: "/api/v1/server/status", access: authed, roles: adminOnly, h: s.serverStatus},
 		{method: "GET", path: "/api/v1/server/metrics", access: authed, roles: adminOnly, h: s.serverMetrics},
+		{method: "GET", path: "/api/v1/accounts/{id}/resources", access: authed, roles: adminOrUser, h: s.getAccountResources},
+		{method: "GET", path: "/api/v1/server/resources", access: authed, roles: adminOnly, h: s.getServerResources},
+		{method: "POST", path: "/api/v1/server/resources/sample", access: authed, roles: adminOnly, h: s.sampleServerResources},
 		{method: "GET", path: "/api/v1/server/advisor", access: authed, roles: adminOnly, h: s.getAdvisor},
 		{method: "GET", path: "/api/v1/accounts/{id}/ddns", access: authed, roles: adminOrUser, h: s.listDDNS},
 		{method: "POST", path: "/api/v1/accounts/{id}/ddns", access: authed, roles: adminOrUser, h: s.createDDNS},

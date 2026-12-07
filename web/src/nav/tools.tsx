@@ -100,6 +100,7 @@ const user: ToolGroup[] = [
       { key: "bandwidth", to: "/stats", hash: "bandwidth", icon: BarChart3, color: "cyan", keywords: "traffic usage disk" },
       { key: "visitors", to: "/stats", hash: "visitors", icon: Users, color: "pink", keywords: "goaccess analytics visits" },
       { key: "logs", to: "/stats", hash: "logs", icon: ScrollText, color: "slate", keywords: "access error php slow log" },
+      { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom" },
     ],
   },
   {
@@ -150,6 +151,7 @@ const admin: ToolGroup[] = [
       { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal" },
       { key: "resellers", to: "/resellers", icon: Briefcase, color: "violet" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk traffic" },
+      { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom busiest accounts" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announcements notices" },
     ],
   },
@@ -227,7 +229,7 @@ const pageAreas: Record<string, string> = {
   "/email": "email", "/dns": "dns", "/ddns": "dns", "/domains": "websites", "/ssl": "websites", "/waf": "websites",
   "/databases": "databases", "/redis": "databases", "/files": "files", "/ftp": "ftp", "/backups": "backups",
   "/cron": "cron", "/ssh": "ssh", "/git": "apps", "/installer": "apps", "/wordpress": "apps", "/apps": "apps",
-  "/devtools": "apps", "/stats": "stats", "/malware": "security", "/account/security": "",
+  "/devtools": "apps", "/stats": "stats", "/resources": "stats", "/malware": "security", "/account/security": "",
 };
 
 /** Whether a sub-user with these areas has a page. */

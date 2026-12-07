@@ -2856,6 +2856,24 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/resources:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: range, in: query, required: false, schema: { type: string, enum: [hour, day, week], default: day } }
+    get:
+      tags: [server]
+      summary: How much CPU, memory, processes and disk the account used over a range
+      description: >-
+        ADM-SVC-06, USR-DASH-09, ADR-0073. Read from the account's cgroup every five minutes.
+        A value of -1 means this server does not keep that counter. Customers need the stats feature.
+      operationId: getAccountResources
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The series., content: { application/json: { schema: { $ref: "#/components/schemas/ResourceSeries" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/malware:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -5827,6 +5845,34 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/resources:
+    get:
+      tags: [server]
+      summary: What every account used lately, the busiest first
+      description: "ADM-SVC-06, ADR-0073. Admins only."
+      operationId: getServerResources
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: minutes, in: query, required: false, schema: { type: integer, minimum: 5, maximum: 20160, default: 60 } }
+      responses:
+        "200": { description: The accounts., content: { application/json: { schema: { $ref: "#/components/schemas/ResourceOverview" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/resources/sample:
+    post:
+      tags: [server]
+      summary: Read the counters now instead of at the next five-minute mark
+      operationId: sampleServerResources
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: How many accounts were sampled.
+          content:
+            application/json:
+              schema: { type: object, required: [accounts], properties: { accounts: { type: integer } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/advisor:
     get:
       tags: [server]
@@ -7417,6 +7463,79 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    ResourcePoint:
+      type: object
+      required: [at, cpu_percent, throttled_percent, mem_bytes, pids, read_bps, write_bps, hits, oom_kills]
+      properties:
+        at: { type: integer, format: int64, description: Unix seconds }
+        cpu_percent: { type: number, description: "100 is one core all the time; -1 when there is no interval to measure" }
+        throttled_percent: { type: number }
+        mem_bytes: { type: integer, format: int64 }
+        pids: { type: integer, format: int64 }
+        read_bps: { type: number }
+        write_bps: { type: number }
+        hits: { type: integer, format: int64 }
+        oom_kills: { type: integer, format: int64 }
+    ResourceSeries:
+      type: object
+      required: [range, from, to, interval_seconds, limits, measured, points, totals]
+      properties:
+        range: { type: string, enum: [hour, day, week] }
+        from: { type: integer, format: int64 }
+        to: { type: integer, format: int64 }
+        interval_seconds: { type: integer }
+        limits:
+          type: object
+          required: [cpu_percent, memory_mb, processes, io_mbps]
+          properties:
+            cpu_percent: { type: integer, format: int64, nullable: true }
+            memory_mb: { type: integer, format: int64, nullable: true }
+            processes: { type: integer, format: int64, nullable: true }
+            io_mbps: { type: integer, format: int64, nullable: true }
+        measured:
+          type: object
+          required: [cpu, memory, pids, io, throttle]
+          properties:
+            cpu: { type: boolean }
+            memory: { type: boolean }
+            pids: { type: boolean }
+            io: { type: boolean }
+            throttle: { type: boolean }
+        points: { type: array, items: { $ref: "#/components/schemas/ResourcePoint" } }
+        totals:
+          type: object
+          required: [cpu_seconds, mem_peak_bytes, pids_peak, read_bytes, write_bytes, hits]
+          properties:
+            cpu_seconds: { type: number }
+            mem_peak_bytes: { type: integer, format: int64 }
+            pids_peak: { type: integer, format: int64 }
+            read_bytes: { type: integer, format: int64 }
+            write_bytes: { type: integer, format: int64 }
+            hits: { type: integer, format: int64 }
+    ResourceRow:
+      type: object
+      required: [account_id, username, cpu_percent, throttled_percent, mem_peak_bytes, pids_peak, hits, read_bytes, write_bytes, cpu_percent_limit, memory_mb_limit]
+      properties:
+        account_id: { type: string }
+        username: { type: string }
+        cpu_percent: { type: number }
+        throttled_percent: { type: number }
+        mem_peak_bytes: { type: integer, format: int64 }
+        pids_peak: { type: integer, format: int64 }
+        hits: { type: integer, format: int64 }
+        read_bytes: { type: integer, format: int64 }
+        write_bytes: { type: integer, format: int64 }
+        cpu_percent_limit: { type: integer, format: int64, nullable: true }
+        memory_mb_limit: { type: integer, format: int64, nullable: true }
+    ResourceOverview:
+      type: object
+      required: [minutes, available, cores, rows, sampled_at]
+      properties:
+        minutes: { type: integer }
+        available: { type: boolean }
+        cores: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/ResourceRow" } }
+        sampled_at: { type: integer, format: int64 }
     PasskeyOptions:
       type: object
       required: [ceremony, publicKey]
