@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { useFeatureLists } from "./PackagesPage";
@@ -13,6 +14,7 @@ export function FeatureListsPage() {
   const { t } = useTranslation();
   const lists = useFeatureLists();
   const [editing, setEditing] = useState<FeatureList | "new" | null>(null);
+  const isReseller = useMe().data?.role === "reseller";
 
   return (
     <div className="space-y-6">
@@ -27,19 +29,20 @@ export function FeatureListsPage() {
         {lists.data?.items.map((l) => (
           <Card key={l.id} className="flex items-center justify-between">
             <div>
-              <div className="font-medium">{l.name}</div>
+              <div className="font-medium">{l.name}{!l.own && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t("featureLists.fromAdmin")}</span>}</div>
               <div className="text-sm text-slate-500">{t("featureLists.count", { count: l.features.length })}</div>
             </div>
-            <Button variant="secondary" onClick={() => setEditing(l)}>{t("common.edit")}</Button>
+            {l.own && <Button variant="secondary" onClick={() => setEditing(l)}>{t("common.edit")}</Button>}
           </Card>
         ))}
       </div>
-      {editing && <Editor key={editing === "new" ? "new" : editing.id} list={editing === "new" ? null : editing} onDone={() => setEditing(null)} />}
+      {editing && <Editor key={editing === "new" ? "new" : editing.id} list={editing === "new" ? null : editing} offered={isReseller ? new Set(lists.data?.items.filter((l) => !l.own).flatMap((l) => l.features)) : undefined} onDone={() => setEditing(null)} />}
     </div>
   );
 }
 
-function Editor({ list, onDone }: { list: FeatureList | null; onDone: () => void }) {
+/** offered: for a reseller, the features the admins' lists have; the rest cannot be ticked. */
+function Editor({ list, offered, onDone }: { list: FeatureList | null; offered?: Set<string>; onDone: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const catalog = useQuery({ queryKey: ["features"], queryFn: () => unwrap(api.GET("/features")) });
@@ -94,7 +97,7 @@ function Editor({ list, onDone }: { list: FeatureList | null; onDone: () => void
               <legend className="mb-2 text-sm font-semibold">{t(`featureGroups.${group}`)}</legend>
               {keys.map((k) => (
                 <label key={k} className="flex items-center gap-2 py-0.5 text-sm">
-                  <input type="checkbox" checked={selected.has(k)} onChange={() => toggle(k)} />
+                  <input type="checkbox" checked={selected.has(k)} disabled={offered != null && !offered.has(k)} onChange={() => toggle(k)} />
                   {t(`features.${k}`)}
                 </label>
               ))}

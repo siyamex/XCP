@@ -24,6 +24,7 @@ import (
 type FeatureList struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
+	Own       bool      `json:"own"` // the caller's to change; a reseller also sees the admins' lists
 	Features  []string  `json:"features"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -73,20 +74,16 @@ func owner(p *auth.Principal) (string, error) {
 	return "", apperr.ErrForbidden
 }
 
-// flOwner is the owner of the feature lists p sees: the admin's. Resellers
-// read them to build packages and cannot change them (RSL-PKG-02 is P3).
-func flOwner(p *auth.Principal) (string, error) {
-	if p == nil || (p.Login.Role != store.RoleAdmin && p.Login.Role != store.RoleReseller) {
-		return "", apperr.ErrForbidden
+// flVisible are the owners of the feature lists p sees: the admins' ("") and,
+// for a reseller, their own (RSL-PKG-02, ADR-0082).
+func flVisible(p *auth.Principal) ([]string, error) {
+	switch {
+	case p != nil && p.Login.Role == store.RoleAdmin:
+		return []string{""}, nil
+	case p != nil && p.Login.Role == store.RoleReseller:
+		return []string{"", p.Login.ID}, nil
 	}
-	return "", nil
-}
-
-func adminRole(p *auth.Principal) error {
-	if p == nil || p.Login.Role != store.RoleAdmin {
-		return apperr.ErrForbidden
-	}
-	return nil
+	return nil, apperr.ErrForbidden
 }
 
 var nameRe = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,63}$`)
@@ -145,21 +142,29 @@ func toPackage(p *store.Package) (Package, error) {
 
 // ListFeatureLists returns the caller's feature lists.
 func (s *Service) ListFeatureLists(ctx context.Context, p *auth.Principal) ([]FeatureList, error) {
-	own, err := flOwner(p)
+	owners, err := flVisible(p)
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.db.FeatureLists(ctx, own)
-	out := make([]FeatureList, 0, len(list))
-	for i := range list {
-		out = append(out, toFeatureList(&list[i]))
+	own, _ := owner(p)
+	out := []FeatureList{}
+	for _, o := range owners {
+		list, err := s.db.FeatureLists(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			v := toFeatureList(&list[i])
+			v.Own = o == own
+			out = append(out, v)
+		}
 	}
-	return out, err
+	return out, nil
 }
 
 // featureList loads a list the caller may see; others look like "not found".
 func (s *Service) featureList(ctx context.Context, p *auth.Principal, id string) (*store.FeatureList, error) {
-	own, err := flOwner(p)
+	owners, err := flVisible(p)
 	if err != nil {
 		return nil, err
 	}
@@ -167,10 +172,44 @@ func (s *Service) featureList(ctx context.Context, p *auth.Principal, id string)
 	if err != nil {
 		return nil, err
 	}
-	if f.OwnerID != own {
+	if !slices.Contains(owners, f.OwnerID) {
 		return nil, store.ErrNotFound
 	}
 	return f, nil
+}
+
+// ownList loads a list the caller may change: their own (an admin the admins').
+func (s *Service) ownList(ctx context.Context, p *auth.Principal, id string) (*store.FeatureList, error) {
+	own, err := owner(p)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.featureList(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if f.OwnerID != own {
+		return nil, apperr.ErrForbidden // the admins' list, seen by a reseller
+	}
+	return f, nil
+}
+
+// resellerFeatures are the features a reseller may put in a list of their
+// own: those the admins' lists offer.
+func (s *Service) resellerFeatures(ctx context.Context) ([]string, error) {
+	lists, err := s.db.FeatureLists(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, l := range lists {
+		for _, f := range l.Features {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	return out, nil
 }
 
 // GetFeatureList returns one of the caller's feature lists.
@@ -179,15 +218,15 @@ func (s *Service) GetFeatureList(ctx context.Context, p *auth.Principal, id stri
 	if err != nil {
 		return FeatureList{}, err
 	}
-	return toFeatureList(f), nil
+	v := toFeatureList(f)
+	own, _ := owner(p)
+	v.Own = f.OwnerID == own
+	return v, nil
 }
 
 // SaveFeatureList creates a list (id == "") or replaces one.
 func (s *Service) SaveFeatureList(ctx context.Context, c auth.Client, p *auth.Principal, id string, in FeatureListInput) (FeatureList, error) {
 	own, err := owner(p)
-	if err == nil {
-		err = adminRole(p)
-	}
 	if err != nil {
 		return FeatureList{}, err
 	}
@@ -199,11 +238,22 @@ func (s *Service) SaveFeatureList(ctx context.Context, c auth.Client, p *auth.Pr
 	if err != nil {
 		return FeatureList{}, err
 	}
+	if p.Login.Role == store.RoleReseller {
+		allowed, err := s.resellerFeatures(ctx)
+		if err != nil {
+			return FeatureList{}, err
+		}
+		for _, f := range feats {
+			if !slices.Contains(allowed, f) {
+				return FeatureList{}, &validate.Error{Field: "features", Code: validate.CodeFormat, Message: fmt.Sprintf("%q is not one of the features the server offers resellers", f)}
+			}
+		}
+	}
 	f := &store.FeatureList{ID: id, OwnerID: own, Name: name, Features: feats}
 	action := "feature_list.update"
 	if id == "" {
 		f.ID, action = ids.New(), "feature_list.create"
-	} else if _, err := s.featureList(ctx, p, id); err != nil {
+	} else if _, err := s.ownList(ctx, p, id); err != nil {
 		return FeatureList{}, err
 	}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -222,15 +272,14 @@ func (s *Service) SaveFeatureList(ctx context.Context, c auth.Client, p *auth.Pr
 	if err != nil {
 		return FeatureList{}, err
 	}
-	return toFeatureList(saved), nil
+	v := toFeatureList(saved)
+	v.Own = true
+	return v, nil
 }
 
 // DeleteFeatureList removes a list that no package uses.
 func (s *Service) DeleteFeatureList(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
-	if err := adminRole(p); err != nil {
-		return err
-	}
-	f, err := s.featureList(ctx, p, id)
+	f, err := s.ownList(ctx, p, id)
 	if err != nil {
 		return err
 	}

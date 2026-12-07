@@ -286,10 +286,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List feature lists (admins) */
+        /** List the feature lists the caller can use (admins; resellers also their own, RSL-PKG-02) */
         get: operations["listFeatureLists"];
         put?: never;
-        /** Create a feature list */
+        /**
+         * Create a feature list
+         * @description Admins make lists of any features; a reseller makes lists of their own from the features the admins' lists offer (ADR-0082) and may change and delete only those.
+         */
         post: operations["createFeatureList"];
         delete?: never;
         options?: never;
@@ -6853,6 +6856,8 @@ export interface components {
         FeatureList: {
             id: string;
             name: string;
+            /** @description The caller's to change. A reseller also sees the admins' lists, to use in their packages (RSL-PKG-02, ADR-0082) */
+            own: boolean;
             features: string[];
             /** Format: date-time */
             created_at: string;

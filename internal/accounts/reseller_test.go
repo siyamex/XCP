@@ -47,8 +47,9 @@ func TestResellerOwnsItsAccountsAndPackages(t *testing.T) {
 	if _, err := e.svc.Create(ctx, client, r1, CreateInput{Username: "cust1", Domain: "cust1.example", PackageID: e.pkgID, Password: pw}); err == nil {
 		t.Error("a reseller used the admin's package")
 	}
-	if _, err := e.plans.SaveFeatureList(ctx, client, r1, "", plans.FeatureListInput{Name: "mine", Features: []string{"domains"}}); !errors.Is(err, apperr.ErrForbidden) {
-		t.Errorf("a reseller made a feature list: %v", err)
+	// A reseller's own list can only hold features the admin's lists offer (RSL-PKG-02).
+	if _, err := e.plans.SaveFeatureList(ctx, client, r1, "", plans.FeatureListInput{Name: "mine", Features: []string{"ssh"}}); err == nil {
+		t.Error("a reseller made a feature list with a feature the server does not offer them")
 	}
 	pk1 := e.resellerPackage(t, r1, "Small", i64(100))
 	if got, _ := e.plans.ListPackages(ctx, r1); len(got) != 1 || got[0].ID != pk1 {

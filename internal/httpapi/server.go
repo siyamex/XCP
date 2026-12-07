@@ -194,10 +194,10 @@ func New(d Deps) *Server {
 
 		{method: "GET", path: "/api/v1/features", access: authed, roles: adminOnly, h: s.listFeatures},
 		{method: "GET", path: "/api/v1/feature-lists", access: authed, roles: adminOrReseller, h: s.listFeatureLists},
-		{method: "POST", path: "/api/v1/feature-lists", access: authed, roles: adminOnly, h: s.createFeatureList},
+		{method: "POST", path: "/api/v1/feature-lists", access: authed, roles: adminOrReseller, h: s.createFeatureList},
 		{method: "GET", path: "/api/v1/feature-lists/{id}", access: authed, roles: adminOrReseller, h: s.getFeatureList},
-		{method: "PUT", path: "/api/v1/feature-lists/{id}", access: authed, roles: adminOnly, h: s.updateFeatureList},
-		{method: "DELETE", path: "/api/v1/feature-lists/{id}", access: authed, roles: adminOnly, h: s.deleteFeatureList},
+		{method: "PUT", path: "/api/v1/feature-lists/{id}", access: authed, roles: adminOrReseller, h: s.updateFeatureList},
+		{method: "DELETE", path: "/api/v1/feature-lists/{id}", access: authed, roles: adminOrReseller, h: s.deleteFeatureList},
 		{method: "GET", path: "/api/v1/packages/export", access: authed, roles: adminOrReseller, h: s.exportPackages},
 		{method: "POST", path: "/api/v1/packages/import", access: authed, roles: adminOrReseller, h: s.importPackages},
 		{method: "GET", path: "/api/v1/packages", access: authed, roles: adminOrReseller, h: s.listPackages},

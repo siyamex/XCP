@@ -237,6 +237,7 @@
     }
   },
   "featureLists": {
+    "fromAdmin": "from the server",
     "title": "Feature lists",
     "new": "New feature list",
     "help": "A feature list decides which parts of the panel accounts on a package can use.",

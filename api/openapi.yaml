@@ -374,7 +374,7 @@ paths:
   /feature-lists:
     get:
       tags: [plans]
-      summary: List feature lists (admins)
+      summary: List the feature lists the caller can use (admins; resellers also their own, RSL-PKG-02)
       operationId: listFeatureLists
       responses:
         "200":
@@ -392,6 +392,7 @@ paths:
     post:
       tags: [plans]
       summary: Create a feature list
+      description: "Admins make lists of any features; a reseller makes lists of their own from the features the admins' lists offer (ADR-0082) and may change and delete only those."
       operationId: createFeatureList
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -8161,10 +8162,11 @@ components:
 
     FeatureList:
       type: object
-      required: [id, name, features, created_at, updated_at]
+      required: [id, name, own, features, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
+        own: { type: boolean, description: "The caller's to change. A reseller also sees the admins' lists, to use in their packages (RSL-PKG-02, ADR-0082)" }
         features:
           type: array
           items: { type: string }

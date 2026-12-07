@@ -122,6 +122,7 @@ const reseller: ToolGroup[] = [
       { key: "accounts", to: "/accounts", icon: Users, color: "blue", keywords: "customers list suspend" },
       { key: "newAccount", to: "/accounts/new", icon: UserPlus, color: "green", keywords: "create customer" },
       { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits" },
+      { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal", keywords: "features subset plan own lists" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
