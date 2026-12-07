@@ -343,6 +343,8 @@ P3:
 - [x] RSL-USE-02 disk and traffic history per customer (ADR-0079)
 - [x] RSL-IP-02 a reseller's shared address from the delegated pool (ADR-0080)
 - [x] RSL-DNS-03 a reseller's own zone template (ADR-0081)
+- [x] RSL-UI-04 a reseller's own skeleton directory: done with ADM-ACC-15 (global and per reseller)
+- [x] RSL-UI-02 a reseller's own email templates: done with ADM-UI-05 (ADR-0047)
 
 ## Features done
 
