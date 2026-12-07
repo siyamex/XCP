@@ -10,14 +10,17 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // logos and favicons may be JPEG
 	_ "image/png"  // or PNG
+	neturl "net/url"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/siyamex/XCP/internal/apperr"
@@ -65,6 +68,7 @@ type Settings struct {
 	Footer       string `json:"footer"`
 	LoginMessage string `json:"login_message"` // the admin's only
 	CustomCSS    string `json:"custom_css"`
+	Links        []Link `json:"links"` // in the menu of their pages (ADM-UI-04, RSL-UI-01); nil in a request: unchanged
 	HasLogo      bool   `json:"has_logo"`
 	HasFavicon   bool   `json:"has_favicon"`
 }
@@ -79,6 +83,58 @@ type View struct {
 	LogoURL      string   `json:"logo_url"`
 	FaviconURL   string   `json:"favicon_url"`
 	CSSURLs      []string `json:"css_urls"` // the admin's first, then the reseller's
+	Links        []Link   `json:"links"`    // the reseller's if they have any, else the admin's
+}
+
+// Link is an entry the menu of the pages gets (ADR-0083).
+type Link struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+// Bounds of the links.
+const (
+	MaxLinks     = 8
+	MaxLinkLabel = 40
+	MaxLinkURL   = 300
+)
+
+func parseLinks(raw string) []Link {
+	out := []Link{}
+	if raw != "" {
+		_ = json.Unmarshal([]byte(raw), &out)
+	}
+	return out
+}
+
+// checkLinks validates links: a label, and a web address or a mail link, so a
+// link cannot run script (no javascript: or data: addresses).
+func checkLinks(in []Link) ([]Link, error) {
+	if len(in) > MaxLinks {
+		return nil, badField("links", validate.CodeTooLong, fmt.Sprintf("at most %d links", MaxLinks))
+	}
+	out := make([]Link, 0, len(in))
+	for _, l := range in {
+		label, err := oneLine("links", l.Label, MaxLinkLabel)
+		if err != nil {
+			return nil, err
+		}
+		if label == "" {
+			return nil, badField("links", validate.CodeRequired, "every link needs a name")
+		}
+		raw := strings.TrimSpace(l.URL)
+		u, err := neturl.Parse(raw)
+		switch {
+		case err != nil || len(raw) > MaxLinkURL || strings.ContainsFunc(raw, unicode.IsSpace):
+			return nil, badField("links", validate.CodeFormat, "not a usable address: "+label)
+		case (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil:
+		case u.Scheme == "mailto" && u.Opaque != "" && strings.Contains(u.Opaque, "@"):
+		default:
+			return nil, badField("links", validate.CodeFormat, "use an https:// or http:// address, or mailto: ("+label+")")
+		}
+		out = append(out, Link{Label: label, URL: raw})
+	}
+	return out, nil
 }
 
 func owner(p *auth.Principal) (string, error) {
@@ -114,7 +170,7 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal) (Settings, error) 
 		return Settings{}, err
 	}
 	return Settings{
-		ProductName: b.ProductName, Color: b.Color, Footer: b.Footer, LoginMessage: b.LoginMessage, CustomCSS: b.CustomCSS,
+		ProductName: b.ProductName, Color: b.Color, Footer: b.Footer, LoginMessage: b.LoginMessage, CustomCSS: b.CustomCSS, Links: parseLinks(b.Links),
 		HasLogo: len(b.Logo) > 0, HasFavicon: len(b.Favicon) > 0,
 	}, nil
 }
@@ -167,13 +223,24 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 		return Settings{}, badField("custom_css", validate.CodeFormat, "not text")
 	}
 	b.CustomCSS = css
+	if in.Links != nil {
+		links, err := checkLinks(in.Links)
+		if err != nil {
+			return Settings{}, err
+		}
+		raw, err := json.Marshal(links)
+		if err != nil {
+			return Settings{}, err
+		}
+		b.Links = string(raw)
+	}
 	b.UpdatedAt = s.Now().UTC()
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutBranding(ctx, tx, b); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "branding.update", map[string]any{
-			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS),
+			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS), "links": len(parseLinks(b.Links)),
 		}))
 	})
 	if err != nil {
@@ -257,10 +324,13 @@ func url(b *store.Branding, name string) string {
 
 // view merges brandings, the most specific last.
 func view(chain ...*store.Branding) View {
-	v := View{CSSURLs: []string{}}
+	v := View{CSSURLs: []string{}, Links: []Link{}}
 	for _, b := range chain {
 		if b == nil {
 			continue
+		}
+		if l := parseLinks(b.Links); len(l) > 0 {
+			v.Links = l
 		}
 		if b.ProductName != "" {
 			v.ProductName = b.ProductName

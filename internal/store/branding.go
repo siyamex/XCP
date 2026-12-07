@@ -15,6 +15,7 @@ type Branding struct {
 	Footer       string
 	LoginMessage string
 	CustomCSS    string
+	Links        string // JSON list of {label, url}
 	Logo         []byte
 	LogoType     string
 	Favicon      []byte
@@ -27,8 +28,8 @@ func BrandingOf(ctx context.Context, q querier, ownerID string) (*Branding, erro
 	var b Branding
 	var at string
 	err := q.QueryRowContext(ctx, `SELECT owner_id, product_name, color, footer, login_message, custom_css,
-		logo, logo_type, favicon, favicon_type, updated_at FROM branding WHERE owner_id = ?`, ownerID).
-		Scan(&b.OwnerID, &b.ProductName, &b.Color, &b.Footer, &b.LoginMessage, &b.CustomCSS, &b.Logo, &b.LogoType, &b.Favicon, &b.FaviconType, &at)
+		logo, logo_type, favicon, favicon_type, updated_at, links FROM branding WHERE owner_id = ?`, ownerID).
+		Scan(&b.OwnerID, &b.ProductName, &b.Color, &b.Footer, &b.LoginMessage, &b.CustomCSS, &b.Logo, &b.LogoType, &b.Favicon, &b.FaviconType, &at, &b.Links)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -42,13 +43,13 @@ func BrandingOf(ctx context.Context, q querier, ownerID string) (*Branding, erro
 // PutBranding stores an owner's branding.
 func PutBranding(ctx context.Context, q querier, b *Branding) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO branding (owner_id, product_name, color, footer, login_message, custom_css,
-		logo, logo_type, favicon, favicon_type, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		logo, logo_type, favicon, favicon_type, updated_at, links) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (owner_id) DO UPDATE SET product_name = excluded.product_name, color = excluded.color,
 		footer = excluded.footer, login_message = excluded.login_message, custom_css = excluded.custom_css,
 		logo = excluded.logo, logo_type = excluded.logo_type, favicon = excluded.favicon,
-		favicon_type = excluded.favicon_type, updated_at = excluded.updated_at`,
+		favicon_type = excluded.favicon_type, updated_at = excluded.updated_at, links = excluded.links`,
 		b.OwnerID, b.ProductName, b.Color, b.Footer, b.LoginMessage, b.CustomCSS,
-		nilIfEmpty(b.Logo), b.LogoType, nilIfEmpty(b.Favicon), b.FaviconType, FormatTime(b.UpdatedAt))
+		nilIfEmpty(b.Logo), b.LogoType, nilIfEmpty(b.Favicon), b.FaviconType, FormatTime(b.UpdatedAt), linksOrEmpty(b.Links))
 	return err
 }
 
@@ -57,4 +58,11 @@ func nilIfEmpty(b []byte) any {
 		return nil
 	}
 	return b
+}
+
+func linksOrEmpty(s string) string {
+	if s == "" {
+		return "[]"
+	}
+	return s
 }

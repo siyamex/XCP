@@ -10,6 +10,8 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 
 type Settings = components["schemas"]["BrandingSettings"];
 
+type TextKey = "product_name" | "color" | "footer" | "login_message" | "custom_css";
+
 const textArea = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** White-label branding for admins and resellers (ADM-UI-01). */
@@ -25,11 +27,13 @@ export function BrandingPage() {
     void qc.invalidateQueries({ queryKey: ["branding"] });
   };
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css } })),
+    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css, links: (s!.links ?? []).filter((l) => l.label.trim() && l.url.trim()) } })),
     onSuccess: (r) => { qc.setQueryData(["branding-settings"], r); applied(); },
   });
   if (!s) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
-  const set = (k: keyof Settings, v: string) => setS({ ...s, [k]: v });
+  const set = (k: TextKey, v: string) => setS({ ...s, [k]: v });
+  const links = s.links ?? [];
+  const setLink = (i: number, patch: Partial<{ label: string; url: string }>) => setS({ ...s, links: links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("branding.title")}</h1>
@@ -52,6 +56,18 @@ export function BrandingPage() {
               <textarea id="b-login" rows={3} maxLength={500} value={s.login_message} onChange={(e) => set("login_message", e.target.value)} className={textArea} />
             </Field>
           )}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">{t("branding.links")}</legend>
+            <p className="text-sm text-slate-500">{t(isAdmin ? "branding.linksHelpAdmin" : "branding.linksHelpReseller")}</p>
+            {links.map((l, i) => (
+              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                <Input aria-label={t("branding.linkName")} placeholder={t("branding.linkName")} maxLength={40} value={l.label} onChange={(e) => setLink(i, { label: e.target.value })} />
+                <Input aria-label={t("branding.linkUrl")} placeholder="https://billing.example.com" maxLength={300} value={l.url} onChange={(e) => setLink(i, { url: e.target.value })} />
+                <Button type="button" variant="ghost" onClick={() => setS({ ...s, links: links.filter((_, j) => j !== i) })}>{t("common.delete")}</Button>
+              </div>
+            ))}
+            <Button type="button" variant="secondary" disabled={links.length >= 8} onClick={() => setS({ ...s, links: [...links, { label: "", url: "" }] })}>{t("branding.addLink")}</Button>
+          </fieldset>
           <Field id="b-css" label={t("branding.css")}>
             <textarea id="b-css" rows={6} spellCheck={false} value={s.custom_css} onChange={(e) => set("custom_css", e.target.value)} className={textArea + " font-mono text-xs"} placeholder={".my-class { ... }"} />
           </Field>

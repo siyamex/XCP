@@ -1089,6 +1089,12 @@
     "noLines": "No lines."
   },
   "branding": {
+    "links": "Links in the menu",
+    "linksHelpAdmin": "Links added to the menu of every page, for example to your billing system or help desk. A reseller's own links replace these for their customers.",
+    "linksHelpReseller": "Links added to the menu of your customers' pages, for example to your support site. Without any, the server's links are shown.",
+    "linkName": "Name",
+    "linkUrl": "Address (https://...)",
+    "addLink": "Add a link",
     "title": "Branding",
     "helpAdmin": "Your product name, colour, logo and more, everywhere in the panel and on the login page. Resellers can set their own for their customers; what they leave empty comes from here.",
     "helpReseller": "Your product name, colour, logo and more, for you and your customers. What you leave empty comes from the server's branding.",
@@ -1966,6 +1972,7 @@
   },
   "tools": {
     "home": "Home",
+    "links": "Links",
     "navigation": "Main menu",
     "openMenu": "Open the menu",
     "closeMenu": "Close the menu",

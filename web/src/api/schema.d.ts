@@ -6654,7 +6654,13 @@ export interface components {
             subject: string;
             body: string;
         };
+        BrandingLink: {
+            label: string;
+            url: string;
+        };
         BrandingView: {
+            /** @description Links in the menu (ADM-UI-04, ADR-0083): the reseller's if they have any, else the admin's */
+            links: components["schemas"]["BrandingLink"][];
             product_name: string;
             color: string;
             footer: string;
@@ -6670,6 +6676,8 @@ export interface components {
             footer: string;
             login_message: string;
             custom_css: string;
+            /** @description Links added to the menu of the owner's pages and their customers' (a reseller's replace the admin's for their customers). Left out: unchanged; empty: none. https:// and http:// addresses and mailto: only. */
+            links?: components["schemas"]["BrandingLink"][];
             readonly has_logo?: boolean;
             readonly has_favicon?: boolean;
         };

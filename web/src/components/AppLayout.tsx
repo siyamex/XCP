@@ -1,9 +1,9 @@
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, LayoutGrid, LogOut, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
+import { ChevronDown, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLogout, useMe } from "../auth";
-import { BrandFooter, BrandMark } from "../branding";
+import { BrandFooter, BrandMark, useBranding } from "../branding";
 import { cn } from "../lib/cn";
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../api/client";
@@ -133,6 +133,7 @@ export function AppLayout() {
 function SideNav({ role, permissions, path, hash }: { role: string; permissions?: string[]; path: string; hash: string }) {
   const { t } = useTranslation();
   const groups = toolGroups(role, permissions);
+  const links = useBranding().data?.links ?? [];
   const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
   const [open, setOpen] = useState<string[]>(current ? [current] : []);
   useEffect(() => {
@@ -170,6 +171,17 @@ function SideNav({ role, permissions, path, hash }: { role: string; permissions?
           </div>
         );
       })}
+      {links.length > 0 && (
+        <div className="mt-3 border-t border-white/10 pt-3">
+          <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("tools.links")}</div>
+          {links.map((l) => (
+            <a key={l.label + l.url} href={l.url} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
+              <ExternalLink className="h-4 w-4 shrink-0 opacity-70" />{l.label}
+            </a>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }

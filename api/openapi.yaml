@@ -7972,10 +7972,21 @@ components:
       properties:
         subject: { type: string, maxLength: 200 }
         body: { type: string, maxLength: 8000 }
+    BrandingLink:
+      type: object
+      required: [label, url]
+      additionalProperties: false
+      properties:
+        label: { type: string, maxLength: 40 }
+        url: { type: string, maxLength: 300 }
     BrandingView:
       type: object
-      required: [product_name, color, footer, login_message, logo_url, favicon_url, css_urls]
+      required: [product_name, color, footer, login_message, logo_url, favicon_url, css_urls, links]
       properties:
+        links:
+          type: array
+          description: "Links in the menu (ADM-UI-04, ADR-0083): the reseller's if they have any, else the admin's"
+          items: { $ref: "#/components/schemas/BrandingLink" }
         product_name: { type: string }
         color: { type: string }
         footer: { type: string }
@@ -7993,6 +8004,11 @@ components:
         footer: { type: string, maxLength: 200 }
         login_message: { type: string, maxLength: 500 }
         custom_css: { type: string, maxLength: 20000 }
+        links:
+          type: array
+          maxItems: 8
+          description: "Links added to the menu of the owner's pages and their customers' (a reseller's replace the admin's for their customers). Left out: unchanged; empty: none. https:// and http:// addresses and mailto: only."
+          items: { $ref: "#/components/schemas/BrandingLink" }
         has_logo: { type: boolean, readOnly: true }
         has_favicon: { type: boolean, readOnly: true }
     Announcement:

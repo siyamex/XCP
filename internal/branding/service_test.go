@@ -198,3 +198,68 @@ func TestInput(t *testing.T) {
 		t.Errorf("unknown image: %v", err)
 	}
 }
+
+func TestLinks(t *testing.T) {
+	e := newEnv(t)
+	adminLinks := []branding.Link{{Label: "Billing", URL: "https://billing.hostco.example/"}, {Label: "Support", URL: "mailto:support@hostco.example"}}
+	s, err := e.svc.Save(ctx, client, e.admin, branding.Settings{Links: adminLinks})
+	if err != nil || len(s.Links) != 2 || s.Links[1].URL != "mailto:support@hostco.example" {
+		t.Fatalf("%+v %v", s, err)
+	}
+	// Everyone starts from the admin's links, and so does the login page.
+	for name, p := range map[string]*auth.Principal{"admin": e.admin, "reseller": e.reseller, "reseller's customer": e.resold, "admin's customer": e.direct} {
+		if v, err := e.svc.Effective(ctx, p); err != nil || len(v.Links) != 2 || v.Links[0].Label != "Billing" {
+			t.Errorf("%s: %+v %v", name, v.Links, err)
+		}
+	}
+	if v, _ := e.svc.Public(ctx); len(v.Links) != 2 {
+		t.Errorf("login page: %+v", v.Links)
+	}
+	// A reseller's own links replace them for their customers only.
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{Links: []branding.Link{{Label: "Help desk", URL: "http://help.resco.example"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); len(v.Links) != 1 || v.Links[0].Label != "Help desk" {
+		t.Errorf("reseller's customer: %+v", v.Links)
+	}
+	if v, _ := e.svc.Effective(ctx, e.plain); len(v.Links) != 2 {
+		t.Errorf("another reseller's customer: %+v", v.Links)
+	}
+	// A save without links leaves them; an empty list removes them and the admin's show again.
+	if s, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{ProductName: "ResCo"}); err != nil || len(s.Links) != 1 {
+		t.Errorf("unchanged: %+v %v", s.Links, err)
+	}
+	if s, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{ProductName: "ResCo", Links: []branding.Link{}}); err != nil || len(s.Links) != 0 {
+		t.Errorf("removed: %+v %v", s.Links, err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); len(v.Links) != 2 {
+		t.Errorf("back to the admin's: %+v", v.Links)
+	}
+	// Refused: script addresses, bad forms, long texts, too many.
+	many := make([]branding.Link, branding.MaxLinks+1)
+	for i := range many {
+		many[i] = branding.Link{Label: "x", URL: "https://x.example"}
+	}
+	for name, in := range map[string][]branding.Link{
+		"javascript":   {{Label: "x", URL: "javascript:alert(1)"}},
+		"data":         {{Label: "x", URL: "data:text/html,<script>1</script>"}},
+		"ftp":          {{Label: "x", URL: "ftp://x.example/"}},
+		"no host":      {{Label: "x", URL: "https:///path"}},
+		"relative":     {{Label: "x", URL: "/admin"}},
+		"credentials":  {{Label: "x", URL: "https://user:pw@x.example/"}},
+		"a space":      {{Label: "x", URL: "https://x.example/a b"}},
+		"no name":      {{Label: " ", URL: "https://x.example"}},
+		"a new line":   {{Label: "x\ny", URL: "https://x.example"}},
+		"long name":    {{Label: strings.Repeat("n", branding.MaxLinkLabel+1), URL: "https://x.example"}},
+		"long address": {{Label: "x", URL: "https://x.example/" + strings.Repeat("a", branding.MaxLinkURL)}},
+		"mail no @":    {{Label: "x", URL: "mailto:nobody"}},
+		"too many":     many,
+	} {
+		if _, err := e.svc.Save(ctx, client, e.admin, branding.Settings{Links: in}); field(err) != "links" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if v, _ := e.svc.Effective(ctx, e.admin); len(v.Links) != 2 {
+		t.Errorf("a refused save changed them: %+v", v.Links)
+	}
+}
