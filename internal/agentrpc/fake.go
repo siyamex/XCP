@@ -29,7 +29,9 @@ type Fake struct {
 	dirs       []string
 	failCheck  string           // non-empty: validated writes fail with this output
 	mysqlVars  map[string]int64 // MySQLTuningSet's values
-	front      string           // WebFrontSet's mode
+	mysqlProcs []*agentv1.MySQLProcess
+	mysqlSlow  *agentv1.MySQLSlowLogResponse
+	front      string // WebFrontSet's mode
 	accounts   fakeUsers
 	sites      fakeSites
 	zones      fakeZones

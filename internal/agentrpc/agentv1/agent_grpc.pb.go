@@ -100,6 +100,9 @@ const (
 	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
+	AgentService_MySQLProcesses_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLProcesses"
+	AgentService_MySQLKill_FullMethodName              = "/xcp.agent.v1.AgentService/MySQLKill"
+	AgentService_MySQLSlowLog_FullMethodName           = "/xcp.agent.v1.AgentService/MySQLSlowLog"
 	AgentService_MySQLAccountApply_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLAccountApply"
 	AgentService_MySQLAccountRemove_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLAccountRemove"
 	AgentService_MySQLDatabaseSizes_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLDatabaseSizes"
@@ -311,6 +314,13 @@ type AgentServiceClient interface {
 	MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(ctx context.Context, in *MySQLVariablesRequest, opts ...grpc.CallOption) (*MySQLVariablesResponse, error)
+	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
+	MySQLProcesses(ctx context.Context, in *MySQLProcessesRequest, opts ...grpc.CallOption) (*MySQLProcessesResponse, error)
+	// MySQLKill ends a query or a connection; MariaDB's own and the panel's
+	// connections are refused (ADM-DB-03).
+	MySQLKill(ctx context.Context, in *MySQLKillRequest, opts ...grpc.CallOption) (*MySQLKillResponse, error)
+	// MySQLSlowLog reads the newest entries of the slow query log (ADM-DB-03).
+	MySQLSlowLog(ctx context.Context, in *MySQLSlowLogRequest, opts ...grpc.CallOption) (*MySQLSlowLogResponse, error)
 	// MySQLAccountApply makes the account's users, password hashes, grants
 	// and lock state exactly as given, and creates missing databases. It
 	// never drops a database.
@@ -1210,6 +1220,36 @@ func (c *agentServiceClient) MySQLVariables(ctx context.Context, in *MySQLVariab
 	return out, nil
 }
 
+func (c *agentServiceClient) MySQLProcesses(ctx context.Context, in *MySQLProcessesRequest, opts ...grpc.CallOption) (*MySQLProcessesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLProcessesResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLProcesses_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLKill(ctx context.Context, in *MySQLKillRequest, opts ...grpc.CallOption) (*MySQLKillResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLKillResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLKill_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLSlowLog(ctx context.Context, in *MySQLSlowLogRequest, opts ...grpc.CallOption) (*MySQLSlowLogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLSlowLogResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLSlowLog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MySQLAccountApply(ctx context.Context, in *MySQLAccountApplyRequest, opts ...grpc.CallOption) (*MySQLAccountApplyResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLAccountApplyResponse)
@@ -2013,6 +2053,13 @@ type AgentServiceServer interface {
 	MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error)
+	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
+	MySQLProcesses(context.Context, *MySQLProcessesRequest) (*MySQLProcessesResponse, error)
+	// MySQLKill ends a query or a connection; MariaDB's own and the panel's
+	// connections are refused (ADM-DB-03).
+	MySQLKill(context.Context, *MySQLKillRequest) (*MySQLKillResponse, error)
+	// MySQLSlowLog reads the newest entries of the slow query log (ADM-DB-03).
+	MySQLSlowLog(context.Context, *MySQLSlowLogRequest) (*MySQLSlowLogResponse, error)
 	// MySQLAccountApply makes the account's users, password hashes, grants
 	// and lock state exactly as given, and creates missing databases. It
 	// never drops a database.
@@ -2407,6 +2454,15 @@ func (UnimplementedAgentServiceServer) MySQLTuningSet(context.Context, *MySQLTun
 }
 func (UnimplementedAgentServiceServer) MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLVariables not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLProcesses(context.Context, *MySQLProcessesRequest) (*MySQLProcessesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLProcesses not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLKill(context.Context, *MySQLKillRequest) (*MySQLKillResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLKill not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLSlowLog(context.Context, *MySQLSlowLogRequest) (*MySQLSlowLogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLSlowLog not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLAccountApply(context.Context, *MySQLAccountApplyRequest) (*MySQLAccountApplyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLAccountApply not implemented")
@@ -3923,6 +3979,60 @@ func _AgentService_MySQLVariables_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_MySQLProcesses_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLProcessesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLProcesses(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLProcesses_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLProcesses(ctx, req.(*MySQLProcessesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLKill_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLKillRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLKill(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLKill_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLKill(ctx, req.(*MySQLKillRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLSlowLog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLSlowLogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLSlowLog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLSlowLog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLSlowLog(ctx, req.(*MySQLSlowLogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MySQLAccountApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MySQLAccountApplyRequest)
 	if err := dec(in); err != nil {
@@ -5405,6 +5515,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLVariables",
 			Handler:    _AgentService_MySQLVariables_Handler,
+		},
+		{
+			MethodName: "MySQLProcesses",
+			Handler:    _AgentService_MySQLProcesses_Handler,
+		},
+		{
+			MethodName: "MySQLKill",
+			Handler:    _AgentService_MySQLKill_Handler,
+		},
+		{
+			MethodName: "MySQLSlowLog",
+			Handler:    _AgentService_MySQLSlowLog_Handler,
 		},
 		{
 			MethodName: "MySQLAccountApply",

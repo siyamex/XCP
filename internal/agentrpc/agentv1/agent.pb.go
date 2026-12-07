@@ -17965,6 +17965,494 @@ func (x *AccountResources) GetCpuQuotaMicros() int64 {
 	return 0
 }
 
+type MySQLProcessesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLProcessesRequest) Reset() {
+	*x = MySQLProcessesRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLProcessesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLProcessesRequest) ProtoMessage() {}
+
+func (x *MySQLProcessesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLProcessesRequest.ProtoReflect.Descriptor instead.
+func (*MySQLProcessesRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{310}
+}
+
+type MySQLProcess struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	User          string                 `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	Host          string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Db            string                 `protobuf:"bytes,4,opt,name=db,proto3" json:"db,omitempty"`
+	Command       string                 `protobuf:"bytes,5,opt,name=command,proto3" json:"command,omitempty"`
+	State         string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	Info          string                 `protobuf:"bytes,7,opt,name=info,proto3" json:"info,omitempty"` // the statement, cut; empty when idle
+	TimeSec       int64                  `protobuf:"varint,8,opt,name=time_sec,json=timeSec,proto3" json:"time_sec,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLProcess) Reset() {
+	*x = MySQLProcess{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLProcess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLProcess) ProtoMessage() {}
+
+func (x *MySQLProcess) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLProcess.ProtoReflect.Descriptor instead.
+func (*MySQLProcess) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{311}
+}
+
+func (x *MySQLProcess) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *MySQLProcess) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetDb() string {
+	if x != nil {
+		return x.Db
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetInfo() string {
+	if x != nil {
+		return x.Info
+	}
+	return ""
+}
+
+func (x *MySQLProcess) GetTimeSec() int64 {
+	if x != nil {
+		return x.TimeSec
+	}
+	return 0
+}
+
+type MySQLProcessesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Processes     []*MySQLProcess        `protobuf:"bytes,1,rep,name=processes,proto3" json:"processes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLProcessesResponse) Reset() {
+	*x = MySQLProcessesResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLProcessesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLProcessesResponse) ProtoMessage() {}
+
+func (x *MySQLProcessesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLProcessesResponse.ProtoReflect.Descriptor instead.
+func (*MySQLProcessesResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{312}
+}
+
+func (x *MySQLProcessesResponse) GetProcesses() []*MySQLProcess {
+	if x != nil {
+		return x.Processes
+	}
+	return nil
+}
+
+type MySQLKillRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	QueryOnly     bool                   `protobuf:"varint,2,opt,name=query_only,json=queryOnly,proto3" json:"query_only,omitempty"` // end the statement, keep the connection
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLKillRequest) Reset() {
+	*x = MySQLKillRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLKillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLKillRequest) ProtoMessage() {}
+
+func (x *MySQLKillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLKillRequest.ProtoReflect.Descriptor instead.
+func (*MySQLKillRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{313}
+}
+
+func (x *MySQLKillRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *MySQLKillRequest) GetQueryOnly() bool {
+	if x != nil {
+		return x.QueryOnly
+	}
+	return false
+}
+
+type MySQLKillResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLKillResponse) Reset() {
+	*x = MySQLKillResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLKillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLKillResponse) ProtoMessage() {}
+
+func (x *MySQLKillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLKillResponse.ProtoReflect.Descriptor instead.
+func (*MySQLKillResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{314}
+}
+
+type MySQLSlowLogRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLSlowLogRequest) Reset() {
+	*x = MySQLSlowLogRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLSlowLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLSlowLogRequest) ProtoMessage() {}
+
+func (x *MySQLSlowLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLSlowLogRequest.ProtoReflect.Descriptor instead.
+func (*MySQLSlowLogRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{315}
+}
+
+type MySQLSlowQuery struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	At            int64                  `protobuf:"varint,1,opt,name=at,proto3" json:"at,omitempty"` // unix seconds; 0: unknown
+	User          string                 `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	Host          string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Db            string                 `protobuf:"bytes,4,opt,name=db,proto3" json:"db,omitempty"`
+	QueryTime     float64                `protobuf:"fixed64,5,opt,name=query_time,json=queryTime,proto3" json:"query_time,omitempty"`
+	LockTime      float64                `protobuf:"fixed64,6,opt,name=lock_time,json=lockTime,proto3" json:"lock_time,omitempty"`
+	RowsSent      int64                  `protobuf:"varint,7,opt,name=rows_sent,json=rowsSent,proto3" json:"rows_sent,omitempty"`
+	RowsExamined  int64                  `protobuf:"varint,8,opt,name=rows_examined,json=rowsExamined,proto3" json:"rows_examined,omitempty"`
+	Sql           string                 `protobuf:"bytes,9,opt,name=sql,proto3" json:"sql,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLSlowQuery) Reset() {
+	*x = MySQLSlowQuery{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLSlowQuery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLSlowQuery) ProtoMessage() {}
+
+func (x *MySQLSlowQuery) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLSlowQuery.ProtoReflect.Descriptor instead.
+func (*MySQLSlowQuery) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{316}
+}
+
+func (x *MySQLSlowQuery) GetAt() int64 {
+	if x != nil {
+		return x.At
+	}
+	return 0
+}
+
+func (x *MySQLSlowQuery) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *MySQLSlowQuery) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *MySQLSlowQuery) GetDb() string {
+	if x != nil {
+		return x.Db
+	}
+	return ""
+}
+
+func (x *MySQLSlowQuery) GetQueryTime() float64 {
+	if x != nil {
+		return x.QueryTime
+	}
+	return 0
+}
+
+func (x *MySQLSlowQuery) GetLockTime() float64 {
+	if x != nil {
+		return x.LockTime
+	}
+	return 0
+}
+
+func (x *MySQLSlowQuery) GetRowsSent() int64 {
+	if x != nil {
+		return x.RowsSent
+	}
+	return 0
+}
+
+func (x *MySQLSlowQuery) GetRowsExamined() int64 {
+	if x != nil {
+		return x.RowsExamined
+	}
+	return 0
+}
+
+func (x *MySQLSlowQuery) GetSql() string {
+	if x != nil {
+		return x.Sql
+	}
+	return ""
+}
+
+type MySQLSlowLogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	File          string                 `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	LongQueryTime float64                `protobuf:"fixed64,3,opt,name=long_query_time,json=longQueryTime,proto3" json:"long_query_time,omitempty"`
+	Missing       bool                   `protobuf:"varint,4,opt,name=missing,proto3" json:"missing,omitempty"` // on, but the file is not there yet
+	Entries       []*MySQLSlowQuery      `protobuf:"bytes,5,rep,name=entries,proto3" json:"entries,omitempty"`  // the newest first
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MySQLSlowLogResponse) Reset() {
+	*x = MySQLSlowLogResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MySQLSlowLogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MySQLSlowLogResponse) ProtoMessage() {}
+
+func (x *MySQLSlowLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MySQLSlowLogResponse.ProtoReflect.Descriptor instead.
+func (*MySQLSlowLogResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{317}
+}
+
+func (x *MySQLSlowLogResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *MySQLSlowLogResponse) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *MySQLSlowLogResponse) GetLongQueryTime() float64 {
+	if x != nil {
+		return x.LongQueryTime
+	}
+	return 0
+}
+
+func (x *MySQLSlowLogResponse) GetMissing() bool {
+	if x != nil {
+		return x.Missing
+	}
+	return false
+}
+
+func (x *MySQLSlowLogResponse) GetEntries() []*MySQLSlowQuery {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 var File_xcp_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_xcp_agent_v1_agent_proto_rawDesc = "" +
@@ -19237,7 +19725,42 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"writeBytes\x12&\n" +
 	"\x0fmem_limit_bytes\x18\v \x01(\x03R\rmemLimitBytes\x12\x1b\n" +
 	"\tpid_limit\x18\f \x01(\x03R\bpidLimit\x12(\n" +
-	"\x10cpu_quota_micros\x18\r \x01(\x03R\x0ecpuQuotaMicros*\xf7\x01\n" +
+	"\x10cpu_quota_micros\x18\r \x01(\x03R\x0ecpuQuotaMicros\"\x17\n" +
+	"\x15MySQLProcessesRequest\"\xb5\x01\n" +
+	"\fMySQLProcess\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
+	"\x04user\x18\x02 \x01(\tR\x04user\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\x12\x0e\n" +
+	"\x02db\x18\x04 \x01(\tR\x02db\x12\x18\n" +
+	"\acommand\x18\x05 \x01(\tR\acommand\x12\x14\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12\x12\n" +
+	"\x04info\x18\a \x01(\tR\x04info\x12\x19\n" +
+	"\btime_sec\x18\b \x01(\x03R\atimeSec\"R\n" +
+	"\x16MySQLProcessesResponse\x128\n" +
+	"\tprocesses\x18\x01 \x03(\v2\x1a.xcp.agent.v1.MySQLProcessR\tprocesses\"A\n" +
+	"\x10MySQLKillRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n" +
+	"\n" +
+	"query_only\x18\x02 \x01(\bR\tqueryOnly\"\x13\n" +
+	"\x11MySQLKillResponse\"\x15\n" +
+	"\x13MySQLSlowLogRequest\"\xe8\x01\n" +
+	"\x0eMySQLSlowQuery\x12\x0e\n" +
+	"\x02at\x18\x01 \x01(\x03R\x02at\x12\x12\n" +
+	"\x04user\x18\x02 \x01(\tR\x04user\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\x12\x0e\n" +
+	"\x02db\x18\x04 \x01(\tR\x02db\x12\x1d\n" +
+	"\n" +
+	"query_time\x18\x05 \x01(\x01R\tqueryTime\x12\x1b\n" +
+	"\tlock_time\x18\x06 \x01(\x01R\blockTime\x12\x1b\n" +
+	"\trows_sent\x18\a \x01(\x03R\browsSent\x12#\n" +
+	"\rrows_examined\x18\b \x01(\x03R\frowsExamined\x12\x10\n" +
+	"\x03sql\x18\t \x01(\tR\x03sql\"\xbe\x01\n" +
+	"\x14MySQLSlowLogResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x12\n" +
+	"\x04file\x18\x02 \x01(\tR\x04file\x12&\n" +
+	"\x0flong_query_time\x18\x03 \x01(\x01R\rlongQueryTime\x12\x18\n" +
+	"\amissing\x18\x04 \x01(\bR\amissing\x126\n" +
+	"\aentries\x18\x05 \x03(\v2\x1c.xcp.agent.v1.MySQLSlowQueryR\aentries*\xf7\x01\n" +
 	"\x11ServiceActionKind\x12#\n" +
 	"\x1fSERVICE_ACTION_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SERVICE_ACTION_KIND_START\x10\x01\x12\x1c\n" +
@@ -19261,7 +19784,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\tCanonical\x12\x19\n" +
 	"\x15CANONICAL_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCANONICAL_WWW\x10\x01\x12\x12\n" +
-	"\x0eCANONICAL_BARE\x10\x022\xf8`\n" +
+	"\x0eCANONICAL_BARE\x10\x022\xfab\n" +
 	"\fAgentService\x12=\n" +
 	"\x04Ping\x12\x19.xcp.agent.v1.PingRequest\x1a\x1a.xcp.agent.v1.PingResponse\x12X\n" +
 	"\rServiceStatus\x12\".xcp.agent.v1.ServiceStatusRequest\x1a#.xcp.agent.v1.ServiceStatusResponse\x12X\n" +
@@ -19342,7 +19865,10 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x06GitRun\x12\x1b.xcp.agent.v1.GitRunRequest\x1a\x1c.xcp.agent.v1.GitRunResponse\x12d\n" +
 	"\x11CompilerAccessSet\x12&.xcp.agent.v1.CompilerAccessSetRequest\x1a'.xcp.agent.v1.CompilerAccessSetResponse\x12[\n" +
 	"\x0eMySQLTuningSet\x12#.xcp.agent.v1.MySQLTuningSetRequest\x1a$.xcp.agent.v1.MySQLTuningSetResponse\x12[\n" +
-	"\x0eMySQLVariables\x12#.xcp.agent.v1.MySQLVariablesRequest\x1a$.xcp.agent.v1.MySQLVariablesResponse\x12d\n" +
+	"\x0eMySQLVariables\x12#.xcp.agent.v1.MySQLVariablesRequest\x1a$.xcp.agent.v1.MySQLVariablesResponse\x12[\n" +
+	"\x0eMySQLProcesses\x12#.xcp.agent.v1.MySQLProcessesRequest\x1a$.xcp.agent.v1.MySQLProcessesResponse\x12L\n" +
+	"\tMySQLKill\x12\x1e.xcp.agent.v1.MySQLKillRequest\x1a\x1f.xcp.agent.v1.MySQLKillResponse\x12U\n" +
+	"\fMySQLSlowLog\x12!.xcp.agent.v1.MySQLSlowLogRequest\x1a\".xcp.agent.v1.MySQLSlowLogResponse\x12d\n" +
 	"\x11MySQLAccountApply\x12&.xcp.agent.v1.MySQLAccountApplyRequest\x1a'.xcp.agent.v1.MySQLAccountApplyResponse\x12g\n" +
 	"\x12MySQLAccountRemove\x12'.xcp.agent.v1.MySQLAccountRemoveRequest\x1a(.xcp.agent.v1.MySQLAccountRemoveResponse\x12g\n" +
 	"\x12MySQLDatabaseSizes\x12'.xcp.agent.v1.MySQLDatabaseSizesRequest\x1a(.xcp.agent.v1.MySQLDatabaseSizesResponse\x12d\n" +
@@ -19428,7 +19954,7 @@ func file_xcp_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_xcp_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 323)
+var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 331)
 var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(ServiceActionKind)(0),                 // 0: xcp.agent.v1.ServiceActionKind
 	(Validator)(0),                         // 1: xcp.agent.v1.Validator
@@ -19744,19 +20270,27 @@ var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(*ResourceSampleRequest)(nil),          // 311: xcp.agent.v1.ResourceSampleRequest
 	(*ResourceSampleResponse)(nil),         // 312: xcp.agent.v1.ResourceSampleResponse
 	(*AccountResources)(nil),               // 313: xcp.agent.v1.AccountResources
-	nil,                                    // 314: xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
-	nil,                                    // 315: xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
-	nil,                                    // 316: xcp.agent.v1.ApacheStatusResponse.StatesEntry
-	nil,                                    // 317: xcp.agent.v1.VirtualHost.PhpIniEntry
-	nil,                                    // 318: xcp.agent.v1.WebOptions.ErrorPagesEntry
-	nil,                                    // 319: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	nil,                                    // 320: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
-	nil,                                    // 321: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
-	nil,                                    // 322: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
-	nil,                                    // 323: xcp.agent.v1.ServerStatusResponse.VersionsEntry
-	nil,                                    // 324: xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
-	nil,                                    // 325: xcp.agent.v1.AppSpec.EnvEntry
-	nil,                                    // 326: xcp.agent.v1.AppStatesResponse.StatesEntry
+	(*MySQLProcessesRequest)(nil),          // 314: xcp.agent.v1.MySQLProcessesRequest
+	(*MySQLProcess)(nil),                   // 315: xcp.agent.v1.MySQLProcess
+	(*MySQLProcessesResponse)(nil),         // 316: xcp.agent.v1.MySQLProcessesResponse
+	(*MySQLKillRequest)(nil),               // 317: xcp.agent.v1.MySQLKillRequest
+	(*MySQLKillResponse)(nil),              // 318: xcp.agent.v1.MySQLKillResponse
+	(*MySQLSlowLogRequest)(nil),            // 319: xcp.agent.v1.MySQLSlowLogRequest
+	(*MySQLSlowQuery)(nil),                 // 320: xcp.agent.v1.MySQLSlowQuery
+	(*MySQLSlowLogResponse)(nil),           // 321: xcp.agent.v1.MySQLSlowLogResponse
+	nil,                                    // 322: xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
+	nil,                                    // 323: xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
+	nil,                                    // 324: xcp.agent.v1.ApacheStatusResponse.StatesEntry
+	nil,                                    // 325: xcp.agent.v1.VirtualHost.PhpIniEntry
+	nil,                                    // 326: xcp.agent.v1.WebOptions.ErrorPagesEntry
+	nil,                                    // 327: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	nil,                                    // 328: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	nil,                                    // 329: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	nil,                                    // 330: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	nil,                                    // 331: xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	nil,                                    // 332: xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
+	nil,                                    // 333: xcp.agent.v1.AppSpec.EnvEntry
+	nil,                                    // 334: xcp.agent.v1.AppStatesResponse.StatesEntry
 }
 var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: xcp.agent.v1.ServiceActionRequest.action:type_name -> xcp.agent.v1.ServiceActionKind
@@ -19766,9 +20300,9 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	14,  // 4: xcp.agent.v1.AccountEnsureRequest.limits:type_name -> xcp.agent.v1.ResourceLimits
 	2,   // 5: xcp.agent.v1.AccountSetSuspendedRequest.shell:type_name -> xcp.agent.v1.Shell
 	45,  // 6: xcp.agent.v1.SiteApplyRequest.vhosts:type_name -> xcp.agent.v1.VirtualHost
-	314, // 7: xcp.agent.v1.MySQLTuningSetRequest.values:type_name -> xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
-	315, // 8: xcp.agent.v1.MySQLVariablesResponse.values:type_name -> xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
-	316, // 9: xcp.agent.v1.ApacheStatusResponse.states:type_name -> xcp.agent.v1.ApacheStatusResponse.StatesEntry
+	322, // 7: xcp.agent.v1.MySQLTuningSetRequest.values:type_name -> xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
+	323, // 8: xcp.agent.v1.MySQLVariablesResponse.values:type_name -> xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
+	324, // 9: xcp.agent.v1.ApacheStatusResponse.states:type_name -> xcp.agent.v1.ApacheStatusResponse.StatesEntry
 	42,  // 10: xcp.agent.v1.LogRotationSetRequest.web:type_name -> xcp.agent.v1.LogRotate
 	42,  // 11: xcp.agent.v1.LogRotationSetRequest.ftp:type_name -> xcp.agent.v1.LogRotate
 	42,  // 12: xcp.agent.v1.LogRotationSetRequest.mail:type_name -> xcp.agent.v1.LogRotate
@@ -19776,8 +20310,8 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	56,  // 14: xcp.agent.v1.VirtualHost.redirects:type_name -> xcp.agent.v1.Redirect
 	55,  // 15: xcp.agent.v1.VirtualHost.tls:type_name -> xcp.agent.v1.TLS
 	46,  // 16: xcp.agent.v1.VirtualHost.web:type_name -> xcp.agent.v1.WebOptions
-	317, // 17: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
-	318, // 18: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
+	325, // 17: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
+	326, // 18: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
 	54,  // 19: xcp.agent.v1.WebOptions.cache_rules:type_name -> xcp.agent.v1.CacheRule
 	52,  // 20: xcp.agent.v1.WebOptions.protected_dirs:type_name -> xcp.agent.v1.ProtectedDir
 	51,  // 21: xcp.agent.v1.WebOptions.hsts:type_name -> xcp.agent.v1.HSTS
@@ -19786,16 +20320,16 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	49,  // 24: xcp.agent.v1.WebOptions.handlers:type_name -> xcp.agent.v1.HandlerRule
 	47,  // 25: xcp.agent.v1.WebOptions.env:type_name -> xcp.agent.v1.EnvVar
 	53,  // 26: xcp.agent.v1.ProtectedDir.users:type_name -> xcp.agent.v1.HtUser
-	319, // 27: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	320, // 28: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	327, // 27: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	328, // 28: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
 	72,  // 29: xcp.agent.v1.DNSZoneApplyRequest.records:type_name -> xcp.agent.v1.DNSRecord
 	70,  // 30: xcp.agent.v1.DNSSECKeysResponse.keys:type_name -> xcp.agent.v1.DNSSECKey
 	55,  // 31: xcp.agent.v1.HostCertificateInstallRequest.tls:type_name -> xcp.agent.v1.TLS
 	83,  // 32: xcp.agent.v1.MySQLAccountApplyRequest.users:type_name -> xcp.agent.v1.MySQLUser
 	84,  // 33: xcp.agent.v1.MySQLUser.grants:type_name -> xcp.agent.v1.MySQLGrant
-	321, // 34: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	329, // 34: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
 	93,  // 35: xcp.agent.v1.MySQLDatabaseMaintainResponse.tables:type_name -> xcp.agent.v1.MySQLTableResult
-	322, // 36: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	330, // 36: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
 	98,  // 37: xcp.agent.v1.MySQLInventoryResponse.users:type_name -> xcp.agent.v1.MySQLInventoryUser
 	117, // 38: xcp.agent.v1.MailAccountApplyRequest.domains:type_name -> xcp.agent.v1.MailDomain
 	118, // 39: xcp.agent.v1.MailDomain.mailboxes:type_name -> xcp.agent.v1.Mailbox
@@ -19817,7 +20351,7 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	187, // 55: xcp.agent.v1.ServerStatusResponse.net:type_name -> xcp.agent.v1.HostNet
 	188, // 56: xcp.agent.v1.ServerStatusResponse.procs:type_name -> xcp.agent.v1.HostProc
 	189, // 57: xcp.agent.v1.ServerStatusResponse.accounts:type_name -> xcp.agent.v1.HostAccount
-	323, // 58: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	331, // 58: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
 	193, // 59: xcp.agent.v1.BackupRemoteTestRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
 	193, // 60: xcp.agent.v1.BackupRemoteFileRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
 	193, // 61: xcp.agent.v1.BackupRemoteListRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
@@ -19832,10 +20366,10 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	237, // 70: xcp.agent.v1.FirewallApplyRequest.geo_ports:type_name -> xcp.agent.v1.FirewallPort
 	245, // 71: xcp.agent.v1.PGUser.grants:type_name -> xcp.agent.v1.PGGrant
 	246, // 72: xcp.agent.v1.PGAccountApplyRequest.users:type_name -> xcp.agent.v1.PGUser
-	324, // 73: xcp.agent.v1.PGAccountApplyRequest.database_ids:type_name -> xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
-	325, // 74: xcp.agent.v1.AppSpec.env:type_name -> xcp.agent.v1.AppSpec.EnvEntry
+	332, // 73: xcp.agent.v1.PGAccountApplyRequest.database_ids:type_name -> xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
+	333, // 74: xcp.agent.v1.AppSpec.env:type_name -> xcp.agent.v1.AppSpec.EnvEntry
 	253, // 75: xcp.agent.v1.AppsApplyRequest.apps:type_name -> xcp.agent.v1.AppSpec
-	326, // 76: xcp.agent.v1.AppStatesResponse.states:type_name -> xcp.agent.v1.AppStatesResponse.StatesEntry
+	334, // 76: xcp.agent.v1.AppStatesResponse.states:type_name -> xcp.agent.v1.AppStatesResponse.StatesEntry
 	253, // 77: xcp.agent.v1.AppInstallRequest.app:type_name -> xcp.agent.v1.AppSpec
 	267, // 78: xcp.agent.v1.RecipeRunRequest.archive:type_name -> xcp.agent.v1.RecipeArchive
 	268, // 79: xcp.agent.v1.RecipeRunRequest.steps:type_name -> xcp.agent.v1.RecipeStep
@@ -19850,288 +20384,296 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	299, // 88: xcp.agent.v1.WAFLogResponse.entries:type_name -> xcp.agent.v1.WAFLogEntry
 	305, // 89: xcp.agent.v1.MalwareScanResponse.hits:type_name -> xcp.agent.v1.MalwareHit
 	313, // 90: xcp.agent.v1.ResourceSampleResponse.accounts:type_name -> xcp.agent.v1.AccountResources
-	260, // 91: xcp.agent.v1.AppStatesResponse.StatesEntry.value:type_name -> xcp.agent.v1.AppUnitState
-	4,   // 92: xcp.agent.v1.AgentService.Ping:input_type -> xcp.agent.v1.PingRequest
-	6,   // 93: xcp.agent.v1.AgentService.ServiceStatus:input_type -> xcp.agent.v1.ServiceStatusRequest
-	8,   // 94: xcp.agent.v1.AgentService.ServiceAction:input_type -> xcp.agent.v1.ServiceActionRequest
-	10,  // 95: xcp.agent.v1.AgentService.FileWriteManaged:input_type -> xcp.agent.v1.FileWriteManagedRequest
-	12,  // 96: xcp.agent.v1.AgentService.FileRemoveManaged:input_type -> xcp.agent.v1.FileRemoveManagedRequest
-	15,  // 97: xcp.agent.v1.AgentService.AccountEnsure:input_type -> xcp.agent.v1.AccountEnsureRequest
-	19,  // 98: xcp.agent.v1.AgentService.AccountSetSuspended:input_type -> xcp.agent.v1.AccountSetSuspendedRequest
-	21,  // 99: xcp.agent.v1.AgentService.AccountDelete:input_type -> xcp.agent.v1.AccountDeleteRequest
-	23,  // 100: xcp.agent.v1.AgentService.SiteApply:input_type -> xcp.agent.v1.SiteApplyRequest
-	58,  // 101: xcp.agent.v1.AgentService.SiteRemove:input_type -> xcp.agent.v1.SiteRemoveRequest
-	62,  // 102: xcp.agent.v1.AgentService.UserDirSet:input_type -> xcp.agent.v1.UserDirSetRequest
-	24,  // 103: xcp.agent.v1.AgentService.WebGlobalSet:input_type -> xcp.agent.v1.WebGlobalSetRequest
-	40,  // 104: xcp.agent.v1.AgentService.ApacheStatus:input_type -> xcp.agent.v1.ApacheStatusRequest
-	26,  // 105: xcp.agent.v1.AgentService.WebIncludeSet:input_type -> xcp.agent.v1.WebIncludeSetRequest
-	43,  // 106: xcp.agent.v1.AgentService.LogRotationSet:input_type -> xcp.agent.v1.LogRotationSetRequest
-	60,  // 107: xcp.agent.v1.AgentService.PHPVersions:input_type -> xcp.agent.v1.PHPVersionsRequest
-	64,  // 108: xcp.agent.v1.AgentService.PHPGlobalIniGet:input_type -> xcp.agent.v1.PHPGlobalIniGetRequest
-	66,  // 109: xcp.agent.v1.AgentService.PHPGlobalIniSet:input_type -> xcp.agent.v1.PHPGlobalIniSetRequest
-	68,  // 110: xcp.agent.v1.AgentService.DNSZoneApply:input_type -> xcp.agent.v1.DNSZoneApplyRequest
-	74,  // 111: xcp.agent.v1.AgentService.DNSZoneDelete:input_type -> xcp.agent.v1.DNSZoneDeleteRequest
-	76,  // 112: xcp.agent.v1.AgentService.DNSZoneList:input_type -> xcp.agent.v1.DNSZoneListRequest
-	78,  // 113: xcp.agent.v1.AgentService.HostCertificateInstall:input_type -> xcp.agent.v1.HostCertificateInstallRequest
-	80,  // 114: xcp.agent.v1.AgentService.MySQLStatus:input_type -> xcp.agent.v1.MySQLStatusRequest
-	142, // 115: xcp.agent.v1.AgentService.ClamAVStatus:input_type -> xcp.agent.v1.ClamAVStatusRequest
-	38,  // 116: xcp.agent.v1.AgentService.ToolRun:input_type -> xcp.agent.v1.ToolRunRequest
-	69,  // 117: xcp.agent.v1.AgentService.DNSSECKeys:input_type -> xcp.agent.v1.DNSSECKeysRequest
-	242, // 118: xcp.agent.v1.AgentService.PGStatus:input_type -> xcp.agent.v1.PGStatusRequest
-	244, // 119: xcp.agent.v1.AgentService.PGSetEnabled:input_type -> xcp.agent.v1.PGSetEnabledRequest
-	247, // 120: xcp.agent.v1.AgentService.PGAccountApply:input_type -> xcp.agent.v1.PGAccountApplyRequest
-	249, // 121: xcp.agent.v1.AgentService.PGAccountRemove:input_type -> xcp.agent.v1.PGAccountRemoveRequest
-	250, // 122: xcp.agent.v1.AgentService.PGDatabaseSizes:input_type -> xcp.agent.v1.PGDatabaseSizesRequest
-	251, // 123: xcp.agent.v1.AgentService.PGDatabaseDrop:input_type -> xcp.agent.v1.PGDatabaseDropRequest
-	252, // 124: xcp.agent.v1.AgentService.PGDatabaseRename:input_type -> xcp.agent.v1.PGDatabaseRenameRequest
-	254, // 125: xcp.agent.v1.AgentService.AppsApply:input_type -> xcp.agent.v1.AppsApplyRequest
-	256, // 126: xcp.agent.v1.AgentService.AppsRemove:input_type -> xcp.agent.v1.AppsRemoveRequest
-	258, // 127: xcp.agent.v1.AgentService.AppRestart:input_type -> xcp.agent.v1.AppRef
-	259, // 128: xcp.agent.v1.AgentService.AppStates:input_type -> xcp.agent.v1.AppStatesRequest
-	262, // 129: xcp.agent.v1.AgentService.AppLogs:input_type -> xcp.agent.v1.AppLogsRequest
-	264, // 130: xcp.agent.v1.AgentService.AppInstall:input_type -> xcp.agent.v1.AppInstallRequest
-	265, // 131: xcp.agent.v1.AgentService.AppRuntimes:input_type -> xcp.agent.v1.AppRuntimesRequest
-	269, // 132: xcp.agent.v1.AgentService.RecipeRun:input_type -> xcp.agent.v1.RecipeRunRequest
-	271, // 133: xcp.agent.v1.AgentService.FolderClear:input_type -> xcp.agent.v1.FolderClearRequest
-	272, // 134: xcp.agent.v1.AgentService.WPDetect:input_type -> xcp.agent.v1.WPDetectRequest
-	275, // 135: xcp.agent.v1.AgentService.WPDetails:input_type -> xcp.agent.v1.WPSiteRequest
-	277, // 136: xcp.agent.v1.AgentService.WPAction:input_type -> xcp.agent.v1.WPActionRequest
-	278, // 137: xcp.agent.v1.AgentService.ImportFiles:input_type -> xcp.agent.v1.ImportFilesRequest
-	281, // 138: xcp.agent.v1.AgentService.ImportInspect:input_type -> xcp.agent.v1.ImportFileRequest
-	288, // 139: xcp.agent.v1.AgentService.ImportRestoreHome:input_type -> xcp.agent.v1.ImportHomeRequest
-	289, // 140: xcp.agent.v1.AgentService.ImportRestoreDatabase:input_type -> xcp.agent.v1.ImportDatabaseRequest
-	290, // 141: xcp.agent.v1.AgentService.ImportUploadWrite:input_type -> xcp.agent.v1.ImportUploadWriteRequest
-	292, // 142: xcp.agent.v1.AgentService.ImportUploadFinish:input_type -> xcp.agent.v1.ImportUploadFinishRequest
-	293, // 143: xcp.agent.v1.AgentService.ImportUploadAbort:input_type -> xcp.agent.v1.ImportUploadAbortRequest
-	294, // 144: xcp.agent.v1.AgentService.ImportFetch:input_type -> xcp.agent.v1.ImportFetchRequest
-	281, // 145: xcp.agent.v1.AgentService.ImportDelete:input_type -> xcp.agent.v1.ImportFileRequest
-	295, // 146: xcp.agent.v1.AgentService.WAFStatus:input_type -> xcp.agent.v1.WAFStatusRequest
-	297, // 147: xcp.agent.v1.AgentService.WAFLog:input_type -> xcp.agent.v1.WAFLogRequest
-	301, // 148: xcp.agent.v1.AgentService.RedisApply:input_type -> xcp.agent.v1.RedisApplyRequest
-	302, // 149: xcp.agent.v1.AgentService.RedisRemove:input_type -> xcp.agent.v1.RedisRef
-	302, // 150: xcp.agent.v1.AgentService.RedisStatus:input_type -> xcp.agent.v1.RedisRef
-	302, // 151: xcp.agent.v1.AgentService.RedisFlush:input_type -> xcp.agent.v1.RedisRef
-	304, // 152: xcp.agent.v1.AgentService.MalwareScan:input_type -> xcp.agent.v1.MalwareScanRequest
-	307, // 153: xcp.agent.v1.AgentService.MalwareQuarantine:input_type -> xcp.agent.v1.MalwareFileRequest
-	307, // 154: xcp.agent.v1.AgentService.MalwareRestore:input_type -> xcp.agent.v1.MalwareFileRequest
-	307, // 155: xcp.agent.v1.AgentService.MalwareDelete:input_type -> xcp.agent.v1.MalwareFileRequest
-	309, // 156: xcp.agent.v1.AgentService.SecurityState:input_type -> xcp.agent.v1.SecurityStateRequest
-	311, // 157: xcp.agent.v1.AgentService.ResourceSample:input_type -> xcp.agent.v1.ResourceSampleRequest
-	34,  // 158: xcp.agent.v1.AgentService.WebFrontSet:input_type -> xcp.agent.v1.WebFrontSetRequest
-	36,  // 159: xcp.agent.v1.AgentService.WebFrontGet:input_type -> xcp.agent.v1.WebFrontGetRequest
-	32,  // 160: xcp.agent.v1.AgentService.GitRun:input_type -> xcp.agent.v1.GitRunRequest
-	16,  // 161: xcp.agent.v1.AgentService.CompilerAccessSet:input_type -> xcp.agent.v1.CompilerAccessSetRequest
-	28,  // 162: xcp.agent.v1.AgentService.MySQLTuningSet:input_type -> xcp.agent.v1.MySQLTuningSetRequest
-	30,  // 163: xcp.agent.v1.AgentService.MySQLVariables:input_type -> xcp.agent.v1.MySQLVariablesRequest
-	82,  // 164: xcp.agent.v1.AgentService.MySQLAccountApply:input_type -> xcp.agent.v1.MySQLAccountApplyRequest
-	86,  // 165: xcp.agent.v1.AgentService.MySQLAccountRemove:input_type -> xcp.agent.v1.MySQLAccountRemoveRequest
-	88,  // 166: xcp.agent.v1.AgentService.MySQLDatabaseSizes:input_type -> xcp.agent.v1.MySQLDatabaseSizesRequest
-	90,  // 167: xcp.agent.v1.AgentService.MySQLDatabaseDrop:input_type -> xcp.agent.v1.MySQLDatabaseDropRequest
-	108, // 168: xcp.agent.v1.AgentService.MySQLDatabaseRename:input_type -> xcp.agent.v1.MySQLDatabaseRenameRequest
-	92,  // 169: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:input_type -> xcp.agent.v1.MySQLDatabaseMaintainRequest
-	104, // 170: xcp.agent.v1.AgentService.MySQLDatabaseExport:input_type -> xcp.agent.v1.MySQLDatabaseExportRequest
-	106, // 171: xcp.agent.v1.AgentService.MySQLDatabaseImport:input_type -> xcp.agent.v1.MySQLDatabaseImportRequest
-	102, // 172: xcp.agent.v1.AgentService.MySQLListen:input_type -> xcp.agent.v1.MySQLListenRequest
-	97,  // 173: xcp.agent.v1.AgentService.MySQLInventory:input_type -> xcp.agent.v1.MySQLInventoryRequest
-	100, // 174: xcp.agent.v1.AgentService.MySQLOrphanDrop:input_type -> xcp.agent.v1.MySQLOrphanDropRequest
-	95,  // 175: xcp.agent.v1.AgentService.SSHKeysApply:input_type -> xcp.agent.v1.SSHKeysApplyRequest
-	110, // 176: xcp.agent.v1.AgentService.MySQLSignon:input_type -> xcp.agent.v1.MySQLSignonRequest
-	112, // 177: xcp.agent.v1.AgentService.MySQLSignonExpire:input_type -> xcp.agent.v1.MySQLSignonExpireRequest
-	114, // 178: xcp.agent.v1.AgentService.MySQLRootPassword:input_type -> xcp.agent.v1.MySQLRootPasswordRequest
-	116, // 179: xcp.agent.v1.AgentService.MailAccountApply:input_type -> xcp.agent.v1.MailAccountApplyRequest
-	122, // 180: xcp.agent.v1.AgentService.MailFiltersCheck:input_type -> xcp.agent.v1.MailFiltersCheckRequest
-	128, // 181: xcp.agent.v1.AgentService.MailAccountRemove:input_type -> xcp.agent.v1.MailAccountRemoveRequest
-	141, // 182: xcp.agent.v1.AgentService.MailSettingsApply:input_type -> xcp.agent.v1.MailSettingsApplyRequest
-	135, // 183: xcp.agent.v1.AgentService.MailQueueList:input_type -> xcp.agent.v1.MailQueueListRequest
-	130, // 184: xcp.agent.v1.AgentService.MailboxUsage:input_type -> xcp.agent.v1.MailboxUsageRequest
-	133, // 185: xcp.agent.v1.AgentService.MailboxCleanup:input_type -> xcp.agent.v1.MailboxCleanupRequest
-	139, // 186: xcp.agent.v1.AgentService.MailQueueAction:input_type -> xcp.agent.v1.MailQueueActionRequest
-	145, // 187: xcp.agent.v1.AgentService.MailWebmailSignon:input_type -> xcp.agent.v1.MailWebmailSignonRequest
-	147, // 188: xcp.agent.v1.AgentService.MailWebmailExpire:input_type -> xcp.agent.v1.MailWebmailExpireRequest
-	149, // 189: xcp.agent.v1.AgentService.UserHelperStart:input_type -> xcp.agent.v1.UserHelperStartRequest
-	152, // 190: xcp.agent.v1.AgentService.FTPAccountApply:input_type -> xcp.agent.v1.FTPAccountApplyRequest
-	159, // 191: xcp.agent.v1.AgentService.FTPAccountRemove:input_type -> xcp.agent.v1.FTPAccountRemoveRequest
-	154, // 192: xcp.agent.v1.AgentService.FTPSessions:input_type -> xcp.agent.v1.FTPSessionsRequest
-	157, // 193: xcp.agent.v1.AgentService.FTPSessionKill:input_type -> xcp.agent.v1.FTPSessionKillRequest
-	162, // 194: xcp.agent.v1.AgentService.CronAccountApply:input_type -> xcp.agent.v1.CronAccountApplyRequest
-	164, // 195: xcp.agent.v1.AgentService.CronAccountRemove:input_type -> xcp.agent.v1.CronAccountRemoveRequest
-	166, // 196: xcp.agent.v1.AgentService.CronStatus:input_type -> xcp.agent.v1.CronStatusRequest
-	169, // 197: xcp.agent.v1.AgentService.SiteLogTail:input_type -> xcp.agent.v1.SiteLogTailRequest
-	173, // 198: xcp.agent.v1.AgentService.SiteLogRead:input_type -> xcp.agent.v1.SiteLogReadRequest
-	171, // 199: xcp.agent.v1.AgentService.VisitorReport:input_type -> xcp.agent.v1.VisitorReportRequest
-	175, // 200: xcp.agent.v1.AgentService.BackupCreate:input_type -> xcp.agent.v1.BackupCreateRequest
-	176, // 201: xcp.agent.v1.AgentService.BackupCreateSystem:input_type -> xcp.agent.v1.BackupCreateSystemRequest
-	179, // 202: xcp.agent.v1.AgentService.BackupRead:input_type -> xcp.agent.v1.BackupReadRequest
-	181, // 203: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
-	183, // 204: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
-	185, // 205: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
-	191, // 206: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
-	202, // 207: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
-	194, // 208: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
-	196, // 209: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	198, // 210: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
-	196, // 211: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	196, // 212: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	204, // 213: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
-	205, // 214: xcp.agent.v1.AgentService.BackupList:input_type -> xcp.agent.v1.BackupListRequest
-	204, // 215: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
-	210, // 216: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
-	212, // 217: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
-	215, // 218: xcp.agent.v1.AgentService.RootKeysList:input_type -> xcp.agent.v1.RootKeysListRequest
-	217, // 219: xcp.agent.v1.AgentService.RootKeyAdd:input_type -> xcp.agent.v1.RootKeyAddRequest
-	219, // 220: xcp.agent.v1.AgentService.RootKeyRemove:input_type -> xcp.agent.v1.RootKeyRemoveRequest
-	221, // 221: xcp.agent.v1.AgentService.RootPasswordSet:input_type -> xcp.agent.v1.RootPasswordSetRequest
-	223, // 222: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
-	225, // 223: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
-	227, // 224: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
-	229, // 225: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
-	231, // 226: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
-	233, // 227: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
-	235, // 228: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
-	240, // 229: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
-	5,   // 230: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
-	7,   // 231: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
-	9,   // 232: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
-	11,  // 233: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
-	13,  // 234: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
-	18,  // 235: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
-	20,  // 236: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
-	22,  // 237: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
-	57,  // 238: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
-	59,  // 239: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
-	63,  // 240: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
-	25,  // 241: xcp.agent.v1.AgentService.WebGlobalSet:output_type -> xcp.agent.v1.WebGlobalSetResponse
-	41,  // 242: xcp.agent.v1.AgentService.ApacheStatus:output_type -> xcp.agent.v1.ApacheStatusResponse
-	27,  // 243: xcp.agent.v1.AgentService.WebIncludeSet:output_type -> xcp.agent.v1.WebIncludeSetResponse
-	44,  // 244: xcp.agent.v1.AgentService.LogRotationSet:output_type -> xcp.agent.v1.LogRotationSetResponse
-	61,  // 245: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
-	65,  // 246: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
-	67,  // 247: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
-	73,  // 248: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
-	75,  // 249: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
-	77,  // 250: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
-	79,  // 251: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
-	81,  // 252: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
-	143, // 253: xcp.agent.v1.AgentService.ClamAVStatus:output_type -> xcp.agent.v1.ClamAVStatusResponse
-	39,  // 254: xcp.agent.v1.AgentService.ToolRun:output_type -> xcp.agent.v1.ToolRunResponse
-	71,  // 255: xcp.agent.v1.AgentService.DNSSECKeys:output_type -> xcp.agent.v1.DNSSECKeysResponse
-	243, // 256: xcp.agent.v1.AgentService.PGStatus:output_type -> xcp.agent.v1.PGStatusResponse
-	243, // 257: xcp.agent.v1.AgentService.PGSetEnabled:output_type -> xcp.agent.v1.PGStatusResponse
-	248, // 258: xcp.agent.v1.AgentService.PGAccountApply:output_type -> xcp.agent.v1.PGAccountApplyResponse
-	87,  // 259: xcp.agent.v1.AgentService.PGAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
-	89,  // 260: xcp.agent.v1.AgentService.PGDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
-	91,  // 261: xcp.agent.v1.AgentService.PGDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
-	109, // 262: xcp.agent.v1.AgentService.PGDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
-	255, // 263: xcp.agent.v1.AgentService.AppsApply:output_type -> xcp.agent.v1.AppsApplyResponse
-	257, // 264: xcp.agent.v1.AgentService.AppsRemove:output_type -> xcp.agent.v1.AppsRemoveResponse
-	255, // 265: xcp.agent.v1.AgentService.AppRestart:output_type -> xcp.agent.v1.AppsApplyResponse
-	261, // 266: xcp.agent.v1.AgentService.AppStates:output_type -> xcp.agent.v1.AppStatesResponse
-	263, // 267: xcp.agent.v1.AgentService.AppLogs:output_type -> xcp.agent.v1.AppLogsResponse
-	39,  // 268: xcp.agent.v1.AgentService.AppInstall:output_type -> xcp.agent.v1.ToolRunResponse
-	266, // 269: xcp.agent.v1.AgentService.AppRuntimes:output_type -> xcp.agent.v1.AppRuntimesResponse
-	270, // 270: xcp.agent.v1.AgentService.RecipeRun:output_type -> xcp.agent.v1.RecipeRunResponse
-	255, // 271: xcp.agent.v1.AgentService.FolderClear:output_type -> xcp.agent.v1.AppsApplyResponse
-	274, // 272: xcp.agent.v1.AgentService.WPDetect:output_type -> xcp.agent.v1.WPDetectResponse
-	276, // 273: xcp.agent.v1.AgentService.WPDetails:output_type -> xcp.agent.v1.WPDetailsResponse
-	39,  // 274: xcp.agent.v1.AgentService.WPAction:output_type -> xcp.agent.v1.ToolRunResponse
-	280, // 275: xcp.agent.v1.AgentService.ImportFiles:output_type -> xcp.agent.v1.ImportFilesResponse
-	287, // 276: xcp.agent.v1.AgentService.ImportInspect:output_type -> xcp.agent.v1.CPManifest
-	255, // 277: xcp.agent.v1.AgentService.ImportRestoreHome:output_type -> xcp.agent.v1.AppsApplyResponse
-	255, // 278: xcp.agent.v1.AgentService.ImportRestoreDatabase:output_type -> xcp.agent.v1.AppsApplyResponse
-	291, // 279: xcp.agent.v1.AgentService.ImportUploadWrite:output_type -> xcp.agent.v1.ImportUploadResponse
-	291, // 280: xcp.agent.v1.AgentService.ImportUploadFinish:output_type -> xcp.agent.v1.ImportUploadResponse
-	255, // 281: xcp.agent.v1.AgentService.ImportUploadAbort:output_type -> xcp.agent.v1.AppsApplyResponse
-	291, // 282: xcp.agent.v1.AgentService.ImportFetch:output_type -> xcp.agent.v1.ImportUploadResponse
-	255, // 283: xcp.agent.v1.AgentService.ImportDelete:output_type -> xcp.agent.v1.AppsApplyResponse
-	296, // 284: xcp.agent.v1.AgentService.WAFStatus:output_type -> xcp.agent.v1.WAFStatusResponse
-	300, // 285: xcp.agent.v1.AgentService.WAFLog:output_type -> xcp.agent.v1.WAFLogResponse
-	255, // 286: xcp.agent.v1.AgentService.RedisApply:output_type -> xcp.agent.v1.AppsApplyResponse
-	255, // 287: xcp.agent.v1.AgentService.RedisRemove:output_type -> xcp.agent.v1.AppsApplyResponse
-	303, // 288: xcp.agent.v1.AgentService.RedisStatus:output_type -> xcp.agent.v1.RedisStatusResponse
-	255, // 289: xcp.agent.v1.AgentService.RedisFlush:output_type -> xcp.agent.v1.AppsApplyResponse
-	306, // 290: xcp.agent.v1.AgentService.MalwareScan:output_type -> xcp.agent.v1.MalwareScanResponse
-	308, // 291: xcp.agent.v1.AgentService.MalwareQuarantine:output_type -> xcp.agent.v1.MalwareQuarantineResponse
-	255, // 292: xcp.agent.v1.AgentService.MalwareRestore:output_type -> xcp.agent.v1.AppsApplyResponse
-	255, // 293: xcp.agent.v1.AgentService.MalwareDelete:output_type -> xcp.agent.v1.AppsApplyResponse
-	310, // 294: xcp.agent.v1.AgentService.SecurityState:output_type -> xcp.agent.v1.SecurityStateResponse
-	312, // 295: xcp.agent.v1.AgentService.ResourceSample:output_type -> xcp.agent.v1.ResourceSampleResponse
-	35,  // 296: xcp.agent.v1.AgentService.WebFrontSet:output_type -> xcp.agent.v1.WebFrontSetResponse
-	37,  // 297: xcp.agent.v1.AgentService.WebFrontGet:output_type -> xcp.agent.v1.WebFrontGetResponse
-	33,  // 298: xcp.agent.v1.AgentService.GitRun:output_type -> xcp.agent.v1.GitRunResponse
-	17,  // 299: xcp.agent.v1.AgentService.CompilerAccessSet:output_type -> xcp.agent.v1.CompilerAccessSetResponse
-	29,  // 300: xcp.agent.v1.AgentService.MySQLTuningSet:output_type -> xcp.agent.v1.MySQLTuningSetResponse
-	31,  // 301: xcp.agent.v1.AgentService.MySQLVariables:output_type -> xcp.agent.v1.MySQLVariablesResponse
-	85,  // 302: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
-	87,  // 303: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
-	89,  // 304: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
-	91,  // 305: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
-	109, // 306: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
-	94,  // 307: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
-	105, // 308: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
-	107, // 309: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
-	103, // 310: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
-	99,  // 311: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
-	101, // 312: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
-	96,  // 313: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
-	111, // 314: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
-	113, // 315: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
-	115, // 316: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
-	127, // 317: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
-	123, // 318: xcp.agent.v1.AgentService.MailFiltersCheck:output_type -> xcp.agent.v1.MailFiltersCheckResponse
-	129, // 319: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
-	144, // 320: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
-	138, // 321: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
-	132, // 322: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
-	134, // 323: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
-	140, // 324: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
-	146, // 325: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
-	148, // 326: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
-	150, // 327: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
-	153, // 328: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
-	160, // 329: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
-	156, // 330: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
-	158, // 331: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
-	163, // 332: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
-	165, // 333: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
-	168, // 334: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
-	170, // 335: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
-	174, // 336: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
-	172, // 337: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
-	178, // 338: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
-	177, // 339: xcp.agent.v1.AgentService.BackupCreateSystem:output_type -> xcp.agent.v1.BackupCreateSystemResponse
-	180, // 340: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
-	182, // 341: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
-	184, // 342: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
-	190, // 343: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
-	192, // 344: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
-	203, // 345: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
-	195, // 346: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
-	197, // 347: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	200, // 348: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
-	201, // 349: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
-	197, // 350: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	208, // 351: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
-	207, // 352: xcp.agent.v1.AgentService.BackupList:output_type -> xcp.agent.v1.BackupListResponse
-	209, // 353: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
-	211, // 354: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
-	213, // 355: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
-	216, // 356: xcp.agent.v1.AgentService.RootKeysList:output_type -> xcp.agent.v1.RootKeysListResponse
-	218, // 357: xcp.agent.v1.AgentService.RootKeyAdd:output_type -> xcp.agent.v1.RootKeyAddResponse
-	220, // 358: xcp.agent.v1.AgentService.RootKeyRemove:output_type -> xcp.agent.v1.RootKeyRemoveResponse
-	222, // 359: xcp.agent.v1.AgentService.RootPasswordSet:output_type -> xcp.agent.v1.RootPasswordSetResponse
-	224, // 360: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
-	226, // 361: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
-	228, // 362: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
-	230, // 363: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
-	232, // 364: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
-	234, // 365: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
-	236, // 366: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
-	241, // 367: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
-	230, // [230:368] is the sub-list for method output_type
-	92,  // [92:230] is the sub-list for method input_type
-	92,  // [92:92] is the sub-list for extension type_name
-	92,  // [92:92] is the sub-list for extension extendee
-	0,   // [0:92] is the sub-list for field type_name
+	315, // 91: xcp.agent.v1.MySQLProcessesResponse.processes:type_name -> xcp.agent.v1.MySQLProcess
+	320, // 92: xcp.agent.v1.MySQLSlowLogResponse.entries:type_name -> xcp.agent.v1.MySQLSlowQuery
+	260, // 93: xcp.agent.v1.AppStatesResponse.StatesEntry.value:type_name -> xcp.agent.v1.AppUnitState
+	4,   // 94: xcp.agent.v1.AgentService.Ping:input_type -> xcp.agent.v1.PingRequest
+	6,   // 95: xcp.agent.v1.AgentService.ServiceStatus:input_type -> xcp.agent.v1.ServiceStatusRequest
+	8,   // 96: xcp.agent.v1.AgentService.ServiceAction:input_type -> xcp.agent.v1.ServiceActionRequest
+	10,  // 97: xcp.agent.v1.AgentService.FileWriteManaged:input_type -> xcp.agent.v1.FileWriteManagedRequest
+	12,  // 98: xcp.agent.v1.AgentService.FileRemoveManaged:input_type -> xcp.agent.v1.FileRemoveManagedRequest
+	15,  // 99: xcp.agent.v1.AgentService.AccountEnsure:input_type -> xcp.agent.v1.AccountEnsureRequest
+	19,  // 100: xcp.agent.v1.AgentService.AccountSetSuspended:input_type -> xcp.agent.v1.AccountSetSuspendedRequest
+	21,  // 101: xcp.agent.v1.AgentService.AccountDelete:input_type -> xcp.agent.v1.AccountDeleteRequest
+	23,  // 102: xcp.agent.v1.AgentService.SiteApply:input_type -> xcp.agent.v1.SiteApplyRequest
+	58,  // 103: xcp.agent.v1.AgentService.SiteRemove:input_type -> xcp.agent.v1.SiteRemoveRequest
+	62,  // 104: xcp.agent.v1.AgentService.UserDirSet:input_type -> xcp.agent.v1.UserDirSetRequest
+	24,  // 105: xcp.agent.v1.AgentService.WebGlobalSet:input_type -> xcp.agent.v1.WebGlobalSetRequest
+	40,  // 106: xcp.agent.v1.AgentService.ApacheStatus:input_type -> xcp.agent.v1.ApacheStatusRequest
+	26,  // 107: xcp.agent.v1.AgentService.WebIncludeSet:input_type -> xcp.agent.v1.WebIncludeSetRequest
+	43,  // 108: xcp.agent.v1.AgentService.LogRotationSet:input_type -> xcp.agent.v1.LogRotationSetRequest
+	60,  // 109: xcp.agent.v1.AgentService.PHPVersions:input_type -> xcp.agent.v1.PHPVersionsRequest
+	64,  // 110: xcp.agent.v1.AgentService.PHPGlobalIniGet:input_type -> xcp.agent.v1.PHPGlobalIniGetRequest
+	66,  // 111: xcp.agent.v1.AgentService.PHPGlobalIniSet:input_type -> xcp.agent.v1.PHPGlobalIniSetRequest
+	68,  // 112: xcp.agent.v1.AgentService.DNSZoneApply:input_type -> xcp.agent.v1.DNSZoneApplyRequest
+	74,  // 113: xcp.agent.v1.AgentService.DNSZoneDelete:input_type -> xcp.agent.v1.DNSZoneDeleteRequest
+	76,  // 114: xcp.agent.v1.AgentService.DNSZoneList:input_type -> xcp.agent.v1.DNSZoneListRequest
+	78,  // 115: xcp.agent.v1.AgentService.HostCertificateInstall:input_type -> xcp.agent.v1.HostCertificateInstallRequest
+	80,  // 116: xcp.agent.v1.AgentService.MySQLStatus:input_type -> xcp.agent.v1.MySQLStatusRequest
+	142, // 117: xcp.agent.v1.AgentService.ClamAVStatus:input_type -> xcp.agent.v1.ClamAVStatusRequest
+	38,  // 118: xcp.agent.v1.AgentService.ToolRun:input_type -> xcp.agent.v1.ToolRunRequest
+	69,  // 119: xcp.agent.v1.AgentService.DNSSECKeys:input_type -> xcp.agent.v1.DNSSECKeysRequest
+	242, // 120: xcp.agent.v1.AgentService.PGStatus:input_type -> xcp.agent.v1.PGStatusRequest
+	244, // 121: xcp.agent.v1.AgentService.PGSetEnabled:input_type -> xcp.agent.v1.PGSetEnabledRequest
+	247, // 122: xcp.agent.v1.AgentService.PGAccountApply:input_type -> xcp.agent.v1.PGAccountApplyRequest
+	249, // 123: xcp.agent.v1.AgentService.PGAccountRemove:input_type -> xcp.agent.v1.PGAccountRemoveRequest
+	250, // 124: xcp.agent.v1.AgentService.PGDatabaseSizes:input_type -> xcp.agent.v1.PGDatabaseSizesRequest
+	251, // 125: xcp.agent.v1.AgentService.PGDatabaseDrop:input_type -> xcp.agent.v1.PGDatabaseDropRequest
+	252, // 126: xcp.agent.v1.AgentService.PGDatabaseRename:input_type -> xcp.agent.v1.PGDatabaseRenameRequest
+	254, // 127: xcp.agent.v1.AgentService.AppsApply:input_type -> xcp.agent.v1.AppsApplyRequest
+	256, // 128: xcp.agent.v1.AgentService.AppsRemove:input_type -> xcp.agent.v1.AppsRemoveRequest
+	258, // 129: xcp.agent.v1.AgentService.AppRestart:input_type -> xcp.agent.v1.AppRef
+	259, // 130: xcp.agent.v1.AgentService.AppStates:input_type -> xcp.agent.v1.AppStatesRequest
+	262, // 131: xcp.agent.v1.AgentService.AppLogs:input_type -> xcp.agent.v1.AppLogsRequest
+	264, // 132: xcp.agent.v1.AgentService.AppInstall:input_type -> xcp.agent.v1.AppInstallRequest
+	265, // 133: xcp.agent.v1.AgentService.AppRuntimes:input_type -> xcp.agent.v1.AppRuntimesRequest
+	269, // 134: xcp.agent.v1.AgentService.RecipeRun:input_type -> xcp.agent.v1.RecipeRunRequest
+	271, // 135: xcp.agent.v1.AgentService.FolderClear:input_type -> xcp.agent.v1.FolderClearRequest
+	272, // 136: xcp.agent.v1.AgentService.WPDetect:input_type -> xcp.agent.v1.WPDetectRequest
+	275, // 137: xcp.agent.v1.AgentService.WPDetails:input_type -> xcp.agent.v1.WPSiteRequest
+	277, // 138: xcp.agent.v1.AgentService.WPAction:input_type -> xcp.agent.v1.WPActionRequest
+	278, // 139: xcp.agent.v1.AgentService.ImportFiles:input_type -> xcp.agent.v1.ImportFilesRequest
+	281, // 140: xcp.agent.v1.AgentService.ImportInspect:input_type -> xcp.agent.v1.ImportFileRequest
+	288, // 141: xcp.agent.v1.AgentService.ImportRestoreHome:input_type -> xcp.agent.v1.ImportHomeRequest
+	289, // 142: xcp.agent.v1.AgentService.ImportRestoreDatabase:input_type -> xcp.agent.v1.ImportDatabaseRequest
+	290, // 143: xcp.agent.v1.AgentService.ImportUploadWrite:input_type -> xcp.agent.v1.ImportUploadWriteRequest
+	292, // 144: xcp.agent.v1.AgentService.ImportUploadFinish:input_type -> xcp.agent.v1.ImportUploadFinishRequest
+	293, // 145: xcp.agent.v1.AgentService.ImportUploadAbort:input_type -> xcp.agent.v1.ImportUploadAbortRequest
+	294, // 146: xcp.agent.v1.AgentService.ImportFetch:input_type -> xcp.agent.v1.ImportFetchRequest
+	281, // 147: xcp.agent.v1.AgentService.ImportDelete:input_type -> xcp.agent.v1.ImportFileRequest
+	295, // 148: xcp.agent.v1.AgentService.WAFStatus:input_type -> xcp.agent.v1.WAFStatusRequest
+	297, // 149: xcp.agent.v1.AgentService.WAFLog:input_type -> xcp.agent.v1.WAFLogRequest
+	301, // 150: xcp.agent.v1.AgentService.RedisApply:input_type -> xcp.agent.v1.RedisApplyRequest
+	302, // 151: xcp.agent.v1.AgentService.RedisRemove:input_type -> xcp.agent.v1.RedisRef
+	302, // 152: xcp.agent.v1.AgentService.RedisStatus:input_type -> xcp.agent.v1.RedisRef
+	302, // 153: xcp.agent.v1.AgentService.RedisFlush:input_type -> xcp.agent.v1.RedisRef
+	304, // 154: xcp.agent.v1.AgentService.MalwareScan:input_type -> xcp.agent.v1.MalwareScanRequest
+	307, // 155: xcp.agent.v1.AgentService.MalwareQuarantine:input_type -> xcp.agent.v1.MalwareFileRequest
+	307, // 156: xcp.agent.v1.AgentService.MalwareRestore:input_type -> xcp.agent.v1.MalwareFileRequest
+	307, // 157: xcp.agent.v1.AgentService.MalwareDelete:input_type -> xcp.agent.v1.MalwareFileRequest
+	309, // 158: xcp.agent.v1.AgentService.SecurityState:input_type -> xcp.agent.v1.SecurityStateRequest
+	311, // 159: xcp.agent.v1.AgentService.ResourceSample:input_type -> xcp.agent.v1.ResourceSampleRequest
+	34,  // 160: xcp.agent.v1.AgentService.WebFrontSet:input_type -> xcp.agent.v1.WebFrontSetRequest
+	36,  // 161: xcp.agent.v1.AgentService.WebFrontGet:input_type -> xcp.agent.v1.WebFrontGetRequest
+	32,  // 162: xcp.agent.v1.AgentService.GitRun:input_type -> xcp.agent.v1.GitRunRequest
+	16,  // 163: xcp.agent.v1.AgentService.CompilerAccessSet:input_type -> xcp.agent.v1.CompilerAccessSetRequest
+	28,  // 164: xcp.agent.v1.AgentService.MySQLTuningSet:input_type -> xcp.agent.v1.MySQLTuningSetRequest
+	30,  // 165: xcp.agent.v1.AgentService.MySQLVariables:input_type -> xcp.agent.v1.MySQLVariablesRequest
+	314, // 166: xcp.agent.v1.AgentService.MySQLProcesses:input_type -> xcp.agent.v1.MySQLProcessesRequest
+	317, // 167: xcp.agent.v1.AgentService.MySQLKill:input_type -> xcp.agent.v1.MySQLKillRequest
+	319, // 168: xcp.agent.v1.AgentService.MySQLSlowLog:input_type -> xcp.agent.v1.MySQLSlowLogRequest
+	82,  // 169: xcp.agent.v1.AgentService.MySQLAccountApply:input_type -> xcp.agent.v1.MySQLAccountApplyRequest
+	86,  // 170: xcp.agent.v1.AgentService.MySQLAccountRemove:input_type -> xcp.agent.v1.MySQLAccountRemoveRequest
+	88,  // 171: xcp.agent.v1.AgentService.MySQLDatabaseSizes:input_type -> xcp.agent.v1.MySQLDatabaseSizesRequest
+	90,  // 172: xcp.agent.v1.AgentService.MySQLDatabaseDrop:input_type -> xcp.agent.v1.MySQLDatabaseDropRequest
+	108, // 173: xcp.agent.v1.AgentService.MySQLDatabaseRename:input_type -> xcp.agent.v1.MySQLDatabaseRenameRequest
+	92,  // 174: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:input_type -> xcp.agent.v1.MySQLDatabaseMaintainRequest
+	104, // 175: xcp.agent.v1.AgentService.MySQLDatabaseExport:input_type -> xcp.agent.v1.MySQLDatabaseExportRequest
+	106, // 176: xcp.agent.v1.AgentService.MySQLDatabaseImport:input_type -> xcp.agent.v1.MySQLDatabaseImportRequest
+	102, // 177: xcp.agent.v1.AgentService.MySQLListen:input_type -> xcp.agent.v1.MySQLListenRequest
+	97,  // 178: xcp.agent.v1.AgentService.MySQLInventory:input_type -> xcp.agent.v1.MySQLInventoryRequest
+	100, // 179: xcp.agent.v1.AgentService.MySQLOrphanDrop:input_type -> xcp.agent.v1.MySQLOrphanDropRequest
+	95,  // 180: xcp.agent.v1.AgentService.SSHKeysApply:input_type -> xcp.agent.v1.SSHKeysApplyRequest
+	110, // 181: xcp.agent.v1.AgentService.MySQLSignon:input_type -> xcp.agent.v1.MySQLSignonRequest
+	112, // 182: xcp.agent.v1.AgentService.MySQLSignonExpire:input_type -> xcp.agent.v1.MySQLSignonExpireRequest
+	114, // 183: xcp.agent.v1.AgentService.MySQLRootPassword:input_type -> xcp.agent.v1.MySQLRootPasswordRequest
+	116, // 184: xcp.agent.v1.AgentService.MailAccountApply:input_type -> xcp.agent.v1.MailAccountApplyRequest
+	122, // 185: xcp.agent.v1.AgentService.MailFiltersCheck:input_type -> xcp.agent.v1.MailFiltersCheckRequest
+	128, // 186: xcp.agent.v1.AgentService.MailAccountRemove:input_type -> xcp.agent.v1.MailAccountRemoveRequest
+	141, // 187: xcp.agent.v1.AgentService.MailSettingsApply:input_type -> xcp.agent.v1.MailSettingsApplyRequest
+	135, // 188: xcp.agent.v1.AgentService.MailQueueList:input_type -> xcp.agent.v1.MailQueueListRequest
+	130, // 189: xcp.agent.v1.AgentService.MailboxUsage:input_type -> xcp.agent.v1.MailboxUsageRequest
+	133, // 190: xcp.agent.v1.AgentService.MailboxCleanup:input_type -> xcp.agent.v1.MailboxCleanupRequest
+	139, // 191: xcp.agent.v1.AgentService.MailQueueAction:input_type -> xcp.agent.v1.MailQueueActionRequest
+	145, // 192: xcp.agent.v1.AgentService.MailWebmailSignon:input_type -> xcp.agent.v1.MailWebmailSignonRequest
+	147, // 193: xcp.agent.v1.AgentService.MailWebmailExpire:input_type -> xcp.agent.v1.MailWebmailExpireRequest
+	149, // 194: xcp.agent.v1.AgentService.UserHelperStart:input_type -> xcp.agent.v1.UserHelperStartRequest
+	152, // 195: xcp.agent.v1.AgentService.FTPAccountApply:input_type -> xcp.agent.v1.FTPAccountApplyRequest
+	159, // 196: xcp.agent.v1.AgentService.FTPAccountRemove:input_type -> xcp.agent.v1.FTPAccountRemoveRequest
+	154, // 197: xcp.agent.v1.AgentService.FTPSessions:input_type -> xcp.agent.v1.FTPSessionsRequest
+	157, // 198: xcp.agent.v1.AgentService.FTPSessionKill:input_type -> xcp.agent.v1.FTPSessionKillRequest
+	162, // 199: xcp.agent.v1.AgentService.CronAccountApply:input_type -> xcp.agent.v1.CronAccountApplyRequest
+	164, // 200: xcp.agent.v1.AgentService.CronAccountRemove:input_type -> xcp.agent.v1.CronAccountRemoveRequest
+	166, // 201: xcp.agent.v1.AgentService.CronStatus:input_type -> xcp.agent.v1.CronStatusRequest
+	169, // 202: xcp.agent.v1.AgentService.SiteLogTail:input_type -> xcp.agent.v1.SiteLogTailRequest
+	173, // 203: xcp.agent.v1.AgentService.SiteLogRead:input_type -> xcp.agent.v1.SiteLogReadRequest
+	171, // 204: xcp.agent.v1.AgentService.VisitorReport:input_type -> xcp.agent.v1.VisitorReportRequest
+	175, // 205: xcp.agent.v1.AgentService.BackupCreate:input_type -> xcp.agent.v1.BackupCreateRequest
+	176, // 206: xcp.agent.v1.AgentService.BackupCreateSystem:input_type -> xcp.agent.v1.BackupCreateSystemRequest
+	179, // 207: xcp.agent.v1.AgentService.BackupRead:input_type -> xcp.agent.v1.BackupReadRequest
+	181, // 208: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
+	183, // 209: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
+	185, // 210: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
+	191, // 211: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
+	202, // 212: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
+	194, // 213: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
+	196, // 214: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	198, // 215: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
+	196, // 216: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	196, // 217: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	204, // 218: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
+	205, // 219: xcp.agent.v1.AgentService.BackupList:input_type -> xcp.agent.v1.BackupListRequest
+	204, // 220: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
+	210, // 221: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
+	212, // 222: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
+	215, // 223: xcp.agent.v1.AgentService.RootKeysList:input_type -> xcp.agent.v1.RootKeysListRequest
+	217, // 224: xcp.agent.v1.AgentService.RootKeyAdd:input_type -> xcp.agent.v1.RootKeyAddRequest
+	219, // 225: xcp.agent.v1.AgentService.RootKeyRemove:input_type -> xcp.agent.v1.RootKeyRemoveRequest
+	221, // 226: xcp.agent.v1.AgentService.RootPasswordSet:input_type -> xcp.agent.v1.RootPasswordSetRequest
+	223, // 227: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
+	225, // 228: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
+	227, // 229: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
+	229, // 230: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
+	231, // 231: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
+	233, // 232: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
+	235, // 233: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
+	240, // 234: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
+	5,   // 235: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
+	7,   // 236: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
+	9,   // 237: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
+	11,  // 238: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
+	13,  // 239: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
+	18,  // 240: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
+	20,  // 241: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
+	22,  // 242: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
+	57,  // 243: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
+	59,  // 244: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
+	63,  // 245: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
+	25,  // 246: xcp.agent.v1.AgentService.WebGlobalSet:output_type -> xcp.agent.v1.WebGlobalSetResponse
+	41,  // 247: xcp.agent.v1.AgentService.ApacheStatus:output_type -> xcp.agent.v1.ApacheStatusResponse
+	27,  // 248: xcp.agent.v1.AgentService.WebIncludeSet:output_type -> xcp.agent.v1.WebIncludeSetResponse
+	44,  // 249: xcp.agent.v1.AgentService.LogRotationSet:output_type -> xcp.agent.v1.LogRotationSetResponse
+	61,  // 250: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
+	65,  // 251: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
+	67,  // 252: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
+	73,  // 253: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
+	75,  // 254: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
+	77,  // 255: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
+	79,  // 256: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
+	81,  // 257: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
+	143, // 258: xcp.agent.v1.AgentService.ClamAVStatus:output_type -> xcp.agent.v1.ClamAVStatusResponse
+	39,  // 259: xcp.agent.v1.AgentService.ToolRun:output_type -> xcp.agent.v1.ToolRunResponse
+	71,  // 260: xcp.agent.v1.AgentService.DNSSECKeys:output_type -> xcp.agent.v1.DNSSECKeysResponse
+	243, // 261: xcp.agent.v1.AgentService.PGStatus:output_type -> xcp.agent.v1.PGStatusResponse
+	243, // 262: xcp.agent.v1.AgentService.PGSetEnabled:output_type -> xcp.agent.v1.PGStatusResponse
+	248, // 263: xcp.agent.v1.AgentService.PGAccountApply:output_type -> xcp.agent.v1.PGAccountApplyResponse
+	87,  // 264: xcp.agent.v1.AgentService.PGAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
+	89,  // 265: xcp.agent.v1.AgentService.PGDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
+	91,  // 266: xcp.agent.v1.AgentService.PGDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
+	109, // 267: xcp.agent.v1.AgentService.PGDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
+	255, // 268: xcp.agent.v1.AgentService.AppsApply:output_type -> xcp.agent.v1.AppsApplyResponse
+	257, // 269: xcp.agent.v1.AgentService.AppsRemove:output_type -> xcp.agent.v1.AppsRemoveResponse
+	255, // 270: xcp.agent.v1.AgentService.AppRestart:output_type -> xcp.agent.v1.AppsApplyResponse
+	261, // 271: xcp.agent.v1.AgentService.AppStates:output_type -> xcp.agent.v1.AppStatesResponse
+	263, // 272: xcp.agent.v1.AgentService.AppLogs:output_type -> xcp.agent.v1.AppLogsResponse
+	39,  // 273: xcp.agent.v1.AgentService.AppInstall:output_type -> xcp.agent.v1.ToolRunResponse
+	266, // 274: xcp.agent.v1.AgentService.AppRuntimes:output_type -> xcp.agent.v1.AppRuntimesResponse
+	270, // 275: xcp.agent.v1.AgentService.RecipeRun:output_type -> xcp.agent.v1.RecipeRunResponse
+	255, // 276: xcp.agent.v1.AgentService.FolderClear:output_type -> xcp.agent.v1.AppsApplyResponse
+	274, // 277: xcp.agent.v1.AgentService.WPDetect:output_type -> xcp.agent.v1.WPDetectResponse
+	276, // 278: xcp.agent.v1.AgentService.WPDetails:output_type -> xcp.agent.v1.WPDetailsResponse
+	39,  // 279: xcp.agent.v1.AgentService.WPAction:output_type -> xcp.agent.v1.ToolRunResponse
+	280, // 280: xcp.agent.v1.AgentService.ImportFiles:output_type -> xcp.agent.v1.ImportFilesResponse
+	287, // 281: xcp.agent.v1.AgentService.ImportInspect:output_type -> xcp.agent.v1.CPManifest
+	255, // 282: xcp.agent.v1.AgentService.ImportRestoreHome:output_type -> xcp.agent.v1.AppsApplyResponse
+	255, // 283: xcp.agent.v1.AgentService.ImportRestoreDatabase:output_type -> xcp.agent.v1.AppsApplyResponse
+	291, // 284: xcp.agent.v1.AgentService.ImportUploadWrite:output_type -> xcp.agent.v1.ImportUploadResponse
+	291, // 285: xcp.agent.v1.AgentService.ImportUploadFinish:output_type -> xcp.agent.v1.ImportUploadResponse
+	255, // 286: xcp.agent.v1.AgentService.ImportUploadAbort:output_type -> xcp.agent.v1.AppsApplyResponse
+	291, // 287: xcp.agent.v1.AgentService.ImportFetch:output_type -> xcp.agent.v1.ImportUploadResponse
+	255, // 288: xcp.agent.v1.AgentService.ImportDelete:output_type -> xcp.agent.v1.AppsApplyResponse
+	296, // 289: xcp.agent.v1.AgentService.WAFStatus:output_type -> xcp.agent.v1.WAFStatusResponse
+	300, // 290: xcp.agent.v1.AgentService.WAFLog:output_type -> xcp.agent.v1.WAFLogResponse
+	255, // 291: xcp.agent.v1.AgentService.RedisApply:output_type -> xcp.agent.v1.AppsApplyResponse
+	255, // 292: xcp.agent.v1.AgentService.RedisRemove:output_type -> xcp.agent.v1.AppsApplyResponse
+	303, // 293: xcp.agent.v1.AgentService.RedisStatus:output_type -> xcp.agent.v1.RedisStatusResponse
+	255, // 294: xcp.agent.v1.AgentService.RedisFlush:output_type -> xcp.agent.v1.AppsApplyResponse
+	306, // 295: xcp.agent.v1.AgentService.MalwareScan:output_type -> xcp.agent.v1.MalwareScanResponse
+	308, // 296: xcp.agent.v1.AgentService.MalwareQuarantine:output_type -> xcp.agent.v1.MalwareQuarantineResponse
+	255, // 297: xcp.agent.v1.AgentService.MalwareRestore:output_type -> xcp.agent.v1.AppsApplyResponse
+	255, // 298: xcp.agent.v1.AgentService.MalwareDelete:output_type -> xcp.agent.v1.AppsApplyResponse
+	310, // 299: xcp.agent.v1.AgentService.SecurityState:output_type -> xcp.agent.v1.SecurityStateResponse
+	312, // 300: xcp.agent.v1.AgentService.ResourceSample:output_type -> xcp.agent.v1.ResourceSampleResponse
+	35,  // 301: xcp.agent.v1.AgentService.WebFrontSet:output_type -> xcp.agent.v1.WebFrontSetResponse
+	37,  // 302: xcp.agent.v1.AgentService.WebFrontGet:output_type -> xcp.agent.v1.WebFrontGetResponse
+	33,  // 303: xcp.agent.v1.AgentService.GitRun:output_type -> xcp.agent.v1.GitRunResponse
+	17,  // 304: xcp.agent.v1.AgentService.CompilerAccessSet:output_type -> xcp.agent.v1.CompilerAccessSetResponse
+	29,  // 305: xcp.agent.v1.AgentService.MySQLTuningSet:output_type -> xcp.agent.v1.MySQLTuningSetResponse
+	31,  // 306: xcp.agent.v1.AgentService.MySQLVariables:output_type -> xcp.agent.v1.MySQLVariablesResponse
+	316, // 307: xcp.agent.v1.AgentService.MySQLProcesses:output_type -> xcp.agent.v1.MySQLProcessesResponse
+	318, // 308: xcp.agent.v1.AgentService.MySQLKill:output_type -> xcp.agent.v1.MySQLKillResponse
+	321, // 309: xcp.agent.v1.AgentService.MySQLSlowLog:output_type -> xcp.agent.v1.MySQLSlowLogResponse
+	85,  // 310: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
+	87,  // 311: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
+	89,  // 312: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
+	91,  // 313: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
+	109, // 314: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
+	94,  // 315: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
+	105, // 316: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
+	107, // 317: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
+	103, // 318: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
+	99,  // 319: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
+	101, // 320: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
+	96,  // 321: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
+	111, // 322: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
+	113, // 323: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
+	115, // 324: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
+	127, // 325: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
+	123, // 326: xcp.agent.v1.AgentService.MailFiltersCheck:output_type -> xcp.agent.v1.MailFiltersCheckResponse
+	129, // 327: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
+	144, // 328: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
+	138, // 329: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
+	132, // 330: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
+	134, // 331: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
+	140, // 332: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
+	146, // 333: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
+	148, // 334: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
+	150, // 335: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
+	153, // 336: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
+	160, // 337: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
+	156, // 338: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
+	158, // 339: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
+	163, // 340: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
+	165, // 341: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
+	168, // 342: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
+	170, // 343: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
+	174, // 344: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
+	172, // 345: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
+	178, // 346: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
+	177, // 347: xcp.agent.v1.AgentService.BackupCreateSystem:output_type -> xcp.agent.v1.BackupCreateSystemResponse
+	180, // 348: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
+	182, // 349: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
+	184, // 350: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
+	190, // 351: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
+	192, // 352: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
+	203, // 353: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
+	195, // 354: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
+	197, // 355: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	200, // 356: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
+	201, // 357: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
+	197, // 358: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	208, // 359: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
+	207, // 360: xcp.agent.v1.AgentService.BackupList:output_type -> xcp.agent.v1.BackupListResponse
+	209, // 361: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
+	211, // 362: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
+	213, // 363: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
+	216, // 364: xcp.agent.v1.AgentService.RootKeysList:output_type -> xcp.agent.v1.RootKeysListResponse
+	218, // 365: xcp.agent.v1.AgentService.RootKeyAdd:output_type -> xcp.agent.v1.RootKeyAddResponse
+	220, // 366: xcp.agent.v1.AgentService.RootKeyRemove:output_type -> xcp.agent.v1.RootKeyRemoveResponse
+	222, // 367: xcp.agent.v1.AgentService.RootPasswordSet:output_type -> xcp.agent.v1.RootPasswordSetResponse
+	224, // 368: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
+	226, // 369: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
+	228, // 370: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
+	230, // 371: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
+	232, // 372: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
+	234, // 373: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
+	236, // 374: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
+	241, // 375: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
+	235, // [235:376] is the sub-list for method output_type
+	94,  // [94:235] is the sub-list for method input_type
+	94,  // [94:94] is the sub-list for extension type_name
+	94,  // [94:94] is the sub-list for extension extendee
+	0,   // [0:94] is the sub-list for field type_name
 }
 
 func init() { file_xcp_agent_v1_agent_proto_init() }
@@ -20146,7 +20688,7 @@ func file_xcp_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_xcp_agent_v1_agent_proto_rawDesc), len(file_xcp_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   323,
+			NumMessages:   331,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,7 +4,7 @@ import en from "../locales/en.json";
 import { allTools, matches, subUserHas, toolGroups } from "./tools";
 
 const router = readFileSync(new URL("../router.tsx", import.meta.url), "utf8");
-const pages = ["EmailPage", "MailImportCard", "WebServerCard", "WebStatusCard", "LogRotationCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "MaintenanceCard", "EnvCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
+const pages = ["EmailPage", "MailImportCard", "WebServerCard", "WebStatusCard", "LogRotationCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "MySQLProcessesCard", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "MaintenanceCard", "EnvCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
   "StatsPage", "SecurityPage", "TokensCard", "PasskeysCard", "SettingsPage", "BackupsPage", "SystemBackups", "BackupDestinations"]
   .map((p) => readFileSync(new URL(`../pages/${p}.tsx`, import.meta.url), "utf8")).join("\n");
 

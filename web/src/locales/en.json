@@ -1404,6 +1404,23 @@
     "kinds": { "feature_list": "Feature list", "package": "Package" },
     "actions": { "create": "will be made", "update": "will be replaced", "unchanged": "is the same already", "error": "has a mistake" }
   },
+  "mysqlProcesses": {
+    "title": "MariaDB connections and slow queries",
+    "hint": "What the database server is doing now, refreshed every ten seconds. A connection that has run one query for minutes is often a site stuck on a bad query: end the query, or the whole connection. The server's own connections cannot be ended.",
+    "refresh": "Refresh",
+    "none": "No connections.",
+    "server": "the server's",
+    "kill": "End connection",
+    "killQuery": "End query",
+    "confirmQuery": "End the running query of connection {{id}} ({{user}})? The connection stays.",
+    "confirmKill": "End connection {{id}} ({{user}})? Whatever it is doing is stopped.",
+    "cols": { "id": "ID", "user": "User", "account": "Account", "db": "Database", "command": "State", "time": "Time", "statement": "Statement" },
+    "slowTitle": "Slow query log",
+    "slowOff": "The slow query log is off. Turn on slow_query_log and set long_query_time in the MariaDB settings above to collect the queries that take longer than that.",
+    "slowOn": "Queries that take longer than {{seconds}} s are logged in {{file}}. The newest are shown.",
+    "slowMissing": "It is on, but nothing has been logged yet.",
+    "slowCols": { "when": "When", "user": "User", "db": "Database", "seconds": "Seconds", "rows": "Rows read", "statement": "Statement" }
+  },
   "resources": {
     "title": "Resource use",
     "intro": "How much of your plan's CPU, memory and processes your sites and scripts used. The numbers are read every five minutes. A dashed line is your plan's limit; a red line marks a moment when a limit was reached.",
@@ -2002,6 +2019,7 @@
       "malware": "Malware scanner",
       "advisor": "Security advisor",
       "resourceUse": "Resource use",
+      "dbProcesses": "Database connections",
       "mailImport": "Import mailboxes from CSV",
       "team": "Team members",
       "maintenance": "Maintenance page",

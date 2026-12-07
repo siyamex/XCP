@@ -1251,6 +1251,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mysql/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MariaDB's connections, the longest running first
+         * @description Admins only (ADM-DB-03, ADR-0077). Each has the account its database user belongs to (the name before the first underscore); protected ones are MariaDB's own and the panel's and cannot be killed.
+         */
+        get: operations["listMySQLProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/mysql/processes/{id}/kill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a query, or a whole connection
+         * @description Admins only. query_only ends the running statement and keeps the connection (KILL QUERY); otherwise the connection is ended (KILL). MariaDB's own and the panel's connections are refused (400), and so is one that is already gone. Audited with the account.
+         */
+        post: operations["killMySQLProcess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/mysql/slow-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The slow query log, the newest entries first
+         * @description Admins only (ADM-DB-03). The log is switched on and its limit set with slow_query_log and long_query_time in the MariaDB settings. At most 100 entries from the last megabyte of the file; statements are cut at 2000 characters.
+         */
+        get: operations["getMySQLSlowLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mysql/settings": {
         parameters: {
             query?: never;
@@ -6259,6 +6321,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MySQLProcess: {
+            /** Format: int64 */
+            id: number;
+            user: string;
+            host: string;
+            db: string;
+            command: string;
+            state: string;
+            /** @description The statement, cut at 2000 characters; empty when idle */
+            info: string;
+            /** Format: int64 */
+            time_sec: number;
+            account_id?: string;
+            account?: string;
+            protected: boolean;
+        };
+        MySQLSlowLog: {
+            enabled: boolean;
+            file: string;
+            /** @description Seconds */
+            long_query_time: number;
+            /** @description On, but the file is not there yet */
+            missing: boolean;
+            entries: {
+                /**
+                 * Format: int64
+                 * @description Unix seconds; 0 when the entry has none
+                 */
+                at: number;
+                user: string;
+                host: string;
+                db: string;
+                query_time: number;
+                lock_time: number;
+                /** Format: int64 */
+                rows_sent: number;
+                /** Format: int64 */
+                rows_examined: number;
+                sql: string;
+                account_id?: string;
+                account?: string;
+            }[];
+        };
         PackageBundle: {
             /** @enum {string} */
             format: "xcp-packages";
@@ -10766,6 +10871,81 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listMySQLProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MySQLProcess"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    killMySQLProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query_only: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMySQLSlowLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySQLSlowLog"];
+                };
+            };
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

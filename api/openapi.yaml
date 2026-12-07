@@ -1801,6 +1801,54 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/mysql/processes:
+    get:
+      tags: [system]
+      summary: MariaDB's connections, the longest running first
+      description: "Admins only (ADM-DB-03, ADR-0077). Each has the account its database user belongs to (the name before the first underscore); protected ones are MariaDB's own and the panel's and cannot be killed."
+      operationId: listMySQLProcesses
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The connections.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/MySQLProcess" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/mysql/processes/{id}/kill:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      tags: [system]
+      summary: End a query, or a whole connection
+      description: "Admins only. query_only ends the running statement and keeps the connection (KILL QUERY); otherwise the connection is ended (KILL). MariaDB's own and the panel's connections are refused (400), and so is one that is already gone. Audited with the account."
+      operationId: killMySQLProcess
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [query_only], additionalProperties: false, properties: { query_only: { type: boolean } } }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/mysql/slow-log:
+    get:
+      tags: [system]
+      summary: The slow query log, the newest entries first
+      description: "Admins only (ADM-DB-03). The log is switched on and its limit set with slow_query_log and long_query_time in the MariaDB settings. At most 100 entries from the last megabyte of the file; statements are cut at 2000 characters."
+      operationId: getMySQLSlowLog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The log., content: { application/json: { schema: { $ref: "#/components/schemas/MySQLSlowLog" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/mysql/settings:
     get:
       tags: [system]
@@ -7530,6 +7578,46 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    MySQLProcess:
+      type: object
+      required: [id, user, host, db, command, state, info, time_sec, protected]
+      properties:
+        id: { type: integer, format: int64 }
+        user: { type: string }
+        host: { type: string }
+        db: { type: string }
+        command: { type: string }
+        state: { type: string }
+        info: { type: string, description: "The statement, cut at 2000 characters; empty when idle" }
+        time_sec: { type: integer, format: int64 }
+        account_id: { type: string }
+        account: { type: string }
+        protected: { type: boolean }
+    MySQLSlowLog:
+      type: object
+      required: [enabled, file, long_query_time, missing, entries]
+      properties:
+        enabled: { type: boolean }
+        file: { type: string }
+        long_query_time: { type: number, description: Seconds }
+        missing: { type: boolean, description: "On, but the file is not there yet" }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [at, user, host, db, query_time, lock_time, rows_sent, rows_examined, sql]
+            properties:
+              at: { type: integer, format: int64, description: "Unix seconds; 0 when the entry has none" }
+              user: { type: string }
+              host: { type: string }
+              db: { type: string }
+              query_time: { type: number }
+              lock_time: { type: number }
+              rows_sent: { type: integer, format: int64 }
+              rows_examined: { type: integer, format: int64 }
+              sql: { type: string }
+              account_id: { type: string }
+              account: { type: string }
     PackageBundle:
       type: object
       required: [format, version, feature_lists, packages]

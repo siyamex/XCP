@@ -197,6 +197,16 @@ service AgentService {
   // MySQLVariables reads what MariaDB uses now for those settings.
   rpc MySQLVariables(MySQLVariablesRequest) returns (MySQLVariablesResponse);
 
+  // MySQLProcesses lists MariaDB's connections (ADM-DB-03).
+  rpc MySQLProcesses(MySQLProcessesRequest) returns (MySQLProcessesResponse);
+
+  // MySQLKill ends a query or a connection; MariaDB's own and the panel's
+  // connections are refused (ADM-DB-03).
+  rpc MySQLKill(MySQLKillRequest) returns (MySQLKillResponse);
+
+  // MySQLSlowLog reads the newest entries of the slow query log (ADM-DB-03).
+  rpc MySQLSlowLog(MySQLSlowLogRequest) returns (MySQLSlowLogResponse);
+
   // MySQLAccountApply makes the account's users, password hashes, grants
   // and lock state exactly as given, and creates missing databases. It
   // never drops a database.
@@ -2219,4 +2229,50 @@ message AccountResources {
   int64 mem_limit_bytes = 11;
   int64 pid_limit = 12;
   int64 cpu_quota_micros = 13;
+}
+
+message MySQLProcessesRequest {}
+
+message MySQLProcess {
+  int64 id = 1;
+  string user = 2;
+  string host = 3;
+  string db = 4;
+  string command = 5;
+  string state = 6;
+  string info = 7;  // the statement, cut; empty when idle
+  int64 time_sec = 8;
+}
+
+message MySQLProcessesResponse {
+  repeated MySQLProcess processes = 1;
+}
+
+message MySQLKillRequest {
+  int64 id = 1;
+  bool query_only = 2;  // end the statement, keep the connection
+}
+
+message MySQLKillResponse {}
+
+message MySQLSlowLogRequest {}
+
+message MySQLSlowQuery {
+  int64 at = 1;  // unix seconds; 0: unknown
+  string user = 2;
+  string host = 3;
+  string db = 4;
+  double query_time = 5;
+  double lock_time = 6;
+  int64 rows_sent = 7;
+  int64 rows_examined = 8;
+  string sql = 9;
+}
+
+message MySQLSlowLogResponse {
+  bool enabled = 1;
+  string file = 2;
+  double long_query_time = 3;
+  bool missing = 4;  // on, but the file is not there yet
+  repeated MySQLSlowQuery entries = 5;  // the newest first
 }
