@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
@@ -81,7 +82,19 @@ func (s *Service) createJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.make(ctx, a, b.Parts)
+	var parent *store.Backup
+	if b.ParentID != "" {
+		if p, err := s.db.BackupByID(ctx, b.ParentID); err == nil && p.Status == store.BackupOK && p.File != "" {
+			parent = p
+		} else {
+			r.Logf("the backup this one was to build on is gone: making a complete one")
+			b.ParentID = ""
+			if err := store.ClearBackupParent(ctx, s.db.W, b.ID); err != nil {
+				return nil, err
+			}
+		}
+	}
+	res, err := s.make(ctx, a, b.Parts, parent)
 	if err != nil {
 		b.Status, b.Detail = store.BackupFailed, err.Error()
 		if ferr := store.FinishBackup(context.WithoutCancel(ctx), s.db.W, b); ferr != nil {
@@ -119,7 +132,7 @@ func (s *Service) createJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	return map[string]any{"file": b.File, "size": b.Size, "skipped": len(res.GetSkipped())}, nil
 }
 
-func (s *Service) make(ctx context.Context, a *store.Account, stored string) (*agentv1.BackupCreateResponse, error) {
+func (s *Service) make(ctx context.Context, a *store.Account, stored string, parent *store.Backup) (*agentv1.BackupCreateResponse, error) {
 	parts := partsOf(stored)
 	af, err := s.accountFile(ctx, a)
 	if err != nil {
@@ -132,6 +145,10 @@ func (s *Service) make(ctx context.Context, a *store.Account, stored string) (*a
 	req := &agentv1.BackupCreateRequest{
 		Username: a.Username, AccountJson: af,
 		SkipFiles: !slices.Contains(parts, agent.PartFiles), SkipMail: !slices.Contains(parts, agent.PartMail),
+	}
+	if parent != nil && stored == "" {
+		// Two seconds before the parent was started (file times are in whole seconds): what changed after is in this one, whatever the parent read.
+		req.ParentFile, req.SinceUnix = parent.File, parent.CreatedAt.Add(-2*time.Second).Unix()
 	}
 	if slices.Contains(parts, agent.PartDatabases) {
 		for _, d := range dbs {
@@ -155,6 +172,13 @@ func (s *Service) prune(ctx context.Context, a *store.Account, owner string, kee
 	}
 	kept := 0
 	var errs []error
+	// A backup other backups build on stays until they go (ADR-0098).
+	needed := map[string]bool{}
+	for _, x := range bs {
+		if x.ParentID != "" && x.Status != store.BackupFailed {
+			needed[x.ParentID] = true
+		}
+	}
 	for i := range bs {
 		b := &bs[i]
 		if b.Kind != store.BackupScheduled || b.OwnerRun != owner || b.Status == store.BackupRunning {
@@ -162,6 +186,9 @@ func (s *Service) prune(ctx context.Context, a *store.Account, owner string, kee
 		}
 		if b.Status == store.BackupOK && kept < keep {
 			kept++
+			continue
+		}
+		if needed[b.ID] {
 			continue
 		}
 		errs = append(errs, s.remove(ctx, b)) // older than the kept ones, or failed
@@ -210,7 +237,15 @@ func (s *Service) serverScheduleRun(ctx context.Context, r jobs.Reporter) (any, 
 			if a.Status != store.AccountActive && a.Status != store.AccountSuspended {
 				continue
 			}
-			b, err := s.start(ctx, tx, "schedule", a, store.BackupScheduled)
+			parent := ""
+			if sched.Incremental {
+				if p, err := pickParent(ctx, tx, a.ID, "", fullEvery(sched.FullEvery), false); err != nil {
+					return err
+				} else if p != nil {
+					parent = p.ID
+				}
+			}
+			b, err := s.startFor(ctx, tx, "schedule", "", parent, a, store.BackupScheduled)
 			if err != nil {
 				return err
 			}
@@ -235,7 +270,7 @@ func (s *Service) serverScheduleRun(ctx context.Context, r jobs.Reporter) (any, 
 // ownerScheduleRun starts the backups of the resellers' and customers' own
 // schedules that are due (ADR-0093). One owner's failure does not stop the others.
 func (s *Service) ownerScheduleRun(ctx context.Context, r jobs.Reporter) (int, error) {
-	due, _, slot, err := s.ownerDue(ctx, s.Now())
+	due, scs, slot, err := s.ownerDue(ctx, s.Now())
 	if err != nil {
 		return 0, err
 	}
@@ -254,7 +289,15 @@ func (s *Service) ownerScheduleRun(ctx context.Context, r jobs.Reporter) (int, e
 				if a.Status != store.AccountActive && a.Status != store.AccountSuspended {
 					continue
 				}
-				b, err := s.startFor(ctx, tx, "schedule", owner, a, store.BackupScheduled)
+				parent := ""
+				if sc := scs[owner]; sc.Incremental {
+					if p, err := pickParent(ctx, tx, a.ID, owner, fullEvery(sc.FullEvery), false); err != nil {
+						return err
+					} else if p != nil {
+						parent = p.ID
+					}
+				}
+				b, err := s.startFor(ctx, tx, "schedule", owner, parent, a, store.BackupScheduled)
 				if err != nil {
 					return err
 				}

@@ -31,17 +31,18 @@ type Backup struct {
 	JobID      string
 	Parts      string // partial backups: "files,mail,databases" chosen; "" = everything
 	OwnerRun   string // whose schedule made it (backup_destinations.owner_id); "" for the admin's and manual ones
+	ParentID   string // the backup an incremental one adds to; "" for a complete one
 	CreatedAt  time.Time
 	FinishedAt *time.Time
 }
 
-const backupColumns = `id, COALESCE(account_id, ''), username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run`
+const backupColumns = `id, COALESCE(account_id, ''), username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run, parent_id`
 
 func scanBackup(s scanner) (*Backup, error) {
 	var b Backup
 	var created string
 	var finished sql.NullString
-	err := s.Scan(&b.ID, &b.AccountID, &b.Username, &b.Kind, &b.Status, &b.File, &b.Size, &b.SHA256, &b.Detail, &b.JobID, &b.Parts, &created, &finished, &b.OwnerRun)
+	err := s.Scan(&b.ID, &b.AccountID, &b.Username, &b.Kind, &b.Status, &b.File, &b.Size, &b.SHA256, &b.Detail, &b.JobID, &b.Parts, &created, &finished, &b.OwnerRun, &b.ParentID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -102,9 +103,9 @@ func (db *DB) BackupByID(ctx context.Context, id string) (*Backup, error) {
 // InsertBackup records a backup that is starting.
 func InsertBackup(ctx context.Context, q querier, b *Backup) error {
 	b.CreatedAt = time.Now().UTC()
-	_, err := q.ExecContext(ctx, `INSERT INTO backups (id, account_id, username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-		b.ID, nullIfEmpty(b.AccountID), b.Username, b.Kind, b.Status, b.File, b.Size, b.SHA256, b.Detail, b.JobID, b.Parts, FormatTime(b.CreatedAt), b.OwnerRun)
+	_, err := q.ExecContext(ctx, `INSERT INTO backups (id, account_id, username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run, parent_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+		b.ID, nullIfEmpty(b.AccountID), b.Username, b.Kind, b.Status, b.File, b.Size, b.SHA256, b.Detail, b.JobID, b.Parts, FormatTime(b.CreatedAt), b.OwnerRun, b.ParentID)
 	return err
 }
 
@@ -119,4 +120,10 @@ func FinishBackup(ctx context.Context, q querier, b *Backup) error {
 // DeleteBackup removes a backup's record.
 func DeleteBackup(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `DELETE FROM backups WHERE id = ?`, id)
+}
+
+// ClearBackupParent records that a backup turned out to be a complete one.
+func ClearBackupParent(ctx context.Context, q querier, id string) error {
+	_, err := q.ExecContext(ctx, `UPDATE backups SET parent_id = '' WHERE id = ?`, id)
+	return err
 }

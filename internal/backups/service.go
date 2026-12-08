@@ -6,6 +6,7 @@ package backups
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"net"
 	"slices"
@@ -34,17 +35,18 @@ const MaxManual = 3
 
 // Backup is the API view of a backup.
 type Backup struct {
-	ID         string       `json:"id"`
-	Kind       string       `json:"kind"`   // manual or scheduled
-	Status     string       `json:"status"` // running, ok or failed
-	File       string       `json:"file"`
-	Size       int64        `json:"size"`
-	Detail     string       `json:"detail"`
-	CreatedAt  time.Time    `json:"created_at"`
-	FinishedAt *time.Time   `json:"finished_at"`
-	JobID      string       `json:"job_id,omitempty"`
-	Parts      []string     `json:"parts"`            // what it holds: files, mail, databases
-	Remote     []RemoteCopy `json:"remote,omitempty"` // copies at destinations (admins)
+	ID          string       `json:"id"`
+	Kind        string       `json:"kind"`   // manual or scheduled
+	Status      string       `json:"status"` // running, ok or failed
+	File        string       `json:"file"`
+	Size        int64        `json:"size"`
+	Detail      string       `json:"detail"`
+	CreatedAt   time.Time    `json:"created_at"`
+	FinishedAt  *time.Time   `json:"finished_at"`
+	JobID       string       `json:"job_id,omitempty"`
+	Parts       []string     `json:"parts"`            // what it holds: files, mail, databases
+	Incremental bool         `json:"incremental"`      // only what changed since its parent (ADM-BAK-03)
+	Remote      []RemoteCopy `json:"remote,omitempty"` // copies at destinations (admins)
 }
 
 // AllParts are the parts of a full backup.
@@ -157,7 +159,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 func view(b store.Backup) Backup {
 	return Backup{
 		ID: b.ID, Kind: b.Kind, Status: b.Status, File: b.File, Size: b.Size, Detail: b.Detail,
-		CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, JobID: b.JobID, Parts: partsOf(b.Parts),
+		CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt, JobID: b.JobID, Parts: partsOf(b.Parts), Incremental: b.ParentID != "",
 	}
 }
 
@@ -183,14 +185,9 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	return o, nil
 }
 
-// start records a backup and queues its job, inside tx.
-func (s *Service) start(ctx context.Context, tx *sql.Tx, createdBy string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
-	return s.startFor(ctx, tx, createdBy, "", a, kind, parts...)
-}
-
 // startFor is start for the schedule of an owner ("" for the server's).
-func (s *Service) startFor(ctx context.Context, tx *sql.Tx, createdBy, ownerRun string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
-	b := &store.Backup{ID: ids.New(), AccountID: a.ID, Username: a.Username, Kind: kind, Status: store.BackupRunning, OwnerRun: ownerRun}
+func (s *Service) startFor(ctx context.Context, tx *sql.Tx, createdBy, ownerRun, parentID string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
+	b := &store.Backup{ID: ids.New(), AccountID: a.ID, Username: a.Username, Kind: kind, Status: store.BackupRunning, OwnerRun: ownerRun, ParentID: parentID}
 	if len(parts) == 1 {
 		b.Parts = parts[0]
 	}
@@ -212,6 +209,12 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 // CreatePartial starts a backup the account makes itself, of some of its
 // parts (USR-BAK-02): files, mail, databases; none or all is a full one.
 func (s *Service) CreatePartial(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, parts []string) (Backup, error) {
+	return s.CreateBackup(ctx, c, p, accountID, parts, false)
+}
+
+// CreateBackup is CreatePartial, optionally incremental: only what changed since the newest
+// backup of everything (ADM-BAK-03, ADR-0098); it needs one to build on.
+func (s *Service) CreateBackup(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, parts []string, incremental bool) (Backup, error) {
 	stored, err := cleanParts(parts)
 	if err != nil {
 		return Backup{}, err
@@ -241,10 +244,24 @@ func (s *Service) CreatePartial(ctx context.Context, c auth.Client, p *auth.Prin
 		if manual >= MaxManual {
 			return apperr.NewConflict("limit_reached", "delete a backup first: you can keep 3 of your own")
 		}
-		if b, err = s.start(ctx, tx, p.Login.ID, a, store.BackupManual, stored); err != nil {
+		parent := ""
+		if incremental {
+			if stored != "" {
+				return badField("incremental", validate.CodeFormat, "only a backup of everything can be incremental")
+			}
+			pb, err := pickParent(ctx, tx, a.ID, "", MaxFullEvery, true)
+			if err != nil {
+				return err
+			}
+			if pb == nil {
+				return apperr.NewConflict("no_parent", "there is no complete backup to build on, or its chain is full: make a complete backup first")
+			}
+			parent = pb.ID
+		}
+		if b, err = s.startFor(ctx, tx, p.Login.ID, "", parent, a, store.BackupManual, stored); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "backup.create", a.ID, b.ID, map[string]any{"parts": partsOf(stored)}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "backup.create", a.ID, b.ID, map[string]any{"parts": partsOf(stored), "incremental": incremental}))
 	})
 	if err != nil {
 		return Backup{}, err
@@ -288,6 +305,15 @@ func (s *Service) Delete(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if b.Status == store.BackupRunning {
 		return apperr.NewConflict("busy", "the backup is still being made")
 	}
+	if b.AccountID != "" {
+		all, err := store.AccountBackups(ctx, s.db.R, b.AccountID)
+		if err != nil {
+			return err
+		}
+		if d := dependents(all, b.ID); len(d) > 0 {
+			return apperr.NewConflict("has_dependents", fmt.Sprintf("%d incremental backup(s) build on this one: delete those first", len(d)))
+		}
+	}
 	if err := s.remove(ctx, b); err != nil {
 		return err
 	}
@@ -307,7 +333,16 @@ func (s *Service) Download(ctx context.Context, c auth.Client, p *auth.Principal
 	if err := s.audit.Record(ctx, event(c, p, "backup.download", b.AccountID, b.ID, map[string]any{"file": b.File})); err != nil {
 		return err
 	}
-	return s.stream(ctx, b.Username, b.File, b.Size, start, w)
+	size := b.Size
+	if b.ParentID != "" {
+		// An incremental backup is downloaded as the complete archive it is put together into.
+		res, err := s.agent.BackupResolve(ctx, &agentv1.BackupResolveRequest{Username: b.Username, File: b.File})
+		if err != nil {
+			return err
+		}
+		size = res.GetSize()
+	}
+	return s.stream(ctx, b.Username, b.File, size, start, w)
 }
 
 // stream copies a backup file from the agent to w, calling start before

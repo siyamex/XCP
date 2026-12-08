@@ -8721,6 +8721,8 @@ export interface components {
             job_id?: string;
             /** @description What it holds */
             parts?: ("files" | "mail" | "databases")[];
+            /** @description Holds only what changed since its parent backup; downloaded, browsed and restored as the complete archive it is put together into. It cannot be deleted while another backup builds on it (409 has_dependents). */
+            incremental?: boolean;
             /** @description Copies at destinations (admins only) */
             remote?: components["schemas"]["RemoteCopy"][];
         };
@@ -8740,6 +8742,10 @@ export interface components {
             day: number;
             /** @description Scheduled backups kept per account */
             keep: number;
+            /** @description Scheduled backups hold only what changed since the previous one of the schedule (the databases in full), with a complete one after every full_every backups. */
+            incremental?: boolean;
+            /** @description A complete backup after this many in a chain; 0 means 7, otherwise 2 to 30. */
+            full_every?: number;
         };
         BackupOverview: {
             backups: components["schemas"]["Backup"][];
@@ -19079,6 +19085,8 @@ export interface operations {
             content: {
                 "application/json": {
                     parts?: ("files" | "mail" | "databases")[];
+                    /** @description Only what changed since the newest complete or incremental backup of everything (ADM-BAK-03, ADR-0098); 409 no_parent if there is none to build on, or its chain is full. Not with parts. */
+                    incremental?: boolean;
                 };
             };
         };

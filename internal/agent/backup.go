@@ -3,6 +3,7 @@ package agent
 import (
 	"archive/tar"
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -58,6 +59,10 @@ type BackupRequest struct {
 	// A partial backup (USR-BAK-02) leaves out the files of the home
 	// (everything but mail/), its mail (mail/), or both.
 	SkipFiles, SkipMail bool
+	// Since and Parent make an incremental backup (ADM-BAK-03): only what changed after
+	// Since, on top of the backup file Parent. Only for a backup of everything.
+	Since  time.Time
+	Parent string
 }
 
 // BackupResult describes a finished backup.
@@ -174,12 +179,25 @@ func (b *Backups) Create(ctx context.Context, req BackupRequest) (BackupResult, 
 	if !json.Valid(req.AccountJSON) {
 		return BackupResult{}, invalid("account.json is not JSON")
 	}
+	if !req.Since.IsZero() {
+		if req.SkipFiles || req.SkipMail {
+			return BackupResult{}, invalid("only a backup of everything can be incremental")
+		}
+		if err := CheckBackupFile(req.Username, req.Parent); err != nil {
+			return BackupResult{}, err
+		}
+	}
 	dir, err := b.accountDir(req.Username)
 	if err != nil {
 		return BackupResult{}, err
 	}
 	defer dir.Close()
 	now := b.now().UTC()
+	if !req.Since.IsZero() {
+		if _, err := dir.Lstat(req.Parent); err != nil {
+			return BackupResult{}, invalid("the parent backup %s is not there", req.Parent)
+		}
+	}
 	name := req.Username + "-" + now.Format("20060102T150405Z") + ".tar.zst"
 	part := name + backupPartSuffix
 	f, err := dir.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -212,6 +230,15 @@ func (b *Backups) write(ctx context.Context, f *os.File, dir *fsx.Root, req Back
 	ht := &hashingTar{tw: tar.NewWriter(zw), sums: map[string]string{}}
 	if err := ht.file("account.json", 0o600, now, int64(len(req.AccountJSON)), strings.NewReader(string(req.AccountJSON))); err != nil {
 		return BackupResult{}, err
+	}
+	if !req.Since.IsZero() {
+		inc, _ := json.Marshal(BackupIncremental{Parent: req.Parent, Since: req.Since.UTC()})
+		if err := ht.file(backupIncrName, 0o600, now, int64(len(inc)), bytes.NewReader(inc)); err != nil {
+			return BackupResult{}, err
+		}
+		if err := b.dump(ctx, ht, dir, backupListName, now, func(w io.Writer) error { return b.homeList(ctx, req, uid, gid, home, w) }); err != nil {
+			return BackupResult{}, fmt.Errorf("list the home folder: %w", err)
+		}
 	}
 	var skipped []string
 	if !req.SkipFiles || !req.SkipMail {
@@ -302,7 +329,7 @@ func (b *Backups) home(ctx context.Context, ht *hashingTar, req BackupRequest, u
 				"--property=RuntimeMaxSec=" + strconv.Itoa(int(backupMaxRuntime.Seconds())),
 				"--", "/usr/bin/tar", "--create", "--file=-", "--format=pax", "--one-file-system",
 				"--ignore-failed-read", "--warning=no-file-changed", "--warning=no-file-removed",
-			}, what...),
+			}, append(incrementalTarArgs(req), what...)...),
 		})
 		pw.CloseWithError(err) // nil: EOF for the reader
 		done <- result{res, err}
@@ -415,6 +442,7 @@ func (b *Backups) Delete(username, file string) (bool, error) {
 		return false, err
 	}
 	defer dir.Close()
+	_ = dir.Remove(path.Join(backupFullDir, file)) // the put-together copy of an incremental backup
 	err = dir.Remove(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
@@ -438,7 +466,7 @@ func (b *Backups) Read(username, file string, offset, length int64) ([]byte, int
 		return nil, 0, err
 	}
 	defer dir.Close()
-	f, err := dir.Open(file)
+	f, err := b.openArchive(dir, username, file)
 	if err != nil {
 		return nil, 0, err
 	}

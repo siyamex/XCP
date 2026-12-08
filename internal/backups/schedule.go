@@ -3,6 +3,7 @@ package backups
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/siyamex/XCP/internal/apperr"
@@ -22,6 +23,10 @@ type Schedule struct {
 	// DestinationID: copy every scheduled backup there (empty: nowhere).
 	DestinationID string `json:"destination_id"`
 	RemoteKeep    int    `json:"remote_keep"` // copies kept per account at the destination; 0: as many as Keep
+	// Incremental: only what changed since the previous backup of the schedule, with a complete
+	// one after every FullEvery backups (ADM-BAK-03; 0: ).
+	Incremental bool `json:"incremental"`
+	FullEvery   int  `json:"full_every"`
 }
 
 const (
@@ -83,6 +88,8 @@ func (s *Service) SetSchedule(ctx context.Context, c auth.Client, p *auth.Princi
 		return Schedule{}, badField("keep", validate.CodeOutOfRange, "1 to 90")
 	case in.RemoteKeep < 0 || in.RemoteKeep > 365:
 		return Schedule{}, badField("remote_keep", validate.CodeOutOfRange, "0 (as many as kept here) to 365")
+	case in.FullEvery != 0 && (in.FullEvery < 2 || in.FullEvery > MaxFullEvery):
+		return Schedule{}, badField("full_every", validate.CodeOutOfRange, fmt.Sprintf("0 (7) or 2 to %d", MaxFullEvery))
 	}
 	if in.DestinationID != "" {
 		if _, err := s.db.BackupDestinationByID(ctx, in.DestinationID); err != nil {

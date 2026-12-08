@@ -128,6 +128,7 @@ const (
 	AgentService_ConfigOverrideGet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideGet"
 	AgentService_ConfigOverrideSet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideSet"
 	AgentService_HookRun_FullMethodName                = "/xcp.agent.v1.AgentService/HookRun"
+	AgentService_BackupResolve_FullMethodName          = "/xcp.agent.v1.AgentService/BackupResolve"
 	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
 	AgentService_AccountTreeCopy_FullMethodName        = "/xcp.agent.v1.AgentService/AccountTreeCopy"
 	AgentService_AccountTreeRemove_FullMethodName      = "/xcp.agent.v1.AgentService/AccountTreeRemove"
@@ -401,6 +402,9 @@ type AgentServiceClient interface {
 	// pre-hook that fails blocks the action. Only a known event, from a folder
 	// and with programs that only root may write.
 	HookRun(ctx context.Context, in *HookRunRequest, opts ...grpc.CallOption) (*HookRunResponse, error)
+	// BackupResolve puts a backup together as a complete archive (an incremental one from
+	// its chain) and returns its size, so it can be read or downloaded as one.
+	BackupResolve(ctx context.Context, in *BackupResolveRequest, opts ...grpc.CallOption) (*BackupResolveResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -1531,6 +1535,16 @@ func (c *agentServiceClient) HookRun(ctx context.Context, in *HookRunRequest, op
 	return out, nil
 }
 
+func (c *agentServiceClient) BackupResolve(ctx context.Context, in *BackupResolveRequest, opts ...grpc.CallOption) (*BackupResolveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupResolveResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupResolve_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HookListResponse)
@@ -2243,6 +2257,9 @@ type AgentServiceServer interface {
 	// pre-hook that fails blocks the action. Only a known event, from a folder
 	// and with programs that only root may write.
 	HookRun(context.Context, *HookRunRequest) (*HookRunResponse, error)
+	// BackupResolve puts a backup together as a complete archive (an incremental one from
+	// its chain) and returns its size, so it can be read or downloaded as one.
+	BackupResolve(context.Context, *BackupResolveRequest) (*BackupResolveResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(context.Context, *HookListRequest) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -2672,6 +2689,9 @@ func (UnimplementedAgentServiceServer) ConfigOverrideSet(context.Context, *Confi
 }
 func (UnimplementedAgentServiceServer) HookRun(context.Context, *HookRunRequest) (*HookRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HookRun not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupResolve(context.Context, *BackupResolveRequest) (*BackupResolveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupResolve not implemented")
 }
 func (UnimplementedAgentServiceServer) HookList(context.Context, *HookListRequest) (*HookListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HookList not implemented")
@@ -4641,6 +4661,24 @@ func _AgentService_HookRun_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BackupResolve_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupResolveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupResolve(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupResolve_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupResolve(ctx, req.(*BackupResolveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_HookList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HookListRequest)
 	if err := dec(in); err != nil {
@@ -5929,6 +5967,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HookRun",
 			Handler:    _AgentService_HookRun_Handler,
+		},
+		{
+			MethodName: "BackupResolve",
+			Handler:    _AgentService_BackupResolve_Handler,
 		},
 		{
 			MethodName: "HookList",

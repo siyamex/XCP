@@ -55,7 +55,7 @@ func (b *Backups) archive(username, file string) (*tar.Reader, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	f, err := dir.Open(file)
+	f, err := b.openArchive(dir, username, file)
 	if err != nil {
 		dir.Close()
 		return nil, nil, err

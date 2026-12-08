@@ -304,6 +304,10 @@ service AgentService {
   // and with programs that only root may write.
   rpc HookRun(HookRunRequest) returns (HookRunResponse);
 
+  // BackupResolve puts a backup together as a complete archive (an incremental one from
+  // its chain) and returns its size, so it can be read or downloaded as one.
+  rpc BackupResolve(BackupResolveRequest) returns (BackupResolveResponse);
+
   // HookList lists the hook programs found, and why any will not run.
   rpc HookList(HookListRequest) returns (HookListResponse);
 
@@ -1477,6 +1481,10 @@ message BackupCreateRequest {
   bool skip_files = 4;
   bool skip_mail = 5;
   repeated string pg_databases = 6; // PostgreSQL's (ADR-0058)
+  // An incremental backup (ADM-BAK-03, ADR-0098): only the files changed after
+  // since_unix, on top of the backup file parent_file. Only for a backup of everything.
+  int64 since_unix = 7;
+  string parent_file = 8;
 }
 
 message BackupCreateSystemRequest {}
@@ -2405,4 +2413,13 @@ message AccountTreeRemoveRequest {
 
 message AccountTreeRemoveResponse {
   int64 removed = 1;
+}
+
+message BackupResolveRequest {
+  string username = 1;
+  string file = 2;
+}
+
+message BackupResolveResponse {
+  int64 size = 1;
 }

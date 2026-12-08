@@ -6799,6 +6799,7 @@ paths:
               additionalProperties: false
               properties:
                 parts: { type: array, items: { type: string, enum: [files, mail, databases] } }
+                incremental: { type: boolean, description: "Only what changed since the newest complete or incremental backup of everything (ADM-BAK-03, ADR-0098); 409 no_parent if there is none to build on, or its chain is full. Not with parts." }
       responses:
         "202":
           description: Started; the job in `job_id` makes it.
@@ -10157,6 +10158,7 @@ components:
         finished_at: { type: [string, "null"], format: date-time }
         job_id: { type: string }
         parts: { type: array, items: { type: string, enum: [files, mail, databases] }, description: What it holds }
+        incremental: { type: boolean, description: "Holds only what changed since its parent backup; downloaded, browsed and restored as the complete archive it is put together into. It cannot be deleted while another backup builds on it (409 has_dependents)." }
         remote: { type: array, items: { $ref: "#/components/schemas/RemoteCopy" }, description: Copies at destinations (admins only) }
 
     BackupSchedule:
@@ -10172,6 +10174,8 @@ components:
         weekday: { type: integer, minimum: 0, maximum: 6, description: 'Weekly: 0 is Sunday' }
         day: { type: integer, minimum: 1, maximum: 28, description: 'Monthly: the day of the month' }
         keep: { type: integer, minimum: 1, maximum: 90, description: Scheduled backups kept per account }
+        incremental: { type: boolean, description: "Scheduled backups hold only what changed since the previous one of the schedule (the databases in full), with a complete one after every full_every backups." }
+        full_every: { type: integer, minimum: 0, maximum: 30, description: "A complete backup after this many in a chain; 0 means 7, otherwise 2 to 30." }
 
     BackupOverview:
       type: object

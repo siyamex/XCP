@@ -19,14 +19,15 @@ func (s *Server) backupsOverview(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) createBackup(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		Parts []string `json:"parts"`
+		Parts       []string `json:"parts"`
+		Incremental bool     `json:"incremental"`
 	}
 	if r.ContentLength != 0 {
 		if err := decodeJSON(w, r, &in); err != nil {
 			return err
 		}
 	}
-	b, err := s.Backups.CreatePartial(r.Context(), client(r), principal(r), r.PathValue("id"), in.Parts)
+	b, err := s.Backups.CreateBackup(r.Context(), client(r), principal(r), r.PathValue("id"), in.Parts, in.Incremental)
 	if err != nil {
 		return err
 	}

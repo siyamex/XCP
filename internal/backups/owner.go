@@ -172,6 +172,8 @@ func checkSchedule(in Schedule, maxKeep int) error {
 		return badField("keep", validate.CodeOutOfRange, fmt.Sprintf("1 to %d", maxKeep))
 	case in.RemoteKeep < 0 || in.RemoteKeep > 365:
 		return badField("remote_keep", validate.CodeOutOfRange, "0 (as many as kept here) to 365")
+	case in.FullEvery != 0 && (in.FullEvery < 2 || in.FullEvery > MaxFullEvery):
+		return badField("full_every", validate.CodeOutOfRange, fmt.Sprintf("0 (7) or 2 to %d", MaxFullEvery))
 	}
 	return nil
 }

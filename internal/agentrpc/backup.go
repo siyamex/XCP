@@ -19,12 +19,28 @@ import (
 func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequest) (*agentv1.BackupCreateResponse, error) {
 	res, err := s.Backups.Create(ctx, agent.BackupRequest{
 		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), PGDatabases: req.GetPgDatabases(),
-		SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(),
+		SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(), Parent: req.GetParentFile(), Since: sinceOf(req.GetSinceUnix()),
 	})
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.BackupCreateResponse{File: res.File, Size: res.Size, Sha256: res.SHA256, Skipped: res.Skipped}, nil
+}
+
+func sinceOf(unix int64) time.Time {
+	if unix <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(unix, 0)
+}
+
+// BackupResolve implements agentv1.AgentServiceServer.
+func (s *Server) BackupResolve(_ context.Context, req *agentv1.BackupResolveRequest) (*agentv1.BackupResolveResponse, error) {
+	_, size, err := s.Backups.Read(req.GetUsername(), req.GetFile(), 0, 1)
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.BackupResolveResponse{Size: size}, nil
 }
 
 // BackupCreateSystem implements agentv1.AgentServiceServer.
@@ -92,6 +108,9 @@ func (f *Fake) FailBackups(msg string) {
 // BackupCreate implements Client.
 func (f *Fake) BackupCreate(_ context.Context, req *agentv1.BackupCreateRequest, _ ...grpc.CallOption) (*agentv1.BackupCreateResponse, error) {
 	f.recordf("BackupCreate %s (%d databases, files %v, mail %v)", req.GetUsername(), len(req.GetDatabases()), !req.GetSkipFiles(), !req.GetSkipMail())
+	if req.GetSinceUnix() > 0 {
+		f.recordf("BackupCreate %s incremental on %s", req.GetUsername(), req.GetParentFile())
+	}
 	for _, db := range req.GetDatabases() {
 		if err := agent.CheckMySQLName(req.GetUsername(), db, agent.MaxDatabaseName); err != nil {
 			return nil, fakeInvalid(err)
@@ -181,3 +200,14 @@ func (f *Fake) BackupRemoveAccount(_ context.Context, req *agentv1.BackupRemoveA
 }
 
 func fakeNotFound(msg string) error { return status.Error(codes.NotFound, msg) }
+
+// BackupResolve implements Client: the stored file's size.
+func (f *Fake) BackupResolve(_ context.Context, req *agentv1.BackupResolveRequest, _ ...grpc.CallOption) (*agentv1.BackupResolveResponse, error) {
+	f.backups.mu.Lock()
+	defer f.backups.mu.Unlock()
+	b, ok := f.backups.files[req.GetUsername()][req.GetFile()]
+	if !ok {
+		return nil, status.Error(codes.NotFound, "no such backup")
+	}
+	return &agentv1.BackupResolveResponse{Size: int64(len(b))}, nil
+}

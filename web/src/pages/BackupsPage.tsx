@@ -81,7 +81,7 @@ export function AccountBackups({ accountId }: { accountId: string }) {
   const refresh = () => void qc.invalidateQueries({ queryKey: key });
   const [parts, setParts] = useState<Part[]>([...ALL_PARTS]);
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/backups", { params: { path: { id: accountId } }, body: { parts } })),
+    mutationFn: (incremental: boolean) => unwrap(api.POST("/accounts/{id}/backups", { params: { path: { id: accountId } }, body: { parts, incremental } })),
     onSuccess: refresh,
   });
   if (q.isPending) return <Spinner />;
@@ -92,9 +92,14 @@ export function AccountBackups({ accountId }: { accountId: string }) {
       <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("backups.intro", { max: o.max_manual })}</p>
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={create.isPending || parts.length === 0 || o.backups.some((b) => b.status === "running")} onClick={() => create.mutate()}>
+          <Button disabled={create.isPending || parts.length === 0 || o.backups.some((b) => b.status === "running")} onClick={() => create.mutate(false)}>
             {parts.length === ALL_PARTS.length ? t("backups.create") : t("backups.createPartial")}
           </Button>
+          {parts.length === ALL_PARTS.length && o.backups.some((b) => b.status === "ok") && (
+            <Button variant="secondary" disabled={create.isPending || o.backups.some((b) => b.status === "running")} onClick={() => create.mutate(true)} title={t("backups.incrementalHint")}>
+              {t("backups.createIncremental")}
+            </Button>
+          )}
           {ALL_PARTS.map((p) => (
             <label key={p} className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={parts.includes(p)} onChange={(e) => setParts(e.target.checked ? [...parts, p] : parts.filter((x) => x !== p))} />
@@ -136,7 +141,7 @@ function Row({ b, onChanged }: { b: Backup; onChanged: () => void }) {
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="whitespace-nowrap px-4 py-3">{fmtDateTime(b.created_at)}</td>
         <td className="px-4 py-3">
-          {t(`backups.${b.kind}`)}
+          {t(`backups.${b.kind}`)}{b.incremental && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800" title={t("backups.incrementalHint")}>{t("backups.incremental")}</span>}
           {partial && <div className="text-xs text-slate-500">{b.parts!.map((p) => t(`backups.parts.${p}`)).join(", ")}</div>}
         </td>
         <td className="px-4 py-3">{ok ? formatBytes(b.size) : "-"}</td>
@@ -276,6 +281,10 @@ function ScheduleForm({ initial, own }: { initial: Schedule; own?: boolean }) {
             <Field id="bk-day" label={t("backups.day")}><Input id="bk-day" type="number" min={1} max={28} value={s.day} onChange={num("day")} /></Field>
           )}
           <Field id="bk-hour" label={t("backups.hour")}><Input id="bk-hour" type="number" min={0} max={23} value={s.hour} onChange={num("hour")} /></Field>
+          <Field id="bk-inc" label={t("backups.scheduleIncremental")}>
+            <label className="flex items-center gap-2 py-2 text-sm"><input id="bk-inc" type="checkbox" checked={!!s.incremental} onChange={(e) => setS({ ...s, incremental: e.target.checked })} />{t("backups.scheduleIncrementalHint")}</label>
+          </Field>
+          {s.incremental && <Field id="bk-full" label={t("backups.fullEvery")}><Input id="bk-full" type="number" min={0} max={30} value={s.full_every ?? 0} onChange={(e) => setS({ ...s, full_every: Number(e.target.value) })} /></Field>}
           <Field id="bk-keep" label={t("backups.keep")}><Input id="bk-keep" type="number" min={1} max={own ? 14 : 90} value={s.keep} onChange={num("keep")} /></Field>
         </div>
         <div className="flex flex-wrap items-end gap-4">
