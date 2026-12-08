@@ -6938,6 +6938,114 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /backup-destinations:
+    get:
+      tags: [backups]
+      summary: The caller's own backup destinations (resellers and customers)
+      description: "RSL-BAK-01, USR-BAK-04, ADR-0093. A customer needs the backups and backup_remote features. Only the caller's own destinations are listed, never the admin's."
+      operationId: listOwnBackupDestinations
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/BackupDestination" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [backups]
+      summary: Add an own destination
+      description: "sftp, s3, ftp, gdrive or dropbox; never a folder on this server. The host or endpoint must resolve to public addresses only. Tested before it is saved. At most 5."
+      operationId: createOwnBackupDestination
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupDestinationInput" }
+      responses:
+        "201":
+          description: Tested and saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupDestination" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /backup-destinations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [backups]
+      summary: Change an own destination
+      operationId: updateOwnBackupDestination
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupDestinationInput" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupDestination" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [backups]
+      summary: Forget an own destination (its files stay)
+      description: 409 while the own schedule sends copies there.
+      operationId: deleteOwnBackupDestination
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Done. }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /backup-destinations/{id}/test:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [backups]
+      summary: Connect to an own destination again
+      operationId: testOwnBackupDestination
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: It works. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /backup-schedule:
+    get:
+      tags: [backups]
+      summary: The caller's own backup schedule (resellers and customers)
+      description: "A reseller's covers all its customers' accounts; a customer's, its own account. Its backups are kept apart from the server's schedule: each keeps and prunes only its own (at most 14 kept)."
+      operationId: getOwnBackupSchedule
+      responses:
+        "200":
+          description: The schedule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupSchedule" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [backups]
+      summary: Change the caller's own backup schedule
+      operationId: putOwnBackupSchedule
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupSchedule" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupSchedule" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /server/backup-destinations:
     get:
       tags: [backups]

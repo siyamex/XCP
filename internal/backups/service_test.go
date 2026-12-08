@@ -42,6 +42,8 @@ type env struct {
 	fake  *agentrpc.Fake
 	admin *auth.Principal
 	pkgID string
+	auth  *auth.Service
+	plans *plans.Service
 }
 
 func newEnv(t *testing.T) *env {
@@ -92,7 +94,7 @@ func newEnv(t *testing.T) *env {
 	done := make(chan struct{})
 	go func() { w.Run(runCtx); close(done) }()
 	t.Cleanup(func() { stop(); <-done })
-	return &env{svc: svc, accts: accts, doms: doms, db: db, q: q, fake: fake, admin: admin, pkgID: pkgs[0].ID}
+	return &env{svc: svc, accts: accts, doms: doms, db: db, q: q, fake: fake, admin: admin, pkgID: pkgs[0].ID, auth: au, plans: pl}
 }
 
 func (e *env) account(t *testing.T, user string) (accounts.Account, *auth.Principal) {

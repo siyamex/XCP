@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -165,7 +166,7 @@ func (s *Service) spec(d *store.BackupDestination) (*agentv1.RemoteSpec, error) 
 
 func destView(d *store.BackupDestination, c destConfig, sec destSecrets) Destination {
 	return Destination{
-		ID: d.ID, Name: d.Name, Kind: d.Kind, Path: c.Path, Host: c.Host, Port: c.Port, User: c.User, HostKey: c.HostKey,
+		ID: d.ID, Name: shownName(d), Kind: d.Kind, Path: c.Path, Host: c.Host, Port: c.Port, User: c.User, HostKey: c.HostKey,
 		Endpoint: c.Endpoint, Region: c.Region, Bucket: c.Bucket, AccessKey: c.AccessKey, UseTLS: c.UseTLS,
 		SkipVerify: c.SkipVerify, ClientID: c.ClientID, RootFolderID: c.RootFolderID, HasToken: sec.Token != "",
 		HasPassword: sec.Password != "", HasPrivateKey: sec.PrivateKey != "", HasSecretKey: sec.SecretKey != "", CreatedAt: d.CreatedAt,
@@ -186,10 +187,11 @@ func unusable(err error) error {
 
 // Destinations lists the destinations (admins).
 func (s *Service) Destinations(ctx context.Context, p *auth.Principal) ([]Destination, error) {
-	if err := adminOnly(p); err != nil {
+	owner, err := s.ownerOf(ctx, p)
+	if err != nil {
 		return nil, err
 	}
-	ds, err := s.db.BackupDestinations(ctx)
+	ds, err := s.db.OwnerBackupDestinations(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +206,7 @@ func (s *Service) Destinations(ctx context.Context, p *auth.Principal) ([]Destin
 	return out, nil
 }
 
-func (s *Service) build(ctx context.Context, in DestinationInput, old *store.BackupDestination) (*store.BackupDestination, destConfig, destSecrets, bool, error) {
+func (s *Service) build(ctx context.Context, in DestinationInput, old *store.BackupDestination, owner string) (*store.BackupDestination, destConfig, destSecrets, bool, error) {
 	var c destConfig
 	var sec destSecrets
 	if old != nil {
@@ -236,6 +238,11 @@ func (s *Service) build(ctx context.Context, in DestinationInput, old *store.Bac
 	}
 	if kind == agent.RemoteFTP && c.Port == 0 {
 		c.Port = 21
+	}
+	if owner != "" {
+		if err := s.checkOwned(ctx, kind, c); err != nil {
+			return nil, c, sec, false, err
+		}
 	}
 	if in.Token != "" {
 		sec.Token = strings.TrimSpace(in.Token)
@@ -284,7 +291,7 @@ func (s *Service) build(ctx context.Context, in DestinationInput, old *store.Bac
 		return nil, c, sec, false, unusable(err)
 	}
 	cfg, _ := json.Marshal(c) //nolint:gosec // G117: the access key id is not a secret; the secret key is sealed below
-	d := &store.BackupDestination{Name: name, Kind: kind, Config: string(cfg)}
+	d := &store.BackupDestination{Name: storedName(owner, name), Kind: kind, Config: string(cfg), OwnerID: owner}
 	if old != nil {
 		d.ID, d.CreatedAt = old.ID, old.CreatedAt
 	}
@@ -312,10 +319,20 @@ func agentSpec(s *agentv1.RemoteSpec) agent.RemoteSpec {
 // whose host key was not given is trusted on first use: the key it
 // presents is saved and returned for the admin to check.
 func (s *Service) CreateDestination(ctx context.Context, c auth.Client, p *auth.Principal, in DestinationInput) (Destination, error) {
-	if err := adminOnly(p); err != nil {
+	owner, err := s.ownerOf(ctx, p)
+	if err != nil {
 		return Destination{}, err
 	}
-	d, cfg, sec, learned, err := s.build(ctx, in, nil)
+	if owner != "" {
+		mine, err := s.db.OwnerBackupDestinations(ctx, owner)
+		if err != nil {
+			return Destination{}, err
+		}
+		if len(mine) >= MaxOwnDestinations {
+			return Destination{}, apperr.NewConflict("limit_reached", fmt.Sprintf("at most %d destinations", MaxOwnDestinations))
+		}
+	}
+	d, cfg, sec, learned, err := s.build(ctx, in, nil, owner)
 	if err != nil {
 		return Destination{}, err
 	}
@@ -335,14 +352,15 @@ func (s *Service) CreateDestination(ctx context.Context, c auth.Client, p *auth.
 
 // UpdateDestination changes and re-tests a destination (admins).
 func (s *Service) UpdateDestination(ctx context.Context, c auth.Client, p *auth.Principal, id string, in DestinationInput) (Destination, error) {
-	if err := adminOnly(p); err != nil {
-		return Destination{}, err
-	}
-	old, err := s.db.BackupDestinationByID(ctx, id)
+	owner, err := s.ownerOf(ctx, p)
 	if err != nil {
 		return Destination{}, err
 	}
-	d, cfg, sec, learned, err := s.build(ctx, in, old)
+	old, err := s.destOf(ctx, owner, id)
+	if err != nil {
+		return Destination{}, err
+	}
+	d, cfg, sec, learned, err := s.build(ctx, in, old, owner)
 	if err != nil {
 		return Destination{}, err
 	}
@@ -364,14 +382,16 @@ func (s *Service) UpdateDestination(ctx context.Context, c auth.Client, p *auth.
 
 // DeleteDestination forgets a destination. The files stay where they are.
 func (s *Service) DeleteDestination(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
-	if err := adminOnly(p); err != nil {
-		return err
-	}
-	d, err := s.db.BackupDestinationByID(ctx, id)
+	owner, err := s.ownerOf(ctx, p)
 	if err != nil {
 		return err
 	}
-	if sched, err := s.schedule(ctx); err == nil && sched.DestinationID == id {
+	d, err := s.destOf(ctx, owner, id)
+	if err != nil {
+		return err
+	}
+	sched, err := s.scheduleOf(ctx, owner)
+	if err == nil && sched.DestinationID == id {
 		return apperr.NewConflict("in_use", "the backup schedule sends copies here: choose another destination or none first")
 	}
 	if err := store.DeleteBackupDestination(ctx, s.db.W, id); err != nil {
@@ -382,10 +402,11 @@ func (s *Service) DeleteDestination(ctx context.Context, c auth.Client, p *auth.
 
 // TestDestination connects to a destination again (admins).
 func (s *Service) TestDestination(ctx context.Context, p *auth.Principal, id string) error {
-	if err := adminOnly(p); err != nil {
+	owner, err := s.ownerOf(ctx, p)
+	if err != nil {
 		return err
 	}
-	d, err := s.db.BackupDestinationByID(ctx, id)
+	d, err := s.destOf(ctx, owner, id)
 	if err != nil {
 		return err
 	}
@@ -413,7 +434,7 @@ func (s *Service) DestinationFiles(ctx context.Context, p *auth.Principal, id, u
 	if err := adminOnly(p); err != nil {
 		return nil, err
 	}
-	d, err := s.db.BackupDestinationByID(ctx, id)
+	d, err := s.destOf(ctx, "", id)
 	if err != nil {
 		return nil, err
 	}
@@ -446,17 +467,18 @@ type fetchPayload struct {
 
 // SendToDestination queues the copy of a finished backup (admins).
 func (s *Service) SendToDestination(ctx context.Context, c auth.Client, p *auth.Principal, backupID, destID string) (string, error) {
-	if err := adminOnly(p); err != nil {
+	owner, err := s.ownerOf(ctx, p)
+	if err != nil {
 		return "", err
 	}
-	b, err := s.db.BackupByID(ctx, backupID)
+	b, err := s.own(ctx, p, backupID)
 	if err != nil {
 		return "", err
 	}
 	if b.Status != store.BackupOK || b.File == "" {
 		return "", apperr.NewConflict("not_ready", "the backup is not finished")
 	}
-	d, err := s.db.BackupDestinationByID(ctx, destID)
+	d, err := s.destOf(ctx, owner, destID)
 	if err != nil {
 		return "", badField("destination_id", "format", "no such destination")
 	}
@@ -481,7 +503,7 @@ func (s *Service) FetchFromDestination(ctx context.Context, c auth.Client, p *au
 	if err := adminOnly(p); err != nil {
 		return "", err
 	}
-	d, err := s.db.BackupDestinationByID(ctx, destID)
+	d, err := s.destOf(ctx, "", destID)
 	if err != nil {
 		return "", err
 	}
@@ -549,7 +571,7 @@ var remoteFileRe = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}-[0-9]{8}T[0-9]{6}Z\.
 
 // pruneRemote keeps the newest copies of an account at a destination.
 func (s *Service) pruneRemote(ctx context.Context, d *store.BackupDestination, spec *agentv1.RemoteSpec, username string) (int, error) {
-	sched, err := s.schedule(ctx)
+	sched, err := s.scheduleOf(ctx, d.OwnerID)
 	if err != nil {
 		return 0, err
 	}
@@ -630,7 +652,12 @@ func (s *Service) fetchJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 
 // attachRemote adds the copies at destinations to backups the admin looks at.
 func (s *Service) attachRemote(ctx context.Context, p *auth.Principal, list []Backup) {
-	if p == nil || p.Login.Role != store.RoleAdmin || len(list) == 0 {
+	if p == nil || len(list) == 0 {
+		return
+	}
+	// Everyone sees the copies at destinations of their own, and no one those of others.
+	owner, err := s.ownerOf(ctx, p)
+	if err != nil {
 		return
 	}
 	idl := make([]string, len(list))
@@ -644,7 +671,10 @@ func (s *Service) attachRemote(ctx context.Context, p *auth.Principal, list []Ba
 	for i := range list {
 		list[i].Remote = []RemoteCopy{}
 		for _, r := range m[list[i].ID] {
-			list[i].Remote = append(list[i].Remote, RemoteCopy{DestinationID: r.DestinationID, Destination: r.DestinationName, Status: r.Status, Detail: r.Detail, Size: r.Size, At: r.At})
+			if r.DestinationOwner != owner {
+				continue
+			}
+			list[i].Remote = append(list[i].Remote, RemoteCopy{DestinationID: r.DestinationID, Destination: baseName(r.DestinationName), Status: r.Status, Detail: r.Detail, Size: r.Size, At: r.At})
 		}
 	}
 }
@@ -663,7 +693,10 @@ func (s *Service) attachOrphanRemote(ctx context.Context, list []Orphan) {
 	}
 	for i := range list {
 		for _, r := range m[list[i].ID] {
-			list[i].Remote = append(list[i].Remote, RemoteCopy{DestinationID: r.DestinationID, Destination: r.DestinationName, Status: r.Status, Detail: r.Detail, Size: r.Size, At: r.At})
+			if r.DestinationOwner != "" {
+				continue
+			}
+			list[i].Remote = append(list[i].Remote, RemoteCopy{DestinationID: r.DestinationID, Destination: baseName(r.DestinationName), Status: r.Status, Detail: r.Detail, Size: r.Size, At: r.At})
 		}
 	}
 }

@@ -152,6 +152,9 @@ var adminOrUser = []string{store.RoleAdmin, store.RoleUser}
 // anyAccountRole is for what an account's owner, its reseller and the admins may all see.
 var anyAccountRole = []string{store.RoleAdmin, store.RoleReseller, store.RoleUser}
 
+// resellerOrUser: a reseller or a customer, not an admin.
+var resellerOrUser = []string{store.RoleReseller, store.RoleUser}
+
 // Server is the xcp-api HTTP handler.
 type Server struct {
 	Deps
@@ -451,20 +454,27 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/sessions", access: authed, roles: adminOnly, h: s.allSessions},
 		{method: "DELETE", path: "/api/v1/server/sessions/{id}", access: authed, roles: adminOnly, h: s.revokeAnySession},
 		{method: "GET", path: "/api/v1/server/logins", access: authed, roles: adminOnly, h: s.loginHistory},
-		{method: "GET", path: "/api/v1/accounts/{id}/backups", access: authed, roles: adminOrUser, h: s.backupsOverview},
-		{method: "POST", path: "/api/v1/accounts/{id}/backups", access: authed, roles: adminOrUser, h: s.createBackup},
-		{method: "DELETE", path: "/api/v1/backups/{id}", access: authed, roles: adminOrUser, h: s.deleteBackup},
-		{method: "GET", path: "/api/v1/backups/{id}/download", access: authed, roles: adminOrUser, h: s.downloadBackup},
-		{method: "GET", path: "/api/v1/backups/{id}/browse", access: authed, roles: adminOrUser, h: s.browseBackup},
-		{method: "POST", path: "/api/v1/backups/{id}/restore-files", access: authed, roles: adminOrUser, h: s.restoreBackupFiles},
+		{method: "GET", path: "/api/v1/accounts/{id}/backups", access: authed, roles: anyAccountRole, h: s.backupsOverview},
+		{method: "POST", path: "/api/v1/accounts/{id}/backups", access: authed, roles: anyAccountRole, h: s.createBackup},
+		{method: "DELETE", path: "/api/v1/backups/{id}", access: authed, roles: anyAccountRole, h: s.deleteBackup},
+		{method: "GET", path: "/api/v1/backups/{id}/download", access: authed, roles: anyAccountRole, h: s.downloadBackup},
+		{method: "GET", path: "/api/v1/backups/{id}/browse", access: authed, roles: anyAccountRole, h: s.browseBackup},
+		{method: "POST", path: "/api/v1/backups/{id}/restore-files", access: authed, roles: anyAccountRole, h: s.restoreBackupFiles},
 		{method: "GET", path: "/api/v1/server/backup-destinations", access: authed, roles: adminOnly, h: s.listDestinations},
 		{method: "POST", path: "/api/v1/server/backup-destinations", access: authed, roles: adminOnly, h: s.createDestination},
 		{method: "PUT", path: "/api/v1/server/backup-destinations/{id}", access: authed, roles: adminOnly, h: s.updateDestination},
 		{method: "DELETE", path: "/api/v1/server/backup-destinations/{id}", access: authed, roles: adminOnly, h: s.deleteDestination},
 		{method: "POST", path: "/api/v1/server/backup-destinations/{id}/test", access: authed, roles: adminOnly, h: s.testDestination},
+		{method: "GET", path: "/api/v1/backup-destinations", access: authed, roles: resellerOrUser, h: s.listDestinations},
+		{method: "POST", path: "/api/v1/backup-destinations", access: authed, roles: resellerOrUser, h: s.createDestination},
+		{method: "PUT", path: "/api/v1/backup-destinations/{id}", access: authed, roles: resellerOrUser, h: s.updateDestination},
+		{method: "DELETE", path: "/api/v1/backup-destinations/{id}", access: authed, roles: resellerOrUser, h: s.deleteDestination},
+		{method: "POST", path: "/api/v1/backup-destinations/{id}/test", access: authed, roles: resellerOrUser, h: s.testDestination},
+		{method: "GET", path: "/api/v1/backup-schedule", access: authed, roles: resellerOrUser, h: s.getOwnBackupSchedule},
+		{method: "PUT", path: "/api/v1/backup-schedule", access: authed, roles: resellerOrUser, h: s.putOwnBackupSchedule},
 		{method: "GET", path: "/api/v1/server/backup-destinations/{id}/files", access: authed, roles: adminOnly, h: s.destinationFiles},
 		{method: "POST", path: "/api/v1/server/backup-destinations/{id}/fetch", access: authed, roles: adminOnly, h: s.fetchFromDestination},
-		{method: "POST", path: "/api/v1/backups/{id}/upload", access: authed, roles: adminOnly, h: s.sendToDestination},
+		{method: "POST", path: "/api/v1/backups/{id}/upload", access: authed, roles: anyAccountRole, h: s.sendToDestination},
 		{method: "GET", path: "/api/v1/server/backups/system", access: authed, roles: adminOnly, h: s.listSystemBackups},
 		{method: "POST", path: "/api/v1/server/backups/system", access: authed, roles: adminOnly, h: s.createSystemBackup},
 		{method: "DELETE", path: "/api/v1/server/backups/system/{id}", access: authed, roles: adminOnly, h: s.deleteSystemBackup},

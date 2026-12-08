@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
-import { DestinationsCard, DestinationSelect, RemoteBadges } from "./BackupDestinations";
+import { DestinationsCard, DestinationSelect, OwnCtx, RemoteBadges } from "./BackupDestinations";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
@@ -26,9 +26,45 @@ export function BackupsPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("backups.title")}</h1>
       {me.data?.role === "admin" ? <><BackupReportCard /><ScheduleCard /><SystemBackupsCard /><DestinationsCard /><RemovedAccounts /></>
-        : me.data?.account_id ? <AccountBackups accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+        : me.data?.role === "reseller" ? <OwnCtx.Provider value><ResellerBackups /></OwnCtx.Provider>
+          : me.data?.account_id ? <OwnCtx.Provider value><AccountBackups accountId={me.data.account_id} /><OwnBackupCards optional /></OwnCtx.Provider> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
+}
+
+/** A reseller's backups: its customers' accounts one at a time, then its own destinations and schedule (RSL-BAK-01, RSL-BAK-02). */
+function ResellerBackups() {
+  const { t } = useTranslation();
+  const list = useQuery({ queryKey: ["accounts", "for-backups"], queryFn: () => unwrap(api.GET("/accounts")), retry: false });
+  const [id, setId] = useState("");
+  const items = list.data?.items ?? [];
+  const current = items.find((a) => a.id === id) ?? items[0];
+  return (
+    <div className="space-y-6">
+      <OwnBackupCards />
+      <Card className="space-y-3">
+        <CardTitle>{t("backups.customers")}</CardTitle>
+        {list.isPending && <Spinner />}
+        <ErrorAlert error={list.error} />
+        {list.data && !current && <p className="text-sm text-slate-500">{t("backups.noCustomers")}</p>}
+        {current && (
+          <Field id="bk-customer" label={t("backups.customer")}>
+            <select id="bk-customer" className={selectClass} value={current.id} onChange={(e) => setId(e.target.value)}>
+              {items.map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}
+            </select>
+          </Field>
+        )}
+      </Card>
+      {current && <AccountBackups key={current.id} accountId={current.id} />}
+    </div>
+  );
+}
+
+/** The caller's own destinations and schedule; a customer sees them only when the package allows it. */
+function OwnBackupCards({ optional }: { optional?: boolean }) {
+  const probe = useQuery({ queryKey: ["backup-destinations", true], queryFn: () => unwrap(api.GET("/backup-destinations")), retry: false });
+  if (optional && (probe.isPending || probe.isError)) return null;
+  return <><DestinationsCard /><ScheduleCard own /></>;
 }
 
 export function AccountBackups({ accountId }: { accountId: string }) {
@@ -198,22 +234,29 @@ function RestoreFiles({ backupId }: { backupId: string }) {
 const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 
 /** The backup schedule for admins (ADM-BAK-01). */
-function ScheduleCard() {
-  const q = useQuery({ queryKey: ["backup-schedule"], queryFn: () => unwrap(api.GET("/server/backups/schedule")), retry: false });
+function ScheduleCard({ own }: { own?: boolean }) {
+  const q = useQuery({
+    queryKey: ["backup-schedule", !!own],
+    queryFn: () => unwrap(own ? api.GET("/backup-schedule") : api.GET("/server/backups/schedule")),
+    retry: false,
+  });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
-  return <ScheduleForm initial={q.data} />;
+  return <ScheduleForm initial={q.data} own={own} />;
 }
 
-function ScheduleForm({ initial }: { initial: Schedule }) {
+function ScheduleForm({ initial, own }: { initial: Schedule; own?: boolean }) {
   const { t } = useTranslation();
   const [s, setS] = useState<Schedule>(initial);
-  const save = useMutation({ mutationFn: () => unwrap(api.PUT("/server/backups/schedule", { body: s })), onSuccess: (r) => setS(r) });
+  const save = useMutation({
+    mutationFn: () => unwrap(own ? api.PUT("/backup-schedule", { body: s }) : api.PUT("/server/backups/schedule", { body: s })),
+    onSuccess: (r) => setS(r),
+  });
   const num = (k: "hour" | "day" | "keep") => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: Number(e.target.value) });
   return (
     <Card>
-      <CardTitle id="schedule" className="scroll-mt-24">{t("backups.schedule")}</CardTitle>
-      <p className="mb-3 text-sm text-slate-500">{t("backups.scheduleHint")}</p>
+      <CardTitle id="schedule" className="scroll-mt-24">{t(own ? "backups.ownSchedule" : "backups.schedule")}</CardTitle>
+      <p className="mb-3 text-sm text-slate-500">{t(own ? "backups.ownScheduleHint" : "backups.scheduleHint")}</p>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} /> {t("backups.enabled")}</label>
         <div className="flex flex-wrap items-end gap-4">
@@ -233,7 +276,7 @@ function ScheduleForm({ initial }: { initial: Schedule }) {
             <Field id="bk-day" label={t("backups.day")}><Input id="bk-day" type="number" min={1} max={28} value={s.day} onChange={num("day")} /></Field>
           )}
           <Field id="bk-hour" label={t("backups.hour")}><Input id="bk-hour" type="number" min={0} max={23} value={s.hour} onChange={num("hour")} /></Field>
-          <Field id="bk-keep" label={t("backups.keep")}><Input id="bk-keep" type="number" min={1} max={90} value={s.keep} onChange={num("keep")} /></Field>
+          <Field id="bk-keep" label={t("backups.keep")}><Input id="bk-keep" type="number" min={1} max={own ? 14 : 90} value={s.keep} onChange={num("keep")} /></Field>
         </div>
         <div className="flex flex-wrap items-end gap-4">
           <Field id="bk-dest" label={t("backups.destination")}>

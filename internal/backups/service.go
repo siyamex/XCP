@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"io"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -97,6 +98,8 @@ type Service struct {
 	applier Applier
 	zones   ZoneQueuer
 	box     *secretbox.Box
+	// lookupIP resolves a destination's host name (tests replace it).
+	lookupIP func(ctx context.Context, host string) ([]net.IP, error)
 }
 
 // NewService returns a backups service.
@@ -132,6 +135,10 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {
+			return nil, store.ErrNotFound
+		}
+	case store.RoleReseller:
+		if a.OwnerID != p.Login.ID {
 			return nil, store.ErrNotFound
 		}
 	case store.RoleUser:
@@ -178,7 +185,12 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 
 // start records a backup and queues its job, inside tx.
 func (s *Service) start(ctx context.Context, tx *sql.Tx, createdBy string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
-	b := &store.Backup{ID: ids.New(), AccountID: a.ID, Username: a.Username, Kind: kind, Status: store.BackupRunning}
+	return s.startFor(ctx, tx, createdBy, "", a, kind, parts...)
+}
+
+// startFor is start for the schedule of an owner ("" for the server's).
+func (s *Service) startFor(ctx context.Context, tx *sql.Tx, createdBy, ownerRun string, a *store.Account, kind string, parts ...string) (*store.Backup, error) {
+	b := &store.Backup{ID: ids.New(), AccountID: a.ID, Username: a.Username, Kind: kind, Status: store.BackupRunning, OwnerRun: ownerRun}
 	if len(parts) == 1 {
 		b.Parts = parts[0]
 	}
@@ -332,6 +344,12 @@ func (s *Service) Apply(context.Context, *store.Account) (string, error) {
 // RemoveAccount implements accounts.Extra: an account's backups stay (they
 // are the only way to get it back); their records lose the account and
 // show up for admins.
-func (s *Service) RemoveAccount(context.Context, string) (string, error) {
+func (s *Service) RemoveAccount(ctx context.Context, username string) (string, error) {
+	// Its own destinations and schedule (ADR-0093) go with it; the copies at the destinations stay where they are.
+	if a, err := s.db.AccountByUsername(ctx, username); err == nil {
+		if err := store.DeleteOwnerBackupSettings(ctx, s.db.W, ownerPrefix+a.ID); err != nil {
+			return "", err
+		}
+	}
 	return "backups kept for restore", nil
 }

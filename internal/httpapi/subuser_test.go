@@ -20,6 +20,13 @@ var closedToSubUsers = []string{
 	"POST /api/v1/accounts/{id}/team",
 	"PUT /api/v1/team/{id}",
 	"DELETE /api/v1/team/{id}",
+	"GET /api/v1/backup-destinations",
+	"POST /api/v1/backup-destinations",
+	"PUT /api/v1/backup-destinations/{id}",
+	"DELETE /api/v1/backup-destinations/{id}",
+	"POST /api/v1/backup-destinations/{id}/test",
+	"GET /api/v1/backup-schedule",
+	"PUT /api/v1/backup-schedule",
 }
 
 func customerReaches(rt route) bool {

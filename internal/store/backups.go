@@ -30,17 +30,18 @@ type Backup struct {
 	Detail     string
 	JobID      string
 	Parts      string // partial backups: "files,mail,databases" chosen; "" = everything
+	OwnerRun   string // whose schedule made it (backup_destinations.owner_id); "" for the admin's and manual ones
 	CreatedAt  time.Time
 	FinishedAt *time.Time
 }
 
-const backupColumns = `id, COALESCE(account_id, ''), username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at`
+const backupColumns = `id, COALESCE(account_id, ''), username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run`
 
 func scanBackup(s scanner) (*Backup, error) {
 	var b Backup
 	var created string
 	var finished sql.NullString
-	err := s.Scan(&b.ID, &b.AccountID, &b.Username, &b.Kind, &b.Status, &b.File, &b.Size, &b.SHA256, &b.Detail, &b.JobID, &b.Parts, &created, &finished)
+	err := s.Scan(&b.ID, &b.AccountID, &b.Username, &b.Kind, &b.Status, &b.File, &b.Size, &b.SHA256, &b.Detail, &b.JobID, &b.Parts, &created, &finished, &b.OwnerRun)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -101,9 +102,9 @@ func (db *DB) BackupByID(ctx context.Context, id string) (*Backup, error) {
 // InsertBackup records a backup that is starting.
 func InsertBackup(ctx context.Context, q querier, b *Backup) error {
 	b.CreatedAt = time.Now().UTC()
-	_, err := q.ExecContext(ctx, `INSERT INTO backups (id, account_id, username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-		b.ID, nullIfEmpty(b.AccountID), b.Username, b.Kind, b.Status, b.File, b.Size, b.SHA256, b.Detail, b.JobID, b.Parts, FormatTime(b.CreatedAt))
+	_, err := q.ExecContext(ctx, `INSERT INTO backups (id, account_id, username, kind, status, file, size, sha256, detail, job_id, parts, created_at, finished_at, owner_run)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+		b.ID, nullIfEmpty(b.AccountID), b.Username, b.Kind, b.Status, b.File, b.Size, b.SHA256, b.Detail, b.JobID, b.Parts, FormatTime(b.CreatedAt), b.OwnerRun)
 	return err
 }
 

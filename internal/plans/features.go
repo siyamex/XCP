@@ -30,6 +30,7 @@ var Catalog = []Feature{
 	{"file_manager", "files"},
 	{"ftp", "files"},
 	{"backups", "files"},
+	{"backup_remote", "files"}, // its own remote backup destinations and schedule (USR-BAK-04)
 	{"php_settings", "web"},
 	{"error_pages", "web"},
 	{"hotlink_protection", "web"},

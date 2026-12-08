@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
@@ -15,8 +15,12 @@ type Copy = components["schemas"]["RemoteCopy"];
 const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
 
+/** True where the destinations are the signed-in reseller's or customer's own, not the server's (ADR-0093). */
+export const OwnCtx = createContext(false);
+
 function useDestinations(enabled = true) {
-  return useQuery({ queryKey: ["backup-destinations"], queryFn: () => unwrap(api.GET("/server/backup-destinations")), retry: false, enabled });
+  const own = useContext(OwnCtx);
+  return useQuery({ queryKey: ["backup-destinations", own], queryFn: () => unwrap(own ? api.GET("/backup-destinations") : api.GET("/server/backup-destinations")), retry: false, enabled });
 }
 
 /** A choice of destination, or none. */
@@ -98,8 +102,14 @@ function DestinationRow({ d }: { d: Destination }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["backup-destinations"] });
-  const test = useMutation({ mutationFn: () => unwrap(api.POST("/server/backup-destinations/{id}/test", { params: { path: { id: d.id } } })) });
-  const del = useMutation({ mutationFn: () => unwrap(api.DELETE("/server/backup-destinations/{id}", { params: { path: { id: d.id } } })), onSuccess: refresh });
+  const own = useContext(OwnCtx);
+  const test = useMutation({
+    mutationFn: () => unwrap(own ? api.POST("/backup-destinations/{id}/test", { params: { path: { id: d.id } } }) : api.POST("/server/backup-destinations/{id}/test", { params: { path: { id: d.id } } })),
+  });
+  const del = useMutation({
+    mutationFn: () => unwrap(own ? api.DELETE("/backup-destinations/{id}", { params: { path: { id: d.id } } }) : api.DELETE("/server/backup-destinations/{id}", { params: { path: { id: d.id } } })),
+    onSuccess: refresh,
+  });
   return (
     <div className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,7 +120,7 @@ function DestinationRow({ d }: { d: Destination }) {
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={test.isPending} onClick={() => test.mutate()}>{t("backups.destinations.test")}</Button>
-          <Button variant="ghost" onClick={() => setOpen(!open)}>{t(open ? "backups.destinations.hideFiles" : "backups.destinations.files")}</Button>
+          {!own && <Button variant="ghost" onClick={() => setOpen(!open)}>{t(open ? "backups.destinations.hideFiles" : "backups.destinations.files")}</Button>}
           <Button variant="ghost" disabled={del.isPending} onClick={() => window.confirm(t("backups.destinations.confirmDelete", { name: d.name })) && del.mutate()}>{t("backups.destinations.delete")}</Button>
         </div>
       </div>
@@ -168,9 +178,10 @@ const KINDS = ["folder", "sftp", "s3", "ftp", "gdrive", "dropbox"] as const;
 function AddDestination() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [f, setF] = useState<Input_>(empty);
+  const own = useContext(OwnCtx);
+  const [f, setF] = useState<Input_>(own ? { ...empty, kind: "sftp" } : empty);
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/server/backup-destinations", { body: f })),
+    mutationFn: () => unwrap(own ? api.POST("/backup-destinations", { body: f }) : api.POST("/server/backup-destinations", { body: f })),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["backup-destinations"] }); },
   });
   const set = (k: keyof Input_) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -181,7 +192,7 @@ function AddDestination() {
         <Field id="dst-kind" label={t("backups.destinations.kind")}>
           <select id="dst-kind" className={selectClass} value={f.kind}
             onChange={(e) => { const kind = e.target.value as Input_["kind"]; setF({ ...empty, name: f.name, kind, port: kind === "ftp" ? 21 : 22 }); }}>
-            {KINDS.map((k) => <option key={k} value={k}>{t(`backups.destinations.${k}`)}</option>)}
+            {KINDS.filter((k) => !own || k !== "folder").map((k) => <option key={k} value={k}>{t(`backups.destinations.${k}`)}</option>)}
           </select>
         </Field>
       </div>

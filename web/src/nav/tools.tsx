@@ -127,6 +127,7 @@ const reseller: ToolGroup[] = [
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
+      { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup customers remote sftp s3 schedule destination restore" },
     ],
   },
   {

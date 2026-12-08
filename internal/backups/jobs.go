@@ -98,13 +98,21 @@ func (s *Service) createJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	}
 	r.Logf("backup %s: %d bytes", b.File, b.Size)
 	if b.Kind == store.BackupScheduled {
-		if err := s.prune(ctx, a); err != nil {
-			r.Logf("prune old backups: %v", err)
-		}
-		// A copy off the server, if the schedule says where.
-		if sched, err := s.schedule(ctx); err == nil && sched.DestinationID != "" {
-			if _, err := s.queueUpload(ctx, b, sched.DestinationID); err != nil {
-				r.Logf("queue the copy: %v", err)
+		// The server's schedule or the owner's own, whichever made it (ADR-0093).
+		sched, serr := s.scheduleOf(ctx, b.OwnerRun)
+		if serr != nil {
+			r.Logf("read the schedule: %v", serr)
+		} else {
+			if err := s.prune(ctx, a, b.OwnerRun, sched.Keep); err != nil {
+				r.Logf("prune old backups: %v", err)
+			}
+			// A copy off the server, if the schedule says where, and the destination is still the owner's.
+			if sched.DestinationID != "" {
+				if _, err := s.destOf(ctx, b.OwnerRun, sched.DestinationID); err != nil {
+					r.Logf("the copy's destination: %v", err)
+				} else if _, err := s.queueUpload(ctx, b, sched.DestinationID); err != nil {
+					r.Logf("queue the copy: %v", err)
+				}
 			}
 		}
 	}
@@ -138,12 +146,9 @@ func (s *Service) make(ctx context.Context, a *store.Account, stored string) (*a
 	return s.agent.BackupCreate(ctx, req)
 }
 
-// prune removes the oldest scheduled backups beyond the schedule's keep.
-func (s *Service) prune(ctx context.Context, a *store.Account) error {
-	sched, err := s.schedule(ctx)
-	if err != nil {
-		return err
-	}
+// prune removes the oldest scheduled backups of one schedule (the server's or an
+// owner's) beyond its keep.
+func (s *Service) prune(ctx context.Context, a *store.Account, owner string, keep int) error {
 	bs, err := store.AccountBackups(ctx, s.db.R, a.ID) // newest first
 	if err != nil {
 		return err
@@ -152,10 +157,10 @@ func (s *Service) prune(ctx context.Context, a *store.Account) error {
 	var errs []error
 	for i := range bs {
 		b := &bs[i]
-		if b.Kind != store.BackupScheduled || b.Status == store.BackupRunning {
+		if b.Kind != store.BackupScheduled || b.OwnerRun != owner || b.Status == store.BackupRunning {
 			continue
 		}
-		if b.Status == store.BackupOK && kept < sched.Keep {
+		if b.Status == store.BackupOK && kept < keep {
 			kept++
 			continue
 		}
@@ -165,6 +170,19 @@ func (s *Service) prune(ctx context.Context, a *store.Account) error {
 }
 
 func (s *Service) scheduleJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
+	srv, err := s.serverScheduleRun(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.ownerScheduleRun(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"server": srv, "owners_started": n}, nil
+}
+
+// serverScheduleRun starts the admin's scheduled backups when they are due.
+func (s *Service) serverScheduleRun(ctx context.Context, r jobs.Reporter) (any, error) {
 	sched, err := s.schedule(ctx)
 	if err != nil {
 		return nil, err
@@ -212,4 +230,49 @@ func (s *Service) scheduleJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 	}
 	r.Logf("started %d scheduled backup(s)", n)
 	return map[string]int{"started": n}, nil
+}
+
+// ownerScheduleRun starts the backups of the resellers' and customers' own
+// schedules that are due (ADR-0093). One owner's failure does not stop the others.
+func (s *Service) ownerScheduleRun(ctx context.Context, r jobs.Reporter) (int, error) {
+	due, _, slot, err := s.ownerDue(ctx, s.Now())
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, owner := range due {
+		as, err := s.accountsOf(ctx, owner)
+		if err != nil {
+			r.Logf("schedule of %s: %v", owner, err)
+			continue
+		}
+		started := 0
+		err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+			started = 0
+			for i := range as {
+				a := &as[i]
+				if a.Status != store.AccountActive && a.Status != store.AccountSuspended {
+					continue
+				}
+				b, err := s.startFor(ctx, tx, "schedule", owner, a, store.BackupScheduled)
+				if err != nil {
+					return err
+				}
+				if err := s.audit.RecordTx(ctx, tx, event(clientNone, nil, "backup.schedule", a.ID, b.ID, map[string]any{"owner": owner})); err != nil {
+					return err
+				}
+				started++
+			}
+			return store.MarkOwnerScheduleRun(ctx, tx, owner, slot)
+		})
+		if err != nil {
+			r.Logf("schedule of %s: %v", owner, err)
+			continue
+		}
+		n += started
+	}
+	if n > 0 {
+		r.Logf("started %d backup(s) of owners' own schedules", n)
+	}
+	return n, nil
 }

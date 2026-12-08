@@ -100,3 +100,27 @@ func (s *Server) restoreBackupFiles(w http.ResponseWriter, r *http.Request) erro
 	writeJSON(w, http.StatusAccepted, map[string]string{"job_id": jobID})
 	return nil
 }
+
+// The caller's own schedule, over its own accounts (RSL-BAK-01, USR-BAK-04, ADR-0093).
+
+func (s *Server) getOwnBackupSchedule(w http.ResponseWriter, r *http.Request) error {
+	sched, err := s.Backups.OwnerSchedule(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, sched)
+	return nil
+}
+
+func (s *Server) putOwnBackupSchedule(w http.ResponseWriter, r *http.Request) error {
+	var in backups.Schedule
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	sched, err := s.Backups.SetOwnerSchedule(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, sched)
+	return nil
+}
