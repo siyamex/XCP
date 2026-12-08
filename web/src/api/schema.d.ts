@@ -7233,6 +7233,11 @@ export interface components {
             links?: components["schemas"]["BrandingLink"][];
             readonly has_logo?: boolean;
             readonly has_favicon?: boolean;
+            /** @description A reseller's own host name for the panel (RSL-UI-01, ADR-0097): customers sign in there and see its branding, with a certificate issued by AutoSSL once the name points to this server. Left out: unchanged; empty: none. Not for the admin. */
+            panel_host?: string;
+            /** @description pending, ok, failed or skipped, from the last certificate run. */
+            readonly panel_host_status?: string;
+            readonly panel_host_detail?: string;
         };
         Announcement: {
             id: string;

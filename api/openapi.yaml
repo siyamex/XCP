@@ -8636,6 +8636,9 @@ components:
           items: { $ref: "#/components/schemas/BrandingLink" }
         has_logo: { type: boolean, readOnly: true }
         has_favicon: { type: boolean, readOnly: true }
+        panel_host: { type: string, description: "A reseller's own host name for the panel (RSL-UI-01, ADR-0097): customers sign in there and see its branding, with a certificate issued by AutoSSL once the name points to this server. Left out: unchanged; empty: none. Not for the admin." }
+        panel_host_status: { type: string, readOnly: true, description: "pending, ok, failed or skipped, from the last certificate run." }
+        panel_host_detail: { type: string, readOnly: true }
     Announcement:
       type: object
       required: [id, audience, level, title, body, starts_at, ends_at, state, dismissed, updated_at]

@@ -27,7 +27,7 @@ export function BrandingPage() {
     void qc.invalidateQueries({ queryKey: ["branding"] });
   };
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css, links: (s!.links ?? []).filter((l) => l.label.trim() && l.url.trim()) } })),
+    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css, links: (s!.links ?? []).filter((l) => l.label.trim() && l.url.trim()), panel_host: isAdmin ? undefined : (s!.panel_host ?? "") } })),
     onSuccess: (r) => { qc.setQueryData(["branding-settings"], r); applied(); },
   });
   if (!s) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
@@ -54,6 +54,17 @@ export function BrandingPage() {
           {isAdmin && (
             <Field id="b-login" label={t("branding.loginMessage")}>
               <textarea id="b-login" rows={3} maxLength={500} value={s.login_message} onChange={(e) => set("login_message", e.target.value)} className={textArea} />
+            </Field>
+          )}
+          {!isAdmin && (
+            <Field id="b-host" label={t("branding.panelHost")}>
+              <Input id="b-host" placeholder="panel.example.com" value={s.panel_host ?? ""} onChange={(e) => setS({ ...s, panel_host: e.target.value })} />
+              <p className="mt-1 text-xs text-slate-500">{t("branding.panelHostHelp")}</p>
+              {s.panel_host && s.panel_host_status && (
+                <p className={`mt-1 text-xs ${s.panel_host_status === "ok" ? "text-green-700 dark:text-green-400" : s.panel_host_status === "failed" ? "text-red-700 dark:text-red-400" : "text-slate-500"}`}>
+                  {t(`branding.panelHostStatus.${s.panel_host_status}`)}{s.panel_host_detail ? `: ${s.panel_host_detail}` : ""}
+                </p>
+              )}
             </Field>
           )}
           <fieldset className="space-y-2">

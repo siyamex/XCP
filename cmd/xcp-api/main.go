@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -183,6 +184,15 @@ func serve(args []string) error {
 	accts.OnActivated(msgs.OnActivated)
 	accts.OnStatus(msgs.AccountEvent)
 	brand := branding.NewService(a.DB, a.Audit)
+	brand.SetPanelHostPolicy(func(ctx context.Context, host string) error {
+		if set, err := certs.Settings(ctx); err == nil && strings.EqualFold(set.Hostname, host) {
+			return errors.New(host + " is this server's own name")
+		}
+		if _, err := a.DB.DomainByName(ctx, host); err == nil {
+			return errors.New(host + " is the name of a website on this server")
+		}
+		return nil
+	}, certs.QueueAutoSSL)
 	skels := skeletons.NewService(a.DB, a.Audit)
 	accts.UseSkeletons(skels.For)
 	msgs.UseBranding(brand.Mail)
@@ -394,6 +404,7 @@ func serve(args []string) error {
 		}
 		hostCert, hostKey := a.Cfg.API.HostCertFiles()
 		pc.host = newCertReloader(hostCert, hostKey)
+		pc.branded = &brandedCerts{load: certs.PanelHostTLS}
 		srv.TLSConfig.GetCertificate = pc.GetCertificate
 	}
 

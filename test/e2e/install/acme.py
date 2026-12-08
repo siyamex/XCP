@@ -9,7 +9,7 @@ it point here" check sees the same. Everything is restored at the end.
 """
 import json, os, socket, sqlite3, ssl, subprocess, tempfile, time, urllib.request
 
-from xcpe2e import admin, check, finish
+from xcpe2e import Session, admin, check, finish
 
 PEBBLE = os.environ.get("PEBBLE", "/opt/xcp/pebble")
 admin_session = admin()
@@ -165,6 +165,67 @@ try:
                 break
             time.sleep(0.5)
         check(served, "Apache serves any name below it with the wildcard certificate", body[:200])
+
+        # A reseller's own panel host name (RSL-UI-01, ADR-0097): a certificate of its own, the
+        # reseller's branding on that name's sign-in page, the admin's anywhere else.
+        st, rl = api("GET", "/resellers")
+        if not any(x["username"] == "acmersl" for x in rl["items"]):
+            st, r0 = api("POST", "/resellers", {"username": "acmersl", "password": "acme rsl password 1234", "email": "acmersl@example.test",
+                                                "limits": {"max_accounts": None, "disk_mb": None, "bandwidth_mb": None, "oversell_disk": False, "oversell_bandwidth": False}})
+            check(st == 201, "a reseller for the panel host test", f"{st} {r0}")
+        rsl = Session()
+        rsl.login("acmersl", "acme rsl password 1234")
+        st, r = api("POST", f"/dns/zones/{zones['items'][0]['id']}/records", {"name": "rpanel", "type": "A", "content": ip})
+        wait_job(r["job_id"])
+        for _ in range(60):
+            if ip in subprocess.run(["dig", "@127.0.0.1", "+short", "rpanel.acme1.xcp.test"], capture_output=True, text=True).stdout:
+                break
+            time.sleep(0.5)
+        base = {"product_name": "AcmeRsl", "color": "", "footer": "", "login_message": "", "custom_css": ""}
+        st, r = api("PUT", "/branding/settings", {**base, "panel_host": "rpanel.acme1.xcp.test"})
+        check(st == 400, "the admin has no panel host name of its own", f"{st} {r}")
+        st, r = rsl.call("PUT", "/branding/settings", {**base, "panel_host": "panel.acme1.xcp.test"})
+        check(st == 400, "the server's own name is refused", f"{st} {r}")
+        st, r = rsl.call("PUT", "/branding/settings", {**base, "panel_host": "not a host"})
+        check(st == 400, "a bad name is refused", f"{st} {r}")
+        st, r = rsl.call("PUT", "/branding/settings", {**base, "panel_host": "acme1.xcp.test"})
+        check(st == 400, "a website's name is refused", f"{st} {r}")
+        st, r = rsl.call("PUT", "/branding/settings", {**base, "panel_host": "rpanel.acme1.xcp.test"})
+        check(st == 200 and r["panel_host"] == "rpanel.acme1.xcp.test" and r["panel_host_status"] == "pending", "the reseller sets its panel host name", f"{st} {r}")
+        for _ in range(120):  # AutoSSL is queued by the save
+            st, cur = rsl.call("GET", "/branding/settings")
+            if cur.get("panel_host_status") in ("ok", "failed", "skipped"):
+                break
+            time.sleep(1)
+        check(cur.get("panel_host_status") == "ok", "its certificate is issued through ACME", json.dumps(cur))
+        for _ in range(90):
+            ok2, err2 = tls_name(2443, "rpanel.acme1.xcp.test", root)
+            if ok2:
+                break
+            time.sleep(1)
+        check(ok2, "the panel serves that certificate to clients asking for the name (chain checked)", err2)
+        check(not tls_name(2443, "other-name.acme1.xcp.test", root)[0], "and not for another name")
+
+        def https_json(name, path):
+            ctx2 = ssl.create_default_context(cafile="/etc/xcp/ssl/panel.crt")
+            ctx2.check_hostname = False
+            ctx2.verify_mode = ssl.CERT_NONE
+            with socket.create_connection(("127.0.0.1", 2443), timeout=10) as sock:
+                with ctx2.wrap_socket(sock, server_hostname=name) as s2:
+                    s2.sendall(f"GET {path} HTTP/1.1\r\nHost: {name}:2443\r\nConnection: close\r\n\r\n".encode())
+                    data = b""
+                    while chunk := s2.recv(65536):
+                        data += chunk
+            return json.loads(data.split(b"\r\n\r\n", 1)[1])
+
+        check(https_json("rpanel.acme1.xcp.test", "/api/v1/branding")["product_name"] == "AcmeRsl", "the sign-in page of that name shows the reseller's branding")
+        check(https_json("127.0.0.1", "/api/v1/branding")["product_name"] != "AcmeRsl", "and any other name the admin's")
+        st, r = rsl.call("PUT", "/branding/settings", {**base, "panel_host": ""})
+        check(st == 200 and r["panel_host"] == "" and r["panel_host_status"] == "", "clearing it", f"{st} {r}")
+        db2 = sqlite3.connect("/var/lib/xcp/xcp.db")
+        left = db2.execute("SELECT count(*) FROM panel_host_certs").fetchone()[0]
+        db2.close()
+        check(left == 0, "removes its certificate", str(left))
 
         st, t = api("POST", f"/accounts/{a['id']}/terminate", {"confirm": "acme1"})
         wait_job(t["job_id"])

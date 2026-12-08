@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) publicBranding(w http.ResponseWriter, r *http.Request) error {
-	v, err := s.Branding.Public(r.Context())
+	v, err := s.Branding.PublicFor(r.Context(), r.Host)
 	if err != nil {
 		return err
 	}

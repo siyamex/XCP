@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -62,6 +64,7 @@ func (r *certReloader) current() *tls.Certificate {
 // self-signed one, which local tools reach by IP and pin.
 type panelCerts struct {
 	panel, host *certReloader
+	branded     *brandedCerts
 }
 
 // GetCertificate implements tls.Config.GetCertificate.
@@ -69,5 +72,51 @@ func (p panelCerts) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate
 	if c := p.host.current(); c != nil && c.Leaf != nil && hello.ServerName != "" && c.Leaf.VerifyHostname(hello.ServerName) == nil {
 		return c, nil
 	}
+	if c := p.branded.get(hello.ServerName); c != nil {
+		return c, nil
+	}
 	return p.panel.current(), nil
+}
+
+// brandedCerts serves the certificates of resellers' own panel host names
+// (RSL-UI-01, ADR-0097) from the database, looked up by the name the client
+// asks for and kept for a minute (a name that has none is remembered too, so
+// a stranger's requests do not each reach the database).
+type brandedCerts struct {
+	load func(ctx context.Context, host string) (*tls.Certificate, error)
+	mu   sync.Mutex
+	seen map[string]brandedEntry
+}
+
+type brandedEntry struct {
+	cert *tls.Certificate
+	at   time.Time
+}
+
+const brandedTTL = time.Minute
+
+func (b *brandedCerts) get(host string) *tls.Certificate {
+	host = strings.ToLower(host)
+	if b == nil || b.load == nil || host == "" || len(host) > 253 {
+		return nil
+	}
+	b.mu.Lock()
+	e, ok := b.seen[host]
+	b.mu.Unlock()
+	if ok && time.Since(e.at) < brandedTTL {
+		return e.cert
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, err := b.load(ctx, host)
+	if err != nil {
+		c = nil
+	}
+	b.mu.Lock()
+	if b.seen == nil || len(b.seen) > 1000 {
+		b.seen = map[string]brandedEntry{}
+	}
+	b.seen[host] = brandedEntry{cert: c, at: time.Now()}
+	b.mu.Unlock()
+	return c
 }

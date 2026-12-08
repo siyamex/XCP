@@ -1099,6 +1099,14 @@
     "noLines": "No lines."
   },
   "branding": {
+    "panelHost": "Your panel's own address",
+    "panelHostHelp": "A host name such as panel.yourbrand.com. Point its DNS (an A or AAAA record) to this server and customers can sign in there, seeing your branding on the sign-in page, with a certificate of its own that is issued and renewed automatically.",
+    "panelHostStatus": {
+      "pending": "Waiting for the certificate (it is requested at once, and again every night)",
+      "ok": "Ready",
+      "failed": "The certificate could not be issued",
+      "skipped": "Not ready yet"
+    },
     "links": "Links in the menu",
     "linksHelpAdmin": "Links added to the menu of every page, for example to your billing system or help desk. A reseller's own links replace these for their customers.",
     "linksHelpReseller": "Links added to the menu of your customers' pages, for example to your support site. Without any, the server's links are shown.",

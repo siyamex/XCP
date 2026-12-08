@@ -53,11 +53,20 @@ type Service struct {
 	db    *store.DB
 	audit *audit.Recorder
 	Now   func() time.Time
+	// hostOK refuses a panel host name that is the server's own or a website's; hostChanged
+	// asks for the certificate (both set by main).
+	hostOK      func(ctx context.Context, host string) error
+	hostChanged func(ctx context.Context)
 }
 
 // NewService returns the branding service.
 func NewService(db *store.DB, rec *audit.Recorder) *Service {
 	return &Service{db: db, audit: rec, Now: time.Now}
+}
+
+// SetPanelHostPolicy connects the check of a panel host name and the request for its certificate (RSL-UI-01).
+func (s *Service) SetPanelHostPolicy(ok func(ctx context.Context, host string) error, changed func(ctx context.Context)) {
+	s.hostOK, s.hostChanged = ok, changed
 }
 
 // Settings are an owner's own values, as it edits them ("" = not set:
@@ -71,6 +80,10 @@ type Settings struct {
 	Links        []Link `json:"links"` // in the menu of their pages (ADM-UI-04, RSL-UI-01); nil in a request: unchanged
 	HasLogo      bool   `json:"has_logo"`
 	HasFavicon   bool   `json:"has_favicon"`
+	// PanelHost is a reseller's own host name for the panel (customers sign in there and see its branding); nil in a request: unchanged.
+	PanelHost       *string `json:"panel_host"`
+	PanelHostStatus string  `json:"panel_host_status"`
+	PanelHostDetail string  `json:"panel_host_detail"`
 }
 
 // View is the branding a page applies: values with the fallbacks done and
@@ -172,6 +185,7 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal) (Settings, error) 
 	return Settings{
 		ProductName: b.ProductName, Color: b.Color, Footer: b.Footer, LoginMessage: b.LoginMessage, CustomCSS: b.CustomCSS, Links: parseLinks(b.Links),
 		HasLogo: len(b.Logo) > 0, HasFavicon: len(b.Favicon) > 0,
+		PanelHost: &b.PanelHost, PanelHostStatus: b.PanelStatus, PanelHostDetail: b.PanelDetail,
 	}, nil
 }
 
@@ -234,17 +248,43 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 		}
 		b.Links = string(raw)
 	}
+	prevHost := b.PanelHost
+	hostChanged := false
+	if in.PanelHost != nil {
+		host, err := s.checkPanelHost(ctx, o, *in.PanelHost)
+		if err != nil {
+			return Settings{}, err
+		}
+		hostChanged = host != prevHost
+		b.PanelHost = host
+	}
 	b.UpdatedAt = s.Now().UTC()
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutBranding(ctx, tx, b); err != nil {
 			return err
 		}
+		if hostChanged {
+			// A new name has no certificate yet, and the old name's is of no use.
+			if err := store.DeletePanelHostCert(ctx, tx, o); err != nil {
+				return err
+			}
+			status := ""
+			if b.PanelHost != "" {
+				status = "pending"
+			}
+			if err := store.SetPanelHostStatus(ctx, tx, o, status, ""); err != nil {
+				return err
+			}
+		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "branding.update", map[string]any{
-			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS), "links": len(parseLinks(b.Links)),
+			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS), "links": len(parseLinks(b.Links)), "panel_host": b.PanelHost,
 		}))
 	})
 	if err != nil {
 		return Settings{}, err
+	}
+	if hostChanged && b.PanelHost != "" && s.hostChanged != nil {
+		s.hostChanged(ctx)
 	}
 	return s.Get(ctx, p)
 }
@@ -486,4 +526,46 @@ func (s *Service) AssetOf(ctx context.Context, ownerName, name string) (Asset, e
 		return Asset{"text/css; charset=utf-8", []byte(Stylesheet(b.Color, b.CustomCSS))}, nil
 	}
 	return Asset{}, store.ErrNotFound
+}
+
+// checkPanelHost validates a panel host name: only a reseller has one, it is a
+// plain host name that is not the server's own or a website's, and no one else has it.
+func (s *Service) checkPanelHost(ctx context.Context, ownerID, host string) (string, error) {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return "", nil
+	}
+	if ownerID == "" {
+		return "", badField("panel_host", validate.CodeFormat, "only a reseller has a panel host name of its own; the server's is in the SSL settings")
+	}
+	host, err := validate.Domain(host)
+	if err != nil || strings.HasPrefix(host, "*.") {
+		return "", badField("panel_host", validate.CodeFormat, "a host name like panel.example.com")
+	}
+	if s.hostOK != nil {
+		if err := s.hostOK(ctx, host); err != nil {
+			return "", badField("panel_host", validate.CodeReserved, err.Error())
+		}
+	}
+	if b, err := store.BrandingByPanelHost(ctx, s.db.R, host); err == nil && b.OwnerID != ownerID {
+		return "", apperr.NewConflict("host_taken", host+" is already used as a panel host name")
+	}
+	return host, nil
+}
+
+// PublicFor is the branding of the login page: the admin's, or, for a reseller's
+// own panel host name (host, as the client asked for it), the reseller's over
+// the admin's, without the admin's login message.
+func (s *Service) PublicFor(ctx context.Context, host string) (View, error) {
+	if i := strings.LastIndex(host, ":"); i > 0 && !strings.Contains(host[i:], "]") {
+		host = host[:i]
+	}
+	if r, err := store.BrandingByPanelHost(ctx, s.db.R, strings.ToLower(host)); err == nil {
+		admin, err := s.get(ctx, "")
+		if err != nil {
+			return View{}, err
+		}
+		return view(admin, r), nil
+	}
+	return s.Public(ctx)
 }

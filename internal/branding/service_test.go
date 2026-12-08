@@ -263,3 +263,81 @@ func TestLinks(t *testing.T) {
 		t.Errorf("a refused save changed them: %+v", v.Links)
 	}
 }
+
+func TestPanelHost(t *testing.T) {
+	e := newEnv(t)
+	asked := 0
+	e.svc.SetPanelHostPolicy(func(_ context.Context, host string) error {
+		if host == "panel.server.example" {
+			return errors.New("that is this server's own name")
+		}
+		return nil
+	}, func(context.Context) { asked++ })
+	host := func(s string) *string { return &s }
+	save := func(p *auth.Principal, h *string) (branding.Settings, error) {
+		return e.svc.Save(ctx, client, p, branding.Settings{ProductName: "ResCo", PanelHost: h})
+	}
+
+	// Only a reseller has one; a customer has no settings of its own.
+	if _, err := save(e.admin, host("panel.admin.example")); field(err) != "panel_host" {
+		t.Errorf("the admin set a panel host name: %v", err)
+	}
+	for name, h := range map[string]string{"not a name": "not a host", "a wildcard": "*.example.com", "one label": "panel", "the server's": "panel.server.example", "a url": "https://panel.example.com"} {
+		if _, err := save(e.reseller, host(h)); field(err) != "panel_host" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if asked != 0 {
+		t.Error("the certificate was asked for although nothing was saved")
+	}
+
+	got, err := save(e.reseller, host(" Panel.ResCo.example "))
+	if err != nil || got.PanelHost == nil || *got.PanelHost != "panel.resco.example" || got.PanelHostStatus != "pending" {
+		t.Fatalf("saved: %+v %v", got, err)
+	}
+	if asked != 1 {
+		t.Errorf("the certificate was asked for %d times", asked)
+	}
+	// Saving the same name again, or another field, asks for nothing more and keeps the state.
+	if _, err := save(e.reseller, host("panel.resco.example")); err != nil || asked != 1 {
+		t.Errorf("the same name: %v (asked %d)", err, asked)
+	}
+	if got, _ := e.svc.Save(ctx, client, e.reseller, branding.Settings{ProductName: "ResCo 2"}); got.PanelHost == nil || *got.PanelHost != "panel.resco.example" {
+		t.Errorf("a save without the field changed it: %+v", got)
+	}
+
+	// Another reseller cannot take it.
+	other := &auth.Principal{Login: &store.Login{ID: e.otherResID, Role: store.RoleReseller}, Session: &store.Session{}}
+	if _, err := save(other, host("panel.resco.example")); !conflictCode(err, "host_taken") {
+		t.Errorf("a second reseller took the name: %v", err)
+	}
+
+	// The login page of that name shows the reseller's branding; any other the admin's.
+	if _, err := e.svc.Save(ctx, client, e.admin, branding.Settings{ProductName: "HostCo", LoginMessage: "admin only"}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.PublicFor(ctx, "Panel.ResCo.example:2443")
+	if err != nil || v.ProductName != "ResCo 2" || v.LoginMessage != "" {
+		t.Errorf("the reseller's host: %+v %v", v, err)
+	}
+	for _, h := range []string{"panel.server.example", "", "other.example:2443", "resco.example"} {
+		v, err := e.svc.PublicFor(ctx, h)
+		if err != nil || v.ProductName != "HostCo" || v.LoginMessage != "admin only" {
+			t.Errorf("host %q: %+v %v", h, v, err)
+		}
+	}
+
+	// Clearing it.
+	got, err = save(e.reseller, host(""))
+	if err != nil || got.PanelHost == nil || *got.PanelHost != "" || got.PanelHostStatus != "" {
+		t.Errorf("cleared: %+v %v", got, err)
+	}
+	if v, _ := e.svc.PublicFor(ctx, "panel.resco.example"); v.ProductName != "HostCo" {
+		t.Errorf("a cleared name still shows the reseller's branding: %+v", v)
+	}
+}
+
+func conflictCode(err error, code string) bool {
+	var c *apperr.Conflict
+	return errors.As(err, &c) && c.Code == code
+}

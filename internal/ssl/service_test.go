@@ -475,3 +475,67 @@ func TestCSRAndSelfSigned(t *testing.T) {
 		t.Errorf("installed: %+v", got)
 	}
 }
+
+func TestPanelHostCertificates(t *testing.T) {
+	e := newEnv(t)
+	put := func(owner, host string) {
+		t.Helper()
+		if err := store.PutBranding(ctx, e.db.W, &store.Branding{OwnerID: owner, PanelHost: host, UpdatedAt: time.Now().UTC()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("res-one", "bob.example")
+	put("res-two", "other.net") // points elsewhere
+
+	res := e.run(t, e.admin, "")
+	if res.PanelHosts != 1 {
+		t.Fatalf("panel hosts ready: %+v", res)
+	}
+	one, _ := store.BrandingOf(ctx, e.db.R, "res-one")
+	two, _ := store.BrandingOf(ctx, e.db.R, "res-two")
+	if one.PanelStatus != store.SSLOK || !strings.Contains(one.PanelDetail, "valid until") {
+		t.Errorf("the first: %+v", one)
+	}
+	if two.PanelStatus != store.SSLSkipped || !strings.Contains(two.PanelDetail, "198.51.100.99") {
+		t.Errorf("the second: %+v", two)
+	}
+	if !slices.ContainsFunc(e.ca.issuedNames(), func(n []string) bool { return slices.Equal(n, []string{"bob.example"}) }) {
+		t.Errorf("issued %v (only the host, no www)", e.ca.issuedNames())
+	}
+	for _, n := range e.ca.issuedNames() {
+		if slices.Contains(n, "other.net") {
+			t.Error("a name that does not point here was issued")
+		}
+	}
+
+	// The panel's listener gets it by name; the key is sealed in the database.
+	c, err := e.svc.PanelHostTLS(ctx, "Bob.Example")
+	if err != nil || c.Leaf == nil || c.Leaf.VerifyHostname("bob.example") != nil {
+		t.Fatalf("the certificate: %v %v", c, err)
+	}
+	if _, err := e.svc.PanelHostTLS(ctx, "other.net"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a name without a certificate: %v", err)
+	}
+	raw, _ := store.PanelHostCertOf(ctx, e.db.R, "res-one")
+	if strings.Contains(string(raw.KeyEnc), "PRIVATE KEY") {
+		t.Error("the key is stored in the open")
+	}
+
+	// A second run keeps the certificate; a changed name gets a new one.
+	before := len(e.ca.issuedNames())
+	e.run(t, e.admin, "")
+	if len(e.ca.issuedNames()) != before {
+		t.Error("a valid certificate was issued again")
+	}
+	put("res-one", "panel.example.com")
+	if err := store.DeletePanelHostCert(ctx, e.db.W, "res-one"); err != nil {
+		t.Fatal(err)
+	}
+	e.run(t, e.admin, "")
+	if _, err := e.svc.PanelHostTLS(ctx, "panel.example.com"); err != nil {
+		t.Errorf("the new name: %v", err)
+	}
+	if _, err := e.svc.PanelHostTLS(ctx, "bob.example"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("the old name still has one: %v", err)
+	}
+}

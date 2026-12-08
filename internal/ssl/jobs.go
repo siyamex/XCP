@@ -62,11 +62,12 @@ func (s *Service) Run(ctx context.Context, c auth.Client, p *auth.Principal, acc
 
 // result counts what a run did.
 type result struct {
-	Issued   int    `json:"issued"`
-	OK       int    `json:"ok"`
-	Failed   int    `json:"failed"`
-	Skipped  int    `json:"skipped"`
-	Hostname string `json:"hostname,omitempty"` // what happened to the server's certificate
+	Issued     int    `json:"issued"`
+	OK         int    `json:"ok"`
+	Failed     int    `json:"failed"`
+	Skipped    int    `json:"skipped"`
+	Hostname   string `json:"hostname,omitempty"`    // what happened to the server's certificate
+	PanelHosts int    `json:"panel_hosts,omitempty"` // resellers' panel host names with a certificate
 }
 
 func (s *Service) autoSSLJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
@@ -119,6 +120,7 @@ func (s *Service) autoSSLJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	}
 	if p.AccountID == "" {
 		res.Hostname = s.hostname(ctx, r, set, ours, getIssuer)
+		res.PanelHosts = s.panelHosts(ctx, r, ours, getIssuer)
 	}
 	return res, nil
 }
