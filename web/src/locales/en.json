@@ -1927,6 +1927,14 @@
     "title": "Your own web server directives",
     "help": "A few Apache directives for this domain: extra headers, caching times, content types, error pages, redirects, compression, access by address. Others, such as handlers, aliases, includes and rewrites, are not allowed. They are tried on your sites first and saved only if the web server accepts them."
   },
+  "overrides": {
+    "title": "Config overrides",
+    "help": "Settings of your own for SSH, Dovecot and PHP, written to a file of their own beside what XCP manages. The service's own checker must accept the whole configuration, or nothing changes and the old file stays. The service is reloaded when it is accepted. Careful: a wrong SSH setting can lock you out even when it is valid. For SSH, the settings XCP manages itself (password and root login) win over these.",
+    "target": "Service",
+    "none": "None of these services is installed.",
+    "php": "PHP {{version}}",
+    "names": { "sshd": "SSH", "dovecot": "Dovecot (mail)" }
+  },
   "includes": {
     "title": "Custom Apache directives",
     "editor": "Apache directives",
@@ -2159,6 +2167,7 @@
       "team": "Team members",
       "maintenance": "Maintenance page",
       "envVars": "Environment variables",
+      "configOverrides": "Config overrides",
       "staff": "Staff logins",
       "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",

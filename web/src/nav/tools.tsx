@@ -170,6 +170,7 @@ const admin: ToolGroup[] = [
       { key: "webStatus", to: "/services", hash: "webstatus", icon: Gauge, color: "green", keywords: "apache requests workers traffic top sites mod_status" },
       { key: "logRotation", to: "/settings", hash: "logs", icon: ScrollText, color: "slate", keywords: "logrotate journal logs retention" },
       { key: "customDirectives", to: "/settings", hash: "includes", icon: Code2, color: "violet", keywords: "apache include directives template override vhost" },
+      { key: "configOverrides", to: "/settings", hash: "overrides", icon: Code2, color: "slate", keywords: "ssh sshd dovecot php ini override drop-in config file editor custom settings" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

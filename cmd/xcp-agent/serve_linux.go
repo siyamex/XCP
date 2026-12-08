@@ -35,7 +35,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath, agent.PsqlPath, agent.PgDumpPath, agent.NodePath, agent.Python3Path, agent.TarPath, agent.RedisCLIPath, agent.PostconfPath}
+	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath, agent.PsqlPath, agent.PgDumpPath, agent.NodePath, agent.Python3Path, agent.TarPath, agent.RedisCLIPath, agent.PostconfPath, agent.DoveconfPath}
 	allowed = append(allowed, agent.PHPFPMPaths()...)
 	for _, c := range agent.ValidatorCommands {
 		allowed = append(allowed, c.Path)
@@ -105,8 +105,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			LogDir:       "/var/log/apache2/xcp", WebUser: "www-data",
 			Interfaces: hostinfo.ServerIPs, DefaultCert: cfg.API.TLSCert, DefaultKey: cfg.API.TLSKey,
 		},
-		DNS:      &agent.DNS{URL: agent.PDNSURL, KeyFile: cfg.Paths.PDNSKeyFile()},
-		HostCert: hc,
+		DNS:       &agent.DNS{URL: agent.PDNSURL, KeyFile: cfg.Paths.PDNSKeyFile()},
+		HostCert:  hc,
+		Overrides: &agent.Overrides{Run: runner, Services: agent.Systemctl{Run: runner}},
 		Mail: &agent.Mail{
 			Postfix: agent.PostfixBinary, FragmentDir: agent.MailFragmentDir, SettingsFile: agent.MailSettingsFile,
 			PostfixDir: agent.PostfixConfDir, DovecotDir: agent.DovecotXCPDir, DKIMDir: agent.RspamdDKIMDir,

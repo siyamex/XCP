@@ -12,8 +12,8 @@ const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 
 const MAX = 16384;
 
 /** A text editor for custom Apache directives; saves only what Apache accepts. */
-export function IncludeEditor({ queryKey, load, save, placeholder }: {
-  queryKey: unknown[]; load: () => Promise<Include>; save: (content: string) => Promise<Include>; placeholder: string;
+export function IncludeEditor({ queryKey, load, save, placeholder, max = MAX }: {
+  queryKey: unknown[]; load: () => Promise<Include>; save: (content: string) => Promise<Include>; placeholder: string; max?: number;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -30,11 +30,11 @@ export function IncludeEditor({ queryKey, load, save, placeholder }: {
   const dirty = draft !== undefined && draft !== q.data.content;
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate(value); }}>
-      <textarea aria-label={t("includes.editor")} spellCheck={false} rows={8} maxLength={MAX} value={value} placeholder={placeholder}
+      <textarea aria-label={t("includes.editor")} spellCheck={false} rows={8} maxLength={max} value={value} placeholder={placeholder}
         onChange={(e) => { m.reset(); setDraft(e.target.value); }}
         className="w-full rounded-md border border-slate-300 bg-slate-950 px-3 py-2 font-mono text-xs leading-5 text-slate-100 placeholder:text-slate-500 dark:border-slate-700" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>{t("includes.size", { used: new Blob([value]).size, max: MAX })}</span>
+        <span>{t("includes.size", { used: new Blob([value]).size, max })}</span>
       </div>
       {m.isSuccess && !jobId && <Alert kind="success">{t("includes.saved")}</Alert>}
       <JobNotice jobId={jobId} onDone={() => setJobId(undefined)} />
@@ -120,6 +120,36 @@ export function UserDirectivesCard({ domains }: { domains: Domain[] }) {
       <IncludeEditor key={domain.id} queryKey={["user-directives", domain.id]} placeholder={'Header set X-Frame-Options "SAMEORIGIN"' + String.fromCharCode(10) + 'ExpiresActive On'}
         load={() => unwrap(api.GET("/domains/{id}/custom-directives", { params: { path: { id: domain.id } } }))}
         save={(content) => unwrap(api.PUT("/domains/{id}/custom-directives", { params: { path: { id: domain.id } }, body: { content } }))} />
+    </Card>
+  );
+}
+
+/** Files of services the admin may write beside what XCP manages, each checked by the service itself (ADM-SRV-11, ADR-0090). */
+export function OverridesCard() {
+  const { t } = useTranslation();
+  const list = useQuery({ queryKey: ["overrides"], queryFn: () => unwrap(api.GET("/server/overrides")), retry: false });
+  const [id, setId] = useState("");
+  const items = (list.data?.items ?? []).filter((o) => o.installed);
+  const current = items.find((o) => o.id === id) ?? items[0];
+  return (
+    <Card className="space-y-3">
+      <CardTitle id="overrides" className="scroll-mt-24">{t("overrides.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("overrides.help")}</p>
+      {list.isPending && <Spinner />}
+      <ErrorAlert error={list.error} />
+      {list.data && !current && <p className="text-sm text-slate-500">{t("overrides.none")}</p>}
+      {current && (
+        <>
+          <Field id="ov-target" label={t("overrides.target")}>
+            <select id="ov-target" className={selectCls} value={current.id} onChange={(e) => setId(e.target.value)}>
+              {items.map((o) => <option key={o.id} value={o.id}>{t(o.id.startsWith("php-") ? "overrides.php" : `overrides.names.${o.id}`, { version: o.id.slice(4) })} — {o.path}</option>)}
+            </select>
+          </Field>
+          <IncludeEditor key={current.id} queryKey={["override", current.id]} max={32768} placeholder={current.id === "sshd" ? "ClientAliveInterval 120" : current.id === "dovecot" ? "mail_max_userip_connections = 20" : "memory_limit = 512M"}
+            load={() => unwrap(api.GET("/server/overrides/{id}", { params: { path: { id: current.id } } }))}
+            save={(content) => unwrap(api.PUT("/server/overrides/{id}", { params: { path: { id: current.id } }, body: { content } }))} />
+        </>
+      )}
     </Card>
   );
 }

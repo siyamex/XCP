@@ -6338,6 +6338,51 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/overrides:
+    get:
+      tags: [server]
+      summary: The files of the system file editor (admins)
+      description: "ADM-SRV-11, ADR-0090. A few services have a drop-in file XCP does not manage, which the admin may write: SSH (sshd -t), Dovecot (doveconf) and each installed PHP-FPM version (php-fpm -t). installed says the service's folder is there."
+      operationId: listOverrides
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The files.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/ConfigOverride" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/overrides/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, description: "sshd, dovecot or php-8.3" } }
+    get:
+      tags: [server]
+      summary: What the admin wrote for a service
+      operationId: getOverride
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The text., content: { application/json: { schema: { $ref: "#/components/schemas/ConfigOverrideText" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Write it, check it with the service's own checker, and reload the service
+      description: "At most 32 KiB. If the checker (or the reload) fails nothing changes: the old file is put back and the answer, 409 check_failed, has the checker's message. Empty content removes the file. Settings that XCP manages itself win over these for SSH. The text is not written to the audit log."
+      operationId: putOverride
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [content], additionalProperties: false, properties: { content: { type: string, maxLength: 32768 } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/ConfigOverrideText" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/advisor:
     get:
       tags: [server]
@@ -7928,6 +7973,20 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    ConfigOverride:
+      type: object
+      required: [id, path, installed, size]
+      properties:
+        id: { type: string }
+        path: { type: string }
+        installed: { type: boolean }
+        size: { type: integer, format: int64 }
+    ConfigOverrideText:
+      type: object
+      required: [id, content]
+      properties:
+        id: { type: string }
+        content: { type: string }
     StaffMember:
       type: object
       required: [id, username, email, areas, active, totp, must_change_password, last_login_at, created_at]

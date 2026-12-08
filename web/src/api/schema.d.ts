@@ -5252,6 +5252,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files of the system file editor (admins)
+         * @description ADM-SRV-11, ADR-0090. A few services have a drop-in file XCP does not manage, which the admin may write: SSH (sshd -t), Dovecot (doveconf) and each installed PHP-FPM version (php-fpm -t). installed says the service's folder is there.
+         */
+        get: operations["listOverrides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/overrides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** What the admin wrote for a service */
+        get: operations["getOverride"];
+        /**
+         * Write it, check it with the service's own checker, and reload the service
+         * @description At most 32 KiB. If the checker (or the reload) fails nothing changes: the old file is put back and the answer, 409 check_failed, has the checker's message. Empty content removes the file. Settings that XCP manages itself win over these for SSH. The text is not written to the audit log.
+         */
+        put: operations["putOverride"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/advisor": {
         parameters: {
             query?: never;
@@ -6587,6 +6630,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ConfigOverride: {
+            id: string;
+            path: string;
+            installed: boolean;
+            /** Format: int64 */
+            size: number;
+        };
+        ConfigOverrideText: {
+            id: string;
+            content: string;
+        };
         StaffMember: {
             id: string;
             username: string;
@@ -18115,6 +18169,85 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConfigOverride"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigOverrideText"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    putOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigOverrideText"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getAdvisor: {

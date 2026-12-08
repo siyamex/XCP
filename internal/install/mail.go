@@ -109,6 +109,7 @@ protocol imap {
 ssl = required
 ssl_min_protocol = TLSv1.2
 !include /etc/dovecot/xcp/ssl.conf
+!include_try /etc/dovecot/xcp/99-xcp-custom.conf
 `
 
 const rspamdDKIM = `# Managed by XCP (xcp-install; ADR-0007). Changes are overwritten.

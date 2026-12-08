@@ -25,6 +25,7 @@ type Server struct {
 	DNS        *agent.DNS
 	HostCert   *agent.HostCert
 	MySQL      *agent.MySQL
+	Overrides  *agent.Overrides
 	PostgreSQL *agent.PostgreSQL
 	Mail       *agent.Mail
 	FTP        *agent.FTP

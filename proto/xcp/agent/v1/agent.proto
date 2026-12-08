@@ -287,6 +287,18 @@ service AgentService {
   // and modes Dovecot creates them with (ADM-MAIL-10).
   rpc MailRepairPermissions(MailRepairPermissionsRequest) returns (MailRepairPermissionsResponse);
 
+  // ConfigOverrideList lists the files of the system file editor and whether
+  // each service is installed (ADM-SRV-11).
+  rpc ConfigOverrideList(ConfigOverrideListRequest) returns (ConfigOverrideListResponse);
+
+  // ConfigOverrideGet reads what the admin wrote for a service.
+  rpc ConfigOverrideGet(ConfigOverrideGetRequest) returns (ConfigOverrideGetResponse);
+
+  // ConfigOverrideSet writes it, checks the service's configuration with its own
+  // checker and reloads it, putting the old file back if either fails
+  // (FAILED_PRECONDITION). Empty content removes the file.
+  rpc ConfigOverrideSet(ConfigOverrideSetRequest) returns (ConfigOverrideSetResponse);
+
   // MailboxUsage lists a mailbox's folders with their messages and size.
   rpc MailboxUsage(MailboxUsageRequest) returns (MailboxUsageResponse);
   // MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2291,4 +2303,34 @@ message MailRepairPermissionsResponse {
   int64 checked = 1;  // folders and files looked at
   int64 fixed = 2;    // of those, changed
   int64 skipped = 3;  // links and special files, left alone
+}
+
+message ConfigOverrideListRequest {}
+
+message ConfigOverride {
+  string id = 1;        // sshd, dovecot or php-8.3
+  string path = 2;      // the file
+  bool installed = 3;   // the service's folder is there
+  int64 size = 4;       // bytes the admin wrote
+}
+
+message ConfigOverrideListResponse {
+  repeated ConfigOverride items = 1;
+}
+
+message ConfigOverrideGetRequest {
+  string id = 1;
+}
+
+message ConfigOverrideGetResponse {
+  string content = 1;
+}
+
+message ConfigOverrideSetRequest {
+  string id = 1;
+  string content = 2;
+}
+
+message ConfigOverrideSetResponse {
+  bool changed = 1;
 }

@@ -124,6 +124,9 @@ const (
 	AgentService_MailSettingsApply_FullMethodName      = "/xcp.agent.v1.AgentService/MailSettingsApply"
 	AgentService_MailQueueList_FullMethodName          = "/xcp.agent.v1.AgentService/MailQueueList"
 	AgentService_MailRepairPermissions_FullMethodName  = "/xcp.agent.v1.AgentService/MailRepairPermissions"
+	AgentService_ConfigOverrideList_FullMethodName     = "/xcp.agent.v1.AgentService/ConfigOverrideList"
+	AgentService_ConfigOverrideGet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideGet"
+	AgentService_ConfigOverrideSet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideSet"
 	AgentService_MailboxUsage_FullMethodName           = "/xcp.agent.v1.AgentService/MailboxUsage"
 	AgentService_MailboxCleanup_FullMethodName         = "/xcp.agent.v1.AgentService/MailboxCleanup"
 	AgentService_MailQueueAction_FullMethodName        = "/xcp.agent.v1.AgentService/MailQueueAction"
@@ -381,6 +384,15 @@ type AgentServiceClient interface {
 	// MailRepairPermissions gives the files of an account's mailboxes the owner
 	// and modes Dovecot creates them with (ADM-MAIL-10).
 	MailRepairPermissions(ctx context.Context, in *MailRepairPermissionsRequest, opts ...grpc.CallOption) (*MailRepairPermissionsResponse, error)
+	// ConfigOverrideList lists the files of the system file editor and whether
+	// each service is installed (ADM-SRV-11).
+	ConfigOverrideList(ctx context.Context, in *ConfigOverrideListRequest, opts ...grpc.CallOption) (*ConfigOverrideListResponse, error)
+	// ConfigOverrideGet reads what the admin wrote for a service.
+	ConfigOverrideGet(ctx context.Context, in *ConfigOverrideGetRequest, opts ...grpc.CallOption) (*ConfigOverrideGetResponse, error)
+	// ConfigOverrideSet writes it, checks the service's configuration with its own
+	// checker and reloads it, putting the old file back if either fails
+	// (FAILED_PRECONDITION). Empty content removes the file.
+	ConfigOverrideSet(ctx context.Context, in *ConfigOverrideSetRequest, opts ...grpc.CallOption) (*ConfigOverrideSetResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -1464,6 +1476,36 @@ func (c *agentServiceClient) MailRepairPermissions(ctx context.Context, in *Mail
 	return out, nil
 }
 
+func (c *agentServiceClient) ConfigOverrideList(ctx context.Context, in *ConfigOverrideListRequest, opts ...grpc.CallOption) (*ConfigOverrideListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfigOverrideListResponse)
+	err := c.cc.Invoke(ctx, AgentService_ConfigOverrideList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ConfigOverrideGet(ctx context.Context, in *ConfigOverrideGetRequest, opts ...grpc.CallOption) (*ConfigOverrideGetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfigOverrideGetResponse)
+	err := c.cc.Invoke(ctx, AgentService_ConfigOverrideGet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ConfigOverrideSet(ctx context.Context, in *ConfigOverrideSetRequest, opts ...grpc.CallOption) (*ConfigOverrideSetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfigOverrideSetResponse)
+	err := c.cc.Invoke(ctx, AgentService_ConfigOverrideSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailboxUsageResponse)
@@ -2133,6 +2175,15 @@ type AgentServiceServer interface {
 	// MailRepairPermissions gives the files of an account's mailboxes the owner
 	// and modes Dovecot creates them with (ADM-MAIL-10).
 	MailRepairPermissions(context.Context, *MailRepairPermissionsRequest) (*MailRepairPermissionsResponse, error)
+	// ConfigOverrideList lists the files of the system file editor and whether
+	// each service is installed (ADM-SRV-11).
+	ConfigOverrideList(context.Context, *ConfigOverrideListRequest) (*ConfigOverrideListResponse, error)
+	// ConfigOverrideGet reads what the admin wrote for a service.
+	ConfigOverrideGet(context.Context, *ConfigOverrideGetRequest) (*ConfigOverrideGetResponse, error)
+	// ConfigOverrideSet writes it, checks the service's configuration with its own
+	// checker and reloads it, putting the old file back if either fails
+	// (FAILED_PRECONDITION). Empty content removes the file.
+	ConfigOverrideSet(context.Context, *ConfigOverrideSetRequest) (*ConfigOverrideSetResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2543,6 +2594,15 @@ func (UnimplementedAgentServiceServer) MailQueueList(context.Context, *MailQueue
 }
 func (UnimplementedAgentServiceServer) MailRepairPermissions(context.Context, *MailRepairPermissionsRequest) (*MailRepairPermissionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailRepairPermissions not implemented")
+}
+func (UnimplementedAgentServiceServer) ConfigOverrideList(context.Context, *ConfigOverrideListRequest) (*ConfigOverrideListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigOverrideList not implemented")
+}
+func (UnimplementedAgentServiceServer) ConfigOverrideGet(context.Context, *ConfigOverrideGetRequest) (*ConfigOverrideGetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigOverrideGet not implemented")
+}
+func (UnimplementedAgentServiceServer) ConfigOverrideSet(context.Context, *ConfigOverrideSetRequest) (*ConfigOverrideSetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfigOverrideSet not implemented")
 }
 func (UnimplementedAgentServiceServer) MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailboxUsage not implemented")
@@ -4431,6 +4491,60 @@ func _AgentService_MailRepairPermissions_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_ConfigOverrideList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigOverrideListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ConfigOverrideList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ConfigOverrideList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ConfigOverrideList(ctx, req.(*ConfigOverrideListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ConfigOverrideGet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigOverrideGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ConfigOverrideGet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ConfigOverrideGet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ConfigOverrideGet(ctx, req.(*ConfigOverrideGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ConfigOverrideSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfigOverrideSetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ConfigOverrideSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ConfigOverrideSet_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ConfigOverrideSet(ctx, req.(*ConfigOverrideSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MailboxUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MailboxUsageRequest)
 	if err := dec(in); err != nil {
@@ -5649,6 +5763,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MailRepairPermissions",
 			Handler:    _AgentService_MailRepairPermissions_Handler,
+		},
+		{
+			MethodName: "ConfigOverrideList",
+			Handler:    _AgentService_ConfigOverrideList_Handler,
+		},
+		{
+			MethodName: "ConfigOverrideGet",
+			Handler:    _AgentService_ConfigOverrideGet_Handler,
+		},
+		{
+			MethodName: "ConfigOverrideSet",
+			Handler:    _AgentService_ConfigOverrideSet_Handler,
 		},
 		{
 			MethodName: "MailboxUsage",

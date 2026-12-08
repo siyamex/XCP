@@ -21,44 +21,46 @@ import (
 // It applies the same request rules and returns the same gRPC codes as the
 // real agent, records every call, and never touches the system.
 type Fake struct {
-	mu         sync.Mutex
-	calls      []string
-	files      map[string]fakeFile
-	states     map[string]string // unit -> active state
-	registry   *agent.ServiceRegistry
-	dirs       []string
-	failCheck  string           // non-empty: validated writes fail with this output
-	mysqlVars  map[string]int64 // MySQLTuningSet's values
-	mysqlProcs []*agentv1.MySQLProcess
-	mysqlSlow  *agentv1.MySQLSlowLogResponse
-	front      string // WebFrontSet's mode
-	accounts   fakeUsers
-	sites      fakeSites
-	zones      fakeZones
-	mysql      fakeMySQL
-	pg         fakePG
-	apps       fakeApps
-	wp         fakeWP
-	imports    fakeImports
-	waf        fakeWAF
-	redis      fakeRedis
-	malware    fakeMalware
-	security   fakeSecurity
-	resources  fakeResources
-	recipeRuns []*agentv1.RecipeRunRequest
-	mail       fakeMail
-	ftp        fakeFTP
-	cron       fakeCron
-	logs       fakeLogs
-	backups    fakeBackups
-	host       fakeHost
-	fw         fakeFirewall
-	mq         fakeQueue
-	remote     fakeRemote
-	hostName   string
-	hostCert   string
-	sshKeys    map[string][]string
-	phpGlobal  map[string]map[string]string
+	mu           sync.Mutex
+	calls        []string
+	files        map[string]fakeFile
+	states       map[string]string // unit -> active state
+	registry     *agent.ServiceRegistry
+	dirs         []string
+	failCheck    string           // non-empty: validated writes fail with this output
+	mysqlVars    map[string]int64 // MySQLTuningSet's values
+	mysqlProcs   []*agentv1.MySQLProcess
+	mysqlSlow    *agentv1.MySQLSlowLogResponse
+	overrides    map[string]string // ConfigOverrideSet's texts
+	overrideFail string
+	front        string // WebFrontSet's mode
+	accounts     fakeUsers
+	sites        fakeSites
+	zones        fakeZones
+	mysql        fakeMySQL
+	pg           fakePG
+	apps         fakeApps
+	wp           fakeWP
+	imports      fakeImports
+	waf          fakeWAF
+	redis        fakeRedis
+	malware      fakeMalware
+	security     fakeSecurity
+	resources    fakeResources
+	recipeRuns   []*agentv1.RecipeRunRequest
+	mail         fakeMail
+	ftp          fakeFTP
+	cron         fakeCron
+	logs         fakeLogs
+	backups      fakeBackups
+	host         fakeHost
+	fw           fakeFirewall
+	mq           fakeQueue
+	remote       fakeRemote
+	hostName     string
+	hostCert     string
+	sshKeys      map[string][]string
+	phpGlobal    map[string]map[string]string
 }
 
 type fakeFile struct {
