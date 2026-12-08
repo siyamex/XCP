@@ -109,9 +109,11 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 		patch(&acctInc, domInc)
 	}
 	// The customer's own directives come after the admin's, if the package allows them (USR-DOM-10).
-	if _, features, err := s.plans.Entitlements(ctx, a.PackageID); err != nil {
+	_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	if err != nil {
 		return nil, err
-	} else if slices.Contains(features, FeatureDirectives) {
+	}
+	if slices.Contains(features, FeatureDirectives) {
 		own, err := store.AccountUserIncludes(ctx, s.db.R, a.ID)
 		if err != nil {
 			return nil, err
@@ -136,6 +138,18 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 		Username: a.Username, Uid: uint32(a.UID), PhpVersion: phpVersion, //nolint:gosec // G115: UID is 10000..59999 by schema
 		Suspended: a.Status == store.AccountSuspended, MaxChildren: lim.PHPWorkers(), UploadMaxMb: uint32(max(uploadMB, 0)), //nolint:gosec // G115: 1..2048
 		Userdir: s.userDir != nil && s.userDir(ctx), Include: acctInc,
+	}
+	// Extensions the account turned on or off, kept to the admin's list while the package allows them (USR-WEB-03).
+	if slices.Contains(features, FeaturePHPExt) && s.phpExtAllowed != nil {
+		en, dis, err := store.AccountPHPExt(ctx, s.db.R, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		allowed := s.phpExtAllowed(ctx)
+		keep := func(l []string) []string {
+			return slices.DeleteFunc(slices.Clone(l), func(n string) bool { return !slices.Contains(allowed, n) })
+		}
+		req.PhpEnable, req.PhpDisable = keep(en), keep(dis)
 	}
 	if s.pool != nil {
 		pm, children, idle, maxReq, term := s.pool(ctx)

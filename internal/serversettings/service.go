@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/apperr"
@@ -92,6 +93,8 @@ var defs = []def{
 	{Key: "php.upload_max_mb", Group: "php", Type: "int", Default: 64, Min: 1, Max: 2048},
 	{Key: "web.userdir", Group: "web", Type: "bool", Default: false},
 	{Key: "web.preview_domain", Group: "web", Type: "string", Default: ""},
+	// PHP extensions an account may turn on or off, separated by commas (USR-WEB-03, ADR-0100); empty: none.
+	{Key: "php.user_extensions", Group: "php", Type: "string", Default: ""},
 	{Key: "web.waf_default", Group: "web", Type: "enum", Default: "off", Options: []string{"off", "detect", "on"}},
 	{Key: "web.redis_max_mb", Group: "web", Type: "int", Default: 128, Min: 8, Max: 8192},
 	{Key: "auth.session_idle_minutes", Group: "panel", Type: "int", Default: 30, Min: 5, Max: 1440},
@@ -210,6 +213,19 @@ func (s *Service) PreviewDomain(ctx context.Context) string {
 	return v
 }
 
+// PHPUserExtensions are the PHP extensions customers may turn on or off (USR-WEB-03).
+func (s *Service) PHPUserExtensions(ctx context.Context) []string {
+	d, _ := find("php.user_extensions")
+	v, _ := s.value(ctx, d).(string)
+	var out []string
+	for _, n := range strings.Split(v, ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // RedisMaxMB is the most memory an account's Redis may have (ADR-0065).
 func (s *Service) RedisMaxMB(ctx context.Context) int {
 	d, _ := find("web.redis_max_mb")
@@ -291,6 +307,18 @@ func (s *Service) check(d def, v any) (any, error) {
 		return nil, badField(field, "one of: "+strings.Join(d.Options, ", "))
 	case d.Key == "php.default_version" && str != "" && !phpVersionRe.MatchString(str):
 		return nil, badField(field, "a PHP version like 8.3, or empty for the newest installed")
+	case d.Key == "php.user_extensions" && str != "":
+		var names []string
+		for _, n := range strings.Split(str, ",") {
+			n = strings.ToLower(strings.TrimSpace(n))
+			if n != "" {
+				names = append(names, n)
+			}
+		}
+		if err := agent.CheckPHPExtensions(names, nil); err != nil || len(names) > 40 {
+			return nil, badField(field, "PHP extension names like imagick, calendar, separated by commas")
+		}
+		return strings.Join(names, ","), nil
 	case d.Key == "web.preview_domain" && str != "":
 		name, err := validate.Domain(str)
 		if err != nil || strings.HasPrefix(name, "*.") || len(name) > 120 {

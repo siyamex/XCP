@@ -1093,6 +1093,36 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/php-extensions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [domains]
+      summary: The PHP extensions the account may turn on or off
+      description: "USR-WEB-03, ADR-0100. The extensions on the admin's list (the php.user_extensions setting) that are installed, with how the account has them. Needs the php_extensions feature. An account that turns any on or off gets a PHP-FPM master of its own for each PHP version it uses; the others share the server's."
+      operationId: getPHPExtensions
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The extensions., content: { application/json: { schema: { $ref: "#/components/schemas/PHPExtensions" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [domains]
+      summary: Choose the extensions
+      description: "enable: extensions installed but not loaded by default that the account loads; disable: extensions loaded by default that it does not. Both empty returns the account to the shared PHP-FPM. They are tried on the account's websites first: 409 check_failed if PHP does not accept them."
+      operationId: putPHPExtensions
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { enable: { type: array, items: { type: string } }, disable: { type: array, items: { type: string } } } }
+      responses:
+        "200": { description: Saved; the job in job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/PHPExtensions" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/rename:
     post:
       tags: [accounts]
@@ -8302,6 +8332,23 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    PHPExtensions:
+      type: object
+      required: [extensions, enable, disable]
+      properties:
+        extensions:
+          type: array
+          items:
+            type: object
+            required: [name, versions, default_on, on]
+            properties:
+              name: { type: string }
+              versions: { type: array, items: { type: string }, description: PHP versions that have it installed }
+              default_on: { type: boolean, description: Loaded by default }
+              on: { type: boolean, description: Loaded for this account }
+        enable: { type: array, items: { type: string } }
+        disable: { type: array, items: { type: string } }
+        job_id: { type: string }
     StaffMember:
       type: object
       required: [id, username, email, areas, active, totp, must_change_password, last_login_at, created_at]

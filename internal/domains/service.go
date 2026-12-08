@@ -33,6 +33,7 @@ import (
 const (
 	FeatureDomains    = "domains"
 	FeatureDirectives = "web_directives" // a customer's own Apache directives (USR-DOM-10)
+	FeaturePHPExt     = "php_extensions" // PHP extensions of its own (USR-WEB-03)
 	FeatureRedirects  = "redirects"
 )
 
@@ -130,6 +131,7 @@ type Service struct {
 	defaults      func(ctx context.Context) (phpVersion string, uploadMB int)
 	userDir       func(ctx context.Context) bool
 	previewDomain func(ctx context.Context) string
+	phpExtAllowed func(ctx context.Context) []string
 	waf           func(ctx context.Context, accountID string) (map[string]WAFVhost, error)
 	pool          func(ctx context.Context) (pm string, maxChildren, idle, maxRequests, terminate uint32)
 }
@@ -149,6 +151,9 @@ func (s *Service) SetPool(f func(ctx context.Context) (pm string, maxChildren, i
 
 // SetUserDir connects the server setting for ~user URLs (ADM-WEB-10).
 func (s *Service) SetUserDir(f func(ctx context.Context) bool) { s.userDir = f }
+
+// SetPHPExtensionList connects the server's list of extensions customers may turn on or off (USR-WEB-03).
+func (s *Service) SetPHPExtensionList(f func(ctx context.Context) []string) { s.phpExtAllowed = f }
 
 // SetPreviewDomain connects the server setting for temporary preview names (USR-DOM-08).
 func (s *Service) SetPreviewDomain(f func(ctx context.Context) string) { s.previewDomain = f }

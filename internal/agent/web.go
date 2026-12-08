@@ -62,13 +62,16 @@ var phpVersionRe = regexp.MustCompile(`^[5-9]\.[0-9]$`)
 // Site describes one account's websites. The agent renders all config
 // itself from these fields (ADR-0004); callers never send config text.
 type Site struct {
-	Username    string
-	UID         uint32
-	Vhosts      []Vhost // the primary domain first
-	PHPVersion  string  // "" = newest installed
-	Suspended   bool
-	MaxChildren uint32 // PHP worker processes; 0 = default
-	UploadMB    uint32 // PHP upload limit in MB; 0 = 64
+	Username   string
+	UID        uint32
+	Vhosts     []Vhost // the primary domain first
+	PHPVersion string  // "" = newest installed
+	// PHPEnable and PHPDisable are extensions the account turns on and off (USR-WEB-03,
+	// ADR-0100); any makes its PHP-FPM master its own.
+	PHPEnable, PHPDisable []string
+	Suspended             bool
+	MaxChildren           uint32 // PHP worker processes; 0 = default
+	UploadMB              uint32 // PHP upload limit in MB; 0 = 64
 	// Addresses are the account's dedicated IPs (ADR-0043): its virtual
 	// hosts listen there as well as on all addresses (*), so they are the
 	// sites of those IPs and still reachable by name on the shared ones.
@@ -143,6 +146,9 @@ const (
 // CheckSite validates a site request. The fake agent uses it too.
 func CheckSite(s Site) error {
 	if err := CheckAccount(s.Username, s.UID, ""); err != nil {
+		return err
+	}
+	if err := CheckPHPExtensions(s.PHPEnable, s.PHPDisable); err != nil {
 		return err
 	}
 	if len(s.Vhosts) == 0 || len(s.Vhosts) > MaxSiteDomains {
@@ -283,16 +289,19 @@ type Web struct {
 	ModSecAuditLog string // ModSecAuditLog; tests change it
 	Run            *execx.Runner
 	Services       ServiceManager
-	HomesRoot      string // /home
-	VhostDir       string // /etc/apache2/xcp/vhosts
-	WildcardDir    string // /etc/apache2/xcp/wildcards, included after VhostDir
-	CertDir        string // /etc/xcp/ssl/sites: <user>/<domain>.crt and .key, root only
-	AuthFileDir    string // /etc/xcp/webauth: <user>/<name>.htpasswd, root:web group 0640 (ADR-0025)
-	PHPDir         string // /etc/php
-	SuspendedDir   string // /var/www/xcp-suspended
-	LogDir         string // /var/log/apache2/xcp
-	WebUser        string // www-data
-	StatusURL      string // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
+	HomesRoot      string                      // /home
+	VhostDir       string                      // /etc/apache2/xcp/vhosts
+	WildcardDir    string                      // /etc/apache2/xcp/wildcards, included after VhostDir
+	CertDir        string                      // /etc/xcp/ssl/sites: <user>/<domain>.crt and .key, root only
+	AuthFileDir    string                      // /etc/xcp/webauth: <user>/<name>.htpasswd, root:web group 0640 (ADR-0025)
+	PHPDir         string                      // /etc/php
+	FPMDir         string                      // /etc/xcp/fpm: <user>/<version>/ of an account's own PHP-FPM master (ADR-0100); empty: that
+	UnitDir        string                      // /etc/systemd/system; empty: that
+	PHPFPMBin      func(version string) string // replaces /usr/sbin/php-fpmX.Y (tests)
+	SuspendedDir   string                      // /var/www/xcp-suspended
+	LogDir         string                      // /var/log/apache2/xcp
+	WebUser        string                      // www-data
+	StatusURL      string                      // mod_status's address; empty: XCP's location on 127.0.0.1 (tests set it)
 	// Nginx in front (ADM-WEB-01); empty paths: the system's (tests set them).
 	FrontFile, NginxDir, PortsConf, NginxPath string
 	Interfaces                                func() []string // the server's own addresses, where Nginx listens
@@ -808,12 +817,18 @@ func (w *Web) Apply(ctx context.Context, s Site) (SiteResult, error) {
 	}
 	// One file per version, with the pools of that version: the site's, and
 	// those of domains with another version or their own php.ini values.
+	// An account with extensions of its own has its pools in a PHP-FPM master of its own (ADR-0100).
+	own := map[string][]byte{}
 	for _, v := range installed {
 		f := managedFile{dir: w.poolDir(v), name: "xcp-" + s.Username + ".conf", unit: fpmUnit(v)}
 		pv := d
 		pv.Pools = slices.DeleteFunc(slices.Clone(d.Pools), func(p phpPool) bool { return p.Version != v })
 		if len(pv.Pools) > 0 && !s.Suspended { // a suspended account runs no PHP at all
-			f.content = render(poolTmpl, pv)
+			if hasCustomExt(s) {
+				own[v] = render(poolTmpl, pv)
+			} else {
+				f.content = render(poolTmpl, pv)
+			}
 		}
 		files = append(files, f)
 	}
@@ -833,7 +848,24 @@ func (w *Web) Apply(ctx context.Context, s Site) (SiteResult, error) {
 	if err != nil {
 		return SiteResult{}, err
 	}
+	// A master that is no longer wanted goes before the shared one takes its pools back (they share the sockets' names), and a new one starts after the shared one let go.
+	for _, v := range installed {
+		if _, ok := own[v]; !ok {
+			if err := w.dropMaster(ctx, s.Username, v); err != nil {
+				return SiteResult{}, err
+			}
+		}
+	}
 	changed, err := w.write(ctx, slices.Concat(files, certs, pw), installed)
+	if err == nil {
+		for _, v := range installed {
+			if pool, ok := own[v]; ok {
+				if merr := w.syncMaster(ctx, s, v, pool); merr != nil {
+					return SiteResult{Changed: changed, PHPVersion: version}, fmt.Errorf("PHP-FPM %s with its own extensions: %w", v, merr)
+				}
+			}
+		}
+	}
 	if err == nil && w.Front() == FrontNginx {
 		if _, nerr := w.syncNginx(ctx); nerr != nil {
 			return SiteResult{Changed: changed, PHPVersion: version}, fmt.Errorf("nginx: %w", nerr)
@@ -967,6 +999,15 @@ func (w *Web) Remove(ctx context.Context, username string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	changed, err := w.write(ctx, slices.Concat(files, w.staleCerts(certDir, nil), w.staleCerts(pwDir, nil)), installed)
+	if err == nil {
+		if es, rerr := os.ReadDir(filepath.Join(w.fpmDir(), username)); rerr == nil {
+			for _, e := range es {
+				if derr := w.dropMaster(ctx, username, e.Name()); derr != nil {
+					err = derr
+				}
+			}
+		}
+	}
 	if err == nil {
 		_ = os.Remove(certDir) // empty now
 		_ = os.Remove(pwDir)

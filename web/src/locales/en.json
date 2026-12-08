@@ -272,6 +272,7 @@
     "hotlink_protection": "Hotlink protection",
     "waf": "Web application firewall",
     "web_directives": "Own web server directives for a domain",
+    "php_extensions": "Turn PHP extensions on or off",
     "backup_remote": "Own remote backup destinations and schedule",
     "redis": "Redis",
     "ip_blocker": "IP blocker",
@@ -2002,6 +2003,11 @@
     "confirm": "Make {{name}} an account of its own? The old account stops serving it.",
     "started": "{{user}} is being set up for {{name}}; its files and mail are copied next (see Jobs)."
   },
+  "phpExt": {
+    "title": "PHP extensions",
+    "help": "Choose which of the extensions the server offers your PHP loads. Your sites then run in a PHP process of their own, which uses a little more memory than the shared one. Untick everything you changed to go back to the shared one.",
+    "off": "not loaded by default"
+  },
   "overrides": {
     "title": "Config overrides",
     "help": "Settings of your own for SSH, Dovecot and PHP, written to a file of their own beside what XCP manages. The service's own checker must accept the whole configuration, or nothing changes and the old file stays. The service is reloaded when it is accepted. Careful: a wrong SSH setting can lock you out even when it is valid. For SSH, the settings XCP manages itself (password and root login) win over these.",
@@ -2245,6 +2251,7 @@
       "configOverrides": "Config overrides",
       "languages": "Languages",
       "hooks": "Hooks",
+      "phpExtensions": "PHP extensions",
       "staff": "Staff logins",
       "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",

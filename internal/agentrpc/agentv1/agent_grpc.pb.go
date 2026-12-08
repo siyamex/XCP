@@ -131,6 +131,7 @@ const (
 	AgentService_BackupResolve_FullMethodName          = "/xcp.agent.v1.AgentService/BackupResolve"
 	AgentService_AccountRename_FullMethodName          = "/xcp.agent.v1.AgentService/AccountRename"
 	AgentService_BackupRenameFiles_FullMethodName      = "/xcp.agent.v1.AgentService/BackupRenameFiles"
+	AgentService_PHPExtensionList_FullMethodName       = "/xcp.agent.v1.AgentService/PHPExtensionList"
 	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
 	AgentService_AccountTreeCopy_FullMethodName        = "/xcp.agent.v1.AgentService/AccountTreeCopy"
 	AgentService_AccountTreeRemove_FullMethodName      = "/xcp.agent.v1.AgentService/AccountTreeRemove"
@@ -412,6 +413,9 @@ type AgentServiceClient interface {
 	AccountRename(ctx context.Context, in *AccountRenameRequest, opts ...grpc.CallOption) (*AccountRenameResponse, error)
 	// BackupRenameFiles moves some of an account's backups under its new name.
 	BackupRenameFiles(ctx context.Context, in *BackupRenameFilesRequest, opts ...grpc.CallOption) (*BackupRenameFilesResponse, error)
+	// PHPExtensionList lists, for every installed PHP-FPM version, the extensions
+	// loaded by default and those installed but not loaded (USR-WEB-03, ADR-0100).
+	PHPExtensionList(ctx context.Context, in *PHPExtensionListRequest, opts ...grpc.CallOption) (*PHPExtensionListResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -1572,6 +1576,16 @@ func (c *agentServiceClient) BackupRenameFiles(ctx context.Context, in *BackupRe
 	return out, nil
 }
 
+func (c *agentServiceClient) PHPExtensionList(ctx context.Context, in *PHPExtensionListRequest, opts ...grpc.CallOption) (*PHPExtensionListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PHPExtensionListResponse)
+	err := c.cc.Invoke(ctx, AgentService_PHPExtensionList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HookListResponse)
@@ -2292,6 +2306,9 @@ type AgentServiceServer interface {
 	AccountRename(context.Context, *AccountRenameRequest) (*AccountRenameResponse, error)
 	// BackupRenameFiles moves some of an account's backups under its new name.
 	BackupRenameFiles(context.Context, *BackupRenameFilesRequest) (*BackupRenameFilesResponse, error)
+	// PHPExtensionList lists, for every installed PHP-FPM version, the extensions
+	// loaded by default and those installed but not loaded (USR-WEB-03, ADR-0100).
+	PHPExtensionList(context.Context, *PHPExtensionListRequest) (*PHPExtensionListResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(context.Context, *HookListRequest) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -2730,6 +2747,9 @@ func (UnimplementedAgentServiceServer) AccountRename(context.Context, *AccountRe
 }
 func (UnimplementedAgentServiceServer) BackupRenameFiles(context.Context, *BackupRenameFilesRequest) (*BackupRenameFilesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupRenameFiles not implemented")
+}
+func (UnimplementedAgentServiceServer) PHPExtensionList(context.Context, *PHPExtensionListRequest) (*PHPExtensionListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PHPExtensionList not implemented")
 }
 func (UnimplementedAgentServiceServer) HookList(context.Context, *HookListRequest) (*HookListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HookList not implemented")
@@ -4753,6 +4773,24 @@ func _AgentService_BackupRenameFiles_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_PHPExtensionList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PHPExtensionListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PHPExtensionList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PHPExtensionList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PHPExtensionList(ctx, req.(*PHPExtensionListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_HookList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HookListRequest)
 	if err := dec(in); err != nil {
@@ -6053,6 +6091,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BackupRenameFiles",
 			Handler:    _AgentService_BackupRenameFiles_Handler,
+		},
+		{
+			MethodName: "PHPExtensionList",
+			Handler:    _AgentService_PHPExtensionList_Handler,
 		},
 		{
 			MethodName: "HookList",

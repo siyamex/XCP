@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ConvertDomain } from "./ConvertDomain";
 import { ProtectedDirsCard } from "./ProtectedDirsCard";
+import { PHPExtensionsCard } from "./PHPExtensionsCard";
 import { UserDirectivesCard } from "./CustomDirectives";
 import { EnvCard } from "./EnvCard";
 import { PreviewCard } from "./PreviewCard";
@@ -75,6 +76,7 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
       <EnvCard domains={list} onStarted={started} />
       <UserDirectivesCard domains={list} />
       <DomainPHPCard domains={list} onStarted={started} />
+      <PHPExtensionsCard accountId={accountId} onStarted={started} />
       <ProtectedDirsCard domains={list} onStarted={started} />
       {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}
     </>

@@ -458,7 +458,7 @@ func (s *Service) EnsureDefaults(ctx context.Context) error {
 	}
 	// Shell access, the customer's own web server directives and its own remote backups are opt-in: the default list leaves them out.
 	feats := slices.DeleteFunc(AllFeatures(), func(k string) bool {
-		return k == "ssh" || k == "terminal" || k == "web_directives" || k == "backup_remote"
+		return k == "ssh" || k == "terminal" || k == "web_directives" || k == "backup_remote" || k == "php_extensions"
 	})
 	f := &store.FeatureList{ID: ids.New(), Name: "Default", Features: feats}
 	lim := DefaultLimits()

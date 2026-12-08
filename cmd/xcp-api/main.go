@@ -243,6 +243,7 @@ func serve(args []string) error {
 	doms.SetDefaults(setts.PHPDefaults)
 	doms.SetUserDir(setts.UserDir)
 	doms.SetPreviewDomain(setts.PreviewDomain)
+	doms.SetPHPExtensionList(setts.PHPUserExtensions)
 	wafs := waf.NewService(a.DB, a.Audit, a.Plans, agent, doms, setts.WAFDefault)
 	doms.SetWAF(wafs.Vhosts)
 	rds := rediscache.NewService(a.DB, a.Audit, a.Plans, queue, agent, a.Cfg.Paths.HomesRoot, setts.RedisMaxMB)

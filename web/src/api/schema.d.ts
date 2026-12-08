@@ -751,6 +751,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/php-extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The PHP extensions the account may turn on or off
+         * @description USR-WEB-03, ADR-0100. The extensions on the admin's list (the php.user_extensions setting) that are installed, with how the account has them. Needs the php_extensions feature. An account that turns any on or off gets a PHP-FPM master of its own for each PHP version it uses; the others share the server's.
+         */
+        get: operations["getPHPExtensions"];
+        /**
+         * Choose the extensions
+         * @description enable: extensions installed but not loaded by default that the account loads; disable: extensions loaded by default that it does not. Both empty returns the account to the shared PHP-FPM. They are tried on the account's websites first: 409 check_failed if PHP does not accept them.
+         */
+        put: operations["putPHPExtensions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/rename": {
         parameters: {
             query?: never;
@@ -6917,6 +6943,20 @@ export interface components {
                 problem: string;
             }[];
         };
+        PHPExtensions: {
+            extensions: {
+                name: string;
+                /** @description PHP versions that have it installed */
+                versions: string[];
+                /** @description Loaded by default */
+                default_on: boolean;
+                /** @description Loaded for this account */
+                on: boolean;
+            }[];
+            enable: string[];
+            disable: string[];
+            job_id?: string;
+        };
         StaffMember: {
             id: string;
             username: string;
@@ -10697,6 +10737,62 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getPHPExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The extensions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PHPExtensions"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putPHPExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enable?: string[];
+                    disable?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the job in job_id applies it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PHPExtensions"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     renameAccount: {

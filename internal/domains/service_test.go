@@ -822,3 +822,104 @@ func TestPreviewName(t *testing.T) {
 		t.Errorf("still on at the agent: %q", got)
 	}
 }
+
+func TestPHPExtensionsOfAnAccount(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "alice.example")
+	_, bob := e.account(t, "bob", "bob.example")
+	e.svc.SetPHPExtensionList(func(context.Context) []string { return []string{"imagick", "calendar", "redis", "notinstalled"} })
+	setFeature := func(on bool) {
+		t.Helper()
+		lists, _ := e.plans.ListFeatureLists(ctx, e.admin)
+		var feats []string
+		for _, f := range lists[0].Features {
+			if f != domains.FeaturePHPExt {
+				feats = append(feats, f)
+			}
+		}
+		if on {
+			feats = append(feats, domains.FeaturePHPExt)
+		}
+		if _, err := e.plans.SaveFeatureList(ctx, client, e.admin, lists[0].ID, plans.FeatureListInput{Name: lists[0].Name, Features: feats}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.svc.PHPExtensions(ctx, alice, a.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("without the feature: %v", err)
+	}
+	setFeature(true)
+
+	v, err := e.svc.PHPExtensions(ctx, alice, a.ID)
+	if err != nil || len(v.Extensions) != 3 {
+		t.Fatalf("the page: %+v %v", v, err)
+	}
+	by := map[string]domains.PHPExtension{}
+	for _, x := range v.Extensions {
+		by[x.Name] = x
+	}
+	if !by["calendar"].DefaultOn || !by["calendar"].On || by["imagick"].DefaultOn || by["imagick"].On {
+		t.Errorf("defaults: %+v", by)
+	}
+	if _, ok := by["notinstalled"]; ok {
+		t.Error("an extension that is not installed is offered")
+	}
+
+	// Choosing: reaches the agent, is kept, and shows.
+	r, err := e.svc.SetPHPExtensions(ctx, client, alice, a.ID, []string{"imagick", "redis", "imagick"}, []string{"calendar"})
+	if err != nil || r.JobID == "" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	e.waitJob(t, r.JobID)
+	site, _ := e.fake.Site("alice")
+	if !slices.Equal(site.PHPEnable, []string{"imagick", "redis"}) || !slices.Equal(site.PHPDisable, []string{"calendar"}) {
+		t.Errorf("the agent got: on %v off %v", site.PHPEnable, site.PHPDisable)
+	}
+	got, _ := e.svc.PHPExtensions(ctx, alice, a.ID)
+	on := map[string]bool{}
+	for _, x := range got.Extensions {
+		on[x.Name] = x.On
+	}
+	if !on["imagick"] || !on["redis"] || on["calendar"] {
+		t.Errorf("as the account sees it: %v", on)
+	}
+	// Refused: not on the list, both ways, bad names, another account.
+	for name, in := range map[string][2][]string{
+		"not on the list": {{"opcache"}, nil}, "both ways": {{"imagick"}, {"imagick"}}, "a bad name": {{"../x"}, nil}, "upper case": {{"Imagick"}, nil},
+	} {
+		if _, err := e.svc.SetPHPExtensions(ctx, client, alice, a.ID, in[0], in[1]); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if _, err := e.svc.SetPHPExtensions(ctx, client, bob, a.ID, []string{"imagick"}, nil); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("another account: %v", err)
+	}
+	// An extension the admin takes off the list stops applying; the choice is kept.
+	e.svc.SetPHPExtensionList(func(context.Context) []string { return []string{"calendar"} })
+	r2, _ := e.svc.SetPHPExtensions(ctx, client, alice, a.ID, nil, []string{"calendar"})
+	e.waitJob(t, r2.JobID)
+	if site, _ := e.fake.Site("alice"); len(site.PHPEnable) != 0 || !slices.Equal(site.PHPDisable, []string{"calendar"}) {
+		t.Errorf("after the list shrank: on %v off %v", site.PHPEnable, site.PHPDisable)
+	}
+	// The feature taken away: they stop applying. Clearing both goes back to the shared PHP-FPM.
+	setFeature(false)
+	r3, err := e.svc.SetWebInclude(ctx, client, e.admin, store.IncludeDomain, mustPrimary(t, e, a.ID), "Header set X-A 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, r3.JobID)
+	if site, _ := e.fake.Site("alice"); len(site.PHPEnable)+len(site.PHPDisable) != 0 {
+		t.Errorf("without the feature: on %v off %v", site.PHPEnable, site.PHPDisable)
+	}
+}
+
+func mustPrimary(t *testing.T, e *env, accountID string) string {
+	t.Helper()
+	ds, _ := e.db.ListDomains(ctx, accountID)
+	for _, d := range ds {
+		if d.Kind == store.DomainPrimary {
+			return d.ID
+		}
+	}
+	t.Fatal("no primary domain")
+	return ""
+}

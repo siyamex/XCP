@@ -222,3 +222,30 @@ func (s *Server) putPreview(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, ws)
 	return nil
 }
+
+// PHP extensions of an account (USR-WEB-03, ADR-0100).
+
+func (s *Server) getPHPExtensions(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Domains.PHPExtensions(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putPHPExtensions(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Enable  []string `json:"enable"`
+		Disable []string `json:"disable"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Domains.SetPHPExtensions(r.Context(), client(r), principal(r), r.PathValue("id"), in.Enable, in.Disable)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

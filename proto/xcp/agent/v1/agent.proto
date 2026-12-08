@@ -315,6 +315,10 @@ service AgentService {
   // BackupRenameFiles moves some of an account's backups under its new name.
   rpc BackupRenameFiles(BackupRenameFilesRequest) returns (BackupRenameFilesResponse);
 
+  // PHPExtensionList lists, for every installed PHP-FPM version, the extensions
+  // loaded by default and those installed but not loaded (USR-WEB-03, ADR-0100).
+  rpc PHPExtensionList(PHPExtensionListRequest) returns (PHPExtensionListResponse);
+
   // HookList lists the hook programs found, and why any will not run.
   rpc HookList(HookListRequest) returns (HookListResponse);
 
@@ -645,6 +649,9 @@ message SiteApplyRequest {
   uint32 terminate_timeout = 14;
   // The admin's custom directives for every vhost of the account (ADM-WEB-03).
   string include = 15;
+  // Extensions the account turns on and off (USR-WEB-03, ADR-0100); any gives it a PHP-FPM master of its own.
+  repeated string php_enable = 16;
+  repeated string php_disable = 17;
 }
 
 message WebGlobalSetRequest {
@@ -2448,4 +2455,16 @@ message BackupRenameFilesRequest {
 
 message BackupRenameFilesResponse {
   int32 moved = 1;
+}
+
+message PHPExtensionListRequest {}
+
+message PHPExtensionSet {
+  string version = 1;
+  repeated string enabled = 2;
+  repeated string available = 3;
+}
+
+message PHPExtensionListResponse {
+  repeated PHPExtensionSet versions = 1;
 }

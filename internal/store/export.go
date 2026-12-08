@@ -44,6 +44,7 @@ var AccountTables = []struct {
 	{"domain_php", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"domain_waf", `domain_id IN (SELECT id FROM domains WHERE account_id = ?)`},
 	{"ssh_keys", `account_id = ?`},
+	{"account_php_ext", `account_id = ?`},
 }
 
 // AccountExport is an account's rows, by table, each row by column. BLOB

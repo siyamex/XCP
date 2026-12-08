@@ -36,6 +36,7 @@ var Catalog = []Feature{
 	{"hotlink_protection", "web"},
 	{"waf", "web"},            // the web application firewall of its domains (USR-WEB-10)
 	{"web_directives", "web"}, // its own Apache directives for a domain, from a short list (USR-DOM-10)
+	{"php_extensions", "web"}, // turn PHP extensions on or off, from the admin's list (USR-WEB-03)
 	{"ip_blocker", "web"},
 	{"cron", "advanced"},
 	{"ssh", "advanced"},

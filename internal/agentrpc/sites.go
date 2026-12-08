@@ -25,7 +25,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 	s := agent.Site{
 		Username: req.GetUsername(), UID: req.GetUid(),
 		PHPVersion: req.GetPhpVersion(), Suspended: req.GetSuspended(), UserDir: req.GetUserdir(),
-		PM: req.GetPm(), IdleTimeout: req.GetIdleTimeout(), MaxRequests: req.GetMaxRequests(), TerminateTimeout: req.GetTerminateTimeout(), Include: req.GetInclude(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(),
+		PM: req.GetPm(), IdleTimeout: req.GetIdleTimeout(), MaxRequests: req.GetMaxRequests(), TerminateTimeout: req.GetTerminateTimeout(), Include: req.GetInclude(), MaxChildren: req.GetMaxChildren(), UploadMB: req.GetUploadMaxMb(), PHPEnable: req.GetPhpEnable(), PHPDisable: req.GetPhpDisable(),
 		Addresses: req.GetAddresses(),
 	}
 	for _, v := range req.GetVhosts() {
