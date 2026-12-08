@@ -52,4 +52,4 @@ the server's configuration.
 ## Not done
 
 - A web terminal in the same jail.
-- Jailing cron jobs.
+- Jailing cron jobs (done: ADR-0095).

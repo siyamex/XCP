@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -74,7 +75,7 @@ func run() int {
 	}
 	mail := &capped{n: maxMail}
 	out := io.MultiWriter(os.Stdout, mail)
-	cmd := exec.Command("/bin/sh", "-c", flag.Arg(0)) //nolint:gosec // G204: the account's own cron command, run as the account's user
+	cmd := exec.Command(shellFor(os.Geteuid()), "-c", flag.Arg(0)) //nolint:gosec // G204: the account's own cron command, run as the account's user
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.Stdin = nil // /dev/null
 	err := cmd.Run()
@@ -100,6 +101,30 @@ func run() int {
 		}
 	}
 	return code
+}
+
+// jailShell is the login shell of accounts with a jailed shell (ADR-0041).
+const jailShell = "/usr/sbin/xcp-jailsh"
+
+// shellFor returns the program that runs a job's command: the account's jail
+// when its package says "jailed" (ADR-0095), else /bin/sh. The jail is the one an
+// SSH session gets, so a cron job sees what the account sees there.
+func shellFor(uid int) string {
+	b, err := os.ReadFile("/etc/passwd")
+	if err != nil {
+		return "/bin/sh"
+	}
+	return shellIn(string(b), uid)
+}
+
+func shellIn(passwd string, uid int) string {
+	for _, l := range strings.Split(passwd, string(rune(10))) {
+		f := strings.Split(l, ":")
+		if len(f) >= 7 && f[2] == strconv.Itoa(uid) && f[6] == jailShell {
+			return jailShell
+		}
+	}
+	return "/bin/sh"
 }
 
 // send mails the output with sendmail as the account's user. The sender is
