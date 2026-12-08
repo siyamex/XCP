@@ -4,10 +4,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./i18n";
 import "./index.css";
+import { initLanguage } from "./lib/languages";
 import { applyTheme } from "./lib/theme";
 import { router } from "./router";
 
 applyTheme();
+void initLanguage();
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme());
 
 const queryClient = new QueryClient({

@@ -33,6 +33,7 @@ import (
 	"github.com/siyamex/XCP/internal/importer"
 	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/languages"
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
@@ -91,6 +92,7 @@ type Deps struct {
 	IPs           *ips.Service
 	Alerts        *alerts.Service
 	Announcements *announcements.Service
+	Languages     *languages.Service
 	Branding      *branding.Service
 	Skeletons     *skeletons.Service
 	Audit         *audit.Recorder
@@ -417,6 +419,12 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/staff", access: authed, roles: adminOnly, h: s.addStaff},
 		{method: "PUT", path: "/api/v1/staff/{id}", access: authed, roles: adminOnly, h: s.updateStaff},
 		{method: "DELETE", path: "/api/v1/staff/{id}", access: authed, roles: adminOnly, h: s.deleteStaff},
+		{method: "GET", path: "/api/v1/languages", access: public, h: s.publicLanguages},
+		{method: "GET", path: "/api/v1/languages/{code}/strings", access: public, h: s.publicLanguageStrings},
+		{method: "GET", path: "/api/v1/server/languages", access: authed, roles: adminOnly, h: s.listLanguages},
+		{method: "GET", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.getLanguage},
+		{method: "PUT", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.putLanguage},
+		{method: "DELETE", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.deleteLanguage},
 		{method: "GET", path: "/api/v1/server/overrides", access: authed, roles: adminOnly, h: s.listOverrides},
 		{method: "GET", path: "/api/v1/server/overrides/{id}", access: authed, roles: adminOnly, h: s.getOverride},
 		{method: "PUT", path: "/api/v1/server/overrides/{id}", access: authed, roles: adminOnly, h: s.putOverride},

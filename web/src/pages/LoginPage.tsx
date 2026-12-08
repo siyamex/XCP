@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, setCsrfToken, unwrap } from "../api/client";
 import { errorKey, useMe } from "../auth";
 import { BrandFooter, BrandMark, useBranding } from "../branding";
+import { LanguagePicker } from "../components/LanguagePicker";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
 import { getPasskey, isCancel, passkeysSupported } from "../lib/webauthn";
 
@@ -126,6 +127,7 @@ export function LoginPage() {
           </form>
         )}
       </Card>
+      <div className="flex justify-center pb-2"><LanguagePicker /></div>
       <BrandFooter />
     </div>
   );

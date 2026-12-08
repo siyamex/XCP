@@ -6383,6 +6383,90 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /languages:
+    get:
+      tags: [branding]
+      summary: The languages the admin switched on
+      description: "ADM-UI-02, ADR-0091. No sign-in needed. English is built into the pages and is not in the list."
+      operationId: publicLanguages
+      security: []
+      responses:
+        "200":
+          description: The languages.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/LanguagePublic" } } } }
+
+  /languages/{code}/strings:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string, example: de } }
+    get:
+      tags: [branding]
+      summary: The translated strings of a switched-on language
+      description: Keys are the dotted keys of the pages' English strings; a key that is missing shows in English. No sign-in needed. 404 if the language does not exist or is switched off.
+      operationId: publicLanguageStrings
+      security: []
+      responses:
+        "200":
+          description: The strings.
+          content:
+            application/json:
+              schema: { type: object, required: [code, strings], properties: { code: { type: string }, strings: { type: object, additionalProperties: { type: string } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /server/languages:
+    get:
+      tags: [server]
+      summary: Every language, switched on or not (admins)
+      description: "ADM-UI-02, ADR-0091."
+      operationId: listLanguages
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The languages.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/LanguageItem" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/languages/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string, example: pt-BR } }
+    get:
+      tags: [server]
+      summary: A language with its strings (also the export)
+      operationId: getLanguage
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The language., content: { application/json: { schema: { $ref: "#/components/schemas/Language" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Add or replace a language (also the import)
+      description: "The code is the path's (two or three letters with an optional region; not en). At most 40 languages, 20000 strings of at most 4000 bytes each, 2 MiB in all. Keys are letters, digits, dots, dashes and underscores. A language is off until enabled is true."
+      operationId: putLanguage
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LanguageInput" }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/Language" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a language
+      operationId: deleteLanguage
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/advisor:
     get:
       tags: [server]
@@ -7987,6 +8071,38 @@ components:
       properties:
         id: { type: string }
         content: { type: string }
+    LanguagePublic:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    LanguageItem:
+      type: object
+      required: [code, name, enabled, keys, updated_at]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+        keys: { type: integer }
+        updated_at: { type: string, format: date-time }
+    Language:
+      type: object
+      required: [code, name, enabled, strings]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+        strings: { type: object, additionalProperties: { type: string } }
+    LanguageInput:
+      type: object
+      required: [name, strings]
+      additionalProperties: false
+      properties:
+        code: { type: string, description: Ignored; the path's code is used. }
+        name: { type: string, maxLength: 60 }
+        enabled: { type: boolean }
+        strings: { type: object, additionalProperties: { type: string, maxLength: 4000 } }
     StaffMember:
       type: object
       required: [id, username, email, areas, active, totp, must_change_password, last_login_at, created_at]

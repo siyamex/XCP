@@ -5295,6 +5295,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The languages the admin switched on
+         * @description ADM-UI-02, ADR-0091. No sign-in needed. English is built into the pages and is not in the list.
+         */
+        get: operations["publicLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/languages/{code}/strings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The translated strings of a switched-on language
+         * @description Keys are the dotted keys of the pages' English strings; a key that is missing shows in English. No sign-in needed. 404 if the language does not exist or is switched off.
+         */
+        get: operations["publicLanguageStrings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every language, switched on or not (admins)
+         * @description ADM-UI-02, ADR-0091.
+         */
+        get: operations["listLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        /** A language with its strings (also the export) */
+        get: operations["getLanguage"];
+        /**
+         * Add or replace a language (also the import)
+         * @description The code is the path's (two or three letters with an optional region; not en). At most 40 languages, 20000 strings of at most 4000 bytes each, 2 MiB in all. Keys are letters, digits, dots, dashes and underscores. A language is off until enabled is true.
+         */
+        put: operations["putLanguage"];
+        post?: never;
+        /** Remove a language */
+        delete: operations["deleteLanguage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/advisor": {
         parameters: {
             query?: never;
@@ -6640,6 +6726,35 @@ export interface components {
         ConfigOverrideText: {
             id: string;
             content: string;
+        };
+        LanguagePublic: {
+            code: string;
+            name: string;
+        };
+        LanguageItem: {
+            code: string;
+            name: string;
+            enabled: boolean;
+            keys: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Language: {
+            code: string;
+            name: string;
+            enabled: boolean;
+            strings: {
+                [key: string]: string;
+            };
+        };
+        LanguageInput: {
+            /** @description Ignored; the path's code is used. */
+            code?: string;
+            name: string;
+            enabled?: boolean;
+            strings: {
+                [key: string]: string;
+            };
         };
         StaffMember: {
             id: string;
@@ -18248,6 +18363,154 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    publicLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LanguagePublic"][];
+                    };
+                };
+            };
+        };
+    };
+    publicLanguageStrings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        strings: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    listLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LanguageItem"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Language"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Language"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getAdvisor: {

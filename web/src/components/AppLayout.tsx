@@ -2,6 +2,7 @@ import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/r
 import { ChevronDown, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LanguagePicker } from "./LanguagePicker";
 import { useLogout, useMe } from "../auth";
 import { BrandFooter, BrandMark, useBranding } from "../branding";
 import { cn } from "../lib/cn";
@@ -105,6 +106,7 @@ export function AppLayout() {
             <span className="font-medium">{me.data.username}</span>
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">{t(`role.${me.data.role}`)}</span>
           </span>
+          <LanguagePicker />
           <button type="button" title={t(`topbar.theme.${theme}`)} aria-label={t(`topbar.theme.${theme}`)}
             className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             onClick={() => {

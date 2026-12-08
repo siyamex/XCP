@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -171,6 +171,7 @@ const admin: ToolGroup[] = [
       { key: "logRotation", to: "/settings", hash: "logs", icon: ScrollText, color: "slate", keywords: "logrotate journal logs retention" },
       { key: "customDirectives", to: "/settings", hash: "includes", icon: Code2, color: "violet", keywords: "apache include directives template override vhost" },
       { key: "configOverrides", to: "/settings", hash: "overrides", icon: Code2, color: "slate", keywords: "ssh sshd dovecot php ini override drop-in config file editor custom settings" },
+      { key: "languages", to: "/settings", hash: "languages", icon: Languages, color: "blue", keywords: "translation locale language translate i18n" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

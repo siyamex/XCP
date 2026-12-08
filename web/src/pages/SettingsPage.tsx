@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { GlobalIncludeCard, OverridesCard } from "./CustomDirectives";
+import { LanguagesCard } from "./LanguagesCard";
 import { LogRotationCard } from "./LogRotationCard";
 import { WebServerCard } from "./WebServerCard";
 import { fmtDateTime } from "../lib/format";
@@ -30,6 +31,7 @@ export function SettingsPage() {
       <GlobalIncludeCard />
       <OverridesCard />
       <PHPIniCard />
+      <LanguagesCard />
       <LogRotationCard />
       <UpdatesCard />
       <PowerCard />
