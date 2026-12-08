@@ -308,6 +308,13 @@ service AgentService {
   // its chain) and returns its size, so it can be read or downloaded as one.
   rpc BackupResolve(BackupResolveRequest) returns (BackupResolveResponse);
 
+  // AccountRename gives an account's Linux user, group and home folder a new name
+  // (ADM-ACC-07, ADR-0099). Repeating it after it was done answers renamed=false.
+  rpc AccountRename(AccountRenameRequest) returns (AccountRenameResponse);
+
+  // BackupRenameFiles moves some of an account's backups under its new name.
+  rpc BackupRenameFiles(BackupRenameFilesRequest) returns (BackupRenameFilesResponse);
+
   // HookList lists the hook programs found, and why any will not run.
   rpc HookList(HookListRequest) returns (HookListResponse);
 
@@ -2422,4 +2429,23 @@ message BackupResolveRequest {
 
 message BackupResolveResponse {
   int64 size = 1;
+}
+
+message AccountRenameRequest {
+  string old_username = 1;
+  string new_username = 2;
+}
+
+message AccountRenameResponse {
+  bool renamed = 1;
+}
+
+message BackupRenameFilesRequest {
+  string old_username = 1;
+  string new_username = 2;
+  repeated string files = 3;
+}
+
+message BackupRenameFilesResponse {
+  int32 moved = 1;
 }

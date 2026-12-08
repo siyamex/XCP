@@ -122,6 +122,8 @@ func chainOf(dir *fsx.Root, username, file string) ([]string, error) {
 		if inc == nil {
 			return chain, nil
 		}
+		// The names carry the account's; after a rename the parent is the same file under the new name (ADR-0099).
+		inc.Parent = renamedParent(username, inc.Parent)
 		if err := CheckBackupFile(username, inc.Parent); err != nil {
 			return nil, err
 		}
@@ -376,4 +378,12 @@ func incrementalTarArgs(req BackupRequest) []string {
 		return nil
 	}
 	return []string{"--newer=@" + strconv.FormatInt(req.Since.Unix(), 10), "--hard-dereference"}
+}
+
+// renamedParent gives a parent's name the account's current name.
+func renamedParent(username, parent string) string {
+	if m := backupFileRe.FindStringSubmatch(parent); m != nil {
+		return username + strings.TrimPrefix(parent, m[1])
+	}
+	return parent
 }

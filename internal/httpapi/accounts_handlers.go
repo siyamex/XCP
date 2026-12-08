@@ -260,3 +260,17 @@ func (s *Server) convertDomain(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, a)
 	return nil
 }
+
+// renameAccount renames an account's username (ADM-ACC-07, ADR-0099).
+func (s *Server) renameAccount(w http.ResponseWriter, r *http.Request) error {
+	var in accounts.RenameInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	a, err := s.Accounts.RenameAccount(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, a)
+	return nil
+}

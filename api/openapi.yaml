@@ -1093,6 +1093,31 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/rename:
+    post:
+      tags: [accounts]
+      summary: Rename an account's username (admins and resellers)
+      description: "ADM-ACC-07, ADR-0099. Renames the Linux user, its group and home folder; the services (websites, mail, cron, FTP, Redis, apps) are removed under the old name and made again under the new one, so they are off for a few minutes. Refused for an account with databases (409 has_databases). Backups are moved under the new name; copies at remote destinations keep the old one. Paths written inside the account's own files are not changed."
+      operationId: renameAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [username], additionalProperties: false, properties: { username: { type: string } } }
+      responses:
+        "202":
+          description: Started; the job in job_id does it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/convert:
     post:
       tags: [accounts]

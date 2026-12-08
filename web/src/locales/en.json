@@ -365,6 +365,10 @@
     "passwordSet": "Password changed. The account was signed out everywhere.",
     "terminate": "Terminate account",
     "terminateHelp": "This deletes the account, its Linux user and all files in its home folder. Type the username to confirm.",
+    "rename": "Rename the account",
+    "renameTo": "New username",
+    "renameHelp": "Gives the Linux user, its group and the home folder a new name. The websites, mail, cron jobs, FTP and apps are switched off and made again under the new name, which takes a few minutes. Not possible while the account has databases (their names start with the username). Backups are moved to the new name; copies at remote destinations keep the old one. Paths written inside the account's own files (a wp-config, for example) are not changed.",
+    "renameConfirm": "Rename {{from}} to {{to}}? The account's services are off for a few minutes.",
     "terminateConfirm": "Type {{name}} to confirm",
     "terminated": "The account is being removed.",
     "statuses": {

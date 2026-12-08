@@ -284,6 +284,8 @@ export function AccountDetailPage() {
   const suspend = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/suspend", { ...path, body: { reason } })), onSuccess: started });
   const unsuspend = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/unsuspend", path)), onSuccess: started });
   const setPw = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/password", { ...path, body: { password, must_change: mustChange } })), onSuccess: () => setPassword("") });
+  const [newName, setNewName] = useState("");
+  const rename = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/rename", { ...path, body: { username: newName } })), onSuccess: (r) => { setNewName(""); started(r); } });
   const terminate = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/terminate", { ...path, body: { confirm } })),
     onSuccess: (a) => { started(a); void navigate({ to: "/accounts" }); },
@@ -292,7 +294,7 @@ export function AccountDetailPage() {
   if (account.isPending) return <Spinner />;
   if (!account.data) return <ErrorAlert error={account.error} />;
   const a = account.data;
-  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? terminate.error;
+  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? terminate.error;
 
   return (
     <div className="space-y-6">
@@ -380,6 +382,21 @@ export function AccountDetailPage() {
       <NoteCard id={a.id} onSaved={refresh} />
       <AccountIPsCard accountId={a.id} />
       <MailHoldCard id={a.id} />
+
+      {(a.status === "active" || a.status === "suspended") && (
+        <Card>
+          <CardTitle>{t("accounts.rename")}</CardTitle>
+          <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.renameHelp")}</p>
+          <form onSubmit={(e) => { e.preventDefault(); if (window.confirm(t("accounts.renameConfirm", { from: a.username, to: newName }))) rename.mutate(); }} className="flex max-w-xl flex-wrap items-end gap-2">
+            <div className="flex-1">
+              <Field id="rename-to" label={t("accounts.renameTo")}>
+                <Input id="rename-to" autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              </Field>
+            </div>
+            <Button type="submit" variant="secondary" disabled={!newName || newName === a.username || rename.isPending}>{t("accounts.rename")}</Button>
+          </form>
+        </Card>
+      )}
 
       <Card className="border-red-200 dark:border-red-900">
         <CardTitle>{t("accounts.terminate")}</CardTitle>

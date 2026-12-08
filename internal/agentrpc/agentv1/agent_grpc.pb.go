@@ -129,6 +129,8 @@ const (
 	AgentService_ConfigOverrideSet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideSet"
 	AgentService_HookRun_FullMethodName                = "/xcp.agent.v1.AgentService/HookRun"
 	AgentService_BackupResolve_FullMethodName          = "/xcp.agent.v1.AgentService/BackupResolve"
+	AgentService_AccountRename_FullMethodName          = "/xcp.agent.v1.AgentService/AccountRename"
+	AgentService_BackupRenameFiles_FullMethodName      = "/xcp.agent.v1.AgentService/BackupRenameFiles"
 	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
 	AgentService_AccountTreeCopy_FullMethodName        = "/xcp.agent.v1.AgentService/AccountTreeCopy"
 	AgentService_AccountTreeRemove_FullMethodName      = "/xcp.agent.v1.AgentService/AccountTreeRemove"
@@ -405,6 +407,11 @@ type AgentServiceClient interface {
 	// BackupResolve puts a backup together as a complete archive (an incremental one from
 	// its chain) and returns its size, so it can be read or downloaded as one.
 	BackupResolve(ctx context.Context, in *BackupResolveRequest, opts ...grpc.CallOption) (*BackupResolveResponse, error)
+	// AccountRename gives an account's Linux user, group and home folder a new name
+	// (ADM-ACC-07, ADR-0099). Repeating it after it was done answers renamed=false.
+	AccountRename(ctx context.Context, in *AccountRenameRequest, opts ...grpc.CallOption) (*AccountRenameResponse, error)
+	// BackupRenameFiles moves some of an account's backups under its new name.
+	BackupRenameFiles(ctx context.Context, in *BackupRenameFilesRequest, opts ...grpc.CallOption) (*BackupRenameFilesResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -1545,6 +1552,26 @@ func (c *agentServiceClient) BackupResolve(ctx context.Context, in *BackupResolv
 	return out, nil
 }
 
+func (c *agentServiceClient) AccountRename(ctx context.Context, in *AccountRenameRequest, opts ...grpc.CallOption) (*AccountRenameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AccountRenameResponse)
+	err := c.cc.Invoke(ctx, AgentService_AccountRename_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) BackupRenameFiles(ctx context.Context, in *BackupRenameFilesRequest, opts ...grpc.CallOption) (*BackupRenameFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupRenameFilesResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupRenameFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HookListResponse)
@@ -2260,6 +2287,11 @@ type AgentServiceServer interface {
 	// BackupResolve puts a backup together as a complete archive (an incremental one from
 	// its chain) and returns its size, so it can be read or downloaded as one.
 	BackupResolve(context.Context, *BackupResolveRequest) (*BackupResolveResponse, error)
+	// AccountRename gives an account's Linux user, group and home folder a new name
+	// (ADM-ACC-07, ADR-0099). Repeating it after it was done answers renamed=false.
+	AccountRename(context.Context, *AccountRenameRequest) (*AccountRenameResponse, error)
+	// BackupRenameFiles moves some of an account's backups under its new name.
+	BackupRenameFiles(context.Context, *BackupRenameFilesRequest) (*BackupRenameFilesResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(context.Context, *HookListRequest) (*HookListResponse, error)
 	// AccountTreeCopy copies a folder of one account's home into another's (a domain
@@ -2692,6 +2724,12 @@ func (UnimplementedAgentServiceServer) HookRun(context.Context, *HookRunRequest)
 }
 func (UnimplementedAgentServiceServer) BackupResolve(context.Context, *BackupResolveRequest) (*BackupResolveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupResolve not implemented")
+}
+func (UnimplementedAgentServiceServer) AccountRename(context.Context, *AccountRenameRequest) (*AccountRenameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccountRename not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupRenameFiles(context.Context, *BackupRenameFilesRequest) (*BackupRenameFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupRenameFiles not implemented")
 }
 func (UnimplementedAgentServiceServer) HookList(context.Context, *HookListRequest) (*HookListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HookList not implemented")
@@ -4679,6 +4717,42 @@ func _AgentService_BackupResolve_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_AccountRename_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountRenameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AccountRename(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AccountRename_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AccountRename(ctx, req.(*AccountRenameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_BackupRenameFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupRenameFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupRenameFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupRenameFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupRenameFiles(ctx, req.(*BackupRenameFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_HookList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HookListRequest)
 	if err := dec(in); err != nil {
@@ -5971,6 +6045,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BackupResolve",
 			Handler:    _AgentService_BackupResolve_Handler,
+		},
+		{
+			MethodName: "AccountRename",
+			Handler:    _AgentService_AccountRename_Handler,
+		},
+		{
+			MethodName: "BackupRenameFiles",
+			Handler:    _AgentService_BackupRenameFiles_Handler,
 		},
 		{
 			MethodName: "HookList",

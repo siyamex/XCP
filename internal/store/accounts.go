@@ -201,3 +201,22 @@ func PackageInUse(ctx context.Context, q querier, packageID string) (int, error)
 func (db *DB) AccountByUsername(ctx context.Context, username string) (*Account, error) {
 	return scanAccount(db.R.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM accounts WHERE username = ?`, username))
 }
+
+// RenameAccount gives an account's rows its new name: the account, its own login and
+// its backups (whose file names carry it; files maps old names to new ones).
+func RenameAccount(ctx context.Context, q querier, id, oldName, newName string, files map[string]string) error {
+	if err := execOne(ctx, q, `UPDATE accounts SET username = ?, updated_at = ? WHERE id = ? AND username = ?`,
+		newName, FormatTime(time.Now().UTC()), id, oldName); err != nil {
+		return err
+	}
+	if _, err := q.ExecContext(ctx, `UPDATE logins SET username = ? WHERE account_id = ? AND username = ?`, newName, id, oldName); err != nil {
+		return err
+	}
+	for from, to := range files {
+		if _, err := q.ExecContext(ctx, `UPDATE backups SET username = ?, file = ? WHERE account_id = ? AND file = ?`, newName, to, id, from); err != nil {
+			return err
+		}
+	}
+	_, err := q.ExecContext(ctx, `UPDATE backups SET username = ? WHERE account_id = ?`, newName, id)
+	return err
+}

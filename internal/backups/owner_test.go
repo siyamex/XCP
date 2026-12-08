@@ -299,8 +299,17 @@ func TestOwnScheduleRunsApartFromTheServers(t *testing.T) {
 	waitFor(t, func() bool { return len(e.fake.RemoteFiles(daveSpec)) == 2 })
 	e.idle(t)
 	// Dave sees the copies, at his own destination only; the admin none (they are not the admin's).
+	waitFor(t, func() bool {
+		mine = e.scheduledBackups(t, dave, da.ID)
+		for _, b := range mine {
+			if len(b.Remote) != 1 || b.Remote[0].Status != store.RemoteOK {
+				return false
+			}
+		}
+		return true
+	})
 	for _, b := range mine {
-		if len(b.Remote) != 1 || b.Remote[0].Destination != "Bucket" || b.Remote[0].Status != store.RemoteOK {
+		if b.Remote[0].Destination != "Bucket" {
 			t.Errorf("dave's view of the copies: %+v", b.Remote)
 		}
 	}
