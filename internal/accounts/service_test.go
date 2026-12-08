@@ -37,6 +37,7 @@ type env struct {
 	plans *plans.Service
 	fake  *agentrpc.Fake
 	admin *auth.Principal
+	doms  *domains.Service
 	pkgID string
 	rec   *audit.Recorder
 }
@@ -87,7 +88,7 @@ func newEnv(t *testing.T) *env {
 	done := make(chan struct{})
 	go func() { w.Run(runCtx); close(done) }()
 	t.Cleanup(func() { stop(); <-done })
-	return &env{svc: svc, db: db, auth: au, plans: pl, fake: fake, admin: admin, pkgID: pkgs[0].ID, rec: rec}
+	return &env{svc: svc, db: db, auth: au, plans: pl, fake: fake, admin: admin, pkgID: pkgs[0].ID, rec: rec, doms: dom}
 }
 
 var ctx = context.Background()

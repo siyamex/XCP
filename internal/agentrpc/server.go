@@ -27,6 +27,7 @@ type Server struct {
 	MySQL      *agent.MySQL
 	Overrides  *agent.Overrides
 	Hooks      *agent.Hooks
+	Trees      *agent.TreeCopier
 	PostgreSQL *agent.PostgreSQL
 	Mail       *agent.Mail
 	FTP        *agent.FTP

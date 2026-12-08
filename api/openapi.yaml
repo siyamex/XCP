@@ -1093,6 +1093,40 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/convert:
+    post:
+      tags: [accounts]
+      summary: Make an account of its own of an addon domain (admins and resellers)
+      description: "ADM-ACC-17, ADR-0096. The new account gets the domain as its primary domain, with its subdomains and aliases, its DNS zone, mailboxes and settings; a job (job_id, then the account's own) copies the domain's folder and mail into it. Folders shared with another domain of the old account are refused (409 shared_folder). Databases, FTP accounts, cron jobs and apps stay with the old account. The originals stay there unless remove_originals is set."
+      operationId: convertDomain
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, package_id, password]
+              additionalProperties: false
+              properties:
+                username: { type: string }
+                package_id: { type: string }
+                email: { type: string }
+                password: { type: string, format: password }
+                remove_originals: { type: boolean }
+      responses:
+        "202":
+          description: Created; setup and the copy continue in jobs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

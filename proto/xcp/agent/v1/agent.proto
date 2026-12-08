@@ -307,6 +307,13 @@ service AgentService {
   // HookList lists the hook programs found, and why any will not run.
   rpc HookList(HookListRequest) returns (HookListResponse);
 
+  // AccountTreeCopy copies a folder of one account's home into another's (a domain
+  // becoming an account of its own, ADR-0096). Never follows links; the original stays.
+  rpc AccountTreeCopy(AccountTreeCopyRequest) returns (AccountTreeCopyResponse);
+
+  // AccountTreeRemove deletes such a folder once its content is safe elsewhere.
+  rpc AccountTreeRemove(AccountTreeRemoveRequest) returns (AccountTreeRemoveResponse);
+
   // MailboxUsage lists a mailbox's folders with their messages and size.
   rpc MailboxUsage(MailboxUsageRequest) returns (MailboxUsageResponse);
   // MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2374,4 +2381,28 @@ message HookScript {
 
 message HookListResponse {
   repeated HookScript items = 1;
+}
+
+message AccountTreeCopyRequest {
+  string from_username = 1;
+  string to_username = 2;
+  uint32 to_uid = 3;
+  string from_path = 4; // relative to the home
+  string to_path = 5;
+}
+
+message AccountTreeCopyResponse {
+  int64 dirs = 1;
+  int64 files = 2;
+  int64 skipped = 3; // links and special files, not copied
+  int64 bytes = 4;
+}
+
+message AccountTreeRemoveRequest {
+  string username = 1;
+  string path = 2;
+}
+
+message AccountTreeRemoveResponse {
+  int64 removed = 1;
 }

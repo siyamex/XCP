@@ -5,6 +5,7 @@
   },
   "common": {
     "save": "Save",
+    "close": "Close",
     "cancel": "Cancel",
     "continue": "Continue",
     "comingSoon": "Soon",
@@ -1970,6 +1971,18 @@
     "folder": "(the folder)",
     "runs": "will run",
     "wontRun": "will not run: {{why}}"
+  },
+  "convert": {
+    "action": "Make an account",
+    "help": "{{name}} becomes an account of its own: its domain, subdomains, aliases, DNS zone, mailboxes and settings move to the new account, and its folders and mail are copied into the new home. Databases, FTP accounts, cron jobs and apps stay with the old account.",
+    "username": "New username",
+    "password": "Password",
+    "email": "Email",
+    "package": "Package",
+    "removeOriginals": "Delete the originals from the old account once copied",
+    "submit": "Make the account",
+    "confirm": "Make {{name}} an account of its own? The old account stops serving it.",
+    "started": "{{user}} is being set up for {{name}}; its files and mail are copied next (see Jobs)."
   },
   "overrides": {
     "title": "Config overrides",

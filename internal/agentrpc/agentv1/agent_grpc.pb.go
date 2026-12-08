@@ -129,6 +129,8 @@ const (
 	AgentService_ConfigOverrideSet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideSet"
 	AgentService_HookRun_FullMethodName                = "/xcp.agent.v1.AgentService/HookRun"
 	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
+	AgentService_AccountTreeCopy_FullMethodName        = "/xcp.agent.v1.AgentService/AccountTreeCopy"
+	AgentService_AccountTreeRemove_FullMethodName      = "/xcp.agent.v1.AgentService/AccountTreeRemove"
 	AgentService_MailboxUsage_FullMethodName           = "/xcp.agent.v1.AgentService/MailboxUsage"
 	AgentService_MailboxCleanup_FullMethodName         = "/xcp.agent.v1.AgentService/MailboxCleanup"
 	AgentService_MailQueueAction_FullMethodName        = "/xcp.agent.v1.AgentService/MailQueueAction"
@@ -401,6 +403,11 @@ type AgentServiceClient interface {
 	HookRun(ctx context.Context, in *HookRunRequest, opts ...grpc.CallOption) (*HookRunResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error)
+	// AccountTreeCopy copies a folder of one account's home into another's (a domain
+	// becoming an account of its own, ADR-0096). Never follows links; the original stays.
+	AccountTreeCopy(ctx context.Context, in *AccountTreeCopyRequest, opts ...grpc.CallOption) (*AccountTreeCopyResponse, error)
+	// AccountTreeRemove deletes such a folder once its content is safe elsewhere.
+	AccountTreeRemove(ctx context.Context, in *AccountTreeRemoveRequest, opts ...grpc.CallOption) (*AccountTreeRemoveResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -1534,6 +1541,26 @@ func (c *agentServiceClient) HookList(ctx context.Context, in *HookListRequest, 
 	return out, nil
 }
 
+func (c *agentServiceClient) AccountTreeCopy(ctx context.Context, in *AccountTreeCopyRequest, opts ...grpc.CallOption) (*AccountTreeCopyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AccountTreeCopyResponse)
+	err := c.cc.Invoke(ctx, AgentService_AccountTreeCopy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) AccountTreeRemove(ctx context.Context, in *AccountTreeRemoveRequest, opts ...grpc.CallOption) (*AccountTreeRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AccountTreeRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_AccountTreeRemove_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailboxUsageResponse)
@@ -2218,6 +2245,11 @@ type AgentServiceServer interface {
 	HookRun(context.Context, *HookRunRequest) (*HookRunResponse, error)
 	// HookList lists the hook programs found, and why any will not run.
 	HookList(context.Context, *HookListRequest) (*HookListResponse, error)
+	// AccountTreeCopy copies a folder of one account's home into another's (a domain
+	// becoming an account of its own, ADR-0096). Never follows links; the original stays.
+	AccountTreeCopy(context.Context, *AccountTreeCopyRequest) (*AccountTreeCopyResponse, error)
+	// AccountTreeRemove deletes such a folder once its content is safe elsewhere.
+	AccountTreeRemove(context.Context, *AccountTreeRemoveRequest) (*AccountTreeRemoveResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2643,6 +2675,12 @@ func (UnimplementedAgentServiceServer) HookRun(context.Context, *HookRunRequest)
 }
 func (UnimplementedAgentServiceServer) HookList(context.Context, *HookListRequest) (*HookListResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HookList not implemented")
+}
+func (UnimplementedAgentServiceServer) AccountTreeCopy(context.Context, *AccountTreeCopyRequest) (*AccountTreeCopyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccountTreeCopy not implemented")
+}
+func (UnimplementedAgentServiceServer) AccountTreeRemove(context.Context, *AccountTreeRemoveRequest) (*AccountTreeRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AccountTreeRemove not implemented")
 }
 func (UnimplementedAgentServiceServer) MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailboxUsage not implemented")
@@ -4621,6 +4659,42 @@ func _AgentService_HookList_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_AccountTreeCopy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountTreeCopyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AccountTreeCopy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AccountTreeCopy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AccountTreeCopy(ctx, req.(*AccountTreeCopyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_AccountTreeRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountTreeRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).AccountTreeRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_AccountTreeRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).AccountTreeRemove(ctx, req.(*AccountTreeRemoveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MailboxUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MailboxUsageRequest)
 	if err := dec(in); err != nil {
@@ -5859,6 +5933,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HookList",
 			Handler:    _AgentService_HookList_Handler,
+		},
+		{
+			MethodName: "AccountTreeCopy",
+			Handler:    _AgentService_AccountTreeCopy_Handler,
+		},
+		{
+			MethodName: "AccountTreeRemove",
+			Handler:    _AgentService_AccountTreeRemove_Handler,
 		},
 		{
 			MethodName: "MailboxUsage",

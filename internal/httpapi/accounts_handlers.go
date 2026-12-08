@@ -246,3 +246,17 @@ func (s *Server) getJob(w http.ResponseWriter, r *http.Request) error {
 	})
 	return nil
 }
+
+// convertDomain makes an account of its own of an addon domain (ADM-ACC-17, ADR-0096).
+func (s *Server) convertDomain(w http.ResponseWriter, r *http.Request) error {
+	var in accounts.ConvertInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	a, err := s.Accounts.ConvertDomain(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, a)
+	return nil
+}

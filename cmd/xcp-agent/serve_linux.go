@@ -109,6 +109,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		HostCert:  hc,
 		Overrides: &agent.Overrides{Run: runner, Services: agent.Systemctl{Run: runner}},
 		Hooks:     &agent.Hooks{},
+		Trees:     &agent.TreeCopier{HomesRoot: cfg.Paths.HomesRoot},
 		Mail: &agent.Mail{
 			Postfix: agent.PostfixBinary, FragmentDir: agent.MailFragmentDir, SettingsFile: agent.MailSettingsFile,
 			PostfixDir: agent.PostfixConfDir, DovecotDir: agent.DovecotXCPDir, DKIMDir: agent.RspamdDKIMDir,

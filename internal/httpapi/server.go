@@ -238,6 +238,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/domain-verification", access: authed, roles: adminOrUser, h: s.domainVerification},
 		{method: "PUT", path: "/api/v1/domains/{id}", access: authed, roles: adminOrUser, h: s.updateDomain},
 		{method: "DELETE", path: "/api/v1/domains/{id}", access: authed, roles: adminOrUser, h: s.deleteDomain},
+		{method: "POST", path: "/api/v1/domains/{id}/convert", access: authed, roles: adminOrReseller, h: s.convertDomain},
 		{method: "GET", path: "/api/v1/accounts/{id}/redirects", access: authed, roles: adminOrUser, h: s.listRedirects},
 		{method: "POST", path: "/api/v1/domains/{id}/redirects", access: authed, roles: adminOrUser, h: s.addRedirect},
 		{method: "GET", path: "/api/v1/domains/{id}/web", access: authed, roles: adminOrUser, h: s.getWebSettings},

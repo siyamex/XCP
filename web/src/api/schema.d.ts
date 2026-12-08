@@ -751,6 +751,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an account of its own of an addon domain (admins and resellers)
+         * @description ADM-ACC-17, ADR-0096. The new account gets the domain as its primary domain, with its subdomains and aliases, its DNS zone, mailboxes and settings; a job (job_id, then the account's own) copies the domain's folder and mail into it. Folders shared with another domain of the old account are refused (409 shared_folder). Databases, FTP accounts, cron jobs and apps stay with the old account. The originals stay there unless remove_originals is set.
+         */
+        post: operations["convertDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}": {
         parameters: {
             query?: never;
@@ -10646,6 +10666,43 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    convertDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    package_id: string;
+                    email?: string;
+                    /** Format: password */
+                    password: string;
+                    remove_originals?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created; setup and the copy continue in jobs. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     updateDomain: {

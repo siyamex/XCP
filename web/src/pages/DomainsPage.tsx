@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
+import { ConvertDomain } from "./ConvertDomain";
 import { ProtectedDirsCard } from "./ProtectedDirsCard";
 import { UserDirectivesCard } from "./CustomDirectives";
 import { EnvCard } from "./EnvCard";
@@ -83,6 +84,8 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
 function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<string>();
+  const role = useMe().data?.role;
+  const [converting, setConverting] = useState<string>();
   const remove = useMutation({
     mutationFn: (id: string) => unwrap(api.DELETE("/domains/{id}", { params: { path: { id } } })),
     onSuccess: onStarted,
@@ -114,6 +117,9 @@ function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: 
               <td className="px-4 py-3">{editing === d.id ? null : t(`domains.canonicals.${d.canonical || "both"}`)}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
                 {editing !== d.id && <Button variant="ghost" onClick={() => setEditing(d.id)}>{t("common.edit")}</Button>}
+                {d.kind === "addon" && editing !== d.id && (role === "admin" || role === "reseller") && (
+                  <Button variant="ghost" onClick={() => setConverting(converting === d.id ? undefined : d.id)}>{t("convert.action")}</Button>
+                )}
                 {d.kind !== "primary" && editing !== d.id && (
                   <Button variant="ghost" disabled={remove.isPending}
                     onClick={() => window.confirm(t("domains.confirmDelete", { name: d.display_name })) && remove.mutate(d.id)}>
@@ -121,6 +127,11 @@ function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: 
                   </Button>
                 )}
               </td>
+            </tr>
+          ))}
+          {domains.filter((d) => d.id === converting).map((d) => (
+            <tr key={d.id + "-convert"}>
+              <td colSpan={5} className="px-4 py-3"><ConvertDomain domainId={d.id} name={d.display_name} onDone={() => { setConverting(undefined); onStarted({}); }} /></td>
             </tr>
           ))}
         </tbody>
