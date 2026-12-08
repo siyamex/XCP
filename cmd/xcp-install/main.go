@@ -45,7 +45,24 @@ func run() error {
 	noDB := flag.Bool("no-db", false, "do not install MariaDB and phpMyAdmin")
 	noMail := flag.Bool("no-mail", false, "do not install the mail server (Postfix, Dovecot, Rspamd)")
 	noFTP := flag.Bool("no-ftp", false, "do not install the FTP server (Pure-FTPd)")
+	profileName := flag.String("profile", "", "server profile: minimal, web, mail, dns or full (default: everything, less any --no-* flag); use list to show them")
 	flag.Parse()
+	if strings.EqualFold(*profileName, "list") {
+		for _, p := range install.Profiles {
+			fmt.Println(p.Name + strings.Repeat(" ", max(1, 9-len(p.Name))) + p.Summary)
+		}
+		return nil
+	}
+	roles := install.Options{NoWeb: *noWeb, NoDNS: *noDNS, NoDB: *noDB, NoMail: *noMail, NoFTP: *noFTP}
+	if *profileName != "" {
+		p, err := install.ProfileByName(*profileName)
+		if err != nil {
+			return fmt.Errorf("--profile: %w", err)
+		}
+		p.Apply(&roles)
+		// A --no-* flag still takes a role out of the profile.
+		roles.NoWeb, roles.NoDNS, roles.NoDB, roles.NoMail, roles.NoFTP = roles.NoWeb || *noWeb, roles.NoDNS || *noDNS, roles.NoDB || *noDB, roles.NoMail || *noMail, roles.NoFTP || *noFTP
+	}
 
 	fmt.Printf("XCP installer %s\n\n", version.Version)
 	if err := preflight(*dryRun, *skipOS); err != nil {
@@ -79,7 +96,7 @@ func run() error {
 	ips := hostinfo.ServerIPs()
 	res, err := install.Run(ctx, install.Options{
 		Root: "/", BinDir: *from, Hostname: h, IPs: ips,
-		AdminUser: *adminUser, AdminPassword: password, NoWeb: *noWeb, NoDNS: *noDNS, NoDB: *noDB, NoMail: *noMail, NoFTP: *noFTP, DryRun: *dryRun, Out: os.Stdout, Sys: sys,
+		AdminUser: *adminUser, AdminPassword: password, NoWeb: roles.NoWeb, NoDNS: roles.NoDNS, NoDB: roles.NoDB, NoMail: roles.NoMail, NoFTP: roles.NoFTP, DryRun: *dryRun, Out: os.Stdout, Sys: sys,
 	})
 	if err != nil {
 		return err
