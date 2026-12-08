@@ -39,6 +39,9 @@ type Cmd struct {
 	Stdin     io.Reader
 	Timeout   time.Duration // 0 means DefaultTimeout
 	MaxOutput int           // bytes kept per stream; 0 means DefaultMaxOutput
+	// Reap kills what the program left running in its process group when it
+	// ends (a hook's background children).
+	Reap bool
 	// Stdout, when set, receives the standard output as it comes (for
 	// streams too big to keep, like an archive); Result.Stdout stays empty.
 	Stdout io.Writer
@@ -116,6 +119,9 @@ func (r *Runner) Run(ctx context.Context, c Cmd) (Result, error) {
 
 	start := time.Now()
 	err := cmd.Run()
+	if c.Reap {
+		reapGroup(cmd)
+	}
 	res := Result{
 		Stdout:    stdout.buf.Bytes(),
 		Stderr:    stderr.buf.Bytes(),

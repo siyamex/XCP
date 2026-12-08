@@ -33,6 +33,7 @@ type Fake struct {
 	mysqlSlow    *agentv1.MySQLSlowLogResponse
 	overrides    map[string]string // ConfigOverrideSet's texts
 	overrideFail string
+	hooks        map[string]agent.HookOutcome
 	front        string // WebFrontSet's mode
 	accounts     fakeUsers
 	sites        fakeSites

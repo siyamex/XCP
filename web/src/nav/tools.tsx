@@ -173,6 +173,7 @@ const admin: ToolGroup[] = [
       { key: "customDirectives", to: "/settings", hash: "includes", icon: Code2, color: "violet", keywords: "apache include directives template override vhost" },
       { key: "configOverrides", to: "/settings", hash: "overrides", icon: Code2, color: "slate", keywords: "ssh sshd dovecot php ini override drop-in config file editor custom settings" },
       { key: "languages", to: "/settings", hash: "languages", icon: Languages, color: "blue", keywords: "translation locale language translate i18n" },
+      { key: "hooks", to: "/settings", hash: "hooks", icon: Code2, color: "indigo", keywords: "hook script pre post billing block create suspend terminate event" },
       { key: "phpSettings", to: "/settings", hash: "php", icon: FileCode2, color: "violet", keywords: "php.ini version opcache" },
       { key: "timeResolvers", to: "/settings", hash: "hostnet", icon: Timer, color: "cyan", keywords: "ntp time dns resolver" },
       { key: "jobs", to: "/jobs", icon: ListTodo, color: "amber", keywords: "task queue" },

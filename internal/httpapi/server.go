@@ -29,6 +29,7 @@ import (
 	"github.com/siyamex/XCP/internal/firewall"
 	"github.com/siyamex/XCP/internal/ftp"
 	"github.com/siyamex/XCP/internal/gitdeploy"
+	"github.com/siyamex/XCP/internal/hooks"
 	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/importer"
 	"github.com/siyamex/XCP/internal/ips"
@@ -93,6 +94,7 @@ type Deps struct {
 	Alerts        *alerts.Service
 	Announcements *announcements.Service
 	Languages     *languages.Service
+	Hooks         *hooks.Service
 	Branding      *branding.Service
 	Skeletons     *skeletons.Service
 	Audit         *audit.Recorder
@@ -428,6 +430,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.getLanguage},
 		{method: "PUT", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.putLanguage},
 		{method: "DELETE", path: "/api/v1/server/languages/{code}", access: authed, roles: adminOnly, h: s.deleteLanguage},
+		{method: "GET", path: "/api/v1/server/hooks", access: authed, roles: adminOnly, h: s.listHooks},
 		{method: "GET", path: "/api/v1/server/overrides", access: authed, roles: adminOnly, h: s.listOverrides},
 		{method: "GET", path: "/api/v1/server/overrides/{id}", access: authed, roles: adminOnly, h: s.getOverride},
 		{method: "PUT", path: "/api/v1/server/overrides/{id}", access: authed, roles: adminOnly, h: s.putOverride},

@@ -5252,6 +5252,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/hooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admin's hook programs and the events they run on (admins)
+         * @description ADR-0094. Programs in /etc/xcp/hooks/<event>.pre.d/ run before an action and can stop it (a non-zero exit; its first line of output is the reason, answered as 409 blocked_by_hook); programs in <event>.post.d/ run after and cannot. Only programs and folders that root alone may write run: problem says why one does not. The programs are put there on the server; this is a read-only list.
+         */
+        get: operations["listHooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/overrides": {
         parameters: {
             query?: never;
@@ -6842,6 +6862,20 @@ export interface components {
             strings: {
                 [key: string]: string;
             };
+        };
+        HookOverview: {
+            /** @example /etc/xcp/hooks */
+            dir: string;
+            events: string[];
+            items: {
+                event: string;
+                /** @enum {string} */
+                phase: "pre" | "post";
+                /** @description The program's file name; . is the folder itself. */
+                name: string;
+                /** @description Empty when it will run. */
+                problem: string;
+            }[];
         };
         StaffMember: {
             id: string;
@@ -18371,6 +18405,27 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listHooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folder, the events and what was found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     listOverrides: {

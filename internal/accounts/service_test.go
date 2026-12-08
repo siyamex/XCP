@@ -17,6 +17,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/domains"
+	"github.com/siyamex/XCP/internal/hooks"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
@@ -73,10 +74,13 @@ func newEnv(t *testing.T) *env {
 	zs := zones.NewService(db, rec, pl, q, fake, zones.StaticHosts{})
 	dom := domains.NewService(db, rec, pl, q, fake, zs, domains.StaticTXT{}, []byte("test key"))
 	svc := NewService(db, rec, au, pl, q, fake, dom, zs)
+	hk := hooks.NewService(fake, q, rec)
+	svc.SetHooks(hk)
 
 	w := jobs.NewWorker(q, "test", log)
 	w.Poll = 10 * time.Millisecond
 	svc.RegisterJobs(w)
+	hk.RegisterJobs(w)
 	dom.RegisterJobs(w)
 	zs.RegisterJobs(w)
 	runCtx, stop := context.WithCancel(ctx)

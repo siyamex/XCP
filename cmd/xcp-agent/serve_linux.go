@@ -108,6 +108,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		DNS:       &agent.DNS{URL: agent.PDNSURL, KeyFile: cfg.Paths.PDNSKeyFile()},
 		HostCert:  hc,
 		Overrides: &agent.Overrides{Run: runner, Services: agent.Systemctl{Run: runner}},
+		Hooks:     &agent.Hooks{},
 		Mail: &agent.Mail{
 			Postfix: agent.PostfixBinary, FragmentDir: agent.MailFragmentDir, SettingsFile: agent.MailSettingsFile,
 			PostfixDir: agent.PostfixConfDir, DovecotDir: agent.DovecotXCPDir, DKIMDir: agent.RspamdDKIMDir,

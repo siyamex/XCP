@@ -87,6 +87,7 @@ type Service struct {
 
 	onActivated func(ctx context.Context, a *store.Account)
 	onStatus    func(ctx context.Context, a *store.Account, kind, reason string)
+	hooks       Hooks
 }
 
 // Extra is a service that keeps per-account state on the server beyond the
@@ -134,6 +135,30 @@ func (s *Service) announce(ctx context.Context, id, kind, reason string) {
 	}
 	if a, err := s.db.AccountByID(ctx, id); err == nil {
 		s.onStatus(ctx, a, kind, reason)
+	}
+}
+
+// Hooks runs the admin's hook programs around an account action (ADR-0094).
+type Hooks interface {
+	// Pre runs the pre-hooks; an error means the action must not go on.
+	Pre(ctx context.Context, c auth.Client, p *auth.Principal, event string, data map[string]any) error
+	// Post queues the post-hooks.
+	Post(ctx context.Context, p *auth.Principal, event string, data map[string]any)
+}
+
+// SetHooks connects the hooks; without them nothing runs.
+func (s *Service) SetHooks(h Hooks) { s.hooks = h }
+
+func (s *Service) pre(ctx context.Context, c auth.Client, p *auth.Principal, event string, data map[string]any) error {
+	if s.hooks == nil {
+		return nil
+	}
+	return s.hooks.Pre(ctx, c, p, event, data)
+}
+
+func (s *Service) post(ctx context.Context, p *auth.Principal, event string, data map[string]any) {
+	if s.hooks != nil {
+		s.hooks.Post(ctx, p, event, data)
 	}
 }
 
@@ -346,6 +371,11 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err := s.checkQuota(ctx, own, in.PackageID, ""); err != nil {
 		return Account{}, err
 	}
+	if err := s.pre(ctx, c, p, "account.create", map[string]any{
+		"username": username, "domain": domain, "email": email, "package_id": in.PackageID, "package": pk.Name, "owner_id": own,
+	}); err != nil {
+		return Account{}, err
+	}
 	hash, err := s.auth.HashPassword(ctx, in.Password) // slow: done before taking the write lock
 	if err != nil {
 		return Account{}, err
@@ -402,6 +432,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return Account{}, err
 	}
+	s.post(ctx, p, "account.create", map[string]any{"id": a.ID, "username": username, "domain": domain, "email": email, "package_id": in.PackageID, "owner_id": own, "uid": a.UID})
 	v := s.view(ctx, a)
 	v.JobID = jobID
 	return v, nil
@@ -420,6 +451,23 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, p *auth.Principal, ki
 func (s *Service) change(ctx context.Context, p *auth.Principal, id string, allowed []string, kind string,
 	fn func(tx *sql.Tx, a *store.Account) error,
 ) (Account, error) {
+	return s.changeEvent(ctx, auth.Client{}, p, id, allowed, kind, "", nil, fn)
+}
+
+// accountData is what a hook is told about an account (never a password).
+func accountData(a *store.Account, extra map[string]any) map[string]any {
+	d := map[string]any{"id": a.ID, "username": a.Username, "domain": a.PrimaryDomain, "email": a.Email, "owner_id": a.OwnerID, "package_id": a.PackageID, "status": a.Status}
+	for k, v := range extra {
+		d[k] = v
+	}
+	return d
+}
+
+// changeEvent is change with the hooks of an event (when not empty) run around it:
+// the pre-hooks before anything is changed, and the post-hooks once it has been.
+func (s *Service) changeEvent(ctx context.Context, c auth.Client, p *auth.Principal, id string, allowed []string, kind, event string, extra map[string]any,
+	fn func(tx *sql.Tx, a *store.Account) error,
+) (Account, error) {
 	a, err := s.account(ctx, p, id)
 	if err != nil {
 		return Account{}, err
@@ -430,6 +478,12 @@ func (s *Service) change(ctx context.Context, p *auth.Principal, id string, allo
 	}
 	if !ok {
 		return Account{}, apperr.NewConflict("bad_status", "not possible while the account is "+a.Status)
+	}
+	data := accountData(a, extra)
+	if event != "" {
+		if err := s.pre(ctx, c, p, event, data); err != nil {
+			return Account{}, err
+		}
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -447,6 +501,9 @@ func (s *Service) change(ctx context.Context, p *auth.Principal, id string, allo
 	})
 	if err != nil {
 		return Account{}, err
+	}
+	if event != "" {
+		s.post(ctx, p, event, data)
 	}
 	v := s.view(ctx, a)
 	v.JobID = jobID
@@ -503,7 +560,7 @@ func (s *Service) Suspend(ctx context.Context, c auth.Client, p *auth.Principal,
 	if len(reason) > 500 {
 		return Account{}, &validate.Error{Field: "reason", Code: validate.CodeTooLong, Message: "reason must be at most 500 characters"}
 	}
-	acc, err := s.change(ctx, p, id, []string{store.AccountActive}, JobApply, func(tx *sql.Tx, a *store.Account) error {
+	acc, err := s.changeEvent(ctx, c, p, id, []string{store.AccountActive}, JobApply, "account.suspend", map[string]any{"reason": reason}, func(tx *sql.Tx, a *store.Account) error {
 		a.Status, a.StatusDetail = store.AccountSuspended, reason
 		if err := s.setLogin(ctx, tx, a.ID, store.LoginSuspended); err != nil {
 			return err
@@ -521,7 +578,7 @@ func (s *Service) Unsuspend(ctx context.Context, c auth.Client, p *auth.Principa
 	if err := s.allowed(ctx, p, store.PrivSuspend); err != nil {
 		return Account{}, err
 	}
-	acc, err := s.change(ctx, p, id, []string{store.AccountSuspended}, JobApply, func(tx *sql.Tx, a *store.Account) error {
+	acc, err := s.changeEvent(ctx, c, p, id, []string{store.AccountSuspended}, JobApply, "account.unsuspend", nil, func(tx *sql.Tx, a *store.Account) error {
 		a.Status, a.StatusDetail = store.AccountActive, ""
 		if err := s.setLogin(ctx, tx, a.ID, store.LoginActive); err != nil {
 			return err
@@ -664,7 +721,11 @@ func (s *Service) Terminate(ctx context.Context, c auth.Client, p *auth.Principa
 		return Account{}, err
 	}
 	all := []string{store.AccountCreating, store.AccountActive, store.AccountSuspended, store.AccountError}
-	return s.change(ctx, p, id, all, JobTerminate, func(tx *sql.Tx, a *store.Account) error {
+	if a, err := s.account(ctx, p, id); err == nil && confirm != a.Username {
+		// Before the hooks: a wrong confirmation is not an attempt to terminate.
+		return Account{}, &validate.Error{Field: "confirm", Code: validate.CodeFormat, Message: "type the account's username to confirm"}
+	}
+	return s.changeEvent(ctx, c, p, id, all, JobTerminate, "account.terminate", nil, func(tx *sql.Tx, a *store.Account) error {
 		if confirm != a.Username {
 			return &validate.Error{Field: "confirm", Code: validate.CodeFormat, Message: "type the account's username to confirm"}
 		}

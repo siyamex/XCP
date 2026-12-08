@@ -1959,6 +1959,18 @@
     "save": "Save translation",
     "saved": "Saved."
   },
+  "hooks": {
+    "title": "Hooks",
+    "help": "Programs you put on the server run as root around an account action. A program in <event>.pre.d/ in {{dir}} runs first and can stop the action: it exits non-zero and its first line of output is the reason shown to whoever tried. Programs in <event>.post.d/ run afterwards and cannot stop anything. Each gets the details as JSON on its standard input (never a password). Only programs and folders that root alone can write run; a pre-hook that cannot be trusted stops the action, so a bad permission is never a way around it.",
+    "events": "Events",
+    "none": "No hook programs found.",
+    "col": { "event": "Event", "phase": "Runs", "program": "Program", "state": "State" },
+    "pre": "before",
+    "post": "after",
+    "folder": "(the folder)",
+    "runs": "will run",
+    "wontRun": "will not run: {{why}}"
+  },
   "overrides": {
     "title": "Config overrides",
     "help": "Settings of your own for SSH, Dovecot and PHP, written to a file of their own beside what XCP manages. The service's own checker must accept the whole configuration, or nothing changes and the old file stays. The service is reloaded when it is accepted. Careful: a wrong SSH setting can lock you out even when it is valid. For SSH, the settings XCP manages itself (password and root login) win over these.",
@@ -2201,6 +2213,7 @@
       "envVars": "Environment variables",
       "configOverrides": "Config overrides",
       "languages": "Languages",
+      "hooks": "Hooks",
       "staff": "Staff logins",
       "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",

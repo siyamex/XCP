@@ -6338,6 +6338,21 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/hooks:
+    get:
+      tags: [server]
+      summary: The admin's hook programs and the events they run on (admins)
+      description: "ADR-0094. Programs in /etc/xcp/hooks/<event>.pre.d/ run before an action and can stop it (a non-zero exit; its first line of output is the reason, answered as 409 blocked_by_hook); programs in <event>.post.d/ run after and cannot. Only programs and folders that root alone may write run: problem says why one does not. The programs are put there on the server; this is a read-only list."
+      operationId: listHooks
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The folder, the events and what was found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HookOverview" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/overrides:
     get:
       tags: [server]
@@ -8211,6 +8226,22 @@ components:
         name: { type: string, maxLength: 60 }
         enabled: { type: boolean }
         strings: { type: object, additionalProperties: { type: string, maxLength: 4000 } }
+    HookOverview:
+      type: object
+      required: [dir, events, items]
+      properties:
+        dir: { type: string, example: /etc/xcp/hooks }
+        events: { type: array, items: { type: string, example: account.create } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [event, phase, name, problem]
+            properties:
+              event: { type: string }
+              phase: { type: string, enum: [pre, post] }
+              name: { type: string, description: "The program's file name; . is the folder itself." }
+              problem: { type: string, description: Empty when it will run. }
     StaffMember:
       type: object
       required: [id, username, email, areas, active, totp, must_change_password, last_login_at, created_at]

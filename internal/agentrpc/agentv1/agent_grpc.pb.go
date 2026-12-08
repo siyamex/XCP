@@ -127,6 +127,8 @@ const (
 	AgentService_ConfigOverrideList_FullMethodName     = "/xcp.agent.v1.AgentService/ConfigOverrideList"
 	AgentService_ConfigOverrideGet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideGet"
 	AgentService_ConfigOverrideSet_FullMethodName      = "/xcp.agent.v1.AgentService/ConfigOverrideSet"
+	AgentService_HookRun_FullMethodName                = "/xcp.agent.v1.AgentService/HookRun"
+	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
 	AgentService_MailboxUsage_FullMethodName           = "/xcp.agent.v1.AgentService/MailboxUsage"
 	AgentService_MailboxCleanup_FullMethodName         = "/xcp.agent.v1.AgentService/MailboxCleanup"
 	AgentService_MailQueueAction_FullMethodName        = "/xcp.agent.v1.AgentService/MailQueueAction"
@@ -393,6 +395,12 @@ type AgentServiceClient interface {
 	// checker and reloads it, putting the old file back if either fails
 	// (FAILED_PRECONDITION). Empty content removes the file.
 	ConfigOverrideSet(ctx context.Context, in *ConfigOverrideSetRequest, opts ...grpc.CallOption) (*ConfigOverrideSetResponse, error)
+	// HookRun runs the admin's hook programs of an event and phase (ADR-0094): a
+	// pre-hook that fails blocks the action. Only a known event, from a folder
+	// and with programs that only root may write.
+	HookRun(ctx context.Context, in *HookRunRequest, opts ...grpc.CallOption) (*HookRunResponse, error)
+	// HookList lists the hook programs found, and why any will not run.
+	HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -1506,6 +1514,26 @@ func (c *agentServiceClient) ConfigOverrideSet(ctx context.Context, in *ConfigOv
 	return out, nil
 }
 
+func (c *agentServiceClient) HookRun(ctx context.Context, in *HookRunRequest, opts ...grpc.CallOption) (*HookRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HookRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_HookRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) HookList(ctx context.Context, in *HookListRequest, opts ...grpc.CallOption) (*HookListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HookListResponse)
+	err := c.cc.Invoke(ctx, AgentService_HookList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailboxUsageResponse)
@@ -2184,6 +2212,12 @@ type AgentServiceServer interface {
 	// checker and reloads it, putting the old file back if either fails
 	// (FAILED_PRECONDITION). Empty content removes the file.
 	ConfigOverrideSet(context.Context, *ConfigOverrideSetRequest) (*ConfigOverrideSetResponse, error)
+	// HookRun runs the admin's hook programs of an event and phase (ADR-0094): a
+	// pre-hook that fails blocks the action. Only a known event, from a folder
+	// and with programs that only root may write.
+	HookRun(context.Context, *HookRunRequest) (*HookRunResponse, error)
+	// HookList lists the hook programs found, and why any will not run.
+	HookList(context.Context, *HookListRequest) (*HookListResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2603,6 +2637,12 @@ func (UnimplementedAgentServiceServer) ConfigOverrideGet(context.Context, *Confi
 }
 func (UnimplementedAgentServiceServer) ConfigOverrideSet(context.Context, *ConfigOverrideSetRequest) (*ConfigOverrideSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConfigOverrideSet not implemented")
+}
+func (UnimplementedAgentServiceServer) HookRun(context.Context, *HookRunRequest) (*HookRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HookRun not implemented")
+}
+func (UnimplementedAgentServiceServer) HookList(context.Context, *HookListRequest) (*HookListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HookList not implemented")
 }
 func (UnimplementedAgentServiceServer) MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailboxUsage not implemented")
@@ -4545,6 +4585,42 @@ func _AgentService_ConfigOverrideSet_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_HookRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HookRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).HookRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_HookRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).HookRun(ctx, req.(*HookRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_HookList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HookListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).HookList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_HookList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).HookList(ctx, req.(*HookListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MailboxUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MailboxUsageRequest)
 	if err := dec(in); err != nil {
@@ -5775,6 +5851,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfigOverrideSet",
 			Handler:    _AgentService_ConfigOverrideSet_Handler,
+		},
+		{
+			MethodName: "HookRun",
+			Handler:    _AgentService_HookRun_Handler,
+		},
+		{
+			MethodName: "HookList",
+			Handler:    _AgentService_HookList_Handler,
 		},
 		{
 			MethodName: "MailboxUsage",

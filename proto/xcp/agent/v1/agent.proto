@@ -299,6 +299,14 @@ service AgentService {
   // (FAILED_PRECONDITION). Empty content removes the file.
   rpc ConfigOverrideSet(ConfigOverrideSetRequest) returns (ConfigOverrideSetResponse);
 
+  // HookRun runs the admin's hook programs of an event and phase (ADR-0094): a
+  // pre-hook that fails blocks the action. Only a known event, from a folder
+  // and with programs that only root may write.
+  rpc HookRun(HookRunRequest) returns (HookRunResponse);
+
+  // HookList lists the hook programs found, and why any will not run.
+  rpc HookList(HookListRequest) returns (HookListResponse);
+
   // MailboxUsage lists a mailbox's folders with their messages and size.
   rpc MailboxUsage(MailboxUsageRequest) returns (MailboxUsageResponse);
   // MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2333,4 +2341,37 @@ message ConfigOverrideSetRequest {
 
 message ConfigOverrideSetResponse {
   bool changed = 1;
+}
+
+message HookRunRequest {
+  string event = 1; // account.create, account.suspend, ...
+  string phase = 2; // pre or post
+  bytes payload = 3; // JSON, on the programs' standard input
+}
+
+message HookResult {
+  string name = 1;
+  int32 exit_code = 2;
+  bool timed_out = 3;
+  string output = 4; // first 4 KiB
+}
+
+message HookRunResponse {
+  bool blocked = 1;
+  string blocked_by = 2;
+  string message = 3; // why, in a line
+  repeated HookResult results = 4;
+}
+
+message HookListRequest {}
+
+message HookScript {
+  string event = 1;
+  string phase = 2;
+  string name = 3;
+  string problem = 4; // empty: it will run
+}
+
+message HookListResponse {
+  repeated HookScript items = 1;
 }
