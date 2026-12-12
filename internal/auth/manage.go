@@ -156,6 +156,8 @@ type NewLogin struct {
 	MustChangePassword bool
 	Permissions        []string // a sub-user's areas (role subuser)
 	StaffAreas         []string // a staff login's areas (role admin); nil: a full admin
+	// Temporary is a helper's login made for a support link (ADR-0101); only the support service sets it.
+	Temporary bool
 }
 
 // subUserNameRe is the name of a sub-user: the account's name, a dot and
@@ -177,6 +179,9 @@ func (s *Service) CreateLogin(ctx context.Context, c Client, actor *Principal, i
 		if in.Role != store.RoleAdmin || !errors.As(err, &ve) || ve.Code != validate.CodeReserved {
 			return nil, validate.WithField(err, "username")
 		}
+	}
+	if store.IsSupportLogin(username) && !in.Temporary {
+		return nil, &validate.Error{Field: "username", Code: validate.CodeReserved, Message: "this name is kept for support links"}
 	}
 	switch in.Role {
 	case store.RoleAdmin, store.RoleReseller, store.RoleUser, store.RoleSubuser:

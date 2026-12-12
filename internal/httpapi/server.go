@@ -52,6 +52,7 @@ import (
 	"github.com/siyamex/XCP/internal/staff"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/support"
 	"github.com/siyamex/XCP/internal/team"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/transfer"
@@ -84,6 +85,7 @@ type Deps struct {
 	Malware       *malware.Service
 	Advisor       *advisor.Service
 	Staff         *staff.Service
+	Support       *support.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -176,6 +178,10 @@ func New(d Deps) *Server {
 	s.routes = []route{
 		{method: "GET", path: "/api/v1/health", access: public, h: s.health},
 		{method: "POST", path: "/api/v1/auth/login", access: public, h: s.login},
+		{method: "POST", path: "/api/v1/auth/support", access: public, h: s.redeemSupportLink},
+		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
+		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
+		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},
 		{method: "POST", path: "/api/v1/auth/2fa/verify", access: pendingMFA, h: s.verify2FA},
 		{method: "POST", path: "/api/v1/auth/2fa/passkey/begin", access: pendingMFA, h: s.beginPasskeyMFA},
 		{method: "POST", path: "/api/v1/auth/2fa/passkey/finish", access: pendingMFA, h: s.finishPasskeyMFA},

@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
+import { SupportLinksCard } from "./SupportLinksCard";
 
 type Member = components["schemas"]["StaffMember"];
 
@@ -25,6 +26,7 @@ export function StaffPage() {
       </Card>
       <AddStaff areas={q.data.areas} />
       {q.data.items.length === 0 ? <p className="text-sm text-slate-500">{t("staff.none")}</p> : q.data.items.map((m) => <StaffCard key={m.id} m={m} areas={q.data.areas} />)}
+      <SupportLinksCard />
     </div>
   );
 }

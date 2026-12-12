@@ -39,6 +39,7 @@ import { RedisPage } from "./pages/RedisPage";
 import { MalwarePage } from "./pages/MalwarePage";
 import { AdvisorPage } from "./pages/AdvisorPage";
 import { StaffPage } from "./pages/StaffPage";
+import { SupportRedeemPage } from "./pages/SupportRedeemPage";
 import { ResellerDnsTemplatePage } from "./pages/ResellerDnsTemplatePage";
 import { ResourcesPage } from "./pages/ResourcesPage";
 import { TeamPage } from "./pages/TeamPage";
@@ -50,6 +51,7 @@ import { StatsPage } from "./pages/StatsPage";
 const rootRoute = createRootRoute({ component: () => <><BrandingEffects /><Outlet /></> });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
+const supportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/support/$token", component: SupportRedeemPage });
 
 // Pathless layout: every child needs a logged-in user (AppLayout redirects otherwise).
 const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: AppLayout });
@@ -108,6 +110,7 @@ const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sess
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  supportRoute,
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,

@@ -751,6 +751,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a support link
+         * @description ADM-SUP-02, ADR-0101. The helper's token from the link, once: it signs the helper in as a temporary staff login (ADR-0089) with the link's areas, until the link expires or is revoked. A token that is wrong, used, expired or revoked gets the same 401.
+         */
+        post: operations["redeemSupportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Support links (full admins) */
+        get: operations["listSupportLinks"];
+        put?: never;
+        /**
+         * Make a support link
+         * @description A link that gives a helper a temporary staff login with some areas (accounts, dns, mail, databases, monitoring) for 1 to 72 hours. The token is in this answer only. At most 20 at a time.
+         */
+        post: operations["createSupportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a support link at once
+         * @description Ends the helper's session and makes the token useless.
+         */
+        delete: operations["revokeSupportLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/php-extensions": {
         parameters: {
             query?: never;
@@ -6957,6 +7018,22 @@ export interface components {
             disable: string[];
             job_id?: string;
         };
+        SupportLink: {
+            id: string;
+            note: string;
+            areas: string[];
+            /** @enum {string} */
+            state: "waiting" | "in_use" | "ended" | "expired" | "revoked";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            used_at: string | null;
+            used_ip: string;
+            /** @description Only in the answer that made the link. */
+            token?: string;
+        };
         StaffMember: {
             id: string;
             username: string;
@@ -10735,6 +10812,113 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    redeemSupportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csrf_token: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    listSupportLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links, with the areas that can be given. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SupportLink"][];
+                        areas: string[];
+                        max_hours: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createSupportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note?: string;
+                    areas: string[];
+                    hours?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportLink"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    revokeSupportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

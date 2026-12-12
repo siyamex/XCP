@@ -31,6 +31,9 @@ func (s *Service) MFAEnrollmentRequired(l *store.Login) bool {
 	if l.TOTPEnabled() {
 		return false
 	}
+	if store.IsSupportLogin(l.Username) {
+		return false // its way in is the link an admin made with two-factor sign-in (ADR-0101)
+	}
 	var required bool
 	switch policy {
 	case MFAAdmins:

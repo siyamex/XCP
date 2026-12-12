@@ -1093,6 +1093,83 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /auth/support:
+    post:
+      tags: [auth]
+      summary: Open a support link
+      description: "ADM-SUP-02, ADR-0101. The helper's token from the link, once: it signs the helper in as a temporary staff login (ADR-0089) with the link's areas, until the link expires or is revoked. A token that is wrong, used, expired or revoked gets the same 401."
+      operationId: redeemSupportLink
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token], additionalProperties: false, properties: { token: { type: string } } }
+      responses:
+        "200":
+          description: Signed in; the session cookie is set.
+          content:
+            application/json:
+              schema: { type: object, required: [csrf_token], properties: { csrf_token: { type: string } } }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /support-links:
+    get:
+      tags: [server]
+      summary: Support links (full admins)
+      operationId: listSupportLinks
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The links, with the areas that can be given.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, areas, max_hours]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/SupportLink" } }
+                  areas: { type: array, items: { type: string } }
+                  max_hours: { type: integer }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Make a support link
+      description: "A link that gives a helper a temporary staff login with some areas (accounts, dns, mail, databases, monitoring) for 1 to 72 hours. The token is in this answer only. At most 20 at a time."
+      operationId: createSupportLink
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [areas]
+              additionalProperties: false
+              properties:
+                note: { type: string, maxLength: 200 }
+                areas: { type: array, items: { type: string } }
+                hours: { type: integer, minimum: 1, maximum: 72 }
+      responses:
+        "201": { description: Made., content: { application/json: { schema: { $ref: "#/components/schemas/SupportLink" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /support-links/{id}:
+    delete:
+      tags: [server]
+      summary: End a support link at once
+      description: Ends the helper's session and makes the token useless.
+      operationId: revokeSupportLink
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Ended. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/php-extensions:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -8349,6 +8426,19 @@ components:
         enable: { type: array, items: { type: string } }
         disable: { type: array, items: { type: string } }
         job_id: { type: string }
+    SupportLink:
+      type: object
+      required: [id, note, areas, state, created_at, expires_at, used_at, used_ip]
+      properties:
+        id: { type: string }
+        note: { type: string }
+        areas: { type: array, items: { type: string } }
+        state: { type: string, enum: [waiting, in_use, ended, expired, revoked] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        used_at: { type: [string, "null"], format: date-time }
+        used_ip: { type: string }
+        token: { type: string, description: "Only in the answer that made the link." }
     StaffMember:
       type: object
       required: [id, username, email, areas, active, totp, must_change_password, last_login_at, created_at]

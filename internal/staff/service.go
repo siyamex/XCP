@@ -106,6 +106,9 @@ func (s *Service) List(ctx context.Context, p *auth.Principal) (List, error) {
 	}
 	out := List{Items: make([]Member, 0, len(ls)), Areas: s.areas, Max: MaxStaff}
 	for i := range ls {
+		if store.IsSupportLogin(ls[i].Username) {
+			continue // a helper's login of a support link: its own page
+		}
 		out.Items = append(out.Items, memberOf(&ls[i]))
 	}
 	return out, nil
@@ -130,7 +133,7 @@ func (s *Service) Add(ctx context.Context, c auth.Client, p *auth.Principal, in 
 	}
 	if cur, err := s.db.StaffLogins(ctx); err != nil {
 		return Member{}, err
-	} else if len(cur) >= MaxStaff {
+	} else if n := len(slices.DeleteFunc(cur, func(l store.Login) bool { return store.IsSupportLogin(l.Username) })); n >= MaxStaff {
 		return Member{}, apperr.NewConflict("too_many", "at most 50 staff logins")
 	}
 	l, err := s.auth.CreateLogin(ctx, c, p, auth.NewLogin{

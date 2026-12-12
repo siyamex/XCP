@@ -2008,6 +2008,21 @@
     "help": "Choose which of the extensions the server offers your PHP loads. Your sites then run in a PHP process of their own, which uses a little more memory than the shared one. Untick everything you changed to go back to the shared one.",
     "off": "not loaded by default"
   },
+  "support": {
+    "title": "Support access",
+    "help": "A link that gives a helper, for a few hours, a staff login with only the areas you choose (the same areas as staff logins; never the firewall, backups, settings or the root terminal). The helper opens the link once, needs no password and no two-factor code, and is signed out when the link expires. You can end it at once. Anyone who has the link before it is opened can use it, so send it only to the helper.",
+    "made": "The link is shown only now. Copy it and send it to the helper:",
+    "link": "Support link",
+    "copy": "Copy",
+    "note": "Who and why",
+    "hours": "Valid for (hours, at most {{max}})",
+    "make": "Make a link",
+    "revoke": "End now",
+    "invalid": "This support link is not valid any more. Ask for a new one.",
+    "opening": "Opening the support link…",
+    "col": { "note": "Note", "areas": "Areas", "state": "State", "expires": "Ends" },
+    "states": { "waiting": "not opened yet", "in_use": "in use", "ended": "ended", "expired": "expired, not opened", "revoked": "ended by you" }
+  },
   "overrides": {
     "title": "Config overrides",
     "help": "Settings of your own for SSH, Dovecot and PHP, written to a file of their own beside what XCP manages. The service's own checker must accept the whole configuration, or nothing changes and the old file stays. The service is reloaded when it is accepted. Careful: a wrong SSH setting can lock you out even when it is valid. For SSH, the settings XCP manages itself (password and root login) win over these.",

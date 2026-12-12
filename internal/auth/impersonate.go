@@ -57,3 +57,26 @@ func (s *Service) Impersonate(ctx context.Context, c Client, actor *Principal, t
 	}
 	return token, nil
 }
+
+// StartSupportSession signs in the helper's login of a support link (ADR-0101): a
+// session that ends when the link does, or at the longest session time, with the
+// second factor counted as passed (the link was made by an admin who had it).
+func (s *Service) StartSupportSession(ctx context.Context, c Client, l *store.Login, until time.Time) (string, error) {
+	if !store.IsSupportLogin(l.Username) || l.Status != store.LoginActive {
+		return "", ErrNoImpersonation
+	}
+	now := s.now()
+	token, idHash := newToken()
+	exp := until
+	if m := now.Add(s.sessionMax()); m.Before(exp) {
+		exp = m
+	}
+	sess := &store.Session{
+		IDHash: idHash, LoginID: l.ID, MFAPassed: true, IP: c.IP,
+		UserAgent: truncate(c.UserAgent, 512), CreatedAt: now, LastSeenAt: now, ExpiresAt: exp,
+	}
+	if err := s.db.CreateSession(ctx, sess); err != nil {
+		return "", err
+	}
+	return token, nil
+}
