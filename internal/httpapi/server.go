@@ -232,6 +232,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/suspend", access: authed, roles: adminOrReseller, h: s.suspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/unsuspend", access: authed, roles: adminOrReseller, h: s.unsuspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/rename", access: authed, roles: adminOrReseller, h: s.renameAccount},
+		{method: "PUT", path: "/api/v1/accounts/{id}/demo", access: authed, roles: adminOrReseller, h: s.setAccountDemo},
 		{method: "POST", path: "/api/v1/accounts/{id}/password", access: authed, roles: adminOrReseller, h: s.setAccountPassword},
 		{method: "POST", path: "/api/v1/accounts/move", access: authed, roles: adminOnly, h: s.moveAccounts},
 		{method: "GET", path: "/api/v1/accounts/usage", access: authed, roles: adminOrReseller, h: s.accountUsage},
@@ -742,6 +743,9 @@ func (s *Server) guard(r *http.Request, rt route) (*http.Request, error) {
 		if p, err = authorizeRole(p, rt); err != nil {
 			return r, err
 		}
+		if err := s.demoGuard(ctx, p, rt, unsafe); err != nil {
+			return r, err
+		}
 		if p.Login.MustChangePassword && !rt.allowMustChange {
 			return r, errMustChangePwd
 		}
@@ -777,6 +781,9 @@ func (s *Server) guardToken(r *http.Request, rt route, token string, unsafe bool
 	}
 	p, err := authorizeRole(tp.Principal, rt)
 	if err != nil {
+		return r, err
+	}
+	if err := s.demoGuard(r.Context(), p, rt, unsafe); err != nil {
 		return r, err
 	}
 	switch {

@@ -274,3 +274,19 @@ func (s *Server) renameAccount(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusAccepted, a)
 	return nil
 }
+
+// setAccountDemo turns demo mode on or off (ADM-ACC-13, ADR-0102).
+func (s *Server) setAccountDemo(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Demo bool `json:"demo"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	a, err := s.Accounts.SetDemo(r.Context(), client(r), principal(r), r.PathValue("id"), in.Demo)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, a)
+	return nil
+}

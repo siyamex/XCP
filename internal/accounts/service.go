@@ -38,6 +38,7 @@ type Account struct {
 	PackageName   string    `json:"package_name"`
 	Status        string    `json:"status"`
 	StatusDetail  string    `json:"status_detail"`
+	Demo          bool      `json:"demo"` // read-only for its own logins (ADM-ACC-13)
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 	OwnerID       string    `json:"owner_id,omitempty"` // the reseller who owns it; empty: the admins
@@ -202,7 +203,7 @@ func event(c auth.Client, p *auth.Principal, action, accountID string, details m
 func (s *Service) view(ctx context.Context, a *store.Account) Account {
 	v := Account{
 		ID: a.ID, Username: a.Username, UID: a.UID, PrimaryDomain: a.PrimaryDomain, Email: a.Email,
-		OwnerID: a.OwnerID, PHPVersion: a.PHPVersion, PackageID: a.PackageID, Status: a.Status, StatusDetail: a.StatusDetail, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		OwnerID: a.OwnerID, PHPVersion: a.PHPVersion, PackageID: a.PackageID, Status: a.Status, StatusDetail: a.StatusDetail, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Demo: a.Demo,
 	}
 	if pk, err := s.db.PackageByID(ctx, a.PackageID); err == nil {
 		v.PackageName = pk.Name
@@ -735,4 +736,32 @@ func (s *Service) Terminate(ctx context.Context, c auth.Client, p *auth.Principa
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "account.terminate", a.ID, map[string]any{"username": a.Username}))
 	})
+}
+
+// IsDemo reports whether an account is in demo mode (read-only for its own logins, ADR-0102).
+func (s *Service) IsDemo(ctx context.Context, accountID string) bool {
+	a, err := s.db.AccountByID(ctx, accountID)
+	return err == nil && a.Demo
+}
+
+// SetDemo turns demo mode of an account on or off (admins and the account's reseller).
+func (s *Service) SetDemo(ctx context.Context, c auth.Client, p *auth.Principal, id string, demo bool) (Account, error) {
+	if err := s.allowed(ctx, p, store.PrivModify); err != nil {
+		return Account{}, err
+	}
+	a, err := s.account(ctx, p, id)
+	if err != nil {
+		return Account{}, err
+	}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetAccountDemo(ctx, tx, a.ID, demo); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "account.demo", a.ID, map[string]any{"demo": demo}))
+	})
+	if err != nil {
+		return Account{}, err
+	}
+	a.Demo = demo
+	return s.view(ctx, a), nil
 }

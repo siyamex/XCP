@@ -93,7 +93,7 @@ export function AccountsPage() {
                   </td>
                   <td className="px-4 py-3">{a.primary_domain}</td>
                   <td className="px-4 py-3">{a.package_name}</td>
-                  <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
+                  <td className="px-4 py-3"><StatusBadge status={a.status} />{a.demo && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("accounts.demoBadge")}</span>}</td>
                   <td className="px-4 py-3">{fmtDate(a.created_at)}</td>
                 </tr>
               ))}
@@ -284,6 +284,7 @@ export function AccountDetailPage() {
   const suspend = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/suspend", { ...path, body: { reason } })), onSuccess: started });
   const unsuspend = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/unsuspend", path)), onSuccess: started });
   const setPw = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/password", { ...path, body: { password, must_change: mustChange } })), onSuccess: () => setPassword("") });
+  const demo = useMutation({ mutationFn: (on: boolean) => unwrap(api.PUT("/accounts/{id}/demo", { ...path, body: { demo: on } })), onSuccess: refresh });
   const [newName, setNewName] = useState("");
   const rename = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/rename", { ...path, body: { username: newName } })), onSuccess: (r) => { setNewName(""); started(r); } });
   const terminate = useMutation({
@@ -294,7 +295,7 @@ export function AccountDetailPage() {
   if (account.isPending) return <Spinner />;
   if (!account.data) return <ErrorAlert error={account.error} />;
   const a = account.data;
-  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? terminate.error;
+  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? demo.error ?? terminate.error;
 
   return (
     <div className="space-y-6">
@@ -397,6 +398,12 @@ export function AccountDetailPage() {
           </form>
         </Card>
       )}
+
+      <Card>
+        <CardTitle>{t("accounts.demo")}</CardTitle>
+        <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.demoHelp")}</p>
+        <Button variant={a.demo ? "primary" : "secondary"} disabled={demo.isPending} onClick={() => demo.mutate(!a.demo)}>{t(a.demo ? "accounts.demoOff" : "accounts.demoOn")}</Button>
+      </Card>
 
       <Card className="border-red-200 dark:border-red-900">
         <CardTitle>{t("accounts.terminate")}</CardTitle>

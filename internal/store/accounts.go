@@ -35,12 +35,13 @@ type Account struct {
 	PHPVersion    string // "" = server default
 	Status        string
 	StatusDetail  string
+	Demo          bool // read-only for its own logins (ADR-0102)
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
 
 const accountColumns = `id, username, uid, COALESCE(owner_id, ''), package_id, primary_domain, email,
-	php_version, status, status_detail, created_at, updated_at`
+	php_version, status, status_detail, created_at, updated_at, demo`
 
 func scanAccount(s scanner) (*Account, error) {
 	var (
@@ -48,7 +49,7 @@ func scanAccount(s scanner) (*Account, error) {
 		created, updated string
 	)
 	err := s.Scan(&a.ID, &a.Username, &a.UID, &a.OwnerID, &a.PackageID, &a.PrimaryDomain, &a.Email,
-		&a.PHPVersion, &a.Status, &a.StatusDetail, &created, &updated)
+		&a.PHPVersion, &a.Status, &a.StatusDetail, &created, &updated, &a.Demo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -219,4 +220,9 @@ func RenameAccount(ctx context.Context, q querier, id, oldName, newName string, 
 	}
 	_, err := q.ExecContext(ctx, `UPDATE backups SET username = ? WHERE account_id = ?`, newName, id)
 	return err
+}
+
+// SetAccountDemo turns the read-only demo mode of an account on or off.
+func SetAccountDemo(ctx context.Context, q querier, id string, demo bool) error {
+	return execOne(ctx, q, `UPDATE accounts SET demo = ?, updated_at = ? WHERE id = ?`, demo, FormatTime(time.Now().UTC()), id)
 }

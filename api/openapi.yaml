@@ -1200,6 +1200,25 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/demo:
+    put:
+      tags: [accounts]
+      summary: Turn the read-only demo mode of an account on or off (admins and resellers)
+      description: "ADM-ACC-13, ADR-0102. A demo account's own logins (and its sub-users and API tokens) can look at everything and change nothing: every change, and the terminal, answers 403 demo_mode; signing out and the theme still work. Whoever helps through impersonation is not stopped."
+      operationId: setAccountDemo
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [demo], additionalProperties: false, properties: { demo: { type: boolean } } }
+      responses:
+        "200": { description: Done., content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/rename:
     post:
       tags: [accounts]
@@ -9264,6 +9283,7 @@ components:
       type: object
       required: [id, username, uid, primary_domain, email, php_version, package_id, package_name, status, status_detail, created_at, updated_at]
       properties:
+        demo: { type: boolean, description: "Demo mode: read-only for its own logins (ADM-ACC-13)" }
         owner_id: { type: string, description: "The reseller who owns the account; empty: the admins" }
         id: { type: string }
         username: { type: string }

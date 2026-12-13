@@ -838,6 +838,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn the read-only demo mode of an account on or off (admins and resellers)
+         * @description ADM-ACC-13, ADR-0102. A demo account's own logins (and its sub-users and API tokens) can look at everything and change nothing: every change, and the terminal, answers 403 demo_mode; signing out and the theme still work. Whoever helps through impersonation is not stopped.
+         */
+        put: operations["setAccountDemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/rename": {
         parameters: {
             query?: never;
@@ -7818,6 +7838,8 @@ export interface components {
             }[];
         };
         Account: {
+            /** @description Demo mode: read-only for its own logins (ADM-ACC-13) */
+            demo?: boolean;
             /** @description The reseller who owns the account; empty: the admins */
             owner_id?: string;
             id: string;
@@ -10977,6 +10999,36 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    setAccountDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    demo: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     renameAccount: {
