@@ -99,9 +99,29 @@ func (e *env) scheduledBackups(t *testing.T, p *auth.Principal, accountID string
 	return out
 }
 
+// quiet waits until no job is queued or running.
+func (e *env) quiet(t *testing.T) {
+	t.Helper()
+	waitFor(t, func() bool {
+		for _, st := range []jobs.Status{jobs.StatusQueued, jobs.StatusRunning} {
+			if js, err := e.q.List(ctx, jobs.ListFilter{Status: st}); err != nil || len(js) > 0 {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// setNow changes the clock once no job is queued or running, since a job reads it.
+func (e *env) setNow(t *testing.T, f func() time.Time) {
+	t.Helper()
+	e.quiet(t)
+	e.svc.Now = f
+}
+
 func (e *env) runSchedule(t *testing.T, day int) {
 	t.Helper()
-	e.svc.Now = func() time.Time { return time.Date(2026, 11, day, 2, 5, 0, 0, time.UTC) }
+	e.setNow(t, func() time.Time { return time.Date(2026, 11, day, 2, 5, 0, 0, time.UTC) })
 	id, _ := e.q.Enqueue(ctx, backups.JobSchedule, struct{}{}, jobs.EnqueueOptions{})
 	e.waitJob(t, id)
 }

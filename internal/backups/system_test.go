@@ -48,7 +48,7 @@ func TestSystemBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	for day := range 2 {
-		e.svc.Now = func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) }
+		e.setNow(t, func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) })
 		id, _ := e.q.Enqueue(ctx, backups.JobSchedule, struct{}{}, jobs.EnqueueOptions{})
 		e.waitJob(t, id)
 		waitFor(t, func() bool {
@@ -78,7 +78,7 @@ func TestBackupReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Ten days later, alice's backup is too old and bob never had one.
-	e.svc.Now = func() time.Time { return time.Now().Add(10 * 24 * time.Hour) }
+	e.setNow(t, func() time.Time { return time.Now().Add(10 * 24 * time.Hour) })
 	r, err := e.svc.Report(ctx, e.admin)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestBackupReport(t *testing.T) {
 		}
 	}
 	// Now: alice is fine, bob (just made) too; a failed backup of bob shows first.
-	e.svc.Now = time.Now
+	e.setNow(t, time.Now)
 	e.fake.FailBackups("disk full")
 	x, _ := e.svc.Create(ctx, client, e.admin, b2.ID)
 	waitFor(t, func() bool { bk, _ := e.db.BackupByID(ctx, x.ID); return bk.Status == store.BackupFailed })

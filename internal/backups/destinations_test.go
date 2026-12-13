@@ -129,7 +129,7 @@ func TestSendAndRetainRemote(t *testing.T) {
 
 	// Four scheduled runs: each copy goes to the destination; it keeps the newest 2.
 	for day := range 4 {
-		e.svc.Now = func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) }
+		e.setNow(t, func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) })
 		id, _ := e.q.Enqueue(ctx, backups.JobSchedule, struct{}{}, jobs.EnqueueOptions{})
 		e.waitJob(t, id)
 		waitFor(t, func() bool {

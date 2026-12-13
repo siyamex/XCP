@@ -116,7 +116,7 @@ func TestScheduledIncrementalChains(t *testing.T) {
 	}
 	var seen []bool
 	for day := 2; day <= 8; day++ {
-		e.svc.Now = func() time.Time { return time.Date(2026, 11, day, 2, 5, 0, 0, time.UTC) }
+		e.setNow(t, func() time.Time { return time.Date(2026, 11, day, 2, 5, 0, 0, time.UTC) })
 		id, _ := e.q.Enqueue(ctx, backups.JobSchedule, struct{}{}, jobs.EnqueueOptions{})
 		e.waitJob(t, id)
 		e.settle(t, a.ID)
@@ -145,6 +145,7 @@ func TestScheduledIncrementalChains(t *testing.T) {
 		}
 	}
 	// Old chains were removed once nothing builds on them: far fewer than seven are left.
+	e.quiet(t)
 	bs, _ := store.AccountBackups(ctx, e.db.R, a.ID)
 	if len(bs) > 5 {
 		t.Errorf("%d backups kept with keep 2", len(bs))

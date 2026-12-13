@@ -246,7 +246,7 @@ func TestScheduledBackups(t *testing.T) {
 	}
 	// Three scheduled runs, one per day: only the newest two are kept.
 	for day := range 3 {
-		e.svc.Now = func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) }
+		e.setNow(t, func() time.Time { return time.Date(2026, 11, 2+day, 2, 5, 0, 0, time.UTC) })
 		id, err := e.q.Enqueue(ctx, backups.JobSchedule, struct{}{}, jobs.EnqueueOptions{})
 		if err != nil {
 			t.Fatal(err)
