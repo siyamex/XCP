@@ -47,6 +47,7 @@ var Catalog = []Feature{
 	{"compilers", "advanced"},       // may run the compilers when the server restricts them (ADM-SEC-09)
 	{"stats", "stats"},
 	{"logs", "stats"},
+	{"uptime", "stats"}, // watch a page of its domains and get mail when it stops answering (USR-STAT-06)
 }
 
 // IsFeature reports whether key is in the catalog.

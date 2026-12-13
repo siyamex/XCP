@@ -273,6 +273,7 @@
     "waf": "Web application firewall",
     "web_directives": "Own web server directives for a domain",
     "php_extensions": "Turn PHP extensions on or off",
+    "uptime": "Uptime checks of its sites",
     "backup_remote": "Own remote backup destinations and schedule",
     "redis": "Redis",
     "ip_blocker": "IP blocker",
@@ -2013,6 +2014,26 @@
     "help": "Choose which of the extensions the server offers your PHP loads. Your sites then run in a PHP process of their own, which uses a little more memory than the shared one. Untick everything you changed to go back to the shared one.",
     "off": "not loaded by default"
   },
+  "uptime": {
+    "title": "Uptime checks",
+    "help": "The panel opens a page of your site every minute. If it does not answer twice in a row, you get an email at the address of your account, and another when it works again. A page counts as answering when the server replies with anything below 500, also a redirect or a missing page, so pick one that exists.",
+    "none": "No page is watched yet.",
+    "domain": "Domain",
+    "pick": "Choose a domain",
+    "path": "Page",
+    "add": "Watch",
+    "now": "Check now",
+    "pause": "Pause",
+    "resume": "Resume",
+    "paused": "paused",
+    "state": { "up": "answering", "down": "not answering", "unknown": "not checked yet" },
+    "last": "Last look: {{status}} in {{ms}} ms, {{when}}",
+    "notYet": "Not looked at yet.",
+    "avail": "{{day}} in the last day, {{week}} in the last week",
+    "avg": "usually {{ms}} ms",
+    "strip": "The looks of the last hours",
+    "failed": "no answer"
+  },
   "support": {
     "title": "Support access",
     "help": "A link that gives a helper, for a few hours, a staff login with only the areas you choose (the same areas as staff logins; never the firewall, backups, settings or the root terminal). The helper opens the link once, needs no password and no two-factor code, and is signed out when the link expires. You can end it at once. Anyone who has the link before it is opened can use it, so send it only to the helper.",
@@ -3097,7 +3118,9 @@
       "traffic_warning": "Traffic almost used up",
       "traffic_full": "Traffic used up",
       "ssl_failed": "Free certificate could not be issued",
-      "ssl_expiring": "Uploaded certificate expires soon"
+      "ssl_expiring": "Uploaded certificate expires soon",
+      "site_down": "A watched page is not answering",
+      "site_up": "A watched page answers again"
     },
     "preview": "Preview",
     "sendTest": "Send me a test",

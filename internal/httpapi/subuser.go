@@ -44,6 +44,7 @@ var areaPrefixes = map[string]string{
 	"/api/v1/database-users/{id}":          "databases",
 	"/api/v1/accounts/{id}/stats":          "stats",
 	"/api/v1/accounts/{id}/logs":           "stats",
+	"/api/v1/accounts/{id}/uptime":         "stats",
 	"/api/v1/accounts/{id}/resources":      "stats",
 	"/api/v1/accounts/{id}/usage-history":  "stats",
 	"/api/v1/accounts/{id}/malware":        "security",

@@ -28,10 +28,12 @@ const (
 	NoticeTrafficFull    = "traffic_full"
 	NoticeSSLFailed      = "ssl_failed"   // AutoSSL could not get a certificate for a domain
 	NoticeSSLExpiring    = "ssl_expiring" // an uploaded certificate expires soon
+	NoticeSiteDown       = "site_down"    // a watched page stopped answering (USR-STAT-06)
+	NoticeSiteUp         = "site_up"      // and answers again
 )
 
 // NoticeKinds lists them in display order.
-var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring}
+var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring, NoticeSiteDown, NoticeSiteUp}
 
 // SSLExpiryDays is how close to expiry an uploaded certificate's notice goes out.
 const SSLExpiryDays = 14
@@ -55,6 +57,8 @@ var defaultNotices = map[string][2]string{
 	NoticeTrafficFull:    {"Your traffic this month is used up", "Hello,\n\nThe account {{username}} for {{domain}} has used all of its monthly traffic ({{used}} of {{limit}}). Contact {{owner}} if your website should stay reachable.\n"},
 	NoticeSSLFailed:      {"No HTTPS certificate for {{name}}", "Hello,\n\nThe free certificate for {{name}} could not be issued or renewed, so visitors may see a security warning.\n\nReason: {{reason}}\n\nThis usually means the domain does not point to this server. Check its DNS, or see SSL/TLS in {{product_name}}: {{panel_url}}\n"},
 	NoticeSSLExpiring:    {"The certificate for {{name}} expires on {{date}}", "Hello,\n\nThe certificate you uploaded for {{name}} expires on {{date}}. After that, visitors see a security warning.\n\nUpload a renewed certificate, or switch the domain to the free automatic certificate, under SSL/TLS in {{product_name}}: {{panel_url}}\n"},
+	NoticeSiteDown:       {"{{name}} is not answering", "Hello,\n\nThe page {{url}} has stopped answering since {{since}}.\n\nWhat we saw: {{reason}}\n\nWe tell you again when it works. Uptime checks are under Statistics in {{product_name}}: {{panel_url}}\n"},
+	NoticeSiteUp:         {"{{name}} answers again", "Hello,\n\nThe page {{url}} answers again. It was not available for {{duration}}.\n"},
 }
 
 // UsePlans and UseDisk give the service what the usage notices need: the
@@ -154,6 +158,18 @@ func (s *Service) AccountEvent(ctx context.Context, a *store.Account, kind, reas
 		return
 	}
 	if _, err := s.jobs.Enqueue(ctx, JobNotice, noticePayload{AccountID: a.ID, Kind: kind, Extra: map[string]string{"reason": reason}},
+		jobs.EnqueueOptions{AccountID: a.ID, MaxAttempts: 3}); err != nil {
+		s.log.Warn("queue a notice", "account", a.Username, "kind", kind, "err", err)
+	}
+}
+
+// Notify queues a notice of kind with texts for its {{variables}}, when
+// notices are on and the account has an email address.
+func (s *Service) Notify(ctx context.Context, a *store.Account, kind string, extra map[string]string) {
+	if a.Email == "" || !s.noticesOn(ctx) {
+		return
+	}
+	if _, err := s.jobs.Enqueue(ctx, JobNotice, noticePayload{AccountID: a.ID, Kind: kind, Extra: extra},
 		jobs.EnqueueOptions{AccountID: a.ID, MaxAttempts: 3}); err != nil {
 		s.log.Warn("queue a notice", "account", a.Username, "kind", kind, "err", err)
 	}

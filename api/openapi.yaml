@@ -1200,6 +1200,94 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/uptime:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [stats]
+      summary: The pages watched for uptime
+      description: "USR-STAT-06, ADR-0103. Needs the uptime feature. Every minute the panel fetches each page; one that fails twice in a row is down and the account's email is told, and told again when it answers. Up is any answer below 500."
+      operationId: listUptime
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The checks and how many an account may have.
+          content: { application/json: { schema: { type: object, required: [items, max], properties: { items: { type: array, items: { $ref: "#/components/schemas/UptimeCheck" } }, max: { type: integer } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [stats]
+      summary: Watch a page
+      description: "domain_id: one of the account's domains (not a wildcard); path starts with / (default /). The page is fetched over https when the domain has a certificate, else http. 409 limit_reached at five pages, exists when the domain is watched already."
+      operationId: createUptime
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UptimeInput" } } }
+      responses:
+        "201": { description: Watching., content: { application/json: { schema: { $ref: "#/components/schemas/UptimeCheck" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/uptime/{check}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: check, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [stats]
+      summary: Change the path or switch a check on or off
+      description: "A changed path or a check switched off starts over: state unknown, no failures counted."
+      operationId: updateUptime
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UptimeInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/UptimeCheck" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [stats]
+      summary: Stop watching a page
+      operationId: deleteUptime
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed, with its looks. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/uptime/{check}/samples:
+    get:
+      tags: [stats]
+      summary: The looks of the last hours
+      description: "Oldest first; a week is kept."
+      operationId: uptimeSamples
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: check, in: path, required: true, schema: { type: string } }
+        - { name: hours, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 168, default: 24 } }
+      responses:
+        "200":
+          description: The looks.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/UptimeSample" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/uptime/{check}/run:
+    post:
+      tags: [stats]
+      summary: Look at the page now
+      description: "Fetches it at once and counts the result like the minutely look does."
+      operationId: uptimeNow
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: check, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The check after the look., content: { application/json: { schema: { $ref: "#/components/schemas/UptimeCheck" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/demo:
     put:
       tags: [accounts]
@@ -5907,7 +5995,7 @@ paths:
       operationId: putNotice
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up] } }
       requestBody:
         required: true
         content:
@@ -8428,6 +8516,39 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    UptimeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        domain_id: { type: string, description: Needed to create }
+        path: { type: string, example: /health }
+        enabled: { type: boolean }
+    UptimeCheck:
+      type: object
+      required: [id, domain_id, domain, path, enabled, state, last_status, last_ms, last_error, uptime_24h, uptime_7d, avg_ms_24h]
+      properties:
+        id: { type: string }
+        domain_id: { type: string }
+        domain: { type: string }
+        path: { type: string }
+        enabled: { type: boolean }
+        state: { type: string, enum: [unknown, up, down] }
+        down_since: { type: string, format: date-time }
+        last_at: { type: string, format: date-time }
+        last_status: { type: integer, description: HTTP status of the last look; 0 when nothing answered }
+        last_ms: { type: integer }
+        last_error: { type: string }
+        uptime_24h: { type: [number, "null"], description: Percent of the looks of the last day that answered }
+        uptime_7d: { type: [number, "null"] }
+        avg_ms_24h: { type: integer, description: Mean answer time of the good looks of the last day }
+    UptimeSample:
+      type: object
+      required: [at, ok, status, ms]
+      properties:
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        status: { type: integer }
+        ms: { type: integer }
     PHPExtensions:
       type: object
       required: [extensions, enable, disable]
@@ -10017,7 +10138,7 @@ components:
       type: object
       required: [kind, subject, body, custom]
       properties:
-        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring] }
+        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up] }
         subject: { type: string }
         body: { type: string }
         custom: { type: boolean, description: "false: the built-in text, or the admin's for a reseller" }

@@ -56,6 +56,7 @@ import (
 	"github.com/siyamex/XCP/internal/team"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/transfer"
+	"github.com/siyamex/XCP/internal/uptime"
 	"github.com/siyamex/XCP/internal/waf"
 	"github.com/siyamex/XCP/internal/webapps"
 	"github.com/siyamex/XCP/internal/wpmanager"
@@ -86,6 +87,7 @@ type Deps struct {
 	Advisor       *advisor.Service
 	Staff         *staff.Service
 	Support       *support.Service
+	Uptime        *uptime.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -255,6 +257,12 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/domains/{id}/custom-directives", access: authed, roles: adminOrUser, h: s.putUserDirectives},
 		{method: "GET", path: "/api/v1/accounts/{id}/php-extensions", access: authed, roles: adminOrUser, h: s.getPHPExtensions},
 		{method: "PUT", path: "/api/v1/accounts/{id}/php-extensions", access: authed, roles: adminOrUser, h: s.putPHPExtensions},
+		{method: "GET", path: "/api/v1/accounts/{id}/uptime", access: authed, roles: adminOrUser, h: s.listUptime},
+		{method: "POST", path: "/api/v1/accounts/{id}/uptime", access: authed, roles: adminOrUser, h: s.createUptime},
+		{method: "PUT", path: "/api/v1/accounts/{id}/uptime/{check}", access: authed, roles: adminOrUser, h: s.updateUptime},
+		{method: "DELETE", path: "/api/v1/accounts/{id}/uptime/{check}", access: authed, roles: adminOrUser, h: s.deleteUptime},
+		{method: "GET", path: "/api/v1/accounts/{id}/uptime/{check}/samples", access: authed, roles: adminOrUser, h: s.uptimeSamples},
+		{method: "POST", path: "/api/v1/accounts/{id}/uptime/{check}/run", access: authed, roles: adminOrUser, h: s.uptimeNow},
 		{method: "PUT", path: "/api/v1/domains/{id}/preview", access: authed, roles: adminOrUser, h: s.putPreview},
 		{method: "PUT", path: "/api/v1/domains/{id}/env", access: authed, roles: adminOrUser, h: s.putDomainEnv},
 		{method: "PUT", path: "/api/v1/domains/{id}/maintenance", access: authed, roles: adminOrUser, h: s.putMaintenance},

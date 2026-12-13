@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
+import { UptimeCard } from "./UptimeCard";
 
 type Bandwidth = components["schemas"]["Bandwidth"];
 type Bytes = components["schemas"]["Bytes"];
@@ -36,7 +37,7 @@ export function StatsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("stats.title")}</h1>
-      {id ? <><BandwidthCard accountId={id} /><VisitorsCard accountId={id} /><LogsCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {id ? <><BandwidthCard accountId={id} /><UptimeCard accountId={id} /><VisitorsCard accountId={id} /><LogsCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

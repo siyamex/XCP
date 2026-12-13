@@ -838,6 +838,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The pages watched for uptime
+         * @description USR-STAT-06, ADR-0103. Needs the uptime feature. Every minute the panel fetches each page; one that fails twice in a row is down and the account's email is told, and told again when it answers. Up is any answer below 500.
+         */
+        get: operations["listUptime"];
+        put?: never;
+        /**
+         * Watch a page
+         * @description domain_id: one of the account's domains (not a wildcard); path starts with / (default /). The page is fetched over https when the domain has a certificate, else http. 409 limit_reached at five pages, exists when the domain is watched already.
+         */
+        post: operations["createUptime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/uptime/{check}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                check: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the path or switch a check on or off
+         * @description A changed path or a check switched off starts over: state unknown, no failures counted.
+         */
+        put: operations["updateUptime"];
+        post?: never;
+        /** Stop watching a page */
+        delete: operations["deleteUptime"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/uptime/{check}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The looks of the last hours
+         * @description Oldest first; a week is kept.
+         */
+        get: operations["uptimeSamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/uptime/{check}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at the page now
+         * @description Fetches it at once and counts the result like the minutely look does.
+         */
+        post: operations["uptimeNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/demo": {
         parameters: {
             query?: never;
@@ -7024,6 +7114,42 @@ export interface components {
                 problem: string;
             }[];
         };
+        UptimeInput: {
+            /** @description Needed to create */
+            domain_id?: string;
+            /** @example /health */
+            path?: string;
+            enabled?: boolean;
+        };
+        UptimeCheck: {
+            id: string;
+            domain_id: string;
+            domain: string;
+            path: string;
+            enabled: boolean;
+            /** @enum {string} */
+            state: "unknown" | "up" | "down";
+            /** Format: date-time */
+            down_since?: string;
+            /** Format: date-time */
+            last_at?: string;
+            /** @description HTTP status of the last look; 0 when nothing answered */
+            last_status: number;
+            last_ms: number;
+            last_error: string;
+            /** @description Percent of the looks of the last day that answered */
+            uptime_24h: number | null;
+            uptime_7d: number | null;
+            /** @description Mean answer time of the good looks of the last day */
+            avg_ms_24h: number;
+        };
+        UptimeSample: {
+            /** Format: date-time */
+            at: string;
+            ok: boolean;
+            status: number;
+            ms: number;
+        };
         PHPExtensions: {
             extensions: {
                 name: string;
@@ -8556,7 +8682,7 @@ export interface components {
         };
         NoticeTemplate: {
             /** @enum {string} */
-            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring";
+            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up";
             subject: string;
             body: string;
             /** @description false: the built-in text, or the admin's for a reseller */
@@ -10999,6 +11125,169 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listUptime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks and how many an account may have. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UptimeCheck"][];
+                        max: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createUptime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UptimeInput"];
+            };
+        };
+        responses: {
+            /** @description Watching. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimeCheck"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateUptime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                check: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UptimeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimeCheck"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteUptime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                check: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    uptimeSamples: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                check: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The looks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UptimeSample"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    uptimeNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                check: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The check after the look. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimeCheck"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     setAccountDemo: {
@@ -17856,7 +18145,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring";
+                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up";
             };
             cookie?: never;
         };
