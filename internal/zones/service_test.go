@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -924,4 +925,35 @@ func TestResellerTemplate(t *testing.T) {
 	}
 	mk("again")
 	e.waitServed(t, "again.example", has("@ MX 10 mail.again.example."))
+}
+
+// A zone that was applied is announced to AfterApply (a provider keeping it as well, ADR-0107): once for
+// each apply, with the zone and its account.
+func TestAfterApplyHearsOfEveryApply(t *testing.T) {
+	e := newEnv(t)
+	var mu sync.Mutex
+	var heard []string
+	e.svc.AfterApply = func(_ context.Context, zoneID, accountID string) {
+		mu.Lock()
+		heard = append(heard, zoneID+"@"+accountID)
+		mu.Unlock()
+	}
+	a, p := e.account(t, "hooker", "hooker.example")
+	z := e.zone(t, p, a.ID)
+	e.waitServed(t, z.Name, func(r []string) bool { return len(r) > 0 })
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		n := len(heard)
+		mu.Unlock()
+		if n > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(heard) == 0 || heard[0] != z.ID+"@"+a.ID {
+		t.Errorf("AfterApply heard %v, want the zone %s of account %s", heard, z.ID, a.ID)
+	}
 }

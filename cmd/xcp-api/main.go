@@ -36,6 +36,7 @@ import (
 	"github.com/siyamex/XCP/internal/config"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/dnsprovider"
 	"github.com/siyamex/XCP/internal/domains"
 	"github.com/siyamex/XCP/internal/files"
 	"github.com/siyamex/XCP/internal/firewall"
@@ -272,6 +273,8 @@ func serve(args []string) error {
 	})
 	accts.OnTerminated(func(ctx context.Context, a *store.Account) { whs.Emit(ctx, a, webhooks.EventTerminated, nil) })
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
+	dnsprov := dnsprovider.NewService(a.DB, a.Audit, queue, a.Box)
+	zs.AfterApply = dnsprov.ZoneChanged
 	tks := tickets.NewService(a.DB, a.Audit)
 	tks.OnMessage = ticketNotifier(a.DB, msgs,
 		func(ctx context.Context) string {
@@ -366,6 +369,7 @@ func serve(args []string) error {
 	ress.RegisterHistoryJobs(worker)
 	upt.RegisterJobs(worker)
 	whs.RegisterJobs(worker)
+	dnsprov.RegisterJobs(worker)
 	sshs.RegisterJobs(worker)
 	bks.UseBox(a.Box)
 	bks.RegisterJobs(worker)
@@ -417,6 +421,9 @@ func serve(args []string) error {
 	if err := whs.Schedule(sched); err != nil {
 		return err
 	}
+	if err := dnsprov.Schedule(sched); err != nil {
+		return err
+	}
 	go sched.Run(ctx)
 	// Catch up at once: zones may wait for a DNS server that is there now.
 	if _, err := queue.Enqueue(ctx, zones.JobSync, struct{}{}, jobs.EnqueueOptions{
@@ -426,7 +433,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

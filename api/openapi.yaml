@@ -1288,6 +1288,131 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/dns-providers:
+    get:
+      tags: [server]
+      summary: External DNS providers (admin only)
+      description: "ADM-DNS-08, ADR-0107. A zone can be kept at a provider such as Cloudflare as well as on the panel's own DNS server. The token is never returned. Under /server, so a staff login does not reach it."
+      operationId: listDNSProviders
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The providers and the kinds the panel knows.
+          content: { application/json: { schema: { type: object, required: [items, kinds], properties: { items: { type: array, items: { $ref: "#/components/schemas/DNSProvider" } }, kinds: { type: array, items: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add a provider
+      description: "api_token is a Cloudflare API token with Zone:Read and DNS:Edit on the zones to keep there. account_id (optional) lets the panel add a zone the provider does not have yet."
+      operationId: createDNSProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DNSProviderInput" } } }
+      responses:
+        "201": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/DNSProvider" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/dns-providers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [server]
+      summary: Change a provider
+      description: "An empty api_token keeps the saved one."
+      operationId: updateDNSProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DNSProviderInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/DNSProvider" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a provider
+      description: "409 in_use while a zone is kept at it."
+      operationId: deleteDNSProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/dns-providers/{id}/test:
+    post:
+      tags: [server]
+      summary: Test a provider's token
+      description: "With an api_token in the body that one is tried (to check a new token before saving it), else the saved one. The state is ok, unreachable, bad_token, rate_limited or failed."
+      operationId: testDNSProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { api_token: { type: string } } } } }
+      responses:
+        "200": { description: What the test found., content: { application/json: { schema: { $ref: "#/components/schemas/DNSProviderTest" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /server/dns-zone-provider/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [server]
+      summary: Where a zone is kept besides the panel's own DNS server
+      operationId: getZoneProvider
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The zone's provider and how the last sync went., content: { application/json: { schema: { $ref: "#/components/schemas/ZoneProviderStatus" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Keep a zone at a provider too
+      description: "The panel's records are pushed to the provider after every change and every fifteen minutes. The panel's own DNS server keeps serving the zone. At the provider the panel only changes or removes records it made itself (marked with the comment 'managed by XCP'); others are left alone and counted as extra. A zone the provider does not have must be added there, or the provider needs an account id."
+      operationId: putZoneProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [provider_id], properties: { provider_id: { type: string } } } } }
+      responses:
+        "200": { description: Assigned; the job in job_id does the first sync., content: { application/json: { schema: { $ref: "#/components/schemas/ZoneProviderStatus" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Take a zone off its provider
+      description: "With cleanup=true the records the panel made at the provider are removed first; otherwise they stay there."
+      operationId: deleteZoneProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: cleanup, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "204": { description: Taken off. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/dns-zone-provider/{id}/sync:
+    post:
+      tags: [server]
+      summary: Push a zone to its provider now
+      operationId: syncZoneProvider
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "202": { description: Queued; the job in job_id does it., content: { application/json: { schema: { $ref: "#/components/schemas/ZoneProviderStatus" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /tickets:
     get:
       tags: [server]
@@ -8865,6 +8990,46 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    DNSProviderInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 60 }
+        kind: { type: string, enum: [cloudflare], description: Needed to create }
+        api_token: { type: string }
+        account_id: { type: string, description: "The provider's account id; empty for none" }
+    DNSProvider:
+      type: object
+      required: [id, name, kind, account_id, zones, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        account_id: { type: string }
+        zones: { type: integer, description: Zones kept at it }
+        created_at: { type: string, format: date-time }
+    DNSProviderTest:
+      type: object
+      required: [ok, state, detail]
+      properties:
+        ok: { type: boolean }
+        state: { type: string, enum: [ok, unreachable, bad_token, rate_limited, failed] }
+        detail: { type: string }
+    ZoneProviderStatus:
+      type: object
+      required: [assigned, name_servers, last_error, records, extra, skipped]
+      properties:
+        assigned: { type: boolean }
+        provider_id: { type: string }
+        provider: { type: string }
+        remote_zone_id: { type: string }
+        name_servers: { type: array, items: { type: string }, description: The provider's own name servers for the zone }
+        last_at: { type: string, format: date-time }
+        last_error: { type: string }
+        records: { type: integer, description: Records pushed }
+        extra: { type: integer, description: Records at the provider that are not the panel's and were left alone }
+        skipped: { type: integer, description: Records of a type the provider backend does not carry }
+        job_id: { type: string }
     Ticket:
       type: object
       required: [id, subject, status, opener_name, opener_role, handler, escalated, mine, waiting, created_at, updated_at]

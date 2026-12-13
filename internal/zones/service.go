@@ -57,6 +57,9 @@ type Service struct {
 	// Exchange sends DNS questions for the DNS check; nil = over the network.
 	Exchange Exchanger
 	onMail   ChangeHook
+	// AfterApply is called after a zone was applied on the DNS server (or found without one), with the zone and
+	// its account: the zone may be kept at an external provider as well (ADR-0107).
+	AfterApply func(ctx context.Context, zoneID, accountID string)
 	// LookupTXT asks the local DNS server for TXT records (ACME DNS-01);
 	// nil = 127.0.0.1:53. Tests set it.
 	LookupTXT func(ctx context.Context, name string) ([]string, error)

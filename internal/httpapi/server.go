@@ -24,6 +24,7 @@ import (
 	"github.com/siyamex/XCP/internal/branding"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/dnsprovider"
 	"github.com/siyamex/XCP/internal/domains"
 	"github.com/siyamex/XCP/internal/files"
 	"github.com/siyamex/XCP/internal/firewall"
@@ -94,6 +95,7 @@ type Deps struct {
 	Mofh          *mofh.Service
 	Webhooks      *webhooks.Service
 	Tickets       *tickets.Service
+	DNSProviders  *dnsprovider.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -212,6 +214,15 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/tickets/{id}/messages", access: authed, roles: anyAccountRole, h: s.replyTicket},
 		{method: "POST", path: "/api/v1/tickets/{id}/close", access: authed, roles: anyAccountRole, h: s.closeTicket},
 		{method: "POST", path: "/api/v1/tickets/{id}/escalate", access: authed, roles: anyAccountRole, h: s.escalateTicket},
+		{method: "GET", path: "/api/v1/server/dns-providers", access: authed, roles: adminOnly, h: s.listDNSProviders},
+		{method: "POST", path: "/api/v1/server/dns-providers", access: authed, roles: adminOnly, h: s.createDNSProvider},
+		{method: "PUT", path: "/api/v1/server/dns-providers/{id}", access: authed, roles: adminOnly, h: s.updateDNSProvider},
+		{method: "DELETE", path: "/api/v1/server/dns-providers/{id}", access: authed, roles: adminOnly, h: s.deleteDNSProvider},
+		{method: "POST", path: "/api/v1/server/dns-providers/{id}/test", access: authed, roles: adminOnly, h: s.testDNSProvider},
+		{method: "GET", path: "/api/v1/server/dns-zone-provider/{id}", access: authed, roles: adminOnly, h: s.getZoneProvider},
+		{method: "PUT", path: "/api/v1/server/dns-zone-provider/{id}", access: authed, roles: adminOnly, h: s.putZoneProvider},
+		{method: "DELETE", path: "/api/v1/server/dns-zone-provider/{id}", access: authed, roles: adminOnly, h: s.deleteZoneProvider},
+		{method: "POST", path: "/api/v1/server/dns-zone-provider/{id}/sync", access: authed, roles: adminOnly, h: s.syncZoneProvider},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},

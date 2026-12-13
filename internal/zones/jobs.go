@@ -130,12 +130,20 @@ func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 	switch {
 	case status.Code(err) == codes.NotFound:
 		// dns.sync applies it once PowerDNS is there.
+		s.afterApply(ctx, z)
 		return map[string]string{"dns": "skipped: no DNS server installed"}, s.db.SetZoneServing(ctx, z.ID, false)
 	case err != nil:
 		return nil, permanentIfRefused(err)
 	}
+	s.afterApply(ctx, z)
 	return map[string]any{"dns": "applied", "zone": z.Name, "records": len(req.GetRecords()), "changed": res.GetChanged()},
 		s.db.SetZoneServing(ctx, z.ID, true)
+}
+
+func (s *Service) afterApply(ctx context.Context, z *store.Zone) {
+	if s.AfterApply != nil {
+		s.AfterApply(ctx, z.ID, z.AccountID)
+	}
 }
 
 func (s *Service) deleteJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {

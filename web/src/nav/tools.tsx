@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, Cloud, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -192,6 +192,7 @@ const admin: ToolGroup[] = [
       { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
       { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
       { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
+      { key: "dnsProviders", to: "/dns/providers", icon: Cloud, color: "orange", keywords: "cloudflare external dns provider backend mirror route53 secondary" },
       { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "certificates letsencrypt" },
       { key: "sslStorage", to: "/ssl", hash: "storage", icon: KeyRound, color: "amber", keywords: "certificate store wildcard install any domain" },
       { key: "tlsSettings", to: "/ssl", hash: "tls", icon: ShieldCheck, color: "green", keywords: "tls protocol cipher hsts ocsp stapling" },

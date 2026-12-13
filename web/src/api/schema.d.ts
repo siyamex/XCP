@@ -928,6 +928,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/dns-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External DNS providers (admin only)
+         * @description ADM-DNS-08, ADR-0107. A zone can be kept at a provider such as Cloudflare as well as on the panel's own DNS server. The token is never returned. Under /server, so a staff login does not reach it.
+         */
+        get: operations["listDNSProviders"];
+        put?: never;
+        /**
+         * Add a provider
+         * @description api_token is a Cloudflare API token with Zone:Read and DNS:Edit on the zones to keep there. account_id (optional) lets the panel add a zone the provider does not have yet.
+         */
+        post: operations["createDNSProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a provider
+         * @description An empty api_token keeps the saved one.
+         */
+        put: operations["updateDNSProvider"];
+        post?: never;
+        /**
+         * Remove a provider
+         * @description 409 in_use while a zone is kept at it.
+         */
+        delete: operations["deleteDNSProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-providers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a provider's token
+         * @description With an api_token in the body that one is tried (to check a new token before saving it), else the saved one. The state is ok, unreachable, bad_token, rate_limited or failed.
+         */
+        post: operations["testDNSProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-zone-provider/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Where a zone is kept besides the panel's own DNS server */
+        get: operations["getZoneProvider"];
+        /**
+         * Keep a zone at a provider too
+         * @description The panel's records are pushed to the provider after every change and every fifteen minutes. The panel's own DNS server keeps serving the zone. At the provider the panel only changes or removes records it made itself (marked with the comment 'managed by XCP'); others are left alone and counted as extra. A zone the provider does not have must be added there, or the provider needs an account id.
+         */
+        put: operations["putZoneProvider"];
+        post?: never;
+        /**
+         * Take a zone off its provider
+         * @description With cleanup=true the records the panel made at the provider are removed first; otherwise they stay there.
+         */
+        delete: operations["deleteZoneProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-zone-provider/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Push a zone to its provider now */
+        post: operations["syncZoneProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tickets": {
         parameters: {
             query?: never;
@@ -7510,6 +7624,51 @@ export interface components {
                 problem: string;
             }[];
         };
+        DNSProviderInput: {
+            name?: string;
+            /**
+             * @description Needed to create
+             * @enum {string}
+             */
+            kind?: "cloudflare";
+            api_token?: string;
+            /** @description The provider's account id; empty for none */
+            account_id?: string;
+        };
+        DNSProvider: {
+            id: string;
+            name: string;
+            kind: string;
+            account_id: string;
+            /** @description Zones kept at it */
+            zones: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DNSProviderTest: {
+            ok: boolean;
+            /** @enum {string} */
+            state: "ok" | "unreachable" | "bad_token" | "rate_limited" | "failed";
+            detail: string;
+        };
+        ZoneProviderStatus: {
+            assigned: boolean;
+            provider_id?: string;
+            provider?: string;
+            remote_zone_id?: string;
+            /** @description The provider's own name servers for the zone */
+            name_servers: string[];
+            /** Format: date-time */
+            last_at?: string;
+            last_error: string;
+            /** @description Records pushed */
+            records: number;
+            /** @description Records at the provider that are not the panel's and were left alone */
+            extra: number;
+            /** @description Records of a type the provider backend does not carry */
+            skipped: number;
+            job_id?: string;
+        };
         Ticket: {
             id: string;
             subject: string;
@@ -11823,6 +11982,245 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listDNSProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers and the kinds the panel knows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DNSProvider"][];
+                        kinds: string[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createDNSProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DNSProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSProvider"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateDNSProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DNSProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSProvider"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteDNSProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    testDNSProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    api_token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the test found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSProviderTest"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getZoneProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zone's provider and how the last sync went. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneProviderStatus"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putZoneProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Assigned; the job in job_id does the first sync. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneProviderStatus"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteZoneProvider: {
+        parameters: {
+            query?: {
+                cleanup?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    syncZoneProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued; the job in job_id does it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneProviderStatus"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listTickets: {
