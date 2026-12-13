@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -126,6 +126,7 @@ const reseller: ToolGroup[] = [
       { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits" },
       { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal", keywords: "features subset plan own lists" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
+      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
       { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup customers remote sftp s3 schedule destination restore" },
@@ -158,6 +159,7 @@ const admin: ToolGroup[] = [
       { key: "resellers", to: "/resellers", icon: Briefcase, color: "violet" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk traffic" },
       { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom busiest accounts" },
+      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announcements notices" },
     ],
   },

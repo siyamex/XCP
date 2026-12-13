@@ -1288,6 +1288,87 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /webhooks:
+    get:
+      tags: [server]
+      summary: The caller's webhooks (admins and resellers)
+      description: "RSL-DEV-02, ADR-0105. A webhook gets a signed POST when something happens to one of the caller's accounts: an admin's webhooks are about the admin's own accounts, a reseller's about its customers. events lists the names a webhook may ask for."
+      operationId: listWebhooks
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The webhooks.
+          content: { application/json: { schema: { type: object, required: [items, events, max], properties: { items: { type: array, items: { $ref: "#/components/schemas/Webhook" } }, events: { type: array, items: { type: string } }, max: { type: integer } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Make a webhook
+      description: "url is an http or https address on a public host (no login in it, no localhost, no private address; names are checked again at every connection and redirects are not followed). The answer carries the secret, once: each POST has X-XCP-Signature: sha256=HMAC-SHA256(secret, body), X-XCP-Event and X-XCP-Delivery. A receiver that answers 2xx has it; anything else is tried up to six times, a few minutes apart. After 25 events in a row that failed for good, the webhook is switched off."
+      operationId: createWebhook
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WebhookInput" } } }
+      responses:
+        "201": { description: Made; the secret is shown now., content: { application/json: { schema: { $ref: "#/components/schemas/Webhook" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /webhooks/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [server]
+      summary: Change a webhook
+      description: "Any of url, events and enabled; switching it on again clears its failures. rotate_secret makes a new secret, shown in the answer once."
+      operationId: updateWebhook
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WebhookInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/Webhook" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a webhook with its deliveries
+      operationId: deleteWebhook
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /webhooks/{id}/test:
+    post:
+      tags: [server]
+      summary: Send a test event now
+      description: "Sends the event test at once and returns what came of it (status failed with the reason when the receiver did not answer 2xx)."
+      operationId: testWebhook
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The delivery., content: { application/json: { schema: { $ref: "#/components/schemas/WebhookDelivery" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /webhooks/{id}/deliveries:
+    get:
+      tags: [server]
+      summary: The latest events sent to a webhook
+      description: "The last 50, newest first; two weeks are kept."
+      operationId: webhookDeliveries
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The deliveries.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/WebhookDelivery" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /mofh:
     get:
       tags: [server]
@@ -8693,6 +8774,41 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    WebhookInput:
+      type: object
+      additionalProperties: false
+      properties:
+        url: { type: string, example: "https://billing.example.com/xcp-hook" }
+        events: { type: array, items: { type: string, enum: [account.created, account.suspended, account.unsuspended, account.terminated, quota.disk, quota.traffic] } }
+        enabled: { type: boolean }
+        rotate_secret: { type: boolean }
+    Webhook:
+      type: object
+      required: [id, url, events, enabled, fails, last_status, last_error, created_at]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        events: { type: array, items: { type: string } }
+        enabled: { type: boolean }
+        fails: { type: integer, description: Events in a row that failed for good }
+        last_at: { type: string, format: date-time }
+        last_status: { type: integer, description: HTTP status of the last answer; 0 when none }
+        last_error: { type: string }
+        created_at: { type: string, format: date-time }
+        secret: { type: string, description: Only in the answer that made it or rotated it }
+    WebhookDelivery:
+      type: object
+      required: [id, event, status, attempts, http_status, detail, created_at, payload]
+      properties:
+        id: { type: string }
+        event: { type: string }
+        status: { type: string, enum: [pending, ok, failed] }
+        attempts: { type: integer }
+        http_status: { type: integer }
+        detail: { type: string }
+        created_at: { type: string, format: date-time }
+        done_at: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true, description: "What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data" }
     MofhConnection:
       type: object
       required: [configured, insecure_tls]

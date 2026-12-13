@@ -928,6 +928,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's webhooks (admins and resellers)
+         * @description RSL-DEV-02, ADR-0105. A webhook gets a signed POST when something happens to one of the caller's accounts: an admin's webhooks are about the admin's own accounts, a reseller's about its customers. events lists the names a webhook may ask for.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Make a webhook
+         * @description url is an http or https address on a public host (no login in it, no localhost, no private address; names are checked again at every connection and redirects are not followed). The answer carries the secret, once: each POST has X-XCP-Signature: sha256=HMAC-SHA256(secret, body), X-XCP-Event and X-XCP-Delivery. A receiver that answers 2xx has it; anything else is tried up to six times, a few minutes apart. After 25 events in a row that failed for good, the webhook is switched off.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a webhook
+         * @description Any of url, events and enabled; switching it on again clears its failures. rotate_secret makes a new secret, shown in the answer once.
+         */
+        put: operations["updateWebhook"];
+        post?: never;
+        /** Remove a webhook with its deliveries */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test event now
+         * @description Sends the event test at once and returns what came of it (status failed with the reason when the receiver did not answer 2xx).
+         */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest events sent to a webhook
+         * @description The last 50, newest first; two weeks are kept.
+         */
+        get: operations["webhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mofh": {
         parameters: {
             query?: never;
@@ -7319,6 +7406,47 @@ export interface components {
                 problem: string;
             }[];
         };
+        WebhookInput: {
+            /** @example https://billing.example.com/xcp-hook */
+            url?: string;
+            events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic")[];
+            enabled?: boolean;
+            rotate_secret?: boolean;
+        };
+        Webhook: {
+            id: string;
+            url: string;
+            events: string[];
+            enabled: boolean;
+            /** @description Events in a row that failed for good */
+            fails: number;
+            /** Format: date-time */
+            last_at?: string;
+            /** @description HTTP status of the last answer; 0 when none */
+            last_status: number;
+            last_error: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Only in the answer that made it or rotated it */
+            secret?: string;
+        };
+        WebhookDelivery: {
+            id: string;
+            event: string;
+            /** @enum {string} */
+            status: "pending" | "ok" | "failed";
+            attempts: number;
+            http_status: number;
+            detail: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            done_at?: string;
+            /** @description What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         MofhConnection: {
             configured: boolean;
             /** @description The start of the API user */
@@ -11540,6 +11668,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UptimeCheck"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Webhook"][];
+                        events: string[];
+                        max: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Made; the secret is shown now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    webhookDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WebhookDelivery"][];
+                    };
                 };
             };
             403: components["responses"]["Problem"];

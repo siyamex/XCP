@@ -233,5 +233,8 @@ func (s *Service) terminateJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return s.audit.RecordTx(ctx, tx, event(auth.Client{}, nil, "account.terminated", a.ID,
 			map[string]any{"username": a.Username, "linux_user_removed": res.GetDeleted()}))
 	})
+	if err == nil && s.onTerminated != nil {
+		s.onTerminated(ctx, a)
+	}
 	return map[string]any{"username": a.Username, "linux_user_removed": res.GetDeleted()}, err
 }

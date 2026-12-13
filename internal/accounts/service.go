@@ -86,9 +86,10 @@ type Service struct {
 	// has none (fork-bomb protection, ADM-SEC-09); 0: none.
 	defaultTasks func(ctx context.Context) int
 
-	onActivated func(ctx context.Context, a *store.Account)
-	onStatus    func(ctx context.Context, a *store.Account, kind, reason string)
-	hooks       Hooks
+	onActivated  func(ctx context.Context, a *store.Account)
+	onStatus     func(ctx context.Context, a *store.Account, kind, reason string)
+	onTerminated func(ctx context.Context, a *store.Account)
+	hooks        Hooks
 }
 
 // Extra is a service that keeps per-account state on the server beyond the
@@ -129,6 +130,10 @@ func (s *Service) OnActivated(f func(ctx context.Context, a *store.Account)) { s
 func (s *Service) OnStatus(f func(ctx context.Context, a *store.Account, kind, reason string)) {
 	s.onStatus = f
 }
+
+// OnTerminated sets a function called after an account and its Linux user were removed; it gets what the
+// account was.
+func (s *Service) OnTerminated(f func(ctx context.Context, a *store.Account)) { s.onTerminated = f }
 
 func (s *Service) announce(ctx context.Context, id, kind, reason string) {
 	if s.onStatus == nil {

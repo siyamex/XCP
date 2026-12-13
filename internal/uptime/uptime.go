@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/siyamex/XCP/internal/apperr"
@@ -25,6 +24,7 @@ import (
 	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/messages"
+	"github.com/siyamex/XCP/internal/netguard"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
@@ -521,10 +521,9 @@ func (s *Service) RunAll(ctx context.Context) (int, error) {
 
 // ---- fetching ----
 
-// publicOrOwn reports whether an address may be fetched: a public one, or
-// one of the server's own (where the sites live). Loopback, private,
-// link-local, shared-address and other special ranges are refused, so the
-// check cannot be used to knock on the server's inner network.
+// publicOrOwn reports whether an address may be fetched: a public one, or one of the server's own
+// (where the sites live). Loopback, private, link-local, shared and other special ranges are
+// refused, so the check cannot be used to knock on the server's inner network.
 func publicOrOwn(ip netip.Addr, own []string) bool {
 	ip = ip.Unmap()
 	for _, o := range own {
@@ -532,24 +531,8 @@ func publicOrOwn(ip netip.Addr, own []string) bool {
 			return true
 		}
 	}
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified() {
-		return false
-	}
-	for _, p := range specialRanges {
-		if p.Contains(ip) {
-			return false
-		}
-	}
-	return true
+	return netguard.Public(ip)
 }
-
-var specialRanges = func() []netip.Prefix {
-	var out []netip.Prefix
-	for _, s := range []string{"100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "0.0.0.0/8", "64:ff9b::/96", "2001:db8::/32", "fc00::/7"} {
-		out = append(out, netip.MustParsePrefix(s))
-	}
-	return out
-}()
 
 // serverIPs tells the server's own addresses (replaced in tests).
 var serverIPs = hostinfo.ServerIPs
@@ -561,20 +544,7 @@ func HTTPProber() Prober {
 	return func(ctx context.Context, url string) Result {
 		ctx, cancel := context.WithTimeout(ctx, Timeout)
 		defer cancel()
-		d := &net.Dialer{Timeout: 5 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			ip, err := netip.ParseAddr(host)
-			if err != nil {
-				return err
-			}
-			if !publicOrOwn(ip, serverIPs()) {
-				return fmt.Errorf("%s is not a public address", ip)
-			}
-			return nil
-		}}
+		d := &net.Dialer{Timeout: 5 * time.Second, Control: netguard.Control(func(ip netip.Addr) bool { return publicOrOwn(ip, serverIPs()) })}
 		tr := &http.Transport{DialContext: d.DialContext, DisableKeepAlives: true, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: Timeout, Proxy: nil}
 		defer tr.CloseIdleConnections()
 		cl := &http.Client{Transport: tr, CheckRedirect: func(_ *http.Request, via []*http.Request) error {

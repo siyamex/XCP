@@ -60,6 +60,7 @@ import (
 	"github.com/siyamex/XCP/internal/uptime"
 	"github.com/siyamex/XCP/internal/waf"
 	"github.com/siyamex/XCP/internal/webapps"
+	"github.com/siyamex/XCP/internal/webhooks"
 	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
 )
@@ -90,6 +91,7 @@ type Deps struct {
 	Support       *support.Service
 	Uptime        *uptime.Service
 	Mofh          *mofh.Service
+	Webhooks      *webhooks.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -196,6 +198,12 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/mofh/accounts/{id}", access: authed, roles: adminOnly, h: s.removeMofhAccount},
 		{method: "PUT", path: "/api/v1/mofh/accounts/{id}/password", access: authed, roles: adminOnly, h: s.mofhAccountPassword},
 		{method: "PUT", path: "/api/v1/mofh/accounts/{id}/plan", access: authed, roles: adminOnly, h: s.mofhAccountPlan},
+		{method: "GET", path: "/api/v1/webhooks", access: authed, roles: adminOrReseller, h: s.listWebhooks},
+		{method: "POST", path: "/api/v1/webhooks", access: authed, roles: adminOrReseller, h: s.createWebhook},
+		{method: "PUT", path: "/api/v1/webhooks/{id}", access: authed, roles: adminOrReseller, h: s.updateWebhook},
+		{method: "DELETE", path: "/api/v1/webhooks/{id}", access: authed, roles: adminOrReseller, h: s.deleteWebhook},
+		{method: "POST", path: "/api/v1/webhooks/{id}/test", access: authed, roles: adminOrReseller, h: s.testWebhook},
+		{method: "GET", path: "/api/v1/webhooks/{id}/deliveries", access: authed, roles: adminOrReseller, h: s.webhookDeliveries},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},
