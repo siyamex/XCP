@@ -4,7 +4,7 @@ ADR-0079), run as root on a server where XCP is installed: the disk use of an
 account is recorded for today and follows what is written to its home, the
 reseller sees the history of its own customers and not another's, the account
 sees its own, a sub-user needs the stats area, days are bounded."""
-import datetime, time
+import datetime, subprocess, time
 
 from xcpe2e import Session, admin, as_user, check, finish
 
@@ -50,6 +50,9 @@ st, a = res1.call("POST", "/accounts", {"username": "uh1", "domain": "uh1.xcp.te
 wait_job(a["job_id"])
 A1 = a["id"]
 
+# The agent keeps a disk measure for 15 minutes; a restart makes it measure again, so the file below is seen.
+subprocess.run(["systemctl", "restart", "xcp-agent"], check=False)
+time.sleep(3)
 # Some bytes in the home, then ask for a recording until the agent has measured.
 as_user("uh1", "/home/uh1/public_html/big.bin", "x" * 3_000_000)
 got = None
@@ -60,7 +63,7 @@ for _ in range(60):
         got = h
         break
     time.sleep(2)
-check(got is not None, "today's disk use is recorded and includes what was written", str(h)[:300] if "h" in dir() else "")
+check(got is not None, "today's disk use is recorded and includes what was written", str(h)[-500:] if "h" in dir() else "")
 if got:
     check(len(got["items"]) == 3 and got["items"][-1]["day"] == datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "the series ends today", str(got["items"])[:200])
     check(got["disk_mb"] == 2048 and got["bandwidth_mb"] == 10240 and got["username"] == "uh1", "with the package's limits", str(got)[:200])

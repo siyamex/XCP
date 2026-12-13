@@ -38,6 +38,7 @@ import (
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
+	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
@@ -88,6 +89,7 @@ type Deps struct {
 	Staff         *staff.Service
 	Support       *support.Service
 	Uptime        *uptime.Service
+	Mofh          *mofh.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -181,6 +183,19 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/health", access: public, h: s.health},
 		{method: "POST", path: "/api/v1/auth/login", access: public, h: s.login},
 		{method: "POST", path: "/api/v1/auth/support", access: public, h: s.redeemSupportLink},
+		{method: "GET", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.getMofh},
+		{method: "PUT", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.putMofh},
+		{method: "DELETE", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.deleteMofh},
+		{method: "POST", path: "/api/v1/mofh/test", access: authed, roles: adminOnly, h: s.testMofh},
+		{method: "GET", path: "/api/v1/mofh/packages", access: authed, roles: adminOnly, h: s.mofhPackages},
+		{method: "POST", path: "/api/v1/mofh/domain-check", access: authed, roles: adminOnly, h: s.mofhDomainCheck},
+		{method: "GET", path: "/api/v1/mofh/accounts", access: authed, roles: adminOnly, h: s.listMofhAccounts},
+		{method: "POST", path: "/api/v1/mofh/accounts", access: authed, roles: adminOnly, h: s.createMofhAccount},
+		{method: "POST", path: "/api/v1/mofh/accounts/{id}/suspend", access: authed, roles: adminOnly, h: s.suspendMofhAccount},
+		{method: "POST", path: "/api/v1/mofh/accounts/{id}/unsuspend", access: authed, roles: adminOnly, h: s.unsuspendMofhAccount},
+		{method: "DELETE", path: "/api/v1/mofh/accounts/{id}", access: authed, roles: adminOnly, h: s.removeMofhAccount},
+		{method: "PUT", path: "/api/v1/mofh/accounts/{id}/password", access: authed, roles: adminOnly, h: s.mofhAccountPassword},
+		{method: "PUT", path: "/api/v1/mofh/accounts/{id}/plan", access: authed, roles: adminOnly, h: s.mofhAccountPlan},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},

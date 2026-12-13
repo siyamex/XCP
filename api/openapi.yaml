@@ -1288,6 +1288,183 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /mofh:
+    get:
+      tags: [server]
+      summary: The saved MyOwnFreeHost login (admin only)
+      description: "ADR-0104. Never returns the password: only whether a login is saved, the start of the API user and the TLS switch."
+      operationId: getMofh
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The connection., content: { application/json: { schema: { $ref: "#/components/schemas/MofhConnection" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Save the MyOwnFreeHost API login
+      description: "The API user and password come from the reseller panel's API page. The password is sealed at rest; an empty password keeps the saved one. The host's address is fixed (panel.myownfreehost.net), so the login cannot be sent elsewhere. The host only accepts calls from the address listed under Allowed IP in its API settings."
+      operationId: putMofh
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MofhConnectionInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/MofhConnection" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Forget the login
+      description: "The accounts already made stay in the list."
+      operationId: deleteMofh
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Forgotten. }
+        "403": { $ref: "#/components/responses/Problem" }
+  /mofh/test:
+    post:
+      tags: [server]
+      summary: Test the connection to MyOwnFreeHost
+      description: "Asks version.php (no login), then listpkgs.php with the login: the one in the body, or the saved one for what is left empty. The host answers 200 to everything, so the answer is read for what it says: state is ok, unreachable, tls, ip_not_allowed (seen_ip is the address the host saw), bad_credentials or failed. The host gives bad_credentials also for a call from an address that is not allowed."
+      operationId: testMofh
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MofhConnectionInput" } } }
+      responses:
+        "200": { description: What the test found., content: { application/json: { schema: { $ref: "#/components/schemas/MofhTestResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/packages:
+    get:
+      tags: [server]
+      summary: The plans of the reseller account
+      operationId: mofhPackages
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The plan names., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: string } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/domain-check:
+    post:
+      tags: [server]
+      summary: Ask whether a domain can be used for an account
+      description: "The host's answer is a bare number; available is true for 1."
+      operationId: mofhDomainCheck
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain], properties: { domain: { type: string } } } } }
+      responses:
+        "200": { description: The answer., content: { application/json: { schema: { type: object, required: [available, answer], properties: { available: { type: boolean }, answer: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts:
+    get:
+      tags: [server]
+      summary: The accounts made at MyOwnFreeHost through this panel
+      description: "The host's API cannot list accounts, so this is the panel's own record."
+      operationId: listMofhAccounts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The accounts., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/MofhAccount" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Make an account at MyOwnFreeHost
+      description: "createacct.php. The password is sent to the host and not kept. 409 mofh_* when the host refuses (code names why: mofh_failed, mofh_ip_not_allowed, mofh_bad_credentials, ...)."
+      operationId: createMofhAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MofhCreateInput" } } }
+      responses:
+        "201": { description: Made., content: { application/json: { schema: { $ref: "#/components/schemas/MofhAccount" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [server]
+      summary: Remove the account at MyOwnFreeHost
+      description: "removeacct.php. The host removes only a suspended account: 409 not_suspended otherwise."
+      operationId: removeMofhAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts/{id}/suspend:
+    post:
+      tags: [server]
+      summary: Suspend the account at MyOwnFreeHost
+      operationId: suspendMofhAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, maxLength: 200 } } } } }
+      responses:
+        "200": { description: Suspended., content: { application/json: { schema: { $ref: "#/components/schemas/MofhAccount" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts/{id}/unsuspend:
+    post:
+      tags: [server]
+      summary: Unsuspend the account at MyOwnFreeHost
+      operationId: unsuspendMofhAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Active again., content: { application/json: { schema: { $ref: "#/components/schemas/MofhAccount" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts/{id}/password:
+    put:
+      tags: [server]
+      summary: Change the account's password at MyOwnFreeHost
+      description: "passwd.php. The password is sent to the host and not kept."
+      operationId: mofhAccountPassword
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [password], properties: { password: { type: string, minLength: 8, maxLength: 100 } } } } }
+      responses:
+        "204": { description: Changed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /mofh/accounts/{id}/plan:
+    put:
+      tags: [server]
+      summary: Move the account to another plan at MyOwnFreeHost
+      description: "changepackage.php; the plan name is sent in lower case, as the host wants."
+      operationId: mofhAccountPlan
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [plan], properties: { plan: { type: string } } } } }
+      responses:
+        "200": { description: Changed., content: { application/json: { schema: { $ref: "#/components/schemas/MofhAccount" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/demo:
     put:
       tags: [accounts]
@@ -8516,6 +8693,54 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    MofhConnection:
+      type: object
+      required: [configured, insecure_tls]
+      properties:
+        configured: { type: boolean }
+        user_hint: { type: string, description: The start of the API user }
+        insecure_tls: { type: boolean, description: The host's certificate is not checked }
+        saved_at: { type: string, format: date-time }
+    MofhConnectionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        api_user: { type: string }
+        api_password: { type: string, description: Empty keeps the saved one }
+        insecure_tls: { type: boolean, description: Skip the check of the host's certificate (it lapses now and then) }
+    MofhTestResult:
+      type: object
+      required: [ok, state, detail, packages, login_checked]
+      properties:
+        ok: { type: boolean }
+        state: { type: string, enum: [ok, unreachable, tls, ip_not_allowed, bad_credentials, failed] }
+        detail: { type: string }
+        version: { type: string, description: The host's API version }
+        seen_ip: { type: string, description: The address the host saw, when it refused this server's }
+        packages: { type: array, items: { type: string } }
+        login_checked: { type: boolean, description: False when only the host's reachability is known }
+    MofhCreateInput:
+      type: object
+      additionalProperties: false
+      required: [username, password, email, domain, plan]
+      properties:
+        username: { type: string, pattern: "^[A-Za-z0-9]{3,16}$" }
+        password: { type: string, minLength: 8, maxLength: 100 }
+        email: { type: string }
+        domain: { type: string, description: A domain or a subdomain }
+        plan: { type: string }
+    MofhAccount:
+      type: object
+      required: [id, username, vp_username, domain, plan, email, status, created_at]
+      properties:
+        id: { type: string }
+        username: { type: string, description: The name given when it was made }
+        vp_username: { type: string, description: The host's own name (hname_12345678) }
+        domain: { type: string }
+        plan: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        created_at: { type: string, format: date-time }
     UptimeInput:
       type: object
       additionalProperties: false
