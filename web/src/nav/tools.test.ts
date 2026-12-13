@@ -27,8 +27,8 @@ describe("tools", () => {
   const everyArea = ["email", "dns", "websites", "databases", "stats", "security", "files", "ftp", "backups", "cron", "apps", "ssh"];
   it("a sub-user with every area still has no tile the server would refuse", () => {
     const hidden = allTools("user").filter((t) => !subUserHas(everyArea, t.to)).map((t) => t.key).sort();
-    // Only what is the owner's alone: the team, and the pages of the account's own settings.
-    expect(hidden).toEqual(["apiDocs", "branding", "team"].filter((k) => hidden.includes(k)));
+    // Only what is the owner's alone: the team, the support tickets, and the pages of the account's own settings.
+    expect(hidden).toEqual(["apiDocs", "branding", "team", "tickets"].filter((k) => hidden.includes(k)));
     expect(hidden).toContain("team");
   });
   it("a sub-user sees the tiles of its areas, and no others", () => {

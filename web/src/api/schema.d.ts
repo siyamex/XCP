@@ -928,6 +928,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's tickets (customers, resellers and admins)
+         * @description ADM-SUP-01, RSL-SUP-01, USR-SUP-01, ADR-0106. A customer sees the tickets of its account; a reseller the ones handed to it by its customers and the ones it opened to the admin; an admin the ones it handles (scope=all: every ticket). waiting counts those that wait for the caller. Closed to sub-users.
+         */
+        get: operations["listTickets"];
+        put?: never;
+        /**
+         * Open a ticket
+         * @description A customer's goes to its reseller, or to the admin when it has none; a reseller's goes to the admin. Admins do not open tickets. The handling side is told by email. 409 limit_reached at ten open tickets.
+         */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A ticket with its messages
+         * @description Notes of the handling side are left out for the opener.
+         */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write in a ticket
+         * @description The opener's message opens a closed or answered ticket again; the handling side's marks it answered and tells the opener by email. note: true (handling side only) leaves a note the opener never sees and sends no mail. 409 limit_reached at 200 messages.
+         */
+        post: operations["replyTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a ticket
+         * @description Either side may. The opener's next message opens it again.
+         */
+        post: operations["closeTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand a customer's ticket to the admin (the reseller handling it)
+         * @description why (optional) becomes a note the admin reads and the customer does not. 409 not_escalatable for anyone else, and for a ticket the admin already handles.
+         */
+        post: operations["escalateTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -7406,6 +7510,53 @@ export interface components {
                 problem: string;
             }[];
         };
+        Ticket: {
+            id: string;
+            subject: string;
+            /**
+             * @description open waits for the handling side, answered for the opener
+             * @enum {string}
+             */
+            status: "open" | "answered" | "closed";
+            opener_name: string;
+            /** @enum {string} */
+            opener_role: "user" | "reseller";
+            /** @enum {string} */
+            handler: "reseller" | "admin";
+            escalated: boolean;
+            /** @description The caller opened it */
+            mine: boolean;
+            /** @description It waits for the caller */
+            waiting: boolean;
+            messages?: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TicketMessage: {
+            id: string;
+            author: string;
+            /** @enum {string} */
+            role: "user" | "reseller" | "admin";
+            mine: boolean;
+            /** @description Only the handling side sees it */
+            note: boolean;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TicketThread: {
+            ticket: components["schemas"]["Ticket"];
+            messages: components["schemas"]["TicketMessage"][];
+            can_escalate: boolean;
+            can_note: boolean;
+        };
+        TicketList: {
+            items: components["schemas"]["Ticket"][];
+            /** @description Tickets that wait for the caller */
+            waiting: number;
+        };
         WebhookInput: {
             /** @example https://billing.example.com/xcp-hook */
             url?: string;
@@ -9066,7 +9217,7 @@ export interface components {
         };
         NoticeTemplate: {
             /** @enum {string} */
-            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up";
+            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply";
             subject: string;
             body: string;
             /** @description false: the built-in text, or the admin's for a reseller */
@@ -11672,6 +11823,175 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: {
+                status?: "open" | "answered" | "closed";
+                /** @description Admins only: every ticket, not just the ones they handle */
+                scope?: "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tickets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Opened. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    replyTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    note?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    closeTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    escalateTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    why?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Handed over; the ticket has left the caller's inbox, so only its summary is returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listWebhooks: {
@@ -19023,7 +19343,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up";
+                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply";
             };
             cookie?: never;
         };

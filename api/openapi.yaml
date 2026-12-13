@@ -1288,6 +1288,97 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /tickets:
+    get:
+      tags: [server]
+      summary: The caller's tickets (customers, resellers and admins)
+      description: "ADM-SUP-01, RSL-SUP-01, USR-SUP-01, ADR-0106. A customer sees the tickets of its account; a reseller the ones handed to it by its customers and the ones it opened to the admin; an admin the ones it handles (scope=all: every ticket). waiting counts those that wait for the caller. Closed to sub-users."
+      operationId: listTickets
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, answered, closed] } }
+        - { name: scope, in: query, required: false, schema: { type: string, enum: [all] }, description: "Admins only: every ticket, not just the ones they handle" }
+      responses:
+        "200": { description: The tickets., content: { application/json: { schema: { $ref: "#/components/schemas/TicketList" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Open a ticket
+      description: "A customer's goes to its reseller, or to the admin when it has none; a reseller's goes to the admin. Admins do not open tickets. The handling side is told by email. 409 limit_reached at ten open tickets."
+      operationId: createTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [subject, body], properties: { subject: { type: string, minLength: 3, maxLength: 150 }, body: { type: string, maxLength: 8000 } } } } }
+      responses:
+        "201": { description: Opened., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}:
+    get:
+      tags: [server]
+      summary: A ticket with its messages
+      description: "Notes of the handling side are left out for the opener."
+      operationId: getTicket
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The ticket., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/messages:
+    post:
+      tags: [server]
+      summary: Write in a ticket
+      description: "The opener's message opens a closed or answered ticket again; the handling side's marks it answered and tells the opener by email. note: true (handling side only) leaves a note the opener never sees and sends no mail. 409 limit_reached at 200 messages."
+      operationId: replyTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [body], properties: { body: { type: string, maxLength: 8000 }, note: { type: boolean } } } } }
+      responses:
+        "201": { description: Written., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/close:
+    post:
+      tags: [server]
+      summary: Close a ticket
+      description: "Either side may. The opener's next message opens it again."
+      operationId: closeTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Closed., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/escalate:
+    post:
+      tags: [server]
+      summary: Hand a customer's ticket to the admin (the reseller handling it)
+      description: "why (optional) becomes a note the admin reads and the customer does not. 409 not_escalatable for anyone else, and for a ticket the admin already handles."
+      operationId: escalateTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { why: { type: string, maxLength: 8000 } } } } }
+      responses:
+        "200": { description: "Handed over; the ticket has left the caller's inbox, so only its summary is returned.", content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /webhooks:
     get:
       tags: [server]
@@ -6253,7 +6344,7 @@ paths:
       operationId: putNotice
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply] } }
       requestBody:
         required: true
         content:
@@ -8774,6 +8865,47 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    Ticket:
+      type: object
+      required: [id, subject, status, opener_name, opener_role, handler, escalated, mine, waiting, created_at, updated_at]
+      properties:
+        id: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [open, answered, closed], description: "open waits for the handling side, answered for the opener" }
+        opener_name: { type: string }
+        opener_role: { type: string, enum: [user, reseller] }
+        handler: { type: string, enum: [reseller, admin] }
+        escalated: { type: boolean }
+        mine: { type: boolean, description: The caller opened it }
+        waiting: { type: boolean, description: It waits for the caller }
+        messages: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TicketMessage:
+      type: object
+      required: [id, author, role, mine, note, body, created_at]
+      properties:
+        id: { type: string }
+        author: { type: string }
+        role: { type: string, enum: [user, reseller, admin] }
+        mine: { type: boolean }
+        note: { type: boolean, description: Only the handling side sees it }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    TicketThread:
+      type: object
+      required: [ticket, messages, can_escalate, can_note]
+      properties:
+        ticket: { $ref: "#/components/schemas/Ticket" }
+        messages: { type: array, items: { $ref: "#/components/schemas/TicketMessage" } }
+        can_escalate: { type: boolean }
+        can_note: { type: boolean }
+    TicketList:
+      type: object
+      required: [items, waiting]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+        waiting: { type: integer, description: Tickets that wait for the caller }
     WebhookInput:
       type: object
       additionalProperties: false
@@ -10479,7 +10611,7 @@ components:
       type: object
       required: [kind, subject, body, custom]
       properties:
-        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up] }
+        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply] }
         subject: { type: string }
         body: { type: string }
         custom: { type: boolean, description: "false: the built-in text, or the admin's for a reseller" }

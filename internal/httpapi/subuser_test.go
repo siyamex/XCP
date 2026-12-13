@@ -16,6 +16,12 @@ import (
 // whole account.
 var closedToSubUsers = []string{
 	"GET /api/v1/search",
+	"GET /api/v1/tickets",
+	"POST /api/v1/tickets",
+	"GET /api/v1/tickets/{id}",
+	"POST /api/v1/tickets/{id}/messages",
+	"POST /api/v1/tickets/{id}/close",
+	"POST /api/v1/tickets/{id}/escalate",
 	"GET /api/v1/accounts/{id}/team",
 	"POST /api/v1/accounts/{id}/team",
 	"PUT /api/v1/team/{id}",

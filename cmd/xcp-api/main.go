@@ -68,6 +68,7 @@ import (
 	"github.com/siyamex/XCP/internal/support"
 	"github.com/siyamex/XCP/internal/team"
 	"github.com/siyamex/XCP/internal/terminal"
+	"github.com/siyamex/XCP/internal/tickets"
 	"github.com/siyamex/XCP/internal/transfer"
 	"github.com/siyamex/XCP/internal/uptime"
 	"github.com/siyamex/XCP/internal/version"
@@ -271,6 +272,19 @@ func serve(args []string) error {
 	})
 	accts.OnTerminated(func(ctx context.Context, a *store.Account) { whs.Emit(ctx, a, webhooks.EventTerminated, nil) })
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
+	tks := tickets.NewService(a.DB, a.Audit)
+	tks.OnMessage = ticketNotifier(a.DB, msgs,
+		func(ctx context.Context) string {
+			var e string
+			_ = a.DB.GetSetting(ctx, "server.admin_email", &e)
+			if e != "" {
+				return e
+			}
+			return "noreply@" + hostnameOf(ctx, certs)
+		},
+		func(ctx context.Context) string {
+			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+		}, a.Log)
 	upt := uptime.NewService(a.DB, a.Audit, a.Plans, msgs, a.Log)
 	sup := support.NewService(a.DB, a.Audit, a.Auth, httpapi.StaffAreaList)
 	advs := advisor.NewService(advisor.Deps{
@@ -412,7 +426,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

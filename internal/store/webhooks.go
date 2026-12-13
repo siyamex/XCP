@@ -184,7 +184,7 @@ func (db *DB) DeliveryByID(ctx context.Context, id string) (*WebhookDelivery, er
 
 // WebhookDeliveries lists a webhook's latest deliveries, newest first.
 func (db *DB) WebhookDeliveries(ctx context.Context, webhookID string, limit int) ([]WebhookDelivery, error) {
-	rows, err := db.R.QueryContext(ctx, `SELECT `+deliveryColumns+` FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`, webhookID, limit)
+	rows, err := db.R.QueryContext(ctx, `SELECT `+deliveryColumns+` FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`, webhookID, limit)
 	if err != nil {
 		return nil, err
 	}

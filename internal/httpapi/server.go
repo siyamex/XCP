@@ -56,6 +56,7 @@ import (
 	"github.com/siyamex/XCP/internal/support"
 	"github.com/siyamex/XCP/internal/team"
 	"github.com/siyamex/XCP/internal/terminal"
+	"github.com/siyamex/XCP/internal/tickets"
 	"github.com/siyamex/XCP/internal/transfer"
 	"github.com/siyamex/XCP/internal/uptime"
 	"github.com/siyamex/XCP/internal/waf"
@@ -92,6 +93,7 @@ type Deps struct {
 	Uptime        *uptime.Service
 	Mofh          *mofh.Service
 	Webhooks      *webhooks.Service
+	Tickets       *tickets.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -204,6 +206,12 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/webhooks/{id}", access: authed, roles: adminOrReseller, h: s.deleteWebhook},
 		{method: "POST", path: "/api/v1/webhooks/{id}/test", access: authed, roles: adminOrReseller, h: s.testWebhook},
 		{method: "GET", path: "/api/v1/webhooks/{id}/deliveries", access: authed, roles: adminOrReseller, h: s.webhookDeliveries},
+		{method: "GET", path: "/api/v1/tickets", access: authed, roles: anyAccountRole, h: s.listTickets},
+		{method: "POST", path: "/api/v1/tickets", access: authed, roles: anyAccountRole, h: s.createTicket},
+		{method: "GET", path: "/api/v1/tickets/{id}", access: authed, roles: anyAccountRole, h: s.getTicket},
+		{method: "POST", path: "/api/v1/tickets/{id}/messages", access: authed, roles: anyAccountRole, h: s.replyTicket},
+		{method: "POST", path: "/api/v1/tickets/{id}/close", access: authed, roles: anyAccountRole, h: s.closeTicket},
+		{method: "POST", path: "/api/v1/tickets/{id}/escalate", access: authed, roles: anyAccountRole, h: s.escalateTicket},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},

@@ -1,0 +1,449 @@
+// Package tickets is the support inbox between the panel's users (ADM-SUP-01, RSL-SUP-01, USR-SUP-01,
+// ADR-0106): a customer writes to its reseller (or to the admin when it has none), a reseller
+// escalates a customer's ticket to the admin or writes to the admin itself, and each side answers in
+// the panel. The handling side may leave notes the other side never sees.
+package tickets
+
+import (
+	"context"
+	"database/sql"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
+)
+
+// Bounds.
+const (
+	MinSubject      = 3
+	MaxSubject      = 150
+	MaxBody         = 8000
+	MaxOpenPerLogin = 10
+	MaxMessages     = 200
+)
+
+// Event says that a message was written, for whoever tells the other side.
+type Event struct {
+	Ticket   store.Ticket
+	Message  store.TicketMessage
+	ToHandle bool // written by the opener (the handling side should hear); else by the handling side
+	New      bool // it opens the ticket
+}
+
+// Service keeps the tickets.
+type Service struct {
+	db    *store.DB
+	audit *audit.Recorder
+	// OnMessage is called after a message that the other side should hear about (not for notes).
+	OnMessage func(ctx context.Context, e Event)
+}
+
+// NewService returns the service.
+func NewService(db *store.DB, rec *audit.Recorder) *Service {
+	return &Service{db: db, audit: rec}
+}
+
+// Ticket is a ticket as its reader sees it.
+type Ticket struct {
+	ID         string    `json:"id"`
+	Subject    string    `json:"subject"`
+	Status     string    `json:"status"` // open: waits for the handler; answered: waits for the opener; closed
+	OpenerName string    `json:"opener_name"`
+	OpenerRole string    `json:"opener_role"` // user or reseller
+	Handler    string    `json:"handler"`     // reseller, admin
+	Escalated  bool      `json:"escalated"`
+	Mine       bool      `json:"mine"`    // the reader opened it (else it is in the reader's inbox)
+	Waiting    bool      `json:"waiting"` // it waits for the reader
+	Messages   int       `json:"messages,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// Message is one message of a ticket.
+type Message struct {
+	ID        string    `json:"id"`
+	Author    string    `json:"author"`
+	Role      string    `json:"role"` // user, reseller, admin
+	Mine      bool      `json:"mine"`
+	Note      bool      `json:"note"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Thread is a ticket with its messages.
+type Thread struct {
+	Ticket   Ticket    `json:"ticket"`
+	Messages []Message `json:"messages"`
+	// CanEscalate: the reader is the reseller handling it and the admin is not yet.
+	CanEscalate bool `json:"can_escalate"`
+	// CanNote: the reader is on the handling side and may leave notes.
+	CanNote bool `json:"can_note"`
+}
+
+// List is what a reader has.
+type List struct {
+	Items []Ticket `json:"items"`
+	// Waiting counts the tickets that wait for the reader.
+	Waiting int `json:"waiting"`
+}
+
+type side int
+
+const (
+	sideNone side = iota
+	sideOpener
+	sideHandler
+)
+
+func event(c auth.Client, p *auth.Principal, action, target string, details map[string]any) audit.Event {
+	return audit.Event{
+		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: action, Result: audit.ResultOK,
+		TargetType: "ticket", TargetID: target, Details: details,
+		ActorID: p.Login.ID, ImpersonatorID: p.Session.ImpersonatorID, Role: p.Login.Role,
+	}
+}
+
+func bad(field, msg string) error {
+	return &validate.Error{Field: field, Code: validate.CodeFormat, Message: msg}
+}
+
+// sideOf says on which side of a ticket the caller stands. The admin is on the handling side of every
+// ticket; a reseller of the ones handed to it and as the opener of its own; a customer of its account's.
+func sideOf(p *auth.Principal, t *store.Ticket) side {
+	if p == nil {
+		return sideNone
+	}
+	switch p.Login.Role {
+	case store.RoleAdmin:
+		return sideHandler
+	case store.RoleReseller:
+		switch {
+		case t.HandlerID == p.Login.ID:
+			return sideHandler
+		case t.OpenerID == p.Login.ID:
+			return sideOpener
+		}
+	case store.RoleUser:
+		if p.Login.AccountID != "" && t.AccountID == p.Login.AccountID {
+			return sideOpener
+		}
+	}
+	return sideNone
+}
+
+func handlerName(t *store.Ticket) string {
+	if t.HandlerID == "" {
+		return "admin"
+	}
+	return "reseller"
+}
+
+func (s *Service) view(p *auth.Principal, t *store.Ticket) Ticket {
+	sd := sideOf(p, t)
+	waiting := (sd == sideHandler && t.Status == store.TicketOpen) || (sd == sideOpener && t.Status == store.TicketAnswered)
+	return Ticket{
+		ID: t.ID, Subject: t.Subject, Status: t.Status, OpenerName: t.OpenerName, OpenerRole: t.OpenerRole, Handler: handlerName(t), Escalated: t.Escalated,
+		Mine: t.OpenerID == p.Login.ID || (p.Login.Role == store.RoleUser && sd == sideOpener), Waiting: waiting, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+	}
+}
+
+func (s *Service) load(ctx context.Context, p *auth.Principal, id string) (*store.Ticket, side, error) {
+	if p == nil {
+		return nil, sideNone, apperr.ErrForbidden
+	}
+	t, err := s.db.TicketByID(ctx, id)
+	if err != nil {
+		return nil, sideNone, err
+	}
+	sd := sideOf(p, t)
+	if sd == sideNone {
+		return nil, sideNone, store.ErrNotFound
+	}
+	return t, sd, nil
+}
+
+// List returns the caller's tickets: an admin's the ones it handles (scope "all": every ticket), a
+// reseller's the ones handed to it and the ones it opened, a customer's those of its account.
+func (s *Service) List(ctx context.Context, p *auth.Principal, status string, all bool) (List, error) {
+	out := List{Items: []Ticket{}}
+	if p == nil {
+		return out, apperr.ErrForbidden
+	}
+	if status != "" && status != store.TicketOpen && status != store.TicketAnswered && status != store.TicketClosed {
+		return out, bad("status", "open, answered or closed")
+	}
+	var ts []store.Ticket
+	var err error
+	switch p.Login.Role {
+	case store.RoleAdmin:
+		h := ""
+		if all {
+			h = "*"
+		}
+		ts, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: h, Status: status})
+	case store.RoleReseller:
+		var in, sent []store.Ticket
+		if in, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: p.Login.ID, Status: status}); err == nil {
+			sent, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: "*", OpenerID: p.Login.ID, Status: status})
+		}
+		ts = append(in, sent...)
+	case store.RoleUser:
+		if p.Login.AccountID == "" {
+			return out, nil
+		}
+		ts, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: "*", AccountID: p.Login.AccountID, Status: status})
+	default:
+		return out, apperr.ErrForbidden
+	}
+	if err != nil {
+		return out, err
+	}
+	seen := map[string]bool{}
+	for i := range ts {
+		if seen[ts[i].ID] {
+			continue
+		}
+		seen[ts[i].ID] = true
+		v := s.view(p, &ts[i])
+		if v.Waiting {
+			out.Waiting++
+		}
+		out.Items = append(out.Items, v)
+	}
+	return out, nil
+}
+
+// Get returns a ticket with its messages (the notes only for the handling side).
+func (s *Service) Get(ctx context.Context, p *auth.Principal, id string) (*Thread, error) {
+	t, sd, err := s.load(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := s.db.TicketMessages(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	th := &Thread{
+		Ticket: s.view(p, t), Messages: []Message{}, CanNote: sd == sideHandler,
+		CanEscalate: sd == sideHandler && p.Login.Role == store.RoleReseller && t.HandlerID == p.Login.ID && t.OpenerRole == store.RoleUser,
+	}
+	th.Ticket.Messages = len(ms)
+	for _, m := range ms {
+		if m.Note && sd != sideHandler {
+			continue
+		}
+		th.Messages = append(th.Messages, Message{ID: m.ID, Author: m.AuthorName, Role: m.AuthorRole, Mine: m.AuthorID == p.Login.ID, Note: m.Note, Body: m.Body, CreatedAt: m.CreatedAt})
+	}
+	return th, nil
+}
+
+// cleanBody trims a message and refuses an empty or too long one, or one with control characters (a newline and a tab are fine).
+func cleanBody(field, b string, limit int) (string, error) {
+	b = strings.TrimSpace(strings.ReplaceAll(b, "\r\n", "\n"))
+	if b == "" {
+		return "", bad(field, "write something")
+	}
+	if utf8.RuneCountInString(b) > limit {
+		return "", bad(field, "at most "+strconv.Itoa(limit)+" characters")
+	}
+	if strings.ContainsFunc(b, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
+		return "", bad(field, "no control characters")
+	}
+	return b, nil
+}
+
+// CreateInput opens a ticket.
+type CreateInput struct {
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
+
+// Create opens a ticket: a customer's goes to its reseller (or the admin), a reseller's to the admin.
+// The admin does not open tickets.
+func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, in CreateInput) (*Thread, error) {
+	if p == nil {
+		return nil, apperr.ErrForbidden
+	}
+	t := &store.Ticket{ID: ids.New(), OpenerID: p.Login.ID, OpenerRole: p.Login.Role}
+	switch p.Login.Role {
+	case store.RoleUser:
+		if p.Login.AccountID == "" {
+			return nil, apperr.ErrForbidden
+		}
+		a, err := s.db.AccountByID(ctx, p.Login.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		t.AccountID, t.HandlerID, t.OpenerName = a.ID, a.OwnerID, a.Username
+	case store.RoleReseller:
+		t.HandlerID, t.OpenerName = "", p.Login.Username
+	default:
+		return nil, apperr.ErrForbidden
+	}
+	subject := strings.Join(strings.Fields(in.Subject), " ")
+	if n := utf8.RuneCountInString(subject); n < MinSubject || n > MaxSubject || strings.ContainsFunc(subject, unicode.IsControl) {
+		return nil, bad("subject", "3 to 150 characters")
+	}
+	t.Subject = subject
+	body, err := cleanBody("body", in.Body, MaxBody)
+	if err != nil {
+		return nil, err
+	}
+	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: t.OpenerName, Body: body}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		n, err := store.CountOpenTickets(ctx, tx, p.Login.ID)
+		if err != nil {
+			return err
+		}
+		if n >= MaxOpenPerLogin {
+			return apperr.NewConflict("limit_reached", "close one of your open tickets first")
+		}
+		if err := store.InsertTicket(ctx, tx, t); err != nil {
+			return err
+		}
+		if err := store.InsertTicketMessage(ctx, tx, m, store.TicketOpen); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.create", t.ID, map[string]any{"subject": t.Subject, "handler": handlerName(t)}))
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.announce(ctx, t.ID, m, true, true)
+	return s.Get(ctx, p, t.ID)
+}
+
+func (s *Service) announce(ctx context.Context, ticketID string, m *store.TicketMessage, toHandler, isNew bool) {
+	if s.OnMessage == nil || m.Note {
+		return
+	}
+	t, err := s.db.TicketByID(ctx, ticketID)
+	if err != nil {
+		return
+	}
+	s.OnMessage(ctx, Event{Ticket: *t, Message: *m, ToHandle: toHandler, New: isNew})
+}
+
+// Reply adds a message. The opener's reopens the ticket; the handling side's marks it answered; a
+// note (handling side only) changes nothing for the other side.
+func (s *Service) Reply(ctx context.Context, c auth.Client, p *auth.Principal, id, body string, note bool) (*Thread, error) {
+	t, sd, err := s.load(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if note && sd != sideHandler {
+		return nil, bad("note", "only the side that answers may leave notes")
+	}
+	text, err := cleanBody("body", body, MaxBody)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.db.CountTicketMessages(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	if n >= MaxMessages {
+		return nil, apperr.NewConflict("limit_reached", "this ticket is long enough: open a new one")
+	}
+	status := t.Status
+	switch {
+	case note:
+	case sd == sideOpener:
+		status = store.TicketOpen
+	default:
+		status = store.TicketAnswered
+	}
+	name := p.Login.Username
+	if p.Login.Role == store.RoleUser && t.AccountID != "" && p.Login.AccountID == t.AccountID {
+		name = t.OpenerName
+		if p.Login.Username != "" {
+			name = p.Login.Username
+		}
+	}
+	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: name, Body: text, Note: note}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.InsertTicketMessage(ctx, tx, m, status); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.reply", t.ID, map[string]any{"note": note}))
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.announce(ctx, t.ID, m, sd == sideOpener, false)
+	return s.Get(ctx, p, t.ID)
+}
+
+// Close ends a ticket. Either side may; the opener's next message opens it again.
+func (s *Service) Close(ctx context.Context, c auth.Client, p *auth.Principal, id string) (*Thread, error) {
+	t, _, err := s.load(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if t.Status == store.TicketClosed {
+		return s.Get(ctx, p, id)
+	}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetTicketStatus(ctx, tx, t.ID, store.TicketClosed); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.close", t.ID, nil))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, p, id)
+}
+
+// Escalate hands a customer's ticket from its reseller to the admin, with a note saying why if given.
+func (s *Service) Escalate(ctx context.Context, c auth.Client, p *auth.Principal, id, why string) (*Ticket, error) {
+	t, sd, err := s.load(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if sd != sideHandler || p.Login.Role != store.RoleReseller || t.HandlerID != p.Login.ID || t.OpenerRole != store.RoleUser {
+		return nil, apperr.NewConflict("not_escalatable", "only a reseller can hand a customer's ticket to the admin")
+	}
+	var note *store.TicketMessage
+	if strings.TrimSpace(why) != "" {
+		text, err := cleanBody("why", why, MaxBody)
+		if err != nil {
+			return nil, err
+		}
+		note = &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: p.Login.Username, Body: text, Note: true}
+	}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if note != nil {
+			if err := store.InsertTicketMessage(ctx, tx, note, t.Status); err != nil {
+				return err
+			}
+		}
+		if err := store.EscalateTicket(ctx, tx, t.ID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.escalate", t.ID, nil))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.OnMessage != nil {
+		if cur, err := s.db.TicketByID(ctx, t.ID); err == nil {
+			s.OnMessage(ctx, Event{Ticket: *cur, Message: store.TicketMessage{AuthorRole: p.Login.Role, AuthorName: p.Login.Username, Body: strings.TrimSpace(why)}, ToHandle: true})
+		}
+	}
+	// The ticket has left the caller's inbox, so only its summary is returned.
+	cur, err := s.db.TicketByID(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	v := s.view(p, cur)
+	return &v, nil
+}

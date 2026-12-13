@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -114,6 +114,7 @@ const user: ToolGroup[] = [
       { key: "team", to: "/team", icon: Users, color: "violet", keywords: "sub-users team members staff colleagues limited logins permissions invite" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity firewall owasp crs attack sql injection xss" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected web shell" },
+      { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
     ],
   },
 ];
@@ -130,6 +131,7 @@ const reseller: ToolGroup[] = [
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
       { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup customers remote sftp s3 schedule destination restore" },
+      { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
     ],
   },
   {
@@ -161,6 +163,7 @@ const admin: ToolGroup[] = [
       { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom busiest accounts" },
       { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announcements notices" },
+      { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
     ],
   },
   {

@@ -30,10 +30,11 @@ const (
 	NoticeSSLExpiring    = "ssl_expiring" // an uploaded certificate expires soon
 	NoticeSiteDown       = "site_down"    // a watched page stopped answering (USR-STAT-06)
 	NoticeSiteUp         = "site_up"      // and answers again
+	NoticeTicketReply    = "ticket_reply" // the handling side answered a ticket (ADR-0106)
 )
 
 // NoticeKinds lists them in display order.
-var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring, NoticeSiteDown, NoticeSiteUp}
+var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring, NoticeSiteDown, NoticeSiteUp, NoticeTicketReply}
 
 // SSLExpiryDays is how close to expiry an uploaded certificate's notice goes out.
 const SSLExpiryDays = 14
@@ -59,6 +60,7 @@ var defaultNotices = map[string][2]string{
 	NoticeSSLExpiring:    {"The certificate for {{name}} expires on {{date}}", "Hello,\n\nThe certificate you uploaded for {{name}} expires on {{date}}. After that, visitors see a security warning.\n\nUpload a renewed certificate, or switch the domain to the free automatic certificate, under SSL/TLS in {{product_name}}: {{panel_url}}\n"},
 	NoticeSiteDown:       {"{{name}} is not answering", "Hello,\n\nThe page {{url}} has stopped answering since {{since}}.\n\nWhat we saw: {{reason}}\n\nWe tell you again when it works. Uptime checks are under Statistics in {{product_name}}: {{panel_url}}\n"},
 	NoticeSiteUp:         {"{{name}} answers again", "Hello,\n\nThe page {{url}} answers again. It was not available for {{duration}}.\n"},
+	NoticeTicketReply:    {"Reply to your ticket: {{subject}}", "Hello,\n\n{{from}} answered your ticket \"{{subject}}\":\n\n{{message}}\n\nAnswer in {{product_name}}: {{panel_url}}/tickets\n"},
 }
 
 // UsePlans and UseDisk give the service what the usage notices need: the
