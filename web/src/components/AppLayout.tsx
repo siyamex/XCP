@@ -37,7 +37,8 @@ export function AppLayout() {
   const { t } = useTranslation();
   const me = useMe();
   const logout = useLogout();
-  const { path, hash } = useRouterState({ select: (s) => ({ path: s.location.pathname, hash: s.location.hash }) });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const hash = useRouterState({ select: (s) => s.location.hash });
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const prefs = usePrefs(!!me.data);
   const savePrefs = useSavePrefs();

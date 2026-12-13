@@ -143,6 +143,7 @@ func (e *env) idle(t *testing.T) {
 		}
 		return true
 	})
+	e.quiet(t) // the pruning that follows a backup is a job of its own
 }
 
 func s3Input(name, bucket string) backups.DestinationInput {
