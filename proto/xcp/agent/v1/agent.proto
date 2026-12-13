@@ -941,6 +941,7 @@ message DNSZoneApplyRequest {
   repeated DNSRecord records = 4;   // without SOA and the zone's own NS records
   bool dry_run = 5;                 // only report whether PowerDNS differs; change nothing
   bool dnssec = 6;                  // signed with a key of its own (ADM-DNS-05)
+  repeated string secondaries = 7;   // addresses of secondary DNS servers that pull the zone (ADM-DNS-06)
 }
 
 message DNSSECKeysRequest {

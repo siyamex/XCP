@@ -106,6 +106,9 @@ func (s *Service) ZoneRequest(ctx context.Context, z *store.Zone) (*agentv1.DNSZ
 	for _, r := range recs {
 		req.Records = append(req.Records, &agentv1.DNSRecord{Name: r.Name, Type: r.Type, Ttl: r.TTL, Content: r.Content})
 	}
+	if req.Secondaries, err = s.secondaryAddresses(ctx); err != nil {
+		return nil, err
+	}
 	return req, nil
 }
 

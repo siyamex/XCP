@@ -928,6 +928,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/dns-cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The secondary DNS servers (admin only)
+         * @description ADM-DNS-06, ADR-0108. This server is the primary: its zones are PowerDNS Master zones that tell the secondaries of each change (NOTIFY) and let them transfer the zone. primary_ips are the addresses the secondaries pull from. Under /server, so a staff login does not reach it.
+         */
+        get: operations["getDNSCluster"];
+        put?: never;
+        /**
+         * Add a secondary
+         * @description address is an IPv4 or IPv6 address. ns_name (optional) is its name as a name server: it joins the NS records of every zone (the registrar needs glue for it if it is under a domain served here). Every zone is applied again, queued as jobs (queued says how many). At most eight; 409 own_address, name_taken, address_taken, name_server_taken, limit_reached.
+         */
+        post: operations["addDNSSecondary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-cluster/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a secondary, or switch it off
+         * @description A secondary switched off is told nothing and no longer a name server; its settings stay.
+         */
+        put: operations["updateDNSSecondary"];
+        post?: never;
+        /**
+         * Remove a secondary
+         * @description Every zone is applied again without it; the secondary keeps what it has until it expires the zones.
+         */
+        delete: operations["deleteDNSSecondary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/dns-cluster/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Does the secondary have the zones as this server has them?
+         * @description Asks the secondary and this server's own DNS for each served zone's SOA serial (up to 300 zones, a few at a time). The same serial means the zone is in sync; behind, missing (the secondary does not serve it) and unreachable are listed, up to fifty.
+         */
+        get: operations["dnsSecondaryStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/dns-providers": {
         parameters: {
             query?: never;
@@ -7624,6 +7694,53 @@ export interface components {
                 problem: string;
             }[];
         };
+        DNSSecondaryInput: {
+            name?: string;
+            /** @example 198.51.100.7 */
+            address?: string;
+            /**
+             * @description Its name as a name server; empty for none
+             * @example ns3.example.net
+             */
+            ns_name?: string;
+            enabled?: boolean;
+        };
+        DNSSecondary: {
+            id: string;
+            name: string;
+            address: string;
+            ns_name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DNSCluster: {
+            items: components["schemas"]["DNSSecondary"][];
+            max: number;
+            /** @description This server's addresses the secondaries pull from */
+            primary_ips: string[];
+            /** @description Zones queued to be applied again after the change */
+            queued?: number;
+        };
+        DNSZoneSync: {
+            zone: string;
+            /** @enum {string} */
+            state: "behind" | "missing" | "unreachable";
+            primary_serial: number;
+            secondary_serial?: number;
+            detail?: string;
+        };
+        DNSSecondaryStatus: {
+            secondary: components["schemas"]["DNSSecondary"];
+            /** @description Zones asked about */
+            zones: number;
+            in_sync: number;
+            behind: number;
+            missing: number;
+            unreachable: number;
+            items: components["schemas"]["DNSZoneSync"][];
+            truncated: boolean;
+        };
         DNSProviderInput: {
             name?: string;
             /**
@@ -11978,6 +12095,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UptimeCheck"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getDNSCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secondaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSCluster"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addDNSSecondary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DNSSecondaryInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSCluster"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateDNSSecondary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DNSSecondaryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSCluster"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteDNSSecondary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSCluster"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    dnsSecondaryStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the look found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DNSSecondaryStatus"];
                 };
             };
             403: components["responses"]["Problem"];

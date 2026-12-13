@@ -33,6 +33,7 @@ func pdnsConf(key string, ips []string) string {
 		"gsqlite3-dnssec=yes\n" +
 		"local-address=" + strings.Join(addrs, ", ") + "\n" +
 		"local-address-nonexist-fail=no\n" +
+		"primary=yes\n" + // may tell secondaries of changes and let them transfer a zone (ADM-DNS-06); a Native zone does neither
 		"api=yes\n" +
 		"api-key=" + key + "\n" +
 		"webserver=yes\n" +

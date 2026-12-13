@@ -39,6 +39,8 @@ type Zone struct {
 	Hostmaster  string   // SOA mailbox as a name: "hostmaster.example.com"
 	Records     []dnsrr.Record
 	DNSSEC      bool // signed (ADM-DNS-05)
+	// Secondaries are the addresses of DNS servers that pull the zone and are told of its changes (ADM-DNS-06).
+	Secondaries []string
 }
 
 // PDNSURL is the PowerDNS API, which listens on localhost only (set up by xcp-install).
@@ -53,6 +55,9 @@ const (
 
 // CheckZone validates a zone request. The fake agent uses it too.
 func CheckZone(z Zone) error {
+	if err := CheckSecondaries(z.Secondaries); err != nil {
+		return err
+	}
 	if err := dnsrr.CheckZone(z.Name, z.Records); err != nil {
 		return invalid("%v", err)
 	}
@@ -150,11 +155,27 @@ func (d *DNS) Apply(ctx context.Context, z Zone) (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	keys, err := d.syncDNSSEC(ctx, z.Name, z.DNSSEC)
-	return changed || keys, err
+	if err != nil {
+		return changed || keys, err
+	}
+	cluster, err := d.syncCluster(ctx, z.Name, z.Secondaries)
+	if changed && err == nil && len(z.Secondaries) > 0 && !cluster {
+		// New records: the secondaries must hear of the new serial.
+		_, _ = d.call(ctx, http.MethodPut, "/zones/"+url.PathEscape(fqdn(z.Name))+"/notify", nil, nil)
+	}
+	return changed || keys || cluster, err
 }
 
 // Differs reports whether Apply would change anything, without changing it.
-func (d *DNS) Differs(ctx context.Context, z Zone) (bool, error) { return d.apply(ctx, z, true) }
+func (d *DNS) Differs(ctx context.Context, z Zone) (bool, error) {
+	changed, err := d.apply(ctx, z, true)
+	if err != nil || changed {
+		return changed, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.clusterDiffers(ctx, z.Name, z.Secondaries)
+}
 
 func (d *DNS) apply(ctx context.Context, z Zone, dry bool) (bool, error) {
 	if err := CheckZone(z); err != nil {

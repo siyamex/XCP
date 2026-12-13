@@ -1288,6 +1288,72 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /server/dns-cluster:
+    get:
+      tags: [server]
+      summary: The secondary DNS servers (admin only)
+      description: "ADM-DNS-06, ADR-0108. This server is the primary: its zones are PowerDNS Master zones that tell the secondaries of each change (NOTIFY) and let them transfer the zone. primary_ips are the addresses the secondaries pull from. Under /server, so a staff login does not reach it."
+      operationId: getDNSCluster
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The secondaries., content: { application/json: { schema: { $ref: "#/components/schemas/DNSCluster" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add a secondary
+      description: "address is an IPv4 or IPv6 address. ns_name (optional) is its name as a name server: it joins the NS records of every zone (the registrar needs glue for it if it is under a domain served here). Every zone is applied again, queued as jobs (queued says how many). At most eight; 409 own_address, name_taken, address_taken, name_server_taken, limit_reached."
+      operationId: addDNSSecondary
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DNSSecondaryInput" } } }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/DNSCluster" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/dns-cluster/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [server]
+      summary: Change a secondary, or switch it off
+      description: "A secondary switched off is told nothing and no longer a name server; its settings stay."
+      operationId: updateDNSSecondary
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DNSSecondaryInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/DNSCluster" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a secondary
+      description: "Every zone is applied again without it; the secondary keeps what it has until it expires the zones."
+      operationId: deleteDNSSecondary
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200": { description: Removed., content: { application/json: { schema: { $ref: "#/components/schemas/DNSCluster" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /server/dns-cluster/{id}/status:
+    get:
+      tags: [server]
+      summary: Does the secondary have the zones as this server has them?
+      description: "Asks the secondary and this server's own DNS for each served zone's SOA serial (up to 300 zones, a few at a time). The same serial means the zone is in sync; behind, missing (the secondary does not serve it) and unreachable are listed, up to fifty."
+      operationId: dnsSecondaryStatus
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: What the look found., content: { application/json: { schema: { $ref: "#/components/schemas/DNSSecondaryStatus" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/dns-providers:
     get:
       tags: [server]
@@ -8990,6 +9056,53 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    DNSSecondaryInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 60 }
+        address: { type: string, example: "198.51.100.7" }
+        ns_name: { type: string, example: ns3.example.net, description: "Its name as a name server; empty for none" }
+        enabled: { type: boolean }
+    DNSSecondary:
+      type: object
+      required: [id, name, address, ns_name, enabled, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        ns_name: { type: string }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+    DNSCluster:
+      type: object
+      required: [items, max, primary_ips]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DNSSecondary" } }
+        max: { type: integer }
+        primary_ips: { type: array, items: { type: string }, description: This server's addresses the secondaries pull from }
+        queued: { type: integer, description: Zones queued to be applied again after the change }
+    DNSZoneSync:
+      type: object
+      required: [zone, state, primary_serial]
+      properties:
+        zone: { type: string }
+        state: { type: string, enum: [behind, missing, unreachable] }
+        primary_serial: { type: integer }
+        secondary_serial: { type: integer }
+        detail: { type: string }
+    DNSSecondaryStatus:
+      type: object
+      required: [secondary, zones, in_sync, behind, missing, unreachable, items, truncated]
+      properties:
+        secondary: { $ref: "#/components/schemas/DNSSecondary" }
+        zones: { type: integer, description: Zones asked about }
+        in_sync: { type: integer }
+        behind: { type: integer }
+        missing: { type: integer }
+        unreachable: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/DNSZoneSync" } }
+        truncated: { type: boolean }
     DNSProviderInput:
       type: object
       additionalProperties: false

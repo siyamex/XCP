@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/dnsrr"
@@ -31,6 +32,9 @@ type Settings struct {
 	IPv6     string           `json:"ipv6"`
 	TTL      uint32           `json:"ttl"`      // for new records
 	Template []TemplateRecord `json:"template"` // the records of a new zone
+
+	// extraNS are the names of the cluster's secondaries (ADR-0108): read with the settings, never stored with them.
+	extraNS []string
 }
 
 // TemplateRecord is a record of the zone template. Name and Content may use
@@ -95,17 +99,27 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	var set Settings
 	err := s.db.GetSetting(ctx, settingsKey, &set)
 	if errors.Is(err, store.ErrNotFound) {
-		return defaultSettings(), nil
+		set, err = defaultSettings(), nil
 	}
+	if err != nil {
+		return set, err
+	}
+	set.extraNS, err = s.clusterNS(ctx)
 	return set, err
 }
 
 // nameservers are the zone's NS records: the settings, or ns1/ns2 of the zone.
 func (set Settings) nameservers(zone string) []string {
-	if len(set.Nameservers) > 0 {
-		return set.Nameservers
+	ns := slices.Clone(set.Nameservers)
+	if len(ns) == 0 {
+		ns = []string{"ns1." + zone, "ns2." + zone}
 	}
-	return []string{"ns1." + zone, "ns2." + zone}
+	for _, x := range set.extraNS { // the cluster's, after the server's own, as many as a zone may have
+		if len(ns) < agent.MaxNameservers && !slices.Contains(ns, x) {
+			ns = append(ns, x)
+		}
+	}
+	return ns
 }
 
 // render turns template records into a zone's records, skipping those that

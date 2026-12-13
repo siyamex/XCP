@@ -24,6 +24,9 @@ type fakePDNS struct {
 	patches   [][]pdnsRRset
 	keys      map[string][]pdnsKey
 	rectified int
+	kinds     map[string]string
+	meta      map[string]map[string][]string
+	notifies  int
 }
 
 func (f *fakePDNS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,8 +64,19 @@ func (f *fakePDNS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("{}"))
 	case !ok:
 		http.Error(w, `{"error":"Could not find domain '`+name+`'"}`, http.StatusNotFound)
+	case r.Method == http.MethodPut:
+		var z pdnsZone
+		json.NewDecoder(r.Body).Decode(&z)
+		if f.kinds == nil {
+			f.kinds = map[string]string{}
+		}
+		f.kinds[name] = z.Kind
+		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodGet:
-		z := pdnsZone{Name: name}
+		z := pdnsZone{Name: name, Kind: f.kinds[name]}
+		if z.Kind == "" {
+			z.Kind = "Native"
+		}
 		for _, rs := range zone {
 			z.RRsets = append(z.RRsets, rs)
 		}
@@ -222,6 +236,30 @@ func (f *fakePDNS) keyCall(w http.ResponseWriter, r *http.Request, zone, rest st
 		f.keys = map[string][]pdnsKey{}
 	}
 	switch {
+	case rest == "notify" && r.Method == http.MethodPut:
+		f.notifies++
+		w.Write([]byte(`{"result":"Notification queued"}`))
+	case rest == "metadata" && r.Method == http.MethodGet:
+		var out []pdnsMeta
+		for k, v := range f.meta[zone] {
+			out = append(out, pdnsMeta{Kind: k, Metadata: v})
+		}
+		json.NewEncoder(w).Encode(out)
+	case strings.HasPrefix(rest, "metadata/") && r.Method == http.MethodPut:
+		var m pdnsMeta
+		json.NewDecoder(r.Body).Decode(&m)
+		if f.meta == nil {
+			f.meta = map[string]map[string][]string{}
+		}
+		if f.meta[zone] == nil {
+			f.meta[zone] = map[string][]string{}
+		}
+		f.meta[zone][strings.TrimPrefix(rest, "metadata/")] = m.Metadata
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("{}"))
+	case strings.HasPrefix(rest, "metadata/") && r.Method == http.MethodDelete:
+		delete(f.meta[zone], strings.TrimPrefix(rest, "metadata/"))
+		w.WriteHeader(http.StatusNoContent)
 	case rest == "rectify" && r.Method == http.MethodPut:
 		f.rectified++
 		w.Write([]byte(`{"result":"Rectified"}`))
@@ -266,5 +304,78 @@ func TestDNSSEC(t *testing.T) {
 	}
 	if ks, _ := d.DNSSECKeys(ctx, "example.com"); len(ks) != 0 {
 		t.Errorf("keys left: %+v", ks)
+	}
+}
+
+func TestDNSClusterFollowsTheSecondaries(t *testing.T) {
+	d, f := newDNS(t)
+	z := testZone()
+	ctx := context.Background()
+	if _, err := d.Apply(ctx, z); err != nil {
+		t.Fatal(err)
+	}
+	if f.kinds[fqdn(z.Name)] != "" && f.kinds[fqdn(z.Name)] != "Native" || len(f.meta[fqdn(z.Name)]) != 0 || f.notifies != 0 {
+		t.Fatalf("a zone without secondaries is not native: %v %v", f.kinds, f.meta)
+	}
+	if ch, err := d.Differs(ctx, z); err != nil || ch {
+		t.Fatalf("native zone differs: %v %v", ch, err)
+	}
+	// Two secondaries: Master, told of changes, allowed to transfer.
+	z.Secondaries = []string{"198.51.100.7", "2001:db8::7"}
+	if ch, err := d.Differs(ctx, z); err != nil || !ch {
+		t.Fatalf("a zone that needs secondaries does not differ: %v %v", ch, err)
+	}
+	if ch, err := d.Apply(ctx, z); err != nil || !ch {
+		t.Fatalf("apply: %v %v", ch, err)
+	}
+	name := fqdn(z.Name)
+	want := []string{"198.51.100.7", "2001:db8::7"}
+	if f.kinds[name] != "Master" || !slices.Equal(f.meta[name]["ALSO-NOTIFY"], want) || !slices.Equal(f.meta[name]["ALLOW-AXFR-FROM"], want) || f.notifies != 1 {
+		t.Errorf("after applying: kind=%q meta=%v notifies=%d", f.kinds[name], f.meta[name], f.notifies)
+	}
+	// Nothing changed: nothing is done, and nobody is notified again.
+	if ch, err := d.Apply(ctx, z); err != nil || ch || f.notifies != 1 {
+		t.Errorf("a second apply: %v %v notifies=%d", ch, err, f.notifies)
+	}
+	if ch, err := d.Differs(ctx, z); err != nil || ch {
+		t.Errorf("a zone as asked differs: %v %v", ch, err)
+	}
+	// A record changes: the secondaries are told of the new serial.
+	z.Records = append(z.Records, dnsrr.Record{Name: "new." + z.Name, Type: "A", TTL: 300, Content: "192.0.2.99"})
+	if _, err := d.Apply(ctx, z); err != nil || f.notifies != 2 {
+		t.Errorf("a changed record: %v notifies=%d", err, f.notifies)
+	}
+	// One goes: the list is the new one.
+	z.Secondaries = []string{"198.51.100.7"}
+	if _, err := d.Apply(ctx, z); err != nil || !slices.Equal(f.meta[name]["ALLOW-AXFR-FROM"], []string{"198.51.100.7"}) || f.kinds[name] != "Master" {
+		t.Errorf("one removed: %v %v %q", err, f.meta[name], f.kinds[name])
+	}
+	// None left: native again, no metadata.
+	z.Secondaries = nil
+	if _, err := d.Apply(ctx, z); err != nil || f.kinds[name] != "Native" || len(f.meta[name]) != 0 {
+		t.Errorf("none left: %v kind=%q meta=%v", err, f.kinds[name], f.meta[name])
+	}
+	if ch, _ := d.Differs(ctx, z); ch {
+		t.Error("differs after going native")
+	}
+}
+
+func TestSecondariesAreChecked(t *testing.T) {
+	for name, in := range map[string][]string{
+		"not an address": {"ns.example.net"}, "loopback": {"127.0.0.1"}, "unspecified": {"0.0.0.0"}, "multicast": {"224.0.0.1"},
+		"twice": {"198.51.100.7", "198.51.100.7"}, "a network": {"198.51.100.0/24"}, "padded": {" 198.51.100.7"},
+		"too many": {"198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4", "198.51.100.5", "198.51.100.6", "198.51.100.7", "198.51.100.8", "198.51.100.9"},
+	} {
+		if err := CheckSecondaries(in); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if err := CheckSecondaries([]string{"198.51.100.7", "2001:db8::7", "10.0.0.5"}); err != nil {
+		t.Errorf("good addresses refused: %v", err)
+	}
+	z := testZone()
+	z.Secondaries = []string{"nope"}
+	if err := CheckZone(z); err == nil {
+		t.Error("a zone with a bad secondary was accepted")
 	}
 }

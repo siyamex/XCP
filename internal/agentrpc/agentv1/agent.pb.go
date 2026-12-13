@@ -4132,6 +4132,7 @@ type DNSZoneApplyRequest struct {
 	Records       []*DNSRecord           `protobuf:"bytes,4,rep,name=records,proto3" json:"records,omitempty"`              // without SOA and the zone's own NS records
 	DryRun        bool                   `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"` // only report whether PowerDNS differs; change nothing
 	Dnssec        bool                   `protobuf:"varint,6,opt,name=dnssec,proto3" json:"dnssec,omitempty"`               // signed with a key of its own (ADM-DNS-05)
+	Secondaries   []string               `protobuf:"bytes,7,rep,name=secondaries,proto3" json:"secondaries,omitempty"`      // addresses of secondary DNS servers that pull the zone (ADM-DNS-06)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4206,6 +4207,13 @@ func (x *DNSZoneApplyRequest) GetDnssec() bool {
 		return x.Dnssec
 	}
 	return false
+}
+
+func (x *DNSZoneApplyRequest) GetSecondaries() []string {
+	if x != nil {
+		return x.Secondaries
+	}
+	return nil
 }
 
 type DNSSECKeysRequest struct {
@@ -20276,7 +20284,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"3\n" +
 	"\x17PHPGlobalIniSetResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\bR\achanged\"\xcf\x01\n" +
+	"\achanged\x18\x01 \x01(\bR\achanged\"\xf1\x01\n" +
 	"\x13DNSZoneApplyRequest\x12\x12\n" +
 	"\x04zone\x18\x01 \x01(\tR\x04zone\x12 \n" +
 	"\vnameservers\x18\x02 \x03(\tR\vnameservers\x12\x1e\n" +
@@ -20285,7 +20293,8 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"hostmaster\x121\n" +
 	"\arecords\x18\x04 \x03(\v2\x17.xcp.agent.v1.DNSRecordR\arecords\x12\x17\n" +
 	"\adry_run\x18\x05 \x01(\bR\x06dryRun\x12\x16\n" +
-	"\x06dnssec\x18\x06 \x01(\bR\x06dnssec\"'\n" +
+	"\x06dnssec\x18\x06 \x01(\bR\x06dnssec\x12 \n" +
+	"\vsecondaries\x18\a \x03(\tR\vsecondaries\"'\n" +
 	"\x11DNSSECKeysRequest\x12\x12\n" +
 	"\x04zone\x18\x01 \x01(\tR\x04zone\"\x8d\x01\n" +
 	"\tDNSSECKey\x12\x0e\n" +

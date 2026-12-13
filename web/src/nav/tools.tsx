@@ -192,6 +192,7 @@ const admin: ToolGroup[] = [
       { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
       { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
       { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
+      { key: "dnsCluster", to: "/dns/cluster", icon: Network, color: "cyan", keywords: "secondary dns cluster axfr notify slave nameserver replicate powerdns bind" },
       { key: "dnsProviders", to: "/dns/providers", icon: Cloud, color: "orange", keywords: "cloudflare external dns provider backend mirror route53 secondary" },
       { key: "ssl", to: "/ssl", icon: Lock, color: "green", keywords: "certificates letsencrypt" },
       { key: "sslStorage", to: "/ssl", hash: "storage", icon: KeyRound, color: "amber", keywords: "certificate store wildcard install any domain" },
