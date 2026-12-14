@@ -61,6 +61,8 @@ jobs:
           go-version-file: go.mod
       - name: Install end to end
         run: sh test/e2e/install/run.sh
+      - name: BIND driver end to end
+        run: sh test/e2e/install/bind.sh
 
   cross-build:
     # Dev on Windows/macOS must keep compiling (fake agent, stubs).

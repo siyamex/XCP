@@ -35,7 +35,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 
-	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath, agent.PsqlPath, agent.PgDumpPath, agent.NodePath, agent.Python3Path, agent.TarPath, agent.RedisCLIPath, agent.PostconfPath, agent.DoveconfPath, agent.GroupmodPath, agent.AptGetPath, agent.AptCachePath, agent.MariaDBUpgradePath}
+	allowed := []string{agent.SievecPath, agent.DoveadmPath, agent.SystemctlPath, agent.UseraddPath, agent.UsermodPath, agent.UserdelPath, agent.PkillPath, agent.SetquotaPath, agent.ApachectlPath, agent.SystemdRunPath, agent.MariaDBDumpPath, agent.JournalctlPath, agent.MariaDBClientPath, agent.HostnamectlPath, agent.TimedatectlPath, agent.NftPath, agent.SSHDPath, agent.PostqueuePath, agent.PostsuperPath, agent.PureFTPWhoPath, agent.GoAccessPath, agent.ChpasswdPath, agent.RclonePath, agent.GroupaddPath, agent.GpasswdPath, agent.DpkgStatoverridePath, agent.NginxBin, agent.RunuserPath, agent.PsqlPath, agent.PgDumpPath, agent.NodePath, agent.Python3Path, agent.TarPath, agent.RedisCLIPath, agent.PostconfPath, agent.DoveconfPath, agent.GroupmodPath, agent.AptGetPath, agent.AptCachePath, agent.MariaDBUpgradePath, agent.NamedCheckzonePath, agent.NamedCheckconfPath, agent.RndcPath}
 	allowed = append(allowed, agent.PHPFPMPaths()...)
 	for _, c := range agent.ValidatorCommands {
 		allowed = append(allowed, c.Path)
@@ -105,7 +105,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			LogDir:       "/var/log/apache2/xcp", WebUser: "www-data",
 			Interfaces: hostinfo.ServerIPs, DefaultCert: cfg.API.TLSCert, DefaultKey: cfg.API.TLSKey,
 		},
-		DNS:       &agent.DNS{URL: agent.PDNSURL, KeyFile: cfg.Paths.PDNSKeyFile()},
+		DNS:       dnsDriver(cfg, runner),
 		HostCert:  hc,
 		Overrides: &agent.Overrides{Run: runner, Services: agent.Systemctl{Run: runner}},
 		Hooks:     &agent.Hooks{},
@@ -206,4 +206,12 @@ func listenSocket(path string, gid uint32) (net.Listener, error) {
 		return nil, err
 	}
 	return lis, nil
+}
+
+// dnsDriver is BIND on a server the installer set up for it (its zone list exists), else PowerDNS.
+func dnsDriver(cfg config.Config, run *execx.Runner) agent.DNSDriver {
+	if _, err := os.Stat(agent.BindConf); err == nil {
+		return &agent.Bind{Run: run}
+	}
+	return &agent.DNS{URL: agent.PDNSURL, KeyFile: cfg.Paths.PDNSKeyFile()}
 }

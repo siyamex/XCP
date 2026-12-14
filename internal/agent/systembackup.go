@@ -45,6 +45,7 @@ var SystemBackupPaths = []string{
 	"/etc/postfix/main.cf", "/etc/postfix/master.cf", "/etc/postfix/xcp",
 	"/etc/rspamd/local.d",
 	"/etc/powerdns/pdns.d/xcp.conf", "/var/lib/powerdns/xcp.sqlite3", // zones and their DNSSEC keys
+	"/etc/bind/xcp-zones.conf", "/etc/bind/named.conf.options", "/var/lib/bind/xcp", // the BIND driver's zones (ADR-0116)
 	"/etc/pure-ftpd/xcp.conf",
 	"/etc/mysql/mariadb.conf.d/90-xcp.cnf", "/etc/mysql/mariadb.conf.d/91-xcp-remote.cnf", "/etc/mysql/mariadb.conf.d/92-xcp-tuning.cnf",
 	"/etc/php/*/fpm/pool.d/xcp-*.conf", "/etc/php/*/fpm/conf.d/99-xcp.ini",

@@ -22,7 +22,7 @@ type Server struct {
 	Files      *agent.Files
 	Accounts   *agent.Accounts
 	Web        *agent.Web
-	DNS        *agent.DNS
+	DNS        agent.DNSDriver
 	HostCert   *agent.HostCert
 	MySQL      *agent.MySQL
 	Overrides  *agent.Overrides

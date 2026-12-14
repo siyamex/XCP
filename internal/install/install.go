@@ -79,6 +79,8 @@ type System interface {
 	InstallDNSServer(ctx context.Context) (installed bool, err error)
 	// PDNSSchema returns the SQLite schema that comes with PowerDNS.
 	PDNSSchema() ([]byte, error)
+	// InstallBind installs BIND (bind9 and its tools) instead of PowerDNS; it reports whether anything was installed.
+	InstallBind(ctx context.Context) (installed bool, err error)
 	// InstallDatabaseServer installs MariaDB and PHP's MySQL extension and
 	// makes sure MariaDB runs; it reports whether anything was installed.
 	InstallDatabaseServer(ctx context.Context) (installed bool, err error)
@@ -107,6 +109,7 @@ type Options struct {
 	AdminPassword string // empty: generate one and print it once
 	NoWeb         bool   // skip installing Apache and PHP-FPM
 	NoDNS         bool   // skip installing PowerDNS
+	DNSDriver     string // "powerdns" or "bind"; empty keeps the one already installed, else powerdns
 	NoDB          bool   // skip installing MariaDB and phpMyAdmin
 	NoMail        bool   // skip installing the mail server
 	NoFTP         bool   // skip installing the FTP server
@@ -162,7 +165,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		// because a re-run sees the files unchanged and would not restart.
 		{"services", in.services},
 		{"web server (Apache + PHP-FPM)", in.web},
-		{"DNS server (PowerDNS)", in.dns},
+		{"DNS server (PowerDNS or BIND)", in.dns},
 		{"database server (MariaDB + phpMyAdmin)", in.database},
 		{"mail server (Postfix + Dovecot + Rspamd)", in.mail},
 		{"FTP server (Pure-FTPd)", in.ftp},

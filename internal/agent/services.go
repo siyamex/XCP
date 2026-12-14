@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,11 +30,15 @@ func invalid(format string, args ...any) error {
 // UbuntuServices maps logical service IDs to systemd units on Ubuntu/Debian.
 // Other OS drivers will provide their own map (01-architecture.md §9).
 func UbuntuServices() map[string]string {
+	dns := "pdns.service"
+	if _, err := os.Stat(BindConf); err == nil { // the installer set the server up for BIND (ADR-0116)
+		dns = "named.service"
+	}
 	return map[string]string{
 		"web":          "apache2.service",
 		"mta":          "postfix.service",
 		"imap":         "dovecot.service",
-		"dns":          "pdns.service",
+		"dns":          dns,
 		"db":           "mariadb.service",
 		"ftp":          "pure-ftpd.service",
 		"spam":         "rspamd.service",

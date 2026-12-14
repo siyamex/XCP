@@ -269,7 +269,7 @@ func parseMounts(b []byte) []mount {
 
 var phpFPMPkg = regexp.MustCompile(`^php[0-9.]+-fpm$`)
 
-var packages = []string{"apache2", "mariadb-server", "postfix", "dovecot-core", "pdns-server", "pure-ftpd", "rspamd", "openssh-server", "redis-server", "systemd"}
+var packages = []string{"apache2", "mariadb-server", "postfix", "dovecot-core", "pdns-server", "bind9", "pure-ftpd", "rspamd", "openssh-server", "redis-server", "systemd"}
 
 func wantPackage(name string) bool {
 	return slices.Contains(packages, name) || phpFPMPkg.MatchString(name)

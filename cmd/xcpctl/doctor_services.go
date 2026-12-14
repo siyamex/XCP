@@ -26,7 +26,7 @@ var serviceChecks = []struct {
 	probe    func(ctx context.Context) error
 }{
 	{"web", "web server (Apache)", probeHTTP("https://127.0.0.1/phpmyadmin/xcp-signon.php", "phpMyAdmin")},
-	{"dns", "DNS server (PowerDNS)", probeDNS},
+	{"dns", "DNS server (PowerDNS or BIND)", probeDNS},
 	{"db", "database server (MariaDB)", nil},
 	{"mta", "mail: SMTP (Postfix)", probeBanner("127.0.0.1:25", "220 ")},
 	{"imap", "mail: IMAP (Dovecot)", probeIMAP},
@@ -190,7 +190,7 @@ func probeIMAP(ctx context.Context) error {
 	return nil
 }
 
-// probeDNS asks PowerDNS for a name it is not authoritative for: any
+// probeDNS asks the DNS server (PowerDNS or BIND) for a name it is not authoritative for: any
 // answer (REFUSED included) shows it serves queries.
 func probeDNS(ctx context.Context) error {
 	m := new(dns.Msg)

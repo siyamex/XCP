@@ -158,6 +158,13 @@ func (f *fakeSys) InstallDNSServer(context.Context) (bool, error) {
 	return installed, nil
 }
 
+func (f *fakeSys) InstallBind(context.Context) (bool, error) {
+	f.calls = append(f.calls, "bind install")
+	installed := !f.dnsDone
+	f.dnsDone = true
+	return installed, nil
+}
+
 func (f *fakeSys) PDNSSchema() ([]byte, error) {
 	return []byte("CREATE TABLE domains (id INTEGER PRIMARY KEY, name TEXT NOT NULL);"), nil
 }
@@ -510,5 +517,76 @@ func TestRoundcubeUpgradeUpdatesItsDatabase(t *testing.T) {
 	e.run(t, false)
 	if slices.Contains(e.sys.calls, "roundcube updatedb") {
 		t.Fatal("updated again although nothing changed")
+	}
+}
+
+func (e *env) runWith(t *testing.T, driver string) (*Result, error) {
+	t.Helper()
+	e.sys.calls = nil
+	return Run(context.Background(), Options{
+		Root: e.root, BinDir: e.bin, Hostname: "panel.example.com", IPs: []string{"203.0.113.5", "2001:db8::5"},
+		AdminUser: "admin", DNSDriver: driver, Out: io.Discard, Sys: e.sys,
+	})
+}
+
+func TestBindDriver(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.runWith(t, "nonsense"); err == nil {
+		t.Fatal("an unknown driver was accepted")
+	}
+	if _, err := e.runWith(t, "bind"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"bind install", "systemctl enable --now named.service", "systemctl restart named.service", "systemctl restart xcp-agent.service"} {
+		if !slices.Contains(e.sys.calls, want) {
+			t.Errorf("no %q in %q", want, e.sys.calls)
+		}
+	}
+	if slices.Contains(e.sys.calls, "dns install") || slices.Contains(e.sys.calls, "systemctl enable --now pdns.service") {
+		t.Errorf("PowerDNS was set up as well: %q", e.sys.calls)
+	}
+	opts := string(e.read(t, "/etc/bind/named.conf.options"))
+	for _, want := range []string{"listen-on { 127.0.0.1; 203.0.113.5; };", "listen-on-v6 { ::1; 2001:db8::5; };", "recursion no;", `directory "/var/cache/bind";`} {
+		if !strings.Contains(opts, want) {
+			t.Errorf("named.conf.options lacks %q:\n%s", want, opts)
+		}
+	}
+	if local := string(e.read(t, "/etc/bind/named.conf.local")); strings.Count(local, `include "`+BindConf+`";`) != 1 {
+		t.Errorf("named.conf.local:\n%s", local)
+	}
+	if fi, err := os.Stat(filepath.Join(e.root, filepath.FromSlash(BindZoneDir))); err != nil || !fi.IsDir() {
+		t.Errorf("zone folder: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(e.root, filepath.FromSlash(PDNSConf))); err == nil {
+		t.Error("PowerDNS's configuration was written")
+	}
+	// A second run (with no driver named, as the first install of a server's life is the only one that picks) changes nothing in DNS.
+	if res, err := e.runWith(t, ""); err != nil || slices.Contains(e.sys.calls, "systemctl restart named.service") || slices.Contains(e.sys.calls, "systemctl restart xcp-agent.service") || len(res.Changed) != 0 {
+		t.Errorf("second run: %v %v %q", res, err, e.sys.calls)
+	}
+	// The admin's own lines in named.conf.local stay, and the include is not added twice.
+	p := filepath.Join(e.root, "etc", "bind", "named.conf.local")
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, append([]byte("// mine\nzone \"x\" {};\n"), b...), 0o644)
+	if _, err := e.runWith(t, "bind"); err != nil {
+		t.Fatal(err)
+	}
+	if local := string(e.read(t, "/etc/bind/named.conf.local")); strings.Count(local, `include "`+BindConf+`";`) != 1 || !strings.Contains(local, "// mine") {
+		t.Errorf("named.conf.local:\n%s", local)
+	}
+	// Moving the zones to the other driver is refused.
+	if _, err := e.runWith(t, "powerdns"); err == nil || !strings.Contains(err.Error(), "not supported") {
+		t.Errorf("switching to PowerDNS: %v", err)
+	}
+}
+
+func TestPowerDNSServerRefusesBind(t *testing.T) {
+	e := newEnv(t)
+	e.run(t, false)
+	if _, err := e.runWith(t, "bind"); err == nil || !strings.Contains(err.Error(), "not supported") {
+		t.Errorf("switching to BIND: %v", err)
+	}
+	if _, err := e.runWith(t, ""); err != nil {
+		t.Errorf("a re-run keeps PowerDNS: %v", err)
 	}
 }

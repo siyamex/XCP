@@ -219,6 +219,28 @@ func (s *LinuxSystem) InstallDNSServer(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+// InstallBind implements System.
+func (s *LinuxSystem) InstallBind(ctx context.Context) (bool, error) {
+	if _, err := os.Stat("/usr/sbin/named"); err == nil {
+		if _, err := os.Stat("/usr/bin/named-checkzone"); err == nil {
+			return false, nil
+		}
+	}
+	env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
+	if _, err := s.run.Run(ctx, execx.Cmd{
+		Path: aptGetPath, Args: []string{"-o", "DPkg::Lock::Timeout=600", "update", "-q"}, Env: env, Timeout: 20 * time.Minute,
+	}); err != nil {
+		return false, fmt.Errorf("apt-get update: %w", err)
+	}
+	if _, err := s.run.Run(ctx, execx.Cmd{
+		Path: aptGetPath, Args: []string{"-o", "DPkg::Lock::Timeout=600", "install", "-y", "-q", "--no-install-recommends", "bind9", "bind9-utils"},
+		Env: env, Timeout: 30 * time.Minute,
+	}); err != nil {
+		return false, fmt.Errorf("apt-get install bind9 bind9-utils: %w", err)
+	}
+	return true, nil
+}
+
 // PDNSSchema implements System.
 func (s *LinuxSystem) PDNSSchema() ([]byte, error) { return os.ReadFile(pdnsSchema) }
 
