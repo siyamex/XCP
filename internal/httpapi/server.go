@@ -38,6 +38,7 @@ import (
 	"github.com/siyamex/XCP/internal/ips"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/languages"
+	"github.com/siyamex/XCP/internal/lists"
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
@@ -103,6 +104,7 @@ type Deps struct {
 	DNSProviders  *dnsprovider.Service
 	DBUpgrade     *dbupgrade.Service
 	Plugins       *plugins.Service
+	Lists         *lists.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
@@ -379,6 +381,13 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/server/ssl/store/{id}", access: authed, roles: adminOnly, h: s.deleteStoredCert},
 		{method: "POST", path: "/api/v1/server/ssl/store/{id}/install", access: authed, roles: adminOnly, h: s.installStoredCert},
 		{method: "GET", path: "/api/v1/server/tls", access: authed, roles: adminOnly, h: s.getTLS},
+		{method: "GET", path: "/api/v1/accounts/{id}/lists", access: authed, roles: adminOrUser, h: s.getLists},
+		{method: "POST", path: "/api/v1/accounts/{id}/lists", access: authed, roles: adminOrUser, h: s.createList},
+		{method: "PUT", path: "/api/v1/accounts/{id}/lists/{list}", access: authed, roles: adminOrUser, h: s.updateList},
+		{method: "DELETE", path: "/api/v1/accounts/{id}/lists/{list}", access: authed, roles: adminOrUser, h: s.deleteList},
+		{method: "GET", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.listMembers},
+		{method: "POST", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.addListMember},
+		{method: "DELETE", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.removeListMember},
 		{method: "GET", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.listPlugins},
 		{method: "POST", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.installPlugin},
 		{method: "PUT", path: "/api/v1/server/plugins/{id}", access: authed, roles: adminOnly, h: s.setPluginEnabled},

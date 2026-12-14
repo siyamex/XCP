@@ -1215,6 +1215,116 @@ paths:
           content: { application/json: { schema: { type: object, required: [mailboxes], properties: { mailboxes: { type: array, items: { type: object, required: [address, path], properties: { address: { type: string }, path: { type: string } } } } } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/lists:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: The mailing lists of an account
+      description: "USR-MAIL-14, ADR-0117. Needs the mailing_lists feature. Mailman 3 runs the lists; available is false (with a reason) when the server has no Mailman. domains are the account's domains a list may be on."
+      operationId: listMailingLists
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The lists.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ListsOverview" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mail]
+      summary: Make a mailing list
+      description: "The list is name@domain on one of the account's domains, with the owner as its owner. At most 20 per account. 409: the address is a mailbox, a forwarder or another list, the limit is reached, or Mailman is not there. Names ending in what Mailman uses for a list's own addresses (-owner, -request, -bounces, ...) are refused."
+      operationId: createMailingList
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name, domain, owner], properties: { name: { type: string }, domain: { type: string }, owner: { type: string }, description: { type: string, maxLength: 200 } } }
+      responses:
+        "201":
+          description: Made.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MailingList" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/lists/{list}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: list, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [mail]
+      summary: Change a mailing list's settings
+      description: "description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners). A field left out stays."
+      operationId: updateMailingList
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { description: { type: string, maxLength: 200 }, subscription: { type: string, enum: [open, confirm, moderate, confirm_then_moderate] }, posting: { type: string, enum: [members, anyone, moderated] } } }
+      responses:
+        "200":
+          description: The list.
+          content: { application/json: { schema: { $ref: "#/components/schemas/MailingList" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [mail]
+      summary: Delete a mailing list and its subscribers
+      operationId: deleteMailingList
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/lists/{list}/members:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: list, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: The subscribers of a mailing list
+      description: "The first 500; total is how many there are."
+      operationId: listMailingListMembers
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The subscribers.
+          content: { application/json: { schema: { type: object, required: [items, total], properties: { items: { type: array, items: { type: object, required: [email, display_name], properties: { email: { type: string }, display_name: { type: string } } } }, total: { type: integer } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [mail]
+      summary: Subscribe an address
+      description: "The owner's own action: no confirmation is asked of the address. An address already subscribed is a 409."
+      operationId: addMailingListMember
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [email], properties: { email: { type: string }, name: { type: string, maxLength: 80 } } }
+      responses:
+        "204": { description: Subscribed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [mail]
+      summary: Unsubscribe an address
+      operationId: removeMailingListMember
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: email, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Unsubscribed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/webdisk:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -9808,6 +9918,29 @@ components:
               web_bytes: { type: integer, format: int64 }
               mail_bytes: { type: integer, format: int64 }
               ftp_bytes: { type: integer, format: int64 }
+    MailingList:
+      type: object
+      required: [id, name, domain, address, description, subscription, posting, members, owners, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        domain: { type: string }
+        address: { type: string }
+        description: { type: string }
+        subscription: { type: string }
+        posting: { type: string, enum: [members, anyone, moderated] }
+        members: { type: integer }
+        owners: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+    ListsOverview:
+      type: object
+      required: [available, domains, lists, max]
+      properties:
+        available: { type: boolean }
+        reason: { type: string }
+        domains: { type: array, items: { type: string } }
+        lists: { type: array, items: { $ref: "#/components/schemas/MailingList" } }
+        max: { type: integer }
     PluginEntry:
       type: object
       required: [label, path, roles]

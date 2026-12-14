@@ -458,8 +458,21 @@ func relayTarget(r string) string {
 	return "[" + host + "]:" + port
 }
 
+// MailmanLMTPMap is the map Mailman keeps of its lists' addresses (ADM-MAIL-13, ADR-0117); Postfix hands those addresses to Mailman's LMTP
+// server and accepts them as recipients. It is listed only on a server that has Mailman.
+const MailmanLMTPMap = "/var/lib/mailman3/data/postfix_lmtp"
+
+func mailmanPresent() bool {
+	_, err := os.Stat(MailmanLMTPMap)
+	return err == nil
+}
+
 // renderMainCF renders Postfix's main.cf.
 func renderMainCF(s MailSettings, cert, key string) string {
+	return renderMainCFWith(s, cert, key, mailmanPresent())
+}
+
+func renderMainCFWith(s MailSettings, cert, key string, mailman bool) string {
 	m := func(name string) string { return "texthash:" + PostfixConfDir + "/xcp/" + name }
 	var b strings.Builder
 	w := func(k, v string) { fmt.Fprintf(&b, "%s = %s\n", k, v) }
@@ -479,12 +492,16 @@ func renderMainCF(s MailSettings, cert, key string) string {
 	w("message_size_limit", strconv.FormatInt(s.MaxMessageMB<<20, 10))
 	w("mailbox_size_limit", "0")
 	w("virtual_mailbox_domains", m("domains"))
-	w("virtual_mailbox_maps", m("mailboxes"))
+	lists := ""
+	if mailman {
+		lists = ", texthash:" + MailmanLMTPMap
+	}
+	w("virtual_mailbox_maps", m("mailboxes")+lists)
 	w("virtual_alias_domains", m("alias_domains"))
 	w("virtual_alias_maps", m("aliases"))
 	w("relay_domains", m("relay_domains"))
 	w("virtual_transport", "lmtp:unix:"+dovecotLMTPSocket)
-	w("transport_maps", m("transport"))
+	w("transport_maps", m("transport")+lists)
 	w("smtpd_sasl_type", "dovecot")
 	w("smtpd_sasl_path", dovecotAuthSocket)
 	w("smtpd_sasl_auth_enable", "no")
@@ -937,4 +954,9 @@ routines {
 // has applied any settings, so the installer and the agent agree.
 func MailRenderDefaults(s MailSettings, cert, key string) (mainCF, dovecotSSL, greylist string) {
 	return renderMainCF(s, cert, key), renderDovecotSSL(cert, key), renderGreylist(s.Greylisting)
+}
+
+// MailRenderDefaultsWith is MailRenderDefaults for an installer that knows whether Mailman is (to be) there.
+func MailRenderDefaultsWith(s MailSettings, cert, key string, mailman bool) (mainCF, dovecotSSL, greylist string) {
+	return renderMainCFWith(s, cert, key, mailman), renderDovecotSSL(cert, key), renderGreylist(s.Greylisting)
 }

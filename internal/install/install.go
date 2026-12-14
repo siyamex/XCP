@@ -84,6 +84,9 @@ type System interface {
 	// InstallDatabaseServer installs MariaDB and PHP's MySQL extension and
 	// makes sure MariaDB runs; it reports whether anything was installed.
 	InstallDatabaseServer(ctx context.Context) (installed bool, err error)
+	// InstallMailman installs Mailman 3 (its core and REST API, no web interface) and lets Postfix read its files; it reports whether
+	// anything was installed.
+	InstallMailman(ctx context.Context) (installed bool, err error)
 	// InstallMailServer installs Postfix, Dovecot, Rspamd and Redis; it
 	// reports whether anything was installed.
 	InstallMailServer(ctx context.Context) (installed bool, err error)
@@ -113,6 +116,7 @@ type Options struct {
 	NoDB          bool   // skip installing MariaDB and phpMyAdmin
 	NoMail        bool   // skip installing the mail server
 	NoFTP         bool   // skip installing the FTP server
+	MailingLists  bool   // install Mailman 3 for mailing lists (a server that has it keeps it)
 	DryRun        bool
 	Out           io.Writer
 	Sys           System
@@ -235,6 +239,7 @@ const (
 	rootAdm                   // root:adm (xcp-logd and admins can read logs)
 	svcRadicale               // xcp:radicale (the panel owns it, Radicale reads it)
 	radicaleSelf              // radicale:radicale (Radicale owns it)
+	rootList                  // root:list (Mailman reads it)
 )
 
 func (in *installer) chown(p string, o owner) error {
@@ -256,7 +261,7 @@ func (in *installer) chown(p string, o owner) error {
 		return in.o.Sys.Chown(p, 0, in.rcGID)
 	case rcRC:
 		return in.o.Sys.Chown(p, in.rcUID, in.rcGID)
-	case rootDovecot, rootRspamd:
+	case rootDovecot, rootRspamd, rootList:
 		return in.o.Sys.Chown(p, 0, in.mailGIDs[o])
 	case svcRadicale:
 		return in.o.Sys.Chown(p, in.uid, in.mailGIDs[svcRadicale])

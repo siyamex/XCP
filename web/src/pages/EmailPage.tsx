@@ -10,6 +10,7 @@ import { MailImportCard } from "./MailImportCard";
 import { MailQueueCard } from "./MailQueueCard";
 import { MailPermissionsCard } from "./MailPermissionsCard";
 import { CalendarCard } from "./CalendarCard";
+import { ListsCard } from "./ListsCard";
 import { MailStatsCard } from "./MailStatsCard";
 import { MailTraceCard } from "./MailTraceCard";
 import { FiltersCard } from "./FiltersCard";
@@ -42,7 +43,7 @@ export function EmailPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("email.title")}</h1>
       {me.data?.role === "admin" ? <><SettingsCard /><HoldsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><MailPermissionsCard /><MailStatsCard /><MailTraceCard /><DeliveriesCard /></>
-        : me.data?.account_id ? <><AccountMail accountId={me.data.account_id} /><CalendarCard accountId={me.data.account_id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+        : me.data?.account_id ? <><AccountMail accountId={me.data.account_id} /><CalendarCard accountId={me.data.account_id} /><ListsCard accountId={me.data.account_id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

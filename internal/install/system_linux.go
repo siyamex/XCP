@@ -25,6 +25,8 @@ import (
 // Programs the installer runs.
 const (
 	useraddPath   = "/usr/sbin/useradd"
+	usermodPath   = "/usr/sbin/usermod"
+	idPath        = "/usr/bin/id"
 	systemctlPath = "/usr/bin/systemctl"
 	xcpctlPath    = "/usr/bin/xcpctl"
 	aptGetPath    = "/usr/bin/apt-get"
@@ -41,7 +43,7 @@ type LinuxSystem struct {
 
 // NewLinuxSystem returns the production System.
 func NewLinuxSystem() (*LinuxSystem, error) {
-	r, err := execx.NewRunner(useraddPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath)
+	r, err := execx.NewRunner(useraddPath, usermodPath, idPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath)
 	if err != nil {
 		return nil, err
 	}
@@ -433,6 +435,32 @@ func (s *LinuxSystem) Download(ctx context.Context, url string, maxBytes int64) 
 		return nil, fmt.Errorf("download %s: larger than %d bytes", url, maxBytes)
 	}
 	return b, nil
+}
+
+// InstallMailman implements System: the core and its REST API only (the web interface and archives need Django and a database of their
+// own). Postfix joins Mailman's group to read the map of list addresses, which Mailman keeps readable for that group only.
+func (s *LinuxSystem) InstallMailman(ctx context.Context) (bool, error) {
+	installed := false
+	if _, err := os.Stat("/usr/bin/mailman"); err != nil {
+		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
+		lock := []string{"-o", "DPkg::Lock::Timeout=600"}
+		if _, err := s.run.Run(ctx, execx.Cmd{Path: aptGetPath, Args: append(lock, "update", "-q"), Env: env, Timeout: 20 * time.Minute}); err != nil {
+			return false, fmt.Errorf("apt-get update: %w", err)
+		}
+		if _, err := s.run.Run(ctx, execx.Cmd{
+			Path: aptGetPath, Args: append(lock, "install", "-y", "-q", "--no-install-recommends", "mailman3"), Env: env, Timeout: 30 * time.Minute,
+		}); err != nil {
+			return false, fmt.Errorf("apt-get install mailman3: %w", err)
+		}
+		installed = true
+	}
+	if out, err := s.run.Run(ctx, execx.Cmd{Path: idPath, Args: []string{"-nG", "postfix"}}); err == nil && !slices.Contains(strings.Fields(string(out.Stdout)), "list") {
+		if _, err := s.run.Run(ctx, execx.Cmd{Path: usermodPath, Args: []string{"-aG", "list", "postfix"}}); err != nil {
+			return installed, fmt.Errorf("usermod -aG list postfix: %w", err)
+		}
+		installed = true // Postfix must restart to have the group
+	}
+	return installed, nil
 }
 
 // InstallMailServer implements System. Postfix's own setup questions are

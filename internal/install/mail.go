@@ -222,7 +222,11 @@ func (in *installer) mail(ctx context.Context) error {
 	if _, err := os.Stat(in.path(HostCertFile)); err == nil {
 		cert, key = HostCertFile, HostKeyFile
 	}
-	mainCF, sslConf, greylist := agent.MailRenderDefaults(set, cert, key)
+	mailman, err := in.mailman(ctx)
+	if err != nil {
+		return err
+	}
+	mainCF, sslConf, greylist := agent.MailRenderDefaultsWith(set, cert, key, mailman)
 	masterCF, err := agent.MailMasterCF(in.path(agent.MailFragmentDir), "/home")
 	if err != nil {
 		return err

@@ -21,6 +21,7 @@ import (
 var areaPrefixes = map[string]string{
 	"/api/v1/accounts/{id}/mail":           "email",
 	"/api/v1/accounts/{id}/calendar":       "email",
+	"/api/v1/accounts/{id}/lists":          "email",
 	"/api/v1/accounts/{id}/mailboxes":      "email",
 	"/api/v1/accounts/{id}/forwarders":     "email",
 	"/api/v1/mailboxes/{id}":               "email",

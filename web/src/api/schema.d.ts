@@ -858,6 +858,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The mailing lists of an account
+         * @description USR-MAIL-14, ADR-0117. Needs the mailing_lists feature. Mailman 3 runs the lists; available is false (with a reason) when the server has no Mailman. domains are the account's domains a list may be on.
+         */
+        get: operations["listMailingLists"];
+        put?: never;
+        /**
+         * Make a mailing list
+         * @description The list is name@domain on one of the account's domains, with the owner as its owner. At most 20 per account. 409: the address is a mailbox, a forwarder or another list, the limit is reached, or Mailman is not there. Names ending in what Mailman uses for a list's own addresses (-owner, -request, -bounces, ...) are refused.
+         */
+        post: operations["createMailingList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/lists/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a mailing list's settings
+         * @description description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners). A field left out stays.
+         */
+        put: operations["updateMailingList"];
+        post?: never;
+        /** Delete a mailing list and its subscribers */
+        delete: operations["deleteMailingList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/lists/{list}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The subscribers of a mailing list
+         * @description The first 500; total is how many there are.
+         */
+        get: operations["listMailingListMembers"];
+        put?: never;
+        /**
+         * Subscribe an address
+         * @description The owner's own action: no confirmation is asked of the address. An address already subscribed is a 409.
+         */
+        post: operations["addMailingListMember"];
+        /** Unsubscribe an address */
+        delete: operations["removeMailingListMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/webdisk": {
         parameters: {
             query?: never;
@@ -8456,6 +8534,27 @@ export interface components {
                 ftp_bytes: number;
             }[];
         };
+        MailingList: {
+            id: string;
+            name: string;
+            domain: string;
+            address: string;
+            description: string;
+            subscription: string;
+            /** @enum {string} */
+            posting: "members" | "anyone" | "moderated";
+            members: number;
+            owners: string[];
+            /** Format: date-time */
+            created_at: string;
+        };
+        ListsOverview: {
+            available: boolean;
+            reason?: string;
+            domains: string[];
+            lists: components["schemas"]["MailingList"][];
+            max: number;
+        };
         PluginEntry: {
             label: string;
             path: string;
@@ -12380,6 +12479,213 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listMailingLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListsOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createMailingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    domain: string;
+                    owner: string;
+                    description?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailingList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateMailingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description?: string;
+                    /** @enum {string} */
+                    subscription?: "open" | "confirm" | "moderate" | "confirm_then_moderate";
+                    /** @enum {string} */
+                    posting?: "members" | "anyone" | "moderated";
+                };
+            };
+        };
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailingList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteMailingList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listMailingListMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscribers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            email: string;
+                            display_name: string;
+                        }[];
+                        total: number;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    addMailingListMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Subscribed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removeMailingListMember: {
+        parameters: {
+            query: {
+                email: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unsubscribed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

@@ -22,19 +22,21 @@ import (
 )
 
 type fakeSys struct {
-	userExists bool
-	admins     int
-	calls      []string
-	healthCA   []byte
-	adminPW    string
-	mustChange bool
-	webDone    bool
-	webErr     error
-	dnsDone    bool
-	dbDone     bool
-	mailDone   bool
-	ftpDone    bool
-	tarball    []byte // what Download returns
+	root        string
+	mailmanDone bool
+	userExists  bool
+	admins      int
+	calls       []string
+	healthCA    []byte
+	adminPW     string
+	mustChange  bool
+	webDone     bool
+	webErr      error
+	dnsDone     bool
+	dbDone      bool
+	mailDone    bool
+	ftpDone     bool
+	tarball     []byte // what Download returns
 }
 
 func (f *fakeSys) InstallDatabaseServer(context.Context) (bool, error) {
@@ -165,6 +167,17 @@ func (f *fakeSys) InstallBind(context.Context) (bool, error) {
 	return installed, nil
 }
 
+func (f *fakeSys) InstallMailman(context.Context) (bool, error) {
+	f.calls = append(f.calls, "mailman install")
+	installed := !f.mailmanDone
+	f.mailmanDone = true
+	if installed {
+		_ = os.MkdirAll(filepath.Join(f.root, "etc", "mailman3"), 0o755)
+		_ = os.WriteFile(filepath.Join(f.root, "etc", "mailman3", "mailman.cfg"), []byte(fakeMailmanCfg), 0o640)
+	}
+	return installed, nil
+}
+
 func (f *fakeSys) PDNSSchema() ([]byte, error) {
 	return []byte("CREATE TABLE domains (id INTEGER PRIMARY KEY, name TEXT NOT NULL);"), nil
 }
@@ -189,6 +202,7 @@ func newEnv(t *testing.T) *env {
 		"phpMyAdmin-test/public_html/index.php": "<?php // rc", "phpMyAdmin-test/SQL/sqlite.initial.sql": "CREATE TABLE users (user_id INTEGER);",
 		"phpMyAdmin-test/plugins/autologon/autologon.php": "<?php",
 	})}}
+	e.sys.root = e.root
 	useRelease(t, e.sys.tarball)
 	for name := range Binaries {
 		writeBin(t, e, name, "v1")
