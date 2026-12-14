@@ -2333,6 +2333,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installed plugins
+         * @description Admins only (ADM-DEV-03, ADR-0115). A plugin is a bundle of static web files with a manifest; it runs no code on the server.
+         */
+        get: operations["listPlugins"];
+        put?: never;
+        /**
+         * Install or update a plugin
+         * @description Admins only. The body is the bundle itself (a .tar.gz of at most 5 MB, plugin.json at its top), not JSON. A new plugin is installed switched off (201); one of the same id is updated when the version is newer (200, 409 not_newer otherwise) and stays as switched. Links, special files, names that climb, files other than web files and over-size bundles are refused (400).
+         */
+        post: operations["installPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/plugins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a plugin on or off */
+        put: operations["setPluginEnabled"];
+        post?: never;
+        /** Uninstall a plugin and delete its files */
+        delete: operations["uninstallPlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of plugins the signed-in login may open
+         * @description Pages of enabled plugins whose roles include the caller's.
+         */
+        get: operations["myPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plugins/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address of a plugin page
+         * @description The address carries a token that lasts an hour and is served without cookies, with a CSP that sandboxes the page (no same origin, no network). 404 when the plugin is off, the page does not exist or the caller's role may not open it.
+         */
+        post: operations["openPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mysql/upgrade": {
         parameters: {
             query?: never;
@@ -8369,6 +8455,38 @@ export interface components {
                 /** Format: int64 */
                 ftp_bytes: number;
             }[];
+        };
+        PluginEntry: {
+            label: string;
+            path: string;
+            roles: ("admin" | "reseller" | "user")[];
+        };
+        Plugin: {
+            id: string;
+            name: string;
+            version: string;
+            description: string;
+            author: string;
+            enabled: boolean;
+            entries: components["schemas"]["PluginEntry"][];
+            /** @description Of the bundle */
+            sha256: string;
+            /** Format: date-time */
+            installed_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PluginInstall: {
+            plugin: components["schemas"]["Plugin"];
+            /** @enum {string} */
+            action: "installed" | "updated";
+            previous?: string;
+        };
+        PluginMenuItem: {
+            plugin_id: string;
+            plugin: string;
+            index: number;
+            label: string;
         };
         DBUpgradePlan: {
             installed: string;
@@ -14887,6 +15005,170 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plugins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Plugin"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    installPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/gzip": string;
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstall"];
+                };
+            };
+            /** @description Installed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstall"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setPluginEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The plugin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugin"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    uninstallPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    myPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PluginMenuItem"][];
+                    };
+                };
+            };
+        };
+    };
+    openPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    index: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
         };
     };
     getDBUpgrade: {

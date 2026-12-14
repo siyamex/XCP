@@ -2903,6 +2903,113 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/plugins:
+    get:
+      tags: [system]
+      summary: Installed plugins
+      description: "Admins only (ADM-DEV-03, ADR-0115). A plugin is a bundle of static web files with a manifest; it runs no code on the server."
+      operationId: listPlugins
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The plugins.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Plugin" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Install or update a plugin
+      description: "Admins only. The body is the bundle itself (a .tar.gz of at most 5 MB, plugin.json at its top), not JSON. A new plugin is installed switched off (201); one of the same id is updated when the version is newer (200, 409 not_newer otherwise) and stays as switched. Links, special files, names that climb, files other than web files and over-size bundles are refused (400)."
+      operationId: installPlugin
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/gzip:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PluginInstall" }
+        "201":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PluginInstall" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /server/plugins/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [system]
+      summary: Switch a plugin on or off
+      operationId: setPluginEnabled
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        "200":
+          description: The plugin.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plugin" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [system]
+      summary: Uninstall a plugin and delete its files
+      operationId: uninstallPlugin
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /me/plugins:
+    get:
+      tags: [me]
+      summary: The pages of plugins the signed-in login may open
+      description: "Pages of enabled plugins whose roles include the caller's."
+      operationId: myPlugins
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The pages.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PluginMenuItem" } } } }
+
+  /me/plugins/{id}/open:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [me]
+      summary: The address of a plugin page
+      description: "The address carries a token that lasts an hour and is served without cookies, with a CSP that sandboxes the page (no same origin, no network). 404 when the plugin is off, the page does not exist or the caller's role may not open it."
+      operationId: openPlugin
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [index], properties: { index: { type: integer } } }
+      responses:
+        "200":
+          description: The address.
+          content:
+            application/json:
+              schema: { type: object, required: [url], properties: { url: { type: string } } }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/mysql/upgrade:
     get:
       tags: [system]
@@ -9701,6 +9808,42 @@ components:
               web_bytes: { type: integer, format: int64 }
               mail_bytes: { type: integer, format: int64 }
               ftp_bytes: { type: integer, format: int64 }
+    PluginEntry:
+      type: object
+      required: [label, path, roles]
+      properties:
+        label: { type: string }
+        path: { type: string }
+        roles: { type: array, items: { type: string, enum: [admin, reseller, user] } }
+    Plugin:
+      type: object
+      required: [id, name, version, description, author, enabled, entries, sha256, installed_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        description: { type: string }
+        author: { type: string }
+        enabled: { type: boolean }
+        entries: { type: array, items: { $ref: "#/components/schemas/PluginEntry" } }
+        sha256: { type: string, description: "Of the bundle" }
+        installed_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PluginInstall:
+      type: object
+      required: [plugin, action]
+      properties:
+        plugin: { $ref: "#/components/schemas/Plugin" }
+        action: { type: string, enum: [installed, updated] }
+        previous: { type: string }
+    PluginMenuItem:
+      type: object
+      required: [plugin_id, plugin, index, label]
+      properties:
+        plugin_id: { type: string }
+        plugin: { type: string }
+        index: { type: integer }
+        label: { type: string }
     DBUpgradePlan:
       type: object
       required: [installed, candidate, available, data_mb, free_mb, ready, backup_dir, dumps, running]

@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Search, Sun, X } from "lucide-react";
+import { ChevronDown, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Puzzle, Search, Sun, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "./LanguagePicker";
@@ -138,6 +138,7 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
   const groups = toolGroups(role, permissions, staff);
   const branding = useBranding().data;
   const links = branding?.links ?? [];
+  const plugins = useQuery({ queryKey: ["my-plugins"], queryFn: () => unwrap(api.GET("/me/plugins")), staleTime: 60_000, retry: false }).data?.items ?? [];
   const help = branding?.help_url ? `${branding.help_url}/${path.replace(/^\/+|\/+$/g, "").replace(/\//g, "-") || "index"}` : "";
   const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
   const [open, setOpen] = useState<string[]>(current ? [current] : []);
@@ -176,6 +177,17 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
           </div>
         );
       })}
+      {plugins.length > 0 && (
+        <div className="mt-3 border-t border-white/10 pt-3">
+          <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("plugins.menu")}</div>
+          {plugins.map((m) => (
+            <Link key={m.plugin_id + m.index} to="/plugin/$pluginId/$index" params={{ pluginId: m.plugin_id, index: String(m.index) }}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
+              <Puzzle className="h-4 w-4 shrink-0 opacity-70" />{m.label}
+            </Link>
+          ))}
+        </div>
+      )}
       {(links.length > 0 || help) && (
         <div className="mt-3 border-t border-white/10 pt-3">
           <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("tools.links")}</div>

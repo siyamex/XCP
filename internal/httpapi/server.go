@@ -43,6 +43,7 @@ import (
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/plans"
+	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
 	"github.com/siyamex/XCP/internal/resellers"
@@ -101,6 +102,7 @@ type Deps struct {
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
 	DBUpgrade     *dbupgrade.Service
+	Plugins       *plugins.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
@@ -377,6 +379,12 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/server/ssl/store/{id}", access: authed, roles: adminOnly, h: s.deleteStoredCert},
 		{method: "POST", path: "/api/v1/server/ssl/store/{id}/install", access: authed, roles: adminOnly, h: s.installStoredCert},
 		{method: "GET", path: "/api/v1/server/tls", access: authed, roles: adminOnly, h: s.getTLS},
+		{method: "GET", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.listPlugins},
+		{method: "POST", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.installPlugin},
+		{method: "PUT", path: "/api/v1/server/plugins/{id}", access: authed, roles: adminOnly, h: s.setPluginEnabled},
+		{method: "DELETE", path: "/api/v1/server/plugins/{id}", access: authed, h: s.uninstallPlugin, roles: adminOnly},
+		{method: "GET", path: "/api/v1/me/plugins", access: authed, h: s.myPlugins},
+		{method: "POST", path: "/api/v1/me/plugins/{id}/open", access: authed, h: s.openPlugin},
 		{method: "GET", path: "/api/v1/server/mysql/upgrade", access: authed, roles: adminOnly, h: s.getDBUpgrade},
 		{method: "POST", path: "/api/v1/server/mysql/upgrade", access: authed, roles: adminOnly, h: s.startDBUpgrade},
 		{method: "GET", path: "/api/v1/server/mysql/processes", access: authed, roles: adminOnly, h: s.listMySQLProcesses},
@@ -703,6 +711,9 @@ func New(d Deps) *Server {
 	}
 	if s.WebDisk != nil { // WebDAV has its own sign-in (basic) and no cookies, so it is outside the API's rules (ADR-0110)
 		s.mux.Handle(webdisk.Prefix, s.WebDisk)
+	}
+	if s.Plugins != nil { // pages of plugins are sent by token, without cookies, in a sandbox (ADR-0115)
+		s.mux.Handle(plugins.UIPrefix, s.Plugins)
 	}
 	s.mux.Handle("/", s.spa())
 	return s

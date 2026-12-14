@@ -2440,6 +2440,25 @@
     "dumpAt": "The dump is {{dir}}/{{name}}.",
     "dumps": "Dumps in {{dir}}"
   },
+  "plugins": {
+    "title": "Plugins",
+    "intro": "A plugin adds pages to the menu. It is a bundle of web files shown in a frame that cannot reach the panel's cookies, pages or API, and it runs no code on the server.",
+    "install": "Install or update a plugin",
+    "installHelp": "Choose a .tar.gz bundle (5 MB at most) with plugin.json at its top. A new plugin is installed switched off; a newer version of an installed plugin replaces it and stays as it was switched.",
+    "file": "Plugin bundle",
+    "installed": "{{name}} {{version}} is installed, switched off.",
+    "updated": "{{name}} is updated from {{previous}} to {{version}}.",
+    "none": "No plugins are installed.",
+    "on": "On",
+    "off": "Off",
+    "switchOn": "Switch on",
+    "switchOff": "Switch off",
+    "uninstall": "Uninstall",
+    "confirmRemove": "Uninstall {{name}} and delete its files?",
+    "pages": "Pages",
+    "menu": "Plugins",
+    "frame": "Plugin page"
+  },
   "tools": {
     "home": "Home",
     "help": "Help for this page",
@@ -2558,6 +2577,7 @@
       "dnsProviders": "External DNS providers",
       "dnsCluster": "DNS cluster",
       "sso": "Single sign-on",
+      "plugins": "Plugins",
       "webDisk": "Web Disk (WebDAV)",
       "calendar": "Calendars and contacts",
       "preview": "Preview a site",

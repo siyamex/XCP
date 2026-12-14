@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Archive, Cloud, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
-  ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, RefreshCw,
+  ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, Puzzle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
   Terminal, Timer, Upload, UserCog, UserPlus, Users, Wifi, Wrench,
 } from "lucide-react";
@@ -214,6 +214,7 @@ const admin: ToolGroup[] = [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected accounts" },
+      { key: "plugins", to: "/plugins", icon: Puzzle, color: "violet", keywords: "plugin extension add-on module install update enable disable bundle" },
       { key: "sso", to: "/sso", icon: KeyRound, color: "indigo", keywords: "sso oidc openid google microsoft keycloak single sign-on login identity provider admin" },
       { key: "staff", to: "/staff", icon: UserCog, color: "violet", keywords: "staff support helpdesk limited admin team permissions areas" },
       { key: "advisor", to: "/advisor", icon: ClipboardCheck, color: "orange", keywords: "security advisor audit weak settings ssh root relay php eol hardening checklist" },
