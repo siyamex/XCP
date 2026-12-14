@@ -130,6 +130,8 @@ func (s *Server) toStatus(err error) error {
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, agent.ErrNotInstalled):
 		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, agent.ErrUpgrading):
+		return status.Error(codes.Unavailable, err.Error())
 	case errors.As(err, &vf):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, fsx.ErrSymlink), errors.Is(err, fsx.ErrEscape):

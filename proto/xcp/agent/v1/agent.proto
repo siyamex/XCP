@@ -194,6 +194,17 @@ service AgentService {
   // restarts MariaDB, putting the old ones back if it does not start.
   rpc MySQLTuningSet(MySQLTuningSetRequest) returns (MySQLTuningSetResponse);
 
+  // MySQLUpgradePlan reports MariaDB's version, the version the server's package sources offer, the size of the data
+  // and the free space for a dump (ADM-DB-05).
+  rpc MySQLUpgradePlan(MySQLUpgradePlanRequest) returns (MySQLUpgradePlanResponse);
+
+  // MySQLUpgradeBackup writes a full dump of MariaDB to a root-only file and checks it.
+  rpc MySQLUpgradeBackup(MySQLUpgradeBackupRequest) returns (MySQLUpgradeBackupResponse);
+
+  // MySQLUpgradeRun upgrades the MariaDB packages to what the package sources offer (when they offer more) and runs
+  // mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
+  rpc MySQLUpgradeRun(MySQLUpgradeRunRequest) returns (MySQLUpgradeRunResponse);
+
   // MySQLVariables reads what MariaDB uses now for those settings.
   rpc MySQLVariables(MySQLVariablesRequest) returns (MySQLVariablesResponse);
 
@@ -692,6 +703,42 @@ message MySQLTuningSetRequest {
 
 message MySQLTuningSetResponse {
   bool changed = 1;
+}
+
+message MySQLUpgradePlanRequest {}
+
+message MySQLUpgradePlanResponse {
+  string installed = 1;  // MariaDB's version now
+  string candidate = 2;  // the package version the sources offer; "" none
+  bool available = 3;    // the candidate is not the installed package
+  int64 data_mb = 4;     // size of MariaDB's data folder
+  int64 free_mb = 5;     // free space where dumps are kept
+  string backup_dir = 6;
+  repeated MySQLUpgradeDump dumps = 7;
+}
+
+message MySQLUpgradeDump {
+  string name = 1;
+  int64 bytes = 2;
+  int64 created_unix = 3;
+}
+
+message MySQLUpgradeBackupRequest {}
+
+message MySQLUpgradeBackupResponse {
+  string name = 1;  // file name in the dump folder
+  int64 bytes = 2;
+}
+
+message MySQLUpgradeRunRequest {
+  string backup_name = 1;  // a dump of MySQLUpgradeBackup, made in the last day
+}
+
+message MySQLUpgradeRunResponse {
+  string from = 1;
+  string to = 2;
+  bool packages_upgraded = 3;
+  string output = 4;  // the end of what apt-get and mariadb-upgrade said
 }
 
 message MySQLVariablesRequest {}

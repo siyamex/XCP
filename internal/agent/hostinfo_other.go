@@ -10,3 +10,6 @@ func execxCmd(path string, args ...string) execx.Cmd {
 
 // statDisk is not available off Linux; xcp-agent runs on Linux.
 func statDisk(mount) (HostDisk, bool) { return HostDisk{}, false }
+
+// diskFreeBytes is not available off Linux; xcp-agent runs on Linux.
+func diskFreeBytes(string) (uint64, bool) { return 0, false }

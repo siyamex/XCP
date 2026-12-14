@@ -25,6 +25,7 @@ import (
 	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/dbupgrade"
 	"github.com/siyamex/XCP/internal/dnsprovider"
 	"github.com/siyamex/XCP/internal/domains"
 	"github.com/siyamex/XCP/internal/files"
@@ -99,6 +100,7 @@ type Deps struct {
 	Webhooks      *webhooks.Service
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
+	DBUpgrade     *dbupgrade.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
@@ -375,6 +377,8 @@ func New(d Deps) *Server {
 		{method: "DELETE", path: "/api/v1/server/ssl/store/{id}", access: authed, roles: adminOnly, h: s.deleteStoredCert},
 		{method: "POST", path: "/api/v1/server/ssl/store/{id}/install", access: authed, roles: adminOnly, h: s.installStoredCert},
 		{method: "GET", path: "/api/v1/server/tls", access: authed, roles: adminOnly, h: s.getTLS},
+		{method: "GET", path: "/api/v1/server/mysql/upgrade", access: authed, roles: adminOnly, h: s.getDBUpgrade},
+		{method: "POST", path: "/api/v1/server/mysql/upgrade", access: authed, roles: adminOnly, h: s.startDBUpgrade},
 		{method: "GET", path: "/api/v1/server/mysql/processes", access: authed, roles: adminOnly, h: s.listMySQLProcesses},
 		{method: "POST", path: "/api/v1/server/mysql/processes/{id}/kill", access: authed, roles: adminOnly, h: s.killMySQLProcess},
 		{method: "GET", path: "/api/v1/server/mysql/slow-log", access: authed, roles: adminOnly, h: s.getMySQLSlowLog},

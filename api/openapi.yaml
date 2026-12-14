@@ -2903,6 +2903,41 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/mysql/upgrade:
+    get:
+      tags: [system]
+      summary: The MariaDB upgrade wizard
+      description: "Admins only (ADM-DB-05, ADR-0114). MariaDB's version, the package version the server's package sources offer (the panel does not change them), the size of the data, the free space for a dump, the dumps made by earlier upgrades and the last upgrade."
+      operationId: getDBUpgrade
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DBUpgradePlan" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Upgrade MariaDB
+      description: "Admins only. Starts a job that dumps everything to a checked file readable by root only, upgrades the MariaDB packages when the package sources offer newer ones, and runs mariadb-upgrade. Every site's database connection drops while MariaDB restarts. confirm must be the word upgrade. 409: one is already running, or there is no room for the dump."
+      operationId: startDBUpgrade
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [confirm], properties: { confirm: { type: string } } }
+      responses:
+        "202":
+          description: Started; follow the job.
+          content:
+            application/json:
+              schema: { type: object, required: [job_id], properties: { job_id: { type: string } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/mysql/processes:
     get:
       tags: [system]
@@ -9666,6 +9701,33 @@ components:
               web_bytes: { type: integer, format: int64 }
               mail_bytes: { type: integer, format: int64 }
               ftp_bytes: { type: integer, format: int64 }
+    DBUpgradePlan:
+      type: object
+      required: [installed, candidate, available, data_mb, free_mb, ready, backup_dir, dumps, running]
+      properties:
+        installed: { type: string }
+        candidate: { type: string, description: "The package version the sources offer; empty for none" }
+        available: { type: boolean, description: "The candidate is not the installed package" }
+        data_mb: { type: integer, format: int64 }
+        free_mb: { type: integer, format: int64 }
+        ready: { type: boolean, description: "There is room for the dump" }
+        reason: { type: string }
+        backup_dir: { type: string }
+        running: { type: boolean }
+        dumps:
+          type: array
+          items: { type: object, required: [name, bytes, created_at], properties: { name: { type: string }, bytes: { type: integer, format: int64 }, created_at: { type: string, format: date-time } } }
+        last:
+          type: object
+          required: [job_id, status, progress, created_at]
+          properties:
+            job_id: { type: string }
+            status: { type: string }
+            progress: { type: integer }
+            error: { type: string }
+            result: { type: object, additionalProperties: true, description: "backup, backup_bytes, from, to, packages_upgraded, output" }
+            created_at: { type: string, format: date-time }
+            finished_at: { type: string, format: date-time }
     MySQLProcess:
       type: object
       required: [id, user, host, db, command, state, info, time_sec, protected]

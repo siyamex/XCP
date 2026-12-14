@@ -17,9 +17,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+
+	"github.com/siyamex/XCP/internal/execx"
 
 	"github.com/siyamex/XCP/internal/fsx"
 	"github.com/siyamex/XCP/internal/validate"
@@ -29,17 +32,21 @@ import (
 // It connects to the server's socket as MariaDB's root, which lets the
 // agent in through unix_socket authentication because it runs as root.
 type MySQL struct {
-	Server      string // /usr/sbin/mariadbd; missing means MariaDB is not installed
-	Socket      string // /run/mysqld/mysqld.sock
-	TicketDir   string // phpMyAdmin sign-on tickets; missing means phpMyAdmin is not installed
-	TicketUser  string // the user phpMyAdmin runs as, who reads and deletes tickets
-	VersionFile string // the installed phpMyAdmin version
-	RemoteConf  string // MySQLRemoteConf; tests change it
-	TuningConf  string // MySQLTuningConf; tests change it
+	Server      string        // /usr/sbin/mariadbd; missing means MariaDB is not installed
+	Socket      string        // /run/mysqld/mysqld.sock
+	TicketDir   string        // phpMyAdmin sign-on tickets; missing means phpMyAdmin is not installed
+	TicketUser  string        // the user phpMyAdmin runs as, who reads and deletes tickets
+	VersionFile string        // the installed phpMyAdmin version
+	RemoteConf  string        // MySQLRemoteConf; tests change it
+	TuningConf  string        // MySQLTuningConf; tests change it
+	UpgradeDir  string        // MySQLUpgradeDir; tests change it
+	Run         *execx.Runner // MariaDB's tools: the dump, apt-get and mariadb-upgrade of an upgrade
 	Services    ServiceManager
 	Now         func() time.Time
 	mu          sync.Mutex
 	db          *sql.DB
+	upgrading   atomic.Bool // MariaDB is being upgraded: its calls fail at once
+	upgradeBusy atomic.Bool // an upgrade is running (it reads the plan before the flag goes up)
 }
 
 // Paths of the Ubuntu setup made by xcp-install.
@@ -295,6 +302,14 @@ func (m *MySQL) now() time.Time {
 
 // conn returns a connection as MariaDB's root. Callers hold m.mu.
 func (m *MySQL) conn(ctx context.Context) (*sql.Conn, error) {
+	if m.upgrading.Load() {
+		return nil, ErrUpgrading
+	}
+	return m.connect(ctx)
+}
+
+// connect is conn without the refusal while MariaDB is being upgraded: for the upgrade itself.
+func (m *MySQL) connect(ctx context.Context) (*sql.Conn, error) {
 	if _, err := os.Stat(m.Server); errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("MariaDB is not installed: %w", ErrNotInstalled)
 	}

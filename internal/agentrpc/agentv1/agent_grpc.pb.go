@@ -99,6 +99,9 @@ const (
 	AgentService_GitRun_FullMethodName                 = "/xcp.agent.v1.AgentService/GitRun"
 	AgentService_CompilerAccessSet_FullMethodName      = "/xcp.agent.v1.AgentService/CompilerAccessSet"
 	AgentService_MySQLTuningSet_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLTuningSet"
+	AgentService_MySQLUpgradePlan_FullMethodName       = "/xcp.agent.v1.AgentService/MySQLUpgradePlan"
+	AgentService_MySQLUpgradeBackup_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLUpgradeBackup"
+	AgentService_MySQLUpgradeRun_FullMethodName        = "/xcp.agent.v1.AgentService/MySQLUpgradeRun"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
 	AgentService_MySQLProcesses_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLProcesses"
 	AgentService_MySQLKill_FullMethodName              = "/xcp.agent.v1.AgentService/MySQLKill"
@@ -324,6 +327,14 @@ type AgentServiceClient interface {
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(ctx context.Context, in *MySQLTuningSetRequest, opts ...grpc.CallOption) (*MySQLTuningSetResponse, error)
+	// MySQLUpgradePlan reports MariaDB's version, the version the server's package sources offer, the size of the data
+	// and the free space for a dump (ADM-DB-05).
+	MySQLUpgradePlan(ctx context.Context, in *MySQLUpgradePlanRequest, opts ...grpc.CallOption) (*MySQLUpgradePlanResponse, error)
+	// MySQLUpgradeBackup writes a full dump of MariaDB to a root-only file and checks it.
+	MySQLUpgradeBackup(ctx context.Context, in *MySQLUpgradeBackupRequest, opts ...grpc.CallOption) (*MySQLUpgradeBackupResponse, error)
+	// MySQLUpgradeRun upgrades the MariaDB packages to what the package sources offer (when they offer more) and runs
+	// mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
+	MySQLUpgradeRun(ctx context.Context, in *MySQLUpgradeRunRequest, opts ...grpc.CallOption) (*MySQLUpgradeRunResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(ctx context.Context, in *MySQLVariablesRequest, opts ...grpc.CallOption) (*MySQLVariablesResponse, error)
 	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
@@ -1250,6 +1261,36 @@ func (c *agentServiceClient) MySQLTuningSet(ctx context.Context, in *MySQLTuning
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLTuningSetResponse)
 	err := c.cc.Invoke(ctx, AgentService_MySQLTuningSet_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLUpgradePlan(ctx context.Context, in *MySQLUpgradePlanRequest, opts ...grpc.CallOption) (*MySQLUpgradePlanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLUpgradePlanResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLUpgradePlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLUpgradeBackup(ctx context.Context, in *MySQLUpgradeBackupRequest, opts ...grpc.CallOption) (*MySQLUpgradeBackupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLUpgradeBackupResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLUpgradeBackup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLUpgradeRun(ctx context.Context, in *MySQLUpgradeRunRequest, opts ...grpc.CallOption) (*MySQLUpgradeRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLUpgradeRunResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLUpgradeRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2217,6 +2258,14 @@ type AgentServiceServer interface {
 	// MySQLTuningSet writes the MariaDB server settings (ADM-DB-01) and
 	// restarts MariaDB, putting the old ones back if it does not start.
 	MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error)
+	// MySQLUpgradePlan reports MariaDB's version, the version the server's package sources offer, the size of the data
+	// and the free space for a dump (ADM-DB-05).
+	MySQLUpgradePlan(context.Context, *MySQLUpgradePlanRequest) (*MySQLUpgradePlanResponse, error)
+	// MySQLUpgradeBackup writes a full dump of MariaDB to a root-only file and checks it.
+	MySQLUpgradeBackup(context.Context, *MySQLUpgradeBackupRequest) (*MySQLUpgradeBackupResponse, error)
+	// MySQLUpgradeRun upgrades the MariaDB packages to what the package sources offer (when they offer more) and runs
+	// mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
+	MySQLUpgradeRun(context.Context, *MySQLUpgradeRunRequest) (*MySQLUpgradeRunResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error)
 	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
@@ -2651,6 +2700,15 @@ func (UnimplementedAgentServiceServer) CompilerAccessSet(context.Context, *Compi
 }
 func (UnimplementedAgentServiceServer) MySQLTuningSet(context.Context, *MySQLTuningSetRequest) (*MySQLTuningSetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLTuningSet not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLUpgradePlan(context.Context, *MySQLUpgradePlanRequest) (*MySQLUpgradePlanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLUpgradePlan not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLUpgradeBackup(context.Context, *MySQLUpgradeBackupRequest) (*MySQLUpgradeBackupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLUpgradeBackup not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLUpgradeRun(context.Context, *MySQLUpgradeRunRequest) (*MySQLUpgradeRunResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLUpgradeRun not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLVariables not implemented")
@@ -4193,6 +4251,60 @@ func _AgentService_MySQLTuningSet_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MySQLTuningSet(ctx, req.(*MySQLTuningSetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLUpgradePlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLUpgradePlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLUpgradePlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLUpgradePlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLUpgradePlan(ctx, req.(*MySQLUpgradePlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLUpgradeBackup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLUpgradeBackupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLUpgradeBackup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLUpgradeBackup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLUpgradeBackup(ctx, req.(*MySQLUpgradeBackupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLUpgradeRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLUpgradeRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLUpgradeRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLUpgradeRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLUpgradeRun(ctx, req.(*MySQLUpgradeRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5963,6 +6075,18 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLTuningSet",
 			Handler:    _AgentService_MySQLTuningSet_Handler,
+		},
+		{
+			MethodName: "MySQLUpgradePlan",
+			Handler:    _AgentService_MySQLUpgradePlan_Handler,
+		},
+		{
+			MethodName: "MySQLUpgradeBackup",
+			Handler:    _AgentService_MySQLUpgradeBackup_Handler,
+		},
+		{
+			MethodName: "MySQLUpgradeRun",
+			Handler:    _AgentService_MySQLUpgradeRun_Handler,
 		},
 		{
 			MethodName: "MySQLVariables",

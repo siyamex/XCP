@@ -2423,6 +2423,23 @@
     "replace": "Replace",
     "remove": "Remove"
   },
+  "dbUpgrade": {
+    "title": "Upgrade MariaDB",
+    "installed": "Installed version",
+    "candidate": "Offered by the package sources",
+    "none": "nothing",
+    "data": "Size of the data",
+    "free": "Free space for the dump",
+    "available": "Newer MariaDB packages are available. An upgrade dumps all databases first, then installs them and runs mariadb-upgrade.",
+    "current": "The packages are the newest the sources offer. Running the upgrade still dumps everything and runs mariadb-upgrade, which brings the system tables up to date.",
+    "warning": "MariaDB restarts during the upgrade: every site's database connection drops for a while. The dump holds all customers' data and password hashes; it is kept for root only. The panel does not change the package sources, so it goes as far as they offer.",
+    "confirm": "Type upgrade to confirm",
+    "start": "Dump and upgrade",
+    "running": "An upgrade is running ({{pct}}%).",
+    "last": { "ok": "The last upgrade finished.", "failed": "The last upgrade failed" },
+    "dumpAt": "The dump is {{dir}}/{{name}}.",
+    "dumps": "Dumps in {{dir}}"
+  },
   "tools": {
     "home": "Home",
     "help": "Help for this page",

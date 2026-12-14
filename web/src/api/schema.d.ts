@@ -2333,6 +2333,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/mysql/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The MariaDB upgrade wizard
+         * @description Admins only (ADM-DB-05, ADR-0114). MariaDB's version, the package version the server's package sources offer (the panel does not change them), the size of the data, the free space for a dump, the dumps made by earlier upgrades and the last upgrade.
+         */
+        get: operations["getDBUpgrade"];
+        put?: never;
+        /**
+         * Upgrade MariaDB
+         * @description Admins only. Starts a job that dumps everything to a checked file readable by root only, upgrades the MariaDB packages when the package sources offer newer ones, and runs mariadb-upgrade. Every site's database connection drops while MariaDB restarts. confirm must be the word upgrade. 409: one is already running, or there is no room for the dump.
+         */
+        post: operations["startDBUpgrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mysql/processes": {
         parameters: {
             query?: never;
@@ -8345,6 +8369,43 @@ export interface components {
                 /** Format: int64 */
                 ftp_bytes: number;
             }[];
+        };
+        DBUpgradePlan: {
+            installed: string;
+            /** @description The package version the sources offer; empty for none */
+            candidate: string;
+            /** @description The candidate is not the installed package */
+            available: boolean;
+            /** Format: int64 */
+            data_mb: number;
+            /** Format: int64 */
+            free_mb: number;
+            /** @description There is room for the dump */
+            ready: boolean;
+            reason?: string;
+            backup_dir: string;
+            running: boolean;
+            dumps: {
+                name: string;
+                /** Format: int64 */
+                bytes: number;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+            last?: {
+                job_id: string;
+                status: string;
+                progress: number;
+                error?: string;
+                /** @description backup, backup_bytes, from, to, packages_upgraded, output */
+                result?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                finished_at?: string;
+            };
         };
         MySQLProcess: {
             /** Format: int64 */
@@ -14825,6 +14886,58 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getDBUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DBUpgradePlan"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    startDBUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    confirm: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started; follow the job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

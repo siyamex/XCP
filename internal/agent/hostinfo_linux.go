@@ -23,3 +23,12 @@ func statDisk(m mount) (HostDisk, bool) {
 		Files: s.Files, FilesUsed: s.Files - s.Ffree,
 	}, true
 }
+
+// diskFreeBytes is the space a regular user of the file system holding path may still use.
+func diskFreeBytes(path string) (uint64, bool) {
+	var s unix.Statfs_t
+	if err := unix.Statfs(path, &s); err != nil {
+		return 0, false
+	}
+	return s.Bavail * uint64(s.Bsize), true //nolint:gosec // G115: a block size
+}
