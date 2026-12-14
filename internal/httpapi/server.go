@@ -63,6 +63,7 @@ import (
 	"github.com/siyamex/XCP/internal/uptime"
 	"github.com/siyamex/XCP/internal/waf"
 	"github.com/siyamex/XCP/internal/webapps"
+	"github.com/siyamex/XCP/internal/webdisk"
 	"github.com/siyamex/XCP/internal/webhooks"
 	"github.com/siyamex/XCP/internal/wpmanager"
 	"github.com/siyamex/XCP/internal/zones"
@@ -98,6 +99,7 @@ type Deps struct {
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
 	SSO           *sso.Service
+	WebDisk       *webdisk.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -236,6 +238,10 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/server/dns-cluster/{id}", access: authed, roles: adminOnly, h: s.updateDNSSecondary},
 		{method: "DELETE", path: "/api/v1/server/dns-cluster/{id}", access: authed, roles: adminOnly, h: s.deleteDNSSecondary},
 		{method: "GET", path: "/api/v1/server/dns-cluster/{id}/status", access: authed, roles: adminOnly, h: s.dnsSecondaryStatus},
+		{method: "GET", path: "/api/v1/accounts/{id}/webdisk", access: authed, roles: adminOrUser, h: s.listWebdisk},
+		{method: "POST", path: "/api/v1/accounts/{id}/webdisk", access: authed, roles: adminOrUser, h: s.createWebdisk},
+		{method: "PUT", path: "/api/v1/accounts/{id}/webdisk/{uid}", access: authed, roles: adminOrUser, h: s.updateWebdisk},
+		{method: "DELETE", path: "/api/v1/accounts/{id}/webdisk/{uid}", access: authed, roles: adminOrUser, h: s.deleteWebdisk},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},
@@ -685,6 +691,9 @@ func New(d Deps) *Server {
 	s.mux.Handle("/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, errNotFound, s.Log)
 	}))
+	if s.WebDisk != nil { // WebDAV has its own sign-in (basic) and no cookies, so it is outside the API's rules (ADR-0110)
+		s.mux.Handle(webdisk.Prefix, s.WebDisk)
+	}
 	s.mux.Handle("/", s.spa())
 	return s
 }

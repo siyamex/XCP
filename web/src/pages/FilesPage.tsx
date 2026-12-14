@@ -30,6 +30,8 @@ const parent = (p: string) => p.split("/").slice(0, -1).join("/");
 const base = (p: string) => p.split("/").pop() ?? p;
 
 /** The file manager (USR-FILE-01..03, 05) for the user's own account. */
+import { WebDiskCard } from "./WebDiskCard";
+
 export function FilesPage() {
   const { t } = useTranslation();
   const me = useMe();
@@ -37,7 +39,7 @@ export function FilesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("files.title")}</h1>
-      {me.data?.account_id ? <FileManager accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {me.data?.account_id ? <><FileManager accountId={me.data.account_id} /><WebDiskCard accountId={me.data.account_id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

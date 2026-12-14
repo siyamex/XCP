@@ -29,6 +29,7 @@ var Catalog = []Feature{
 	{"phpmyadmin", "databases"},
 	{"file_manager", "files"},
 	{"ftp", "files"},
+	{"webdisk", "files"}, // WebDAV logins to a folder of the home, to open it like a disk (USR-FILE-07)
 	{"backups", "files"},
 	{"backup_remote", "files"}, // its own remote backup destinations and schedule (USR-BAK-04)
 	{"php_settings", "web"},

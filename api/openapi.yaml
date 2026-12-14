@@ -1200,6 +1200,61 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/webdisk:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [files]
+      summary: The Web Disk (WebDAV) logins of an account
+      description: "USR-FILE-07, ADR-0110. Needs the webdisk feature. A client opens https://<panel host>/dav/<login>/ with the login as the user name and the login's password; login is <account>.<name>. WebDAV is served by the panel at /dav/ with HTTP basic sign-in (no cookie), reaches the folder as the account's user, never outside the home, and offers one level at a time (Depth: infinity is refused). A delete goes to the trash. A demo account's logins read only."
+      operationId: listWebdisk
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The logins., content: { application/json: { schema: { $ref: "#/components/schemas/WebdiskOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [files]
+      summary: Make a Web Disk login
+      description: "name: lower-case letters, digits and dashes. folder: a folder of the home that exists (empty: the whole home). At most ten per account. 409 name_taken, limit_reached."
+      operationId: createWebdisk
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WebdiskInput" } } }
+      responses:
+        "201": { description: Made., content: { application/json: { schema: { $ref: "#/components/schemas/WebdiskUser" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/webdisk/{uid}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: uid, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [files]
+      summary: Change a Web Disk login
+      description: "Any of folder, read_only, enabled and password (empty keeps the old one)."
+      operationId: updateWebdisk
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/WebdiskInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/WebdiskUser" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [files]
+      summary: Remove a Web Disk login
+      operationId: deleteWebdisk
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /accounts/{id}/uptime:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -9370,6 +9425,33 @@ components:
         email: { type: string }
         status: { type: string, enum: [active, suspended] }
         created_at: { type: string, format: date-time }
+    WebdiskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,30}$", description: Needed to create }
+        password: { type: string }
+        folder: { type: string, description: "A folder of the home; empty is the whole home" }
+        read_only: { type: boolean }
+        enabled: { type: boolean }
+    WebdiskUser:
+      type: object
+      required: [id, name, login, folder, read_only, enabled, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        login: { type: string, description: "What a client signs in with: account.name" }
+        folder: { type: string }
+        read_only: { type: boolean }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
+    WebdiskOverview:
+      type: object
+      required: [users, max]
+      properties:
+        users: { type: array, items: { $ref: "#/components/schemas/WebdiskUser" } }
+        max: { type: integer }
     UptimeInput:
       type: object
       additionalProperties: false

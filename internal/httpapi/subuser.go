@@ -51,6 +51,7 @@ var areaPrefixes = map[string]string{
 	"/api/v1/malware/":                     "security",
 	"/api/v1/accounts/{id}/files":          "files",
 	"/api/v1/accounts/{id}/ftp":            "ftp",
+	"/api/v1/accounts/{id}/webdisk":        "files",
 	"/api/v1/ftp/{id}":                     "ftp",
 	"/api/v1/accounts/{id}/backups":        "backups",
 	"/api/v1/backups/{id}":                 "backups",

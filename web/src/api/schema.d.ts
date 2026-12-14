@@ -838,6 +838,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/webdisk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The Web Disk (WebDAV) logins of an account
+         * @description USR-FILE-07, ADR-0110. Needs the webdisk feature. A client opens https://<panel host>/dav/<login>/ with the login as the user name and the login's password; login is <account>.<name>. WebDAV is served by the panel at /dav/ with HTTP basic sign-in (no cookie), reaches the folder as the account's user, never outside the home, and offers one level at a time (Depth: infinity is refused). A delete goes to the trash. A demo account's logins read only.
+         */
+        get: operations["listWebdisk"];
+        put?: never;
+        /**
+         * Make a Web Disk login
+         * @description name: lower-case letters, digits and dashes. folder: a folder of the home that exists (empty: the whole home). At most ten per account. 409 name_taken, limit_reached.
+         */
+        post: operations["createWebdisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/webdisk/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a Web Disk login
+         * @description Any of folder, read_only, enabled and password (empty keeps the old one).
+         */
+        put: operations["updateWebdisk"];
+        post?: never;
+        /** Remove a Web Disk login */
+        delete: operations["deleteWebdisk"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/uptime": {
         parameters: {
             query?: never;
@@ -8063,6 +8113,32 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        WebdiskInput: {
+            /** @description Needed to create */
+            name?: string;
+            password?: string;
+            /** @description A folder of the home; empty is the whole home */
+            folder?: string;
+            read_only?: boolean;
+            enabled?: boolean;
+        };
+        WebdiskUser: {
+            id: string;
+            name: string;
+            /** @description What a client signs in with: account.name */
+            login: string;
+            folder: string;
+            read_only: boolean;
+            enabled: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string;
+        };
+        WebdiskOverview: {
+            users: components["schemas"]["WebdiskUser"][];
+            max: number;
+        };
         UptimeInput: {
             /** @description Needed to create */
             domain_id?: string;
@@ -12074,6 +12150,112 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listWebdisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebdiskOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createWebdisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebdiskInput"];
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebdiskUser"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateWebdisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebdiskInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebdiskUser"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteWebdisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listUptime: {

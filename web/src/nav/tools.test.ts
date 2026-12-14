@@ -5,7 +5,7 @@ import { allTools, matches, subUserHas, toolGroups } from "./tools";
 
 const router = readFileSync(new URL("../router.tsx", import.meta.url), "utf8");
 const pages = ["EmailPage", "MailImportCard", "MailStatsCard", "MailTraceCard", "MailPermissionsCard", "WebServerCard", "WebStatusCard", "LogRotationCard", "LanguagesCard", "HooksCard", "PHPExtensionsCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "MySQLProcessesCard", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "MaintenanceCard", "EnvCard", "PreviewCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
-  "StatsPage", "SecurityPage", "TokensCard", "PasskeysCard", "SettingsPage", "BackupsPage", "SystemBackups", "BackupDestinations"]
+  "StatsPage", "SecurityPage", "TokensCard", "PasskeysCard", "SettingsPage", "BackupsPage", "SystemBackups", "BackupDestinations", "WebDiskCard"]
   .map((p) => readFileSync(new URL(`../pages/${p}.tsx`, import.meta.url), "utf8")).join("\n");
 
 describe("tools", () => {

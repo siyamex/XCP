@@ -89,6 +89,15 @@ func (s *Service) Access(ctx context.Context, p *auth.Principal, accountID strin
 	return &Account{Account: a, principal: p}, nil
 }
 
+// ForAccount is an account's files for the services that act for it without a signed-in login (Web Disk, ADR-0110):
+// the caller has checked the account is active and its right to use files. actorID is what the audit log names as the actor.
+func (s *Service) ForAccount(a *store.Account, actorID string) *Account {
+	return &Account{Account: a, principal: &auth.Principal{
+		Login:   &store.Login{ID: actorID, Role: store.RoleUser, AccountID: a.ID, Username: actorID},
+		Session: &store.Session{},
+	}}
+}
+
 func (s *Service) client(username string) *userfs.Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()

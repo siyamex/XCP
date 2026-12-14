@@ -71,6 +71,7 @@ const user: ToolGroup[] = [
   {
     key: "files", icon: FolderOpen, color: "amber", tools: [
       { key: "fileManager", to: "/files", icon: FolderOpen, color: "amber", keywords: "upload edit zip extract permissions trash" },
+      { key: "webDisk", to: "/files", hash: "webdisk", icon: HardDrive, color: "cyan", keywords: "webdav web disk map network drive finder explorer cyberduck rclone dav" },
       { key: "ftp", to: "/ftp", icon: Upload, color: "blue", keywords: "ftps filezilla login" },
       { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup download" },
       { key: "restoreFiles", to: "/backups", icon: History, color: "violet", keywords: "restore file folder database backup" },
