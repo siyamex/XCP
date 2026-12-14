@@ -136,7 +136,9 @@ export function AppLayout() {
 function SideNav({ role, permissions, staff, path, hash }: { role: string; permissions?: string[]; staff: boolean; path: string; hash: string }) {
   const { t } = useTranslation();
   const groups = toolGroups(role, permissions, staff);
-  const links = useBranding().data?.links ?? [];
+  const branding = useBranding().data;
+  const links = branding?.links ?? [];
+  const help = branding?.help_url ? `${branding.help_url}/${path.replace(/^\/+|\/+$/g, "").replace(/\//g, "-") || "index"}` : "";
   const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
   const [open, setOpen] = useState<string[]>(current ? [current] : []);
   useEffect(() => {
@@ -174,9 +176,15 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
           </div>
         );
       })}
-      {links.length > 0 && (
+      {(links.length > 0 || help) && (
         <div className="mt-3 border-t border-white/10 pt-3">
           <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("tools.links")}</div>
+          {help && (
+            <a href={help} target="_blank" rel="noopener noreferrer" data-testid="help-link"
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
+              <ExternalLink className="h-4 w-4 shrink-0 opacity-70" />{t("tools.help")}
+            </a>
+          )}
           {links.map((l) => (
             <a key={l.label + l.url} href={l.url} target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">

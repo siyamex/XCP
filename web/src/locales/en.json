@@ -1147,6 +1147,8 @@
     "linkName": "Name",
     "linkUrl": "Address (https://...)",
     "addLink": "Add a link",
+    "helpUrl": "Help address",
+    "helpUrlHelp": "Adds a \"Help for this page\" link to the menu. It points at this address followed by the name of the page, for example https://docs.example.com/panel/files. Leave empty for none.",
     "title": "Branding",
     "helpAdmin": "Your product name, colour, logo and more, everywhere in the panel and on the login page. Resellers can set their own for their customers; what they leave empty comes from here.",
     "helpReseller": "Your product name, colour, logo and more, for you and your customers. What you leave empty comes from the server's branding.",
@@ -2423,6 +2425,7 @@
   },
   "tools": {
     "home": "Home",
+    "help": "Help for this page",
     "links": "Links",
     "navigation": "Main menu",
     "openMenu": "Open the menu",

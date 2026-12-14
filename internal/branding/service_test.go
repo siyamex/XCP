@@ -341,3 +341,47 @@ func conflictCode(err error, code string) bool {
 	var c *apperr.Conflict
 	return errors.As(err, &c) && c.Code == code
 }
+
+func TestHelpURL(t *testing.T) {
+	e := newEnv(t)
+	str := func(s string) *string { return &s }
+	s, err := e.svc.Save(ctx, client, e.admin, branding.Settings{HelpURL: str(" https://docs.hostco.example/panel/ ")})
+	if err != nil || s.HelpURL == nil || *s.HelpURL != "https://docs.hostco.example/panel" {
+		t.Fatalf("%+v %v", s.HelpURL, err)
+	}
+	for name, p := range map[string]*auth.Principal{"admin": e.admin, "reseller": e.reseller, "reseller's customer": e.resold, "admin's customer": e.direct} {
+		if v, err := e.svc.Effective(ctx, p); err != nil || v.HelpURL != "https://docs.hostco.example/panel" {
+			t.Errorf("%s: %q %v", name, v.HelpURL, err)
+		}
+	}
+	if v, _ := e.svc.Public(ctx); v.HelpURL != "https://docs.hostco.example/panel" {
+		t.Errorf("login page: %q", v.HelpURL)
+	}
+	// A reseller's own address is for their customers only; a save without one leaves it; empty removes it.
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{HelpURL: str("http://help.resco.example/kb")}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); v.HelpURL != "http://help.resco.example/kb" {
+		t.Errorf("reseller's customer: %q", v.HelpURL)
+	}
+	if v, _ := e.svc.Effective(ctx, e.plain); v.HelpURL != "https://docs.hostco.example/panel" {
+		t.Errorf("another reseller's customer: %q", v.HelpURL)
+	}
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{ProductName: "ResCo"}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); v.HelpURL != "http://help.resco.example/kb" {
+		t.Errorf("unchanged: %q", v.HelpURL)
+	}
+	if _, err := e.svc.Save(ctx, client, e.reseller, branding.Settings{HelpURL: str("")}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := e.svc.Effective(ctx, e.resold); v.HelpURL != "https://docs.hostco.example/panel" {
+		t.Errorf("back to the admin's: %q", v.HelpURL)
+	}
+	for _, bad := range []string{"javascript:alert(1)", "mailto:a@b.example", "ftp://x.example", "https://x.example/p?q=1", "https://x.example/p#f", "https://u:p@x.example/", "https://x .example", "//x.example", "https://" + strings.Repeat("a", 300) + ".example"} {
+		if _, err := e.svc.Save(ctx, client, e.admin, branding.Settings{HelpURL: str(bad)}); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}

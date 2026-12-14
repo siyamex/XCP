@@ -27,7 +27,7 @@ export function BrandingPage() {
     void qc.invalidateQueries({ queryKey: ["branding"] });
   };
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css, links: (s!.links ?? []).filter((l) => l.label.trim() && l.url.trim()), panel_host: isAdmin ? undefined : (s!.panel_host ?? "") } })),
+    mutationFn: () => unwrap(api.PUT("/branding/settings", { body: { product_name: s!.product_name, color: s!.color, footer: s!.footer, login_message: s!.login_message, custom_css: s!.custom_css, links: (s!.links ?? []).filter((l) => l.label.trim() && l.url.trim()), help_url: s!.help_url ?? "", panel_host: isAdmin ? undefined : (s!.panel_host ?? "") } })),
     onSuccess: (r) => { qc.setQueryData(["branding-settings"], r); applied(); },
   });
   if (!s) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
@@ -67,6 +67,10 @@ export function BrandingPage() {
               )}
             </Field>
           )}
+          <Field id="b-help" label={t("branding.helpUrl")}>
+            <Input id="b-help" placeholder="https://docs.example.com/panel" maxLength={300} value={s.help_url ?? ""} onChange={(e) => setS({ ...s, help_url: e.target.value })} />
+            <p className="mt-1 text-xs text-slate-500">{t("branding.helpUrlHelp")}</p>
+          </Field>
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">{t("branding.links")}</legend>
             <p className="text-sm text-slate-500">{t(isAdmin ? "branding.linksHelpAdmin" : "branding.linksHelpReseller")}</p>

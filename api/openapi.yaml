@@ -9873,6 +9873,7 @@ components:
         logo_url: { type: string }
         favicon_url: { type: string }
         css_urls: { type: array, items: { type: string } }
+        help_url: { type: string, description: "Where the help links of the pages point (<address>/<page>); empty for none (USR-SUP-01, ADR-0113)" }
     BrandingSettings:
       type: object
       additionalProperties: false
@@ -9888,6 +9889,7 @@ components:
           maxItems: 8
           description: "Links added to the menu of the owner's pages and their customers' (a reseller's replace the admin's for their customers). Left out: unchanged; empty: none. https:// and http:// addresses and mailto: only."
           items: { $ref: "#/components/schemas/BrandingLink" }
+        help_url: { type: string, maxLength: 300, description: "An https:// or http:// address, without ? or #: the help link of a page points at <address>/<page>. Empty removes it; left out leaves it (USR-SUP-01, ADR-0113)" }
         has_logo: { type: boolean, readOnly: true }
         has_favicon: { type: boolean, readOnly: true }
         panel_host: { type: string, description: "A reseller's own host name for the panel (RSL-UI-01, ADR-0097): customers sign in there and see its branding, with a certificate issued by AutoSSL once the name points to this server. Left out: unchanged; empty: none. Not for the admin." }

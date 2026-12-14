@@ -8549,6 +8549,8 @@ export interface components {
             logo_url: string;
             favicon_url: string;
             css_urls: string[];
+            /** @description Where the help links of the pages point (<address>/<page>); empty for none (USR-SUP-01, ADR-0113) */
+            help_url?: string;
         };
         BrandingSettings: {
             product_name: string;
@@ -8559,6 +8561,8 @@ export interface components {
             custom_css: string;
             /** @description Links added to the menu of the owner's pages and their customers' (a reseller's replace the admin's for their customers). Left out: unchanged; empty: none. https:// and http:// addresses and mailto: only. */
             links?: components["schemas"]["BrandingLink"][];
+            /** @description An https:// or http:// address, without ? or #: the help link of a page points at <address>/<page>. Empty removes it; left out leaves it (USR-SUP-01, ADR-0113) */
+            help_url?: string;
             readonly has_logo?: boolean;
             readonly has_favicon?: boolean;
             /** @description A reseller's own host name for the panel (RSL-UI-01, ADR-0097): customers sign in there and see its branding, with a certificate issued by AutoSSL once the name points to this server. Left out: unchanged; empty: none. Not for the admin. */

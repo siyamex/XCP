@@ -72,14 +72,15 @@ func (s *Service) SetPanelHostPolicy(ok func(ctx context.Context, host string) e
 // Settings are an owner's own values, as it edits them ("" = not set:
 // the admin's, or XCP's, apply).
 type Settings struct {
-	ProductName  string `json:"product_name"`
-	Color        string `json:"color"`
-	Footer       string `json:"footer"`
-	LoginMessage string `json:"login_message"` // the admin's only
-	CustomCSS    string `json:"custom_css"`
-	Links        []Link `json:"links"` // in the menu of their pages (ADM-UI-04, RSL-UI-01); nil in a request: unchanged
-	HasLogo      bool   `json:"has_logo"`
-	HasFavicon   bool   `json:"has_favicon"`
+	ProductName  string  `json:"product_name"`
+	Color        string  `json:"color"`
+	Footer       string  `json:"footer"`
+	LoginMessage string  `json:"login_message"` // the admin's only
+	CustomCSS    string  `json:"custom_css"`
+	Links        []Link  `json:"links"`    // in the menu of their pages (ADM-UI-04, RSL-UI-01); nil in a request: unchanged
+	HelpURL      *string `json:"help_url"` // where the help links of the pages point (<address>/<page>); "" for none; nil in a request: unchanged
+	HasLogo      bool    `json:"has_logo"`
+	HasFavicon   bool    `json:"has_favicon"`
 	// PanelHost is a reseller's own host name for the panel (customers sign in there and see its branding); nil in a request: unchanged.
 	PanelHost       *string `json:"panel_host"`
 	PanelHostStatus string  `json:"panel_host_status"`
@@ -97,6 +98,7 @@ type View struct {
 	FaviconURL   string   `json:"favicon_url"`
 	CSSURLs      []string `json:"css_urls"` // the admin's first, then the reseller's
 	Links        []Link   `json:"links"`    // the reseller's if they have any, else the admin's
+	HelpURL      string   `json:"help_url"` // the reseller's if they set one, else the admin's
 }
 
 // Link is an entry the menu of the pages gets (ADR-0083).
@@ -118,6 +120,21 @@ func parseLinks(raw string) []Link {
 		_ = json.Unmarshal([]byte(raw), &out)
 	}
 	return out
+}
+
+// checkHelpURL validates the address the help links point at: a web address without a query or fragment (the page's name is
+// added to it), kept without a final slash. Empty is allowed: no help links.
+func checkHelpURL(raw string) (string, error) {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if raw == "" {
+		return "", nil
+	}
+	u, err := neturl.Parse(raw)
+	if err != nil || len(raw) > MaxLinkURL || strings.ContainsFunc(raw, unicode.IsSpace) ||
+		(u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", badField("help_url", validate.CodeFormat, "an https:// or http:// address, without ? or #")
+	}
+	return raw, nil
 }
 
 // checkLinks validates links: a label, and a web address or a mail link, so a
@@ -183,7 +200,7 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal) (Settings, error) 
 		return Settings{}, err
 	}
 	return Settings{
-		ProductName: b.ProductName, Color: b.Color, Footer: b.Footer, LoginMessage: b.LoginMessage, CustomCSS: b.CustomCSS, Links: parseLinks(b.Links),
+		ProductName: b.ProductName, Color: b.Color, Footer: b.Footer, LoginMessage: b.LoginMessage, CustomCSS: b.CustomCSS, Links: parseLinks(b.Links), HelpURL: &b.HelpURL,
 		HasLogo: len(b.Logo) > 0, HasFavicon: len(b.Favicon) > 0,
 		PanelHost: &b.PanelHost, PanelHostStatus: b.PanelStatus, PanelHostDetail: b.PanelDetail,
 	}, nil
@@ -248,6 +265,13 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 		}
 		b.Links = string(raw)
 	}
+	if in.HelpURL != nil {
+		h, err := checkHelpURL(*in.HelpURL)
+		if err != nil {
+			return Settings{}, err
+		}
+		b.HelpURL = h
+	}
 	prevHost := b.PanelHost
 	hostChanged := false
 	if in.PanelHost != nil {
@@ -277,7 +301,7 @@ func (s *Service) Save(ctx context.Context, c auth.Client, p *auth.Principal, in
 			}
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "branding.update", map[string]any{
-			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS), "links": len(parseLinks(b.Links)), "panel_host": b.PanelHost,
+			"product_name": b.ProductName, "color": b.Color, "footer": b.Footer, "css_bytes": len(b.CustomCSS), "links": len(parseLinks(b.Links)), "help_url": b.HelpURL, "panel_host": b.PanelHost,
 		}))
 	})
 	if err != nil {
@@ -371,6 +395,9 @@ func view(chain ...*store.Branding) View {
 		}
 		if l := parseLinks(b.Links); len(l) > 0 {
 			v.Links = l
+		}
+		if b.HelpURL != "" {
+			v.HelpURL = b.HelpURL
 		}
 		if b.ProductName != "" {
 			v.ProductName = b.ProductName

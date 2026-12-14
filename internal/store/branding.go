@@ -16,6 +16,7 @@ type Branding struct {
 	LoginMessage string
 	CustomCSS    string
 	Links        string // JSON list of {label, url}
+	HelpURL      string // where the help links of the pages point; "" for none
 	PanelHost    string // a reseller's own panel host name; "" for none
 	PanelStatus  string // pending, ok, failed or skipped, from the last certificate run
 	PanelDetail  string
@@ -31,8 +32,8 @@ func BrandingOf(ctx context.Context, q querier, ownerID string) (*Branding, erro
 	var b Branding
 	var at string
 	err := q.QueryRowContext(ctx, `SELECT owner_id, product_name, color, footer, login_message, custom_css,
-		logo, logo_type, favicon, favicon_type, updated_at, links, panel_host, panel_host_status, panel_host_detail FROM branding WHERE owner_id = ?`, ownerID).
-		Scan(&b.OwnerID, &b.ProductName, &b.Color, &b.Footer, &b.LoginMessage, &b.CustomCSS, &b.Logo, &b.LogoType, &b.Favicon, &b.FaviconType, &at, &b.Links, &b.PanelHost, &b.PanelStatus, &b.PanelDetail)
+		logo, logo_type, favicon, favicon_type, updated_at, links, panel_host, panel_host_status, panel_host_detail, help_url FROM branding WHERE owner_id = ?`, ownerID).
+		Scan(&b.OwnerID, &b.ProductName, &b.Color, &b.Footer, &b.LoginMessage, &b.CustomCSS, &b.Logo, &b.LogoType, &b.Favicon, &b.FaviconType, &at, &b.Links, &b.PanelHost, &b.PanelStatus, &b.PanelDetail, &b.HelpURL)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -46,13 +47,13 @@ func BrandingOf(ctx context.Context, q querier, ownerID string) (*Branding, erro
 // PutBranding stores an owner's branding.
 func PutBranding(ctx context.Context, q querier, b *Branding) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO branding (owner_id, product_name, color, footer, login_message, custom_css,
-		logo, logo_type, favicon, favicon_type, updated_at, links, panel_host) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		logo, logo_type, favicon, favicon_type, updated_at, links, panel_host, help_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (owner_id) DO UPDATE SET product_name = excluded.product_name, color = excluded.color,
 		footer = excluded.footer, login_message = excluded.login_message, custom_css = excluded.custom_css,
 		logo = excluded.logo, logo_type = excluded.logo_type, favicon = excluded.favicon,
-		favicon_type = excluded.favicon_type, updated_at = excluded.updated_at, links = excluded.links, panel_host = excluded.panel_host`,
+		favicon_type = excluded.favicon_type, updated_at = excluded.updated_at, links = excluded.links, panel_host = excluded.panel_host, help_url = excluded.help_url`,
 		b.OwnerID, b.ProductName, b.Color, b.Footer, b.LoginMessage, b.CustomCSS,
-		nilIfEmpty(b.Logo), b.LogoType, nilIfEmpty(b.Favicon), b.FaviconType, FormatTime(b.UpdatedAt), linksOrEmpty(b.Links), b.PanelHost)
+		nilIfEmpty(b.Logo), b.LogoType, nilIfEmpty(b.Favicon), b.FaviconType, FormatTime(b.UpdatedAt), linksOrEmpty(b.Links), b.PanelHost, b.HelpURL)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
