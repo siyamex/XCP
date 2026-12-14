@@ -63,6 +63,7 @@ import (
 	"github.com/siyamex/XCP/internal/skeletons"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
+	"github.com/siyamex/XCP/internal/sso"
 	"github.com/siyamex/XCP/internal/staff"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
@@ -275,6 +276,7 @@ func serve(args []string) error {
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
 	dnsprov := dnsprovider.NewService(a.DB, a.Audit, queue, a.Box)
 	zs.AfterApply = dnsprov.ZoneChanged
+	ssos := sso.New(a.DB, a.Audit, a.Auth, a.Box, a.Log)
 	tks := tickets.NewService(a.DB, a.Audit)
 	tks.OnMessage = ticketNotifier(a.DB, msgs,
 		func(ctx context.Context) string {
@@ -433,7 +435,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, SSO: ssos, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

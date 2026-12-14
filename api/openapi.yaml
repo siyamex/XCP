@@ -1288,6 +1288,75 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /auth/oidc:
+    get:
+      tags: [auth]
+      summary: Whether admins may sign in through an identity provider
+      description: "ADM-SEC-13, ADR-0109. No sign-in needed: the login page shows a button with this label when enabled."
+      operationId: ssoPublic
+      security: []
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { type: object, required: [enabled, label], properties: { enabled: { type: boolean }, label: { type: string } } } } } }
+  /auth/oidc/start:
+    get:
+      tags: [auth]
+      summary: Start a single sign-in (browser redirect)
+      description: "Sends the browser to the identity provider (authorization code flow with PKCE, state and nonce kept in a sealed cookie for ten minutes). When it is not switched on or the provider cannot be reached, the browser goes to /login?sso_error=<code>."
+      operationId: ssoStart
+      security: []
+      responses:
+        "302": { description: To the provider, or back to the login page with sso_error. }
+  /auth/oidc/callback:
+    get:
+      tags: [auth]
+      summary: Where the identity provider sends the browser back
+      description: "Checks the state, trades the code for an ID token, verifies its signature against the provider's keys and its claims (issuer, audience, expiry, nonce, a verified email, an allowed domain), and signs in the one active admin login with that email, which needs no second factor here. 302 to / with the session cookie; or to /login?sso_error=<code> where the code is one of not_enabled, provider_unreachable, provider_refused, bad_state, expired, exchange_failed, bad_token, no_email, email_unverified, domain_not_allowed, no_account."
+      operationId: ssoCallback
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302": { description: Signed in (to /), or back to the login page with sso_error. }
+  /server/sso:
+    get:
+      tags: [server]
+      summary: The OpenID Connect settings (admin only)
+      description: "Never returns the client secret."
+      operationId: getSSO
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/SSOSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Save the OpenID Connect settings
+      description: "issuer and redirect_uri must be https (http only for this machine); redirect_uri ends with /api/v1/auth/oidc/callback and is what to register at the provider. An empty client_secret keeps the saved one; switching on needs one. allowed_domains (optional) limits the email domains that may sign in. Only an existing, active admin login whose email matches the provider's verified one can sign in: no account is made."
+      operationId: putSSO
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SSOInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/SSOSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /server/sso/test:
+    post:
+      tags: [server]
+      summary: Look at the identity provider
+      description: "Reads the provider's configuration document and key set (the issuer in the body, else the saved one) and says what it found."
+      operationId: testSSO
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { issuer: { type: string } } } } }
+      responses:
+        "200": { description: What the look found., content: { application/json: { schema: { $ref: "#/components/schemas/SSOTest" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /server/dns-cluster:
     get:
       tags: [server]
@@ -9056,6 +9125,40 @@ components:
               phase: { type: string, enum: [pre, post] }
               name: { type: string, description: "The program's file name; . is the folder itself." }
               problem: { type: string, description: Empty when it will run. }
+    SSOInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        issuer: { type: string, example: "https://accounts.google.com" }
+        client_id: { type: string }
+        client_secret: { type: string, description: Empty keeps the saved one }
+        label: { type: string, maxLength: 40, example: Google }
+        redirect_uri: { type: string, example: "https://panel.example.com:2443/api/v1/auth/oidc/callback" }
+        allowed_domains: { type: array, items: { type: string } }
+        allow_unverified_email: { type: boolean, description: For providers that do not send email_verified (some Microsoft tenants) }
+    SSOSettings:
+      type: object
+      required: [enabled, issuer, client_id, secret_set, label, redirect_uri, allowed_domains, allow_unverified_email, callback_path]
+      properties:
+        enabled: { type: boolean }
+        issuer: { type: string }
+        client_id: { type: string }
+        secret_set: { type: boolean }
+        label: { type: string }
+        redirect_uri: { type: string }
+        allowed_domains: { type: array, items: { type: string } }
+        allow_unverified_email: { type: boolean }
+        callback_path: { type: string }
+    SSOTest:
+      type: object
+      required: [ok, detail, keys]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        authorization_endpoint: { type: string }
+        token_endpoint: { type: string }
+        keys: { type: integer, description: Keys of the provider the panel can use }
     DNSSecondaryInput:
       type: object
       additionalProperties: false

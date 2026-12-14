@@ -928,6 +928,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether admins may sign in through an identity provider
+         * @description ADM-SEC-13, ADR-0109. No sign-in needed: the login page shows a button with this label when enabled.
+         */
+        get: operations["ssoPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a single sign-in (browser redirect)
+         * @description Sends the browser to the identity provider (authorization code flow with PKCE, state and nonce kept in a sealed cookie for ten minutes). When it is not switched on or the provider cannot be reached, the browser goes to /login?sso_error=<code>.
+         */
+        get: operations["ssoStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the identity provider sends the browser back
+         * @description Checks the state, trades the code for an ID token, verifies its signature against the provider's keys and its claims (issuer, audience, expiry, nonce, a verified email, an allowed domain), and signs in the one active admin login with that email, which needs no second factor here. 302 to / with the session cookie; or to /login?sso_error=<code> where the code is one of not_enabled, provider_unreachable, provider_refused, bad_state, expired, exchange_failed, bad_token, no_email, email_unverified, domain_not_allowed, no_account.
+         */
+        get: operations["ssoCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OpenID Connect settings (admin only)
+         * @description Never returns the client secret.
+         */
+        get: operations["getSSO"];
+        /**
+         * Save the OpenID Connect settings
+         * @description issuer and redirect_uri must be https (http only for this machine); redirect_uri ends with /api/v1/auth/oidc/callback and is what to register at the provider. An empty client_secret keeps the saved one; switching on needs one. allowed_domains (optional) limits the email domains that may sign in. Only an existing, active admin login whose email matches the provider's verified one can sign in: no account is made.
+         */
+        put: operations["putSSO"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/sso/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at the identity provider
+         * @description Reads the provider's configuration document and key set (the issuer in the body, else the saved one) and says what it found.
+         */
+        post: operations["testSSO"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/dns-cluster": {
         parameters: {
             query?: never;
@@ -7694,6 +7798,40 @@ export interface components {
                 problem: string;
             }[];
         };
+        SSOInput: {
+            enabled?: boolean;
+            /** @example https://accounts.google.com */
+            issuer?: string;
+            client_id?: string;
+            /** @description Empty keeps the saved one */
+            client_secret?: string;
+            /** @example Google */
+            label?: string;
+            /** @example https://panel.example.com:2443/api/v1/auth/oidc/callback */
+            redirect_uri?: string;
+            allowed_domains?: string[];
+            /** @description For providers that do not send email_verified (some Microsoft tenants) */
+            allow_unverified_email?: boolean;
+        };
+        SSOSettings: {
+            enabled: boolean;
+            issuer: string;
+            client_id: string;
+            secret_set: boolean;
+            label: string;
+            redirect_uri: string;
+            allowed_domains: string[];
+            allow_unverified_email: boolean;
+            callback_path: string;
+        };
+        SSOTest: {
+            ok: boolean;
+            detail: string;
+            authorization_endpoint?: string;
+            token_endpoint?: string;
+            /** @description Keys of the provider the panel can use */
+            keys: number;
+        };
         DNSSecondaryInput: {
             name?: string;
             /** @example 198.51.100.7 */
@@ -12099,6 +12237,144 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    ssoPublic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        label: string;
+                    };
+                };
+            };
+        };
+    };
+    ssoStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ssoCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in (to /) */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSSO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSOSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSSO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SSOInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSOSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    testSSO: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    issuer?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the look found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSOTest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getDNSCluster: {

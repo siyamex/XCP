@@ -212,6 +212,7 @@ const admin: ToolGroup[] = [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected accounts" },
+      { key: "sso", to: "/sso", icon: KeyRound, color: "indigo", keywords: "sso oidc openid google microsoft keycloak single sign-on login identity provider admin" },
       { key: "staff", to: "/staff", icon: UserCog, color: "violet", keywords: "staff support helpdesk limited admin team permissions areas" },
       { key: "advisor", to: "/advisor", icon: ClipboardCheck, color: "orange", keywords: "security advisor audit weak settings ssh root relay php eol hardening checklist" },
       { key: "countryBlocking", to: "/firewall", hash: "countries", icon: Globe, color: "orange", keywords: "geoip country block allow nations" },

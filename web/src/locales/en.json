@@ -22,6 +22,21 @@
     "none": "None"
   },
   "login": {
+    "sso": "Sign in with {{label}}",
+    "ssoErrors": {
+      "failed": "Single sign-on did not work.",
+      "not_enabled": "Single sign-on is not switched on.",
+      "provider_unreachable": "The identity provider could not be reached.",
+      "provider_refused": "The identity provider did not sign you in.",
+      "bad_state": "That sign-in was not started here or took too long. Try again.",
+      "expired": "The sign-in took too long. Try again.",
+      "exchange_failed": "The identity provider did not accept the sign-in.",
+      "bad_token": "The identity provider's answer could not be trusted.",
+      "no_email": "The identity provider did not give an email address.",
+      "email_unverified": "The identity provider has not verified your email address.",
+      "domain_not_allowed": "Email addresses of that domain may not sign in here.",
+      "no_account": "No admin login has your email address."
+    },
     "title": "Sign in",
     "subtitle": "Control panel",
     "username": "Username",
@@ -2014,6 +2029,25 @@
     "help": "Choose which of the extensions the server offers your PHP loads. Your sites then run in a PHP process of their own, which uses a little more memory than the shared one. Untick everything you changed to go back to the shared one.",
     "off": "not loaded by default"
   },
+  "sso": {
+    "title": "Single sign-on for admins",
+    "intro": "Let admins sign in with an OpenID Connect provider such as Google, Microsoft or Keycloak. The provider vouches for the person; the panel signs in the existing admin login that has the same email address. It never makes a login, and customers and resellers cannot use it.",
+    "provider": "Provider",
+    "issuer": "Issuer address",
+    "label": "Name on the button",
+    "clientId": "Client id",
+    "clientSecret": "Client secret",
+    "keep": "leave empty to keep the saved one",
+    "redirect": "Redirect address",
+    "redirectHelp": "Register this redirect address at the provider; it must end with {{path}}. The provider must send an email address.",
+    "domains": "Allowed email domains (optional)",
+    "unverified": "Accept email addresses the provider has not verified",
+    "unverifiedWarn": "Anyone who can set an email address at the provider could then sign in as the admin who has it. Use this only for a provider you run yourself.",
+    "enable": "Offer single sign-on on the login page",
+    "match": "Matching is by email address, ignoring case. Give each admin login an email address (Staff logins and the admin's own account settings), and no two the same. A sign-in through the provider needs no second factor here: the provider's own is trusted.",
+    "test": "Test the provider",
+    "keys": "{{n}} key(s)"
+  },
   "dnsCluster": {
     "title": "DNS cluster",
     "intro": "Add secondary DNS servers that copy this server's zones. This server stays the primary: it tells them when a zone changes and lets them transfer it. Customers keep editing zones here only.",
@@ -2461,6 +2495,7 @@
       "tickets": "Support tickets",
       "dnsProviders": "External DNS providers",
       "dnsCluster": "DNS cluster",
+      "sso": "Single sign-on",
       "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",
       "ddns": "Dynamic DNS",

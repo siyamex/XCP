@@ -51,6 +51,7 @@ import (
 	"github.com/siyamex/XCP/internal/skeletons"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
+	"github.com/siyamex/XCP/internal/sso"
 	"github.com/siyamex/XCP/internal/staff"
 	"github.com/siyamex/XCP/internal/stats"
 	"github.com/siyamex/XCP/internal/store"
@@ -96,6 +97,7 @@ type Deps struct {
 	Webhooks      *webhooks.Service
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
+	SSO           *sso.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -189,6 +191,12 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/health", access: public, h: s.health},
 		{method: "POST", path: "/api/v1/auth/login", access: public, h: s.login},
 		{method: "POST", path: "/api/v1/auth/support", access: public, h: s.redeemSupportLink},
+		{method: "GET", path: "/api/v1/auth/oidc", access: public, h: s.ssoPublic},
+		{method: "GET", path: "/api/v1/auth/oidc/start", access: public, h: s.ssoStart},
+		{method: "GET", path: "/api/v1/auth/oidc/callback", access: public, h: s.ssoCallback},
+		{method: "GET", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.getSSO},
+		{method: "PUT", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.putSSO},
+		{method: "POST", path: "/api/v1/server/sso/test", access: authed, roles: adminOnly, h: s.testSSO},
 		{method: "GET", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.getMofh},
 		{method: "PUT", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.putMofh},
 		{method: "DELETE", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.deleteMofh},

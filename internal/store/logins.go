@@ -156,6 +156,24 @@ func (db *DB) LoginByUsername(ctx context.Context, username string) (*Login, err
 	return scanLogin(db.R.QueryRowContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE username = ?`, username))
 }
 
+// AdminLoginsByEmail returns the admin logins (staff included) with that email, ignoring case.
+func (db *DB) AdminLoginsByEmail(ctx context.Context, email string) ([]Login, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE role = 'admin' AND email != '' AND LOWER(email) = LOWER(?)`, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Login
+	for rows.Next() {
+		l, err := scanLogin(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *l)
+	}
+	return out, rows.Err()
+}
+
 // LoginByID returns the login with that ID.
 func (db *DB) LoginByID(ctx context.Context, id string) (*Login, error) {
 	return scanLogin(db.R.QueryRowContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE id = ?`, id))

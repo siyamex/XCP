@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,8 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [methods, setMethods] = useState<string[]>([]);
+  const sso = useQuery({ queryKey: ["sso-public"], queryFn: () => unwrap(api.GET("/auth/oidc")), retry: false, staleTime: 60_000 });
+  const ssoError = new URLSearchParams(window.location.search).get("sso_error");
 
   if (me.data) return <Navigate to="/" />;
 
@@ -88,6 +90,11 @@ export function LoginPage() {
         <h1 className="text-2xl"><BrandMark className="h-10 max-w-full object-contain" /></h1>
         <p className="mb-6 text-sm text-slate-500">{t("login.subtitle")}</p>
         <LoginMessage />
+        {ssoError && (
+          <div className="mb-4">
+            <Alert>{t(`login.ssoErrors.${ssoError}`, { defaultValue: t("login.ssoErrors.failed") })}</Alert>
+          </div>
+        )}
         {error && (
           <div className="mb-4">
             <Alert>{t(`errors.${error}`, { defaultValue: t("errors.unknown") })}</Alert>
@@ -106,6 +113,11 @@ export function LoginPage() {
             <Button type="submit" className="w-full" disabled={busy}>{t("login.submit")}</Button>
             {passkeysSupported() && (
               <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(false)}>{t("login.passkey")}</Button>
+            )}
+            {sso.data?.enabled && (
+              <a href="/api/v1/auth/oidc/start" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                {t("login.sso", { label: sso.data.label })}
+              </a>
             )}
           </form>
         ) : (
