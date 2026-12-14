@@ -838,6 +838,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the calendars and contacts of an account's mailboxes are
+         * @description USR-MAIL-13, ADR-0111. Needs the calendar feature. Each mailbox that may sign in has CalDAV and CardDAV at https://<panel host>/cal/<address>/ (the same address serves both); a client signs in with the mailbox's address and password. Radicale stores them and listens on this server only; the panel signs the mailbox in and passes the request on. A demo account reads only. The calendars go with their mailbox when it is removed.
+         */
+        get: operations["calendarOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/webdisk": {
         parameters: {
             query?: never;
@@ -12150,6 +12170,35 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    calendarOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mailboxes: {
+                            address: string;
+                            path: string;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listWebdisk: {

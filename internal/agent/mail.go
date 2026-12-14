@@ -35,6 +35,7 @@ type Mail struct {
 	DKIMDir      string // /var/lib/rspamd/dkim
 	RspamdDir    string // /etc/rspamd: local.d/ and xcp/
 	HomesRoot    string // /home
+	CalendarDir  string // CalendarRoot: calendars are removed with their mailbox; empty: none
 	HostCert     *HostCert
 	PanelCert    string // the self-signed pair, until the host name has a certificate
 	PanelKey     string
@@ -662,6 +663,7 @@ func (m *Mail) ApplyAccount(ctx context.Context, a MailAccount) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	old := m.storedAccount(a.Username)
 	changed, err := writeFile(m.FragmentDir, a.Username+".json", string(b), 0o600, "")
 	if err != nil {
 		return false, err
@@ -669,6 +671,13 @@ func (m *Mail) ApplyAccount(ctx context.Context, a MailAccount) (bool, error) {
 	rebuilt, err := m.rebuild(ctx, append(all, a))
 	if err != nil {
 		return changed || rebuilt, err
+	}
+	if old != nil { // a mailbox that is gone takes its calendars and contacts with it
+		gone := old.addresses()
+		for k := range a.addresses() {
+			delete(gone, k)
+		}
+		m.purgeCalendars(gone)
 	}
 	return changed || rebuilt, m.writeFilters(a)
 }
@@ -684,6 +693,7 @@ func (m *Mail) RemoveAccount(ctx context.Context, username string) (bool, error)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	old := m.storedAccount(username)
 	root, err := fsx.OpenRoot(m.FragmentDir)
 	if err != nil {
 		return false, err
@@ -701,6 +711,9 @@ func (m *Mail) RemoveAccount(ctx context.Context, username string) (bool, error)
 		return false, err
 	}
 	_, err = m.rebuild(ctx, all)
+	if old != nil {
+		m.purgeCalendars(old.addresses())
+	}
 	return true, err
 }
 

@@ -23,6 +23,7 @@ var Catalog = []Feature{
 	{"email", "email"},
 	{"webmail", "email"},
 	{"spam_filter", "email"},
+	{"calendar", "email"}, // calendars and contacts of its mailboxes over CalDAV and CardDAV (USR-MAIL-13)
 	{"mysql", "databases"},
 	{"postgresql", "databases"},
 	{"redis", "databases"}, // a Redis of the account's own (USR-DB-09)

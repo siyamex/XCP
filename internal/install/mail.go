@@ -170,13 +170,22 @@ func (in *installer) mail(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	in.mailGIDs = map[owner]int{rootDovecot: dovecotGID, rootRspamd: rspamdGID}
+	radicaleUID, radicaleGID, err := in.o.Sys.LookupIDs("radicale")
+	if err != nil {
+		return err
+	}
+	in.mailGIDs = map[owner]int{rootDovecot: dovecotGID, rootRspamd: rspamdGID, svcRadicale: radicaleGID}
+	in.radicaleUID = radicaleUID
 	if err := in.makeDirs([]dirSpec{
 		{path.Dir(agent.MailFragmentDir), 0o700, rootRoot},
 		{agent.MailFragmentDir, 0o700, rootRoot},
 		{mailMaps, 0o755, rootRoot},
 		{agent.DovecotXCPDir, 0o755, rootDovecot},
 		{agent.DovecotSieveDir, 0o755, rootRoot},
+		{path.Dir(RadicaleConf), 0o755, rootRoot},
+		{RadicaleAuthDir, 0o755, rootRoot},
+		{RadicaleData, 0o750, radicaleSelf}, // the package leaves it to root; Radicale writes its calendars here
+		{path.Dir(RadicaleDropIn), 0o755, rootRoot},
 		{rspamdLocal, 0o755, rootRoot},
 		{agent.RspamdConfDir + "/xcp", 0o755, rootRoot},
 		{agent.RspamdDKIMDir, 0o750, rootRspamd},
@@ -232,6 +241,9 @@ func (in *installer) mail(ctx context.Context) error {
 		{rspamdLocal + "/redis.conf", rspamdRedis, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/greylist.conf", greylist, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/milter_headers.conf", agent.RspamdMilterHeaders, "rspamd.service", 0o644, rootRoot},
+		{RadicaleConf, radicaleConf, "radicale.service", 0o644, rootRoot},
+		{RadicaleAuthModule, radicaleAuth, "radicale.service", 0o644, rootRoot},
+		{RadicaleDropIn, radicaleDropIn, "radicale.service", 0o644, rootRoot},
 	} {
 		wrote, err := in.writeFile(f.path, []byte(f.content), f.mode, f.own, false)
 		if err != nil {
@@ -239,13 +251,28 @@ func (in *installer) mail(ctx context.Context) error {
 		}
 		changed[f.unit] = changed[f.unit] || wrote || installed
 	}
-	if err := in.o.Sys.Systemctl(ctx, "enable", "--now", "redis-server.service", "rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service"); err != nil {
+	// The secret that lets the panel, and nobody else, speak for a mailbox to Radicale (kept once made).
+	secret, err := newSecret()
+	if err != nil {
+		return err
+	}
+	wroteSecret, err := in.writeFile(RadicaleSecret, secret, 0o640, svcRadicale, true)
+	if err != nil {
+		return err
+	}
+	changed["radicale.service"] = changed["radicale.service"] || wroteSecret
+	if changed["radicale.service"] {
+		if err := in.o.Sys.Systemctl(ctx, "daemon-reload"); err != nil { // the drop-in
+			return err
+		}
+	}
+	if err := in.o.Sys.Systemctl(ctx, "enable", "--now", "redis-server.service", "rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service", "radicale.service"); err != nil {
 		return err
 	}
 	// in.restart: the binaries changed, xcp-mailpolicy among them; the
 	// running daemon would keep the old code until the server restarts.
 	changed["xcp-mailpolicy.service"] = in.restart
-	for _, unit := range []string{"rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service"} {
+	for _, unit := range []string{"rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service", "radicale.service"} {
 		if changed[unit] {
 			if err := in.o.Sys.Systemctl(ctx, "restart", unit); err != nil {
 				return err

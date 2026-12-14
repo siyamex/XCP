@@ -1200,6 +1200,21 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/calendar:
+    get:
+      tags: [mail]
+      summary: Where the calendars and contacts of an account's mailboxes are
+      description: "USR-MAIL-13, ADR-0111. Needs the calendar feature. Each mailbox that may sign in has CalDAV and CardDAV at https://<panel host>/cal/<address>/ (the same address serves both); a client signs in with the mailbox's address and password. Radicale stores them and listens on this server only; the panel signs the mailbox in and passes the request on. A demo account reads only. The calendars go with their mailbox when it is removed."
+      operationId: calendarOverview
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The mailboxes.
+          content: { application/json: { schema: { type: object, required: [mailboxes], properties: { mailboxes: { type: array, items: { type: object, required: [address, path], properties: { address: { type: string }, path: { type: string } } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/webdisk:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

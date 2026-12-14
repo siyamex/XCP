@@ -22,6 +22,7 @@ import (
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
 	"github.com/siyamex/XCP/internal/branding"
+	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
 	"github.com/siyamex/XCP/internal/dnsprovider"
@@ -100,6 +101,7 @@ type Deps struct {
 	DNSProviders  *dnsprovider.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
+	Calendar      *calendar.Service
 	Resources     *resources.Service
 	Team          *team.Service
 	Search        *search.Service
@@ -242,6 +244,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/webdisk", access: authed, roles: adminOrUser, h: s.createWebdisk},
 		{method: "PUT", path: "/api/v1/accounts/{id}/webdisk/{uid}", access: authed, roles: adminOrUser, h: s.updateWebdisk},
 		{method: "DELETE", path: "/api/v1/accounts/{id}/webdisk/{uid}", access: authed, roles: adminOrUser, h: s.deleteWebdisk},
+		{method: "GET", path: "/api/v1/accounts/{id}/calendar", access: authed, roles: adminOrUser, h: s.calendarOverview},
 		{method: "GET", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.listSupportLinks},
 		{method: "POST", path: "/api/v1/support-links", access: authed, roles: adminOnly, h: s.createSupportLink},
 		{method: "DELETE", path: "/api/v1/support-links/{id}", access: authed, roles: adminOnly, h: s.revokeSupportLink},
@@ -691,6 +694,9 @@ func New(d Deps) *Server {
 	s.mux.Handle("/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, errNotFound, s.Log)
 	}))
+	if s.Calendar != nil { // basic sign-in with the mailbox, no cookie: outside the API's rules too (ADR-0111)
+		s.mux.Handle(calendar.Prefix, s.Calendar)
+	}
 	if s.WebDisk != nil { // WebDAV has its own sign-in (basic) and no cookies, so it is outside the API's rules (ADR-0110)
 		s.mux.Handle(webdisk.Prefix, s.WebDisk)
 	}

@@ -116,7 +116,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			RspamdDir: agent.RspamdConfDir, HomesRoot: cfg.Paths.HomesRoot, HostCert: hc,
 			PanelCert: cfg.API.TLSCert, PanelKey: cfg.API.TLSKey, Services: agent.Systemctl{Run: runner},
 			Run: runner, SieveDir: agent.DovecotSieveDir, WebmailState: agent.WebmailStateFile,
-			WebmailTickets: agent.WebmailTicketDir, WebmailUser: agent.WebmailUser,
+			WebmailTickets: agent.WebmailTicketDir, WebmailUser: agent.WebmailUser, CalendarDir: agent.CalendarRoot,
 		},
 		Cron:    crons,
 		Backups: backups,

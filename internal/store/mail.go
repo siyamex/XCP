@@ -288,3 +288,23 @@ func SetAutoresponder(ctx context.Context, q querier, r Autoresponder) error {
 func DeleteAutoresponder(ctx context.Context, q querier, mailboxID string) error {
 	return execOne(ctx, q, `DELETE FROM mail_autoresponders WHERE mailbox_id = ?`, mailboxID)
 }
+
+// MailboxByAddress returns the mailbox of an address (local part and domain) and the account that owns its domain.
+func (db *DB) MailboxByAddress(ctx context.Context, local, domain string) (*Mailbox, string, error) {
+	var accountID string
+	row := db.R.QueryRowContext(ctx, `SELECT m.id, m.domain_id, m.local_part, m.password_hash, m.quota_mb, m.can_login, m.can_receive, m.can_send, m.created_at, m.updated_at, d.account_id
+		FROM mailboxes m JOIN domains d ON d.id = m.domain_id WHERE m.local_part = ? AND d.name = ?`, local, domain)
+	var m Mailbox
+	var created, updated string
+	err := row.Scan(&m.ID, &m.DomainID, &m.LocalPart, &m.PasswordHash, &m.QuotaMB, &m.CanLogin, &m.CanReceive, &m.CanSend, &created, &updated, &accountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, "", ErrNotFound
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	var errs [2]error
+	m.CreatedAt, errs[0] = ParseTime(created)
+	m.UpdatedAt, errs[1] = ParseTime(updated)
+	return &m, accountID, errors.Join(errs[:]...)
+}

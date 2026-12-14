@@ -124,18 +124,19 @@ type Result struct {
 }
 
 type installer struct {
-	o        Options
-	res      Result
-	uid      int // service user, -1 in dry runs before it exists
-	gid      int
-	pdnsGID  int // PowerDNS's group, once it is installed
-	pmaUID   int // phpMyAdmin's user, once it exists
-	pmaGID   int
-	rcUID    int // Roundcube's user, once it exists
-	rcGID    int
-	mailGIDs map[owner]int // dovecot's and rspamd's groups, once installed
-	restart  bool          // binaries or units changed: restart services
-	reload   bool          // units changed: daemon-reload
+	o           Options
+	res         Result
+	uid         int // service user, -1 in dry runs before it exists
+	gid         int
+	pdnsGID     int // PowerDNS's group, once it is installed
+	pmaUID      int // phpMyAdmin's user, once it exists
+	pmaGID      int
+	rcUID       int // Roundcube's user, once it exists
+	rcGID       int
+	mailGIDs    map[owner]int // dovecot's, rspamd's and radicale's groups, once installed
+	radicaleUID int
+	restart     bool // binaries or units changed: restart services
+	reload      bool // units changed: daemon-reload
 }
 
 // Run performs the installation.
@@ -218,17 +219,19 @@ func (in *installer) user(ctx context.Context) error {
 type owner int
 
 const (
-	rootRoot    owner = iota // root:root
-	rootSvc                  // root:xcp (service can read)
-	svcSvc                   // xcp:xcp (service owns)
-	rootPDNS                 // root:pdns (PowerDNS can read)
-	rootPMA                  // root:xcp-pma (phpMyAdmin can read)
-	pmaPMA                   // xcp-pma:xcp-pma (phpMyAdmin owns)
-	rootDovecot              // root:dovecot (Dovecot can read)
-	rootRspamd               // root:_rspamd (Rspamd can read)
-	rootRC                   // root:xcp-rc (Roundcube can read)
-	rcRC                     // xcp-rc:xcp-rc (Roundcube owns)
-	rootAdm                  // root:adm (xcp-logd and admins can read logs)
+	rootRoot     owner = iota // root:root
+	rootSvc                   // root:xcp (service can read)
+	svcSvc                    // xcp:xcp (service owns)
+	rootPDNS                  // root:pdns (PowerDNS can read)
+	rootPMA                   // root:xcp-pma (phpMyAdmin can read)
+	pmaPMA                    // xcp-pma:xcp-pma (phpMyAdmin owns)
+	rootDovecot               // root:dovecot (Dovecot can read)
+	rootRspamd                // root:_rspamd (Rspamd can read)
+	rootRC                    // root:xcp-rc (Roundcube can read)
+	rcRC                      // xcp-rc:xcp-rc (Roundcube owns)
+	rootAdm                   // root:adm (xcp-logd and admins can read logs)
+	svcRadicale               // xcp:radicale (the panel owns it, Radicale reads it)
+	radicaleSelf              // radicale:radicale (Radicale owns it)
 )
 
 func (in *installer) chown(p string, o owner) error {
@@ -252,6 +255,10 @@ func (in *installer) chown(p string, o owner) error {
 		return in.o.Sys.Chown(p, in.rcUID, in.rcGID)
 	case rootDovecot, rootRspamd:
 		return in.o.Sys.Chown(p, 0, in.mailGIDs[o])
+	case svcRadicale:
+		return in.o.Sys.Chown(p, in.uid, in.mailGIDs[svcRadicale])
+	case radicaleSelf:
+		return in.o.Sys.Chown(p, in.radicaleUID, in.mailGIDs[svcRadicale])
 	case rootAdm:
 		gid, err := in.o.Sys.LookupGroup(LogGroup)
 		if err != nil {

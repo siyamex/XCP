@@ -40,6 +40,7 @@ export type Color = keyof typeof colors;
 const user: ToolGroup[] = [
   {
     key: "email", icon: Mails, color: "orange", tools: [
+      { key: "calendar", to: "/email", hash: "calendar", icon: CalendarClock, color: "teal", keywords: "calendar contacts caldav carddav address book events sync phone" },
       { key: "mailboxes", to: "/email", hash: "mailboxes", icon: Mails, color: "orange", keywords: "email accounts mailbox quota password" },
       { key: "mailImport", to: "/email", hash: "import", icon: Upload, color: "orange", keywords: "import csv bulk many mailboxes forwarders spreadsheet migrate" },
       { key: "webmail", to: "/email", hash: "mailboxes", icon: Inbox, color: "amber", keywords: "roundcube read mail" },

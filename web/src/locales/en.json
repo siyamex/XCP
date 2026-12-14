@@ -290,6 +290,7 @@
     "php_extensions": "Turn PHP extensions on or off",
     "uptime": "Uptime checks of its sites",
     "webdisk": "Web Disk (WebDAV) logins to a folder",
+    "calendar": "Calendars and contacts (CalDAV, CardDAV)",
     "backup_remote": "Own remote backup destinations and schedule",
     "redis": "Redis",
     "ip_blocker": "IP blocker",
@@ -2030,6 +2031,18 @@
     "help": "Choose which of the extensions the server offers your PHP loads. Your sites then run in a PHP process of their own, which uses a little more memory than the shared one. Untick everything you changed to go back to the shared one.",
     "off": "not loaded by default"
   },
+  "calendar": {
+    "title": "Calendars and contacts",
+    "help": "Each mailbox has its own calendars and address books, which phones and computers can sync (CalDAV and CardDAV). In the app add an account of that kind, give the address below, and sign in with the mailbox's address and password. They are removed with the mailbox.",
+    "none": "No mailbox can sign in yet.",
+    "copy": "copy",
+    "copied": "copied",
+    "howTitle": "How to connect",
+    "howApple": "iPhone and Mac: Settings, Calendar (or Contacts), Accounts, Add Account, Other, Add CalDAV (or CardDAV) Account: server is the address, user name is the mailbox address.",
+    "howAndroid": "Android: use an app such as DAVx5 and add an account with the address, the mailbox address and its password.",
+    "howThunderbird": "Thunderbird: New Calendar, On the Network, CalDAV, and give the address; for contacts, New Address Book, CardDAV.",
+    "howOther": "The same address serves calendars and contacts. The panel's certificate must be one your device trusts."
+  },
   "webdisk": {
     "title": "Web Disk",
     "help": "Open a folder of your home like a disk on your computer or phone, with WebDAV. Each login has its own password, folder and a read-only switch. Deleting a file there puts it in the trash of the file manager.",
@@ -2526,6 +2539,7 @@
       "dnsCluster": "DNS cluster",
       "sso": "Single sign-on",
       "webDisk": "Web Disk (WebDAV)",
+      "calendar": "Calendars and contacts",
       "preview": "Preview a site",
       "dnsTemplate": "Zone template for customers",
       "ddns": "Dynamic DNS",

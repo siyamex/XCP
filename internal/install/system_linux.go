@@ -417,7 +417,7 @@ func (s *LinuxSystem) Download(ctx context.Context, url string, maxBytes int64) 
 // skipped: XCP writes its whole configuration.
 func (s *LinuxSystem) InstallMailServer(ctx context.Context) (bool, error) {
 	have := true
-	for _, p := range []string{"/usr/sbin/postfix", "/usr/bin/rspamd", "/usr/lib/dovecot/lmtp", "/usr/lib/dovecot/imap", "/usr/lib/dovecot/pop3", "/usr/bin/redis-server", "/usr/bin/sievec"} {
+	for _, p := range []string{"/usr/sbin/postfix", "/usr/bin/rspamd", "/usr/lib/dovecot/lmtp", "/usr/lib/dovecot/imap", "/usr/lib/dovecot/pop3", "/usr/bin/redis-server", "/usr/bin/sievec", "/usr/bin/radicale"} {
 		if _, err := os.Stat(p); err != nil {
 			have = false
 		}
@@ -440,6 +440,7 @@ func (s *LinuxSystem) InstallMailServer(ctx context.Context) (bool, error) {
 	pkgs := []string{
 		"postfix", "dovecot-core", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve", "rspamd", "redis-server",
 		"php-intl", "php-sqlite3", "php-mbstring", "php-xml", // for Roundcube
+		"radicale", // calendars and contacts (CalDAV, CardDAV)
 	}
 	if _, err := s.run.Run(ctx, execx.Cmd{
 		Path: aptGetPath, Args: append(append(lock, "install", "-y", "-q", "--no-install-recommends"), pkgs...),
