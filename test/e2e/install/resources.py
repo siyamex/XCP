@@ -38,6 +38,12 @@ check(st == 200 and s["range"] == "day" and isinstance(s["points"], list), "a ne
 # Take a first sample, run a CPU burner in the account's slice for 12 seconds, take a second.
 st, r = api("POST", "/server/resources/sample")
 check(st == 200, "an admin can take a sample now", f"{st} {r}")
+st, probe = api("GET", "/server/resources?minutes=60")
+if st == 200 and not probe.get("available"):
+    # A container or runner whose cgroups give no per-account accounting: the feature says so and there is nothing to measure.
+    print("SKIP the server has no per-account resource accounting here (cgroup v2 controllers are not delegated)")
+    clean()
+    finish()
 burner = subprocess.Popen([
     "systemd-run", "--quiet", "--wait", "--collect", "--slice=xcp-u-ru1.slice", "--uid=ru1",
     "sh", "-c", "end=$(( $(date +%s) + 12 )); while [ $(date +%s) -lt $end ]; do :; done",
