@@ -39,6 +39,7 @@ def set_hosts(on):
     if on:
         keep.append(f"127.0.0.1 {NAME} # xcp-webhooks-e2e")
     open(HOSTS, "w").write("\n".join(keep) + "\n")
+    time.sleep(6)  # Go re-reads /etc/hosts at most every five seconds: the panel must see the change before the next step
 
 
 def clean():
