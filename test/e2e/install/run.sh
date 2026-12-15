@@ -131,7 +131,10 @@ step "External DNS providers (sealed token, test states, zone assignment, access
 step "DNS cluster (secondaries make zones Master with notify and transfer metadata, NS name, status)" docker exec "$NAME" python3 /opt/xcp/dnscluster.py
 step "Single sign-on of admins (OIDC round trip, refusals, audit)" docker exec "$NAME" python3 /opt/xcp/sso.py
 step "Web Disk (WebDAV logins, confinement, trash, read-only, lockout)" docker exec "$NAME" python3 /opt/xcp/webdisk.py
-step "Mailing lists (Mailman installed on top, Postfix hands list mail to it, Dovecot delivers)" sh -c 'docker exec "$NAME" /opt/xcp/xcp-install --hostname panel.test.example --mailing-lists >/dev/null && docker exec "$NAME" python3 /opt/xcp/lists.py'
+mailing_lists() {
+  docker exec "$NAME" /opt/xcp/xcp-install --hostname panel.test.example --mailing-lists >/dev/null && docker exec "$NAME" python3 /opt/xcp/lists.py
+}
+step "Mailing lists (Mailman installed on top, Postfix hands list mail to it, Dovecot delivers)" mailing_lists
 step "Plugins (bundle checks, sandboxed token pages, update rules, uninstall)" docker exec "$NAME" python3 /opt/xcp/plugins.py
 step "External MariaDB servers (a second MariaDB over TLS: profiles, accounts, backups, isolation)" docker exec "$NAME" python3 /opt/xcp/dbservers.py
 step "MariaDB upgrade wizard (plan, confirmation, checked root-only dump, mariadb-upgrade, kept dumps)" docker exec "$NAME" python3 /opt/xcp/dbupgrade.py
