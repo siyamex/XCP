@@ -21,6 +21,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/dbservers"
 	"github.com/siyamex/XCP/internal/domains"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
@@ -545,4 +546,78 @@ func TestLimitsAndIsolation(t *testing.T) {
 	if err := e.svc.SetRootPassword(ctx, client, e.admin, pw); err != nil || e.fake.MySQLRootHash() != agent.NativePasswordHash(pw) {
 		t.Errorf("root password: %v", err)
 	}
+}
+
+func TestAccountOnAnExternalServer(t *testing.T) {
+	e := newEnv(t)
+	rec := audit.NewRecorder(e.db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	dbs := dbservers.NewService(e.db, rec, box, e.fake)
+	e.accts.DefaultDBServer = dbs.DefaultID
+	local, _ := e.account(t, "local1") // made before there is a default: on this server
+	srv, err := dbs.Create(ctx, client, e.admin, dbservers.Input{Name: "Ext", Host: "db1.example.com", Port: 3307, AdminUser: "xcp_admin", Password: "an admin password", ClientHost: "203.0.113.5"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dbs.SetDefault(ctx, client, e.admin, srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	a, alice := e.account(t, "ext1")
+	row, err := e.db.AccountByID(ctx, a.ID)
+	if err != nil || row.DBServerID != srv.ID {
+		t.Fatalf("the new account's server: %q %v", row.DBServerID, err)
+	}
+	if l, _ := e.db.AccountByID(ctx, local.ID); l.DBServerID != "" {
+		t.Errorf("an account that existed moved to %q", l.DBServerID)
+	}
+	if !slices.Contains(e.fake.Calls(), "MySQLAccountApply ext1 (0 databases, 0 users) on "+srv.ID) {
+		t.Errorf("the account was not applied on the server: %v", e.fake.Calls())
+	}
+	if slices.Contains(e.fake.Calls(), "MySQLAccountApply local1 (0 databases, 0 users) on "+srv.ID) {
+		t.Error("an account on this server was applied elsewhere")
+	}
+	d, err := e.svc.CreateDatabase(ctx, client, alice, a.ID, "", "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, d.JobID)
+	o, err := e.svc.Overview(ctx, alice, a.ID)
+	if err != nil || o.Host != "db1.example.com" || o.Port != 3307 || o.External != "Ext" || o.PHPMyAdmin {
+		t.Fatalf("the overview tells where the databases are: %+v %v", o, err)
+	}
+	if lo, err := e.svc.Overview(ctx, mustLogin(t, e, local.ID), local.ID); err != nil || lo.Host != "localhost" || lo.External != "" {
+		t.Errorf("a local account: %+v %v", lo, err)
+	}
+	if _, err := e.svc.Signon(ctx, client, e.admin, a.ID); err == nil || !strings.Contains(err.Error(), "external database server") {
+		t.Errorf("phpMyAdmin for an external database: %v", err)
+	}
+	dj, err := e.svc.DeleteDatabase(ctx, client, alice, d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, dj)
+	if !slices.Contains(e.fake.Calls(), "MySQLDatabaseDrop "+d.Name+" on "+srv.ID) {
+		t.Errorf("the drop did not go to the server: %v", e.fake.Calls())
+	}
+	// The server cannot be removed while the account is on it, and the account's removal goes there.
+	if err := dbs.Delete(ctx, client, e.admin, srv.ID); err == nil {
+		t.Error("a server with an account was removed")
+	}
+	tj, err := e.accts.Terminate(ctx, client, e.admin, a.ID, "ext1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, tj.JobID)
+	if !slices.Contains(e.fake.Calls(), "MySQLAccountRemove ext1 on "+srv.ID) {
+		t.Errorf("the account's databases were not removed from the server: %v", e.fake.Calls())
+	}
+}
+
+func mustLogin(t *testing.T, e *env, accountID string) *auth.Principal {
+	t.Helper()
+	l, err := e.db.AccountLogin(ctx, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &auth.Principal{Login: l, Session: &store.Session{}}
 }

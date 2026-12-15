@@ -17226,6 +17226,7 @@ type ImportDatabaseRequest struct {
 	From          string                 `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"` // the database's name in the backup
 	To            string                 `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`     // its name here
 	Source        string                 `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
+	MysqlServer   string                 `protobuf:"bytes,6,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17291,6 +17292,13 @@ func (x *ImportDatabaseRequest) GetTo() string {
 func (x *ImportDatabaseRequest) GetSource() string {
 	if x != nil {
 		return x.Source
+	}
+	return ""
+}
+
+func (x *ImportDatabaseRequest) GetMysqlServer() string {
+	if x != nil {
+		return x.MysqlServer
 	}
 	return ""
 }
@@ -21925,13 +21933,14 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x11ImportHomeRequest\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x16\n" +
-	"\x06source\x18\x03 \x01(\tR\x06source\"\x83\x01\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\"\xa6\x01\n" +
 	"\x15ImportDatabaseRequest\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x04 \x01(\tR\x02to\x12\x16\n" +
-	"\x06source\x18\x05 \x01(\tR\x06source\"V\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\x12!\n" +
+	"\fmysql_server\x18\x06 \x01(\tR\vmysqlServer\"V\n" +
 	"\x18ImportUploadWriteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x03R\x06offset\x12\x12\n" +

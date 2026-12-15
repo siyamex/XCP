@@ -71,6 +71,7 @@ func (s *Server) ImportRestoreHome(ctx context.Context, req *agentv1.ImportHomeR
 
 // ImportRestoreDatabase implements agentv1.AgentServiceServer.
 func (s *Server) ImportRestoreDatabase(ctx context.Context, req *agentv1.ImportDatabaseRequest) (*agentv1.AppsApplyResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	if err := s.Accounts.RestoreImportDatabase(ctx, s.MySQL, s.Accounts.Run, req.GetFile(), req.GetSource(), req.GetUsername(), req.GetFrom(), req.GetTo()); err != nil {
 		return nil, s.toStatus(err)
 	}

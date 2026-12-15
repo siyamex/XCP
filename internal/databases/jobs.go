@@ -104,7 +104,7 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	if err != nil {
 		return nil, err
 	}
-	req := &agentv1.MySQLAccountApplyRequest{Username: a.Username, Locked: a.Status == store.AccountSuspended}
+	req := &agentv1.MySQLAccountApplyRequest{Username: a.Username, Locked: a.Status == store.AccountSuspended, MysqlServer: a.DBServerID}
 	if req.RemoteHosts, err = store.DBRemoteHosts(ctx, s.db.R, a.ID); err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (s *Service) dropJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 	if p.Engine == store.EnginePG {
 		res, err = s.agent.PGDatabaseDrop(ctx, &agentv1.PGDatabaseDropRequest{Username: a.Username, Database: p.Database})
 	} else {
-		res, err = s.agent.MySQLDatabaseDrop(ctx, &agentv1.MySQLDatabaseDropRequest{Username: a.Username, Database: p.Database})
+		res, err = s.agent.MySQLDatabaseDrop(ctx, &agentv1.MySQLDatabaseDropRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database})
 	}
 	switch {
 	case status.Code(err) == codes.NotFound:
@@ -310,7 +310,7 @@ func (s *Service) exportJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, err
 	}
 	r.Logf("exporting database %s", p.Database)
-	res, err := s.agent.MySQLDatabaseExport(ctx, &agentv1.MySQLDatabaseExportRequest{Username: a.Username, Database: p.Database})
+	res, err := s.agent.MySQLDatabaseExport(ctx, &agentv1.MySQLDatabaseExportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database})
 	switch {
 	case status.Code(err) == codes.NotFound:
 		return nil, jobs.Permanent(errors.New("MariaDB is not installed"))
@@ -327,7 +327,7 @@ func (s *Service) importJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, err
 	}
 	r.Logf("importing %s into database %s", p.Path, p.Database)
-	_, err = s.agent.MySQLDatabaseImport(ctx, &agentv1.MySQLDatabaseImportRequest{Username: a.Username, Database: p.Database, Path: p.Path})
+	_, err = s.agent.MySQLDatabaseImport(ctx, &agentv1.MySQLDatabaseImportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database, Path: p.Path})
 	switch {
 	case status.Code(err) == codes.NotFound:
 		return nil, jobs.Permanent(errors.New("MariaDB is not installed"))
@@ -352,7 +352,7 @@ func (s *Service) maintainJob(ctx context.Context, j *jobs.Job, r jobs.Reporter)
 		return nil, err
 	}
 	r.Logf("%s of database %s", p.Action, p.Database)
-	res, err := s.agent.MySQLDatabaseMaintain(ctx, &agentv1.MySQLDatabaseMaintainRequest{Username: a.Username, Database: p.Database, Action: p.Action})
+	res, err := s.agent.MySQLDatabaseMaintain(ctx, &agentv1.MySQLDatabaseMaintainRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database, Action: p.Action})
 	switch {
 	case status.Code(err) == codes.NotFound:
 		return nil, jobs.Permanent(errors.New("MariaDB is not installed"))
@@ -390,7 +390,7 @@ func (s *Service) expireJob(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (
 // RemoveAccount drops all databases and users of an account from MariaDB
 // and PostgreSQL (when the account is terminated).
 func (s *Service) RemoveAccount(ctx context.Context, username string) (string, error) {
-	res, err := s.agent.MySQLAccountRemove(ctx, &agentv1.MySQLAccountRemoveRequest{Username: username})
+	res, err := s.agent.MySQLAccountRemove(ctx, &agentv1.MySQLAccountRemoveRequest{Username: username, MysqlServer: store.DBServerFrom(ctx)})
 	var out string
 	switch {
 	case status.Code(err) == codes.NotFound:

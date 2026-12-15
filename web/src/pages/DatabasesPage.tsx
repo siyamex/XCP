@@ -138,11 +138,11 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
   const { t } = useTranslation();
   const [form, setForm] = useState({ database: "", user: "", password: "" });
   const [engine, setEngine] = useState<Engine>("mysql");
-  const [shown, setShown] = useState<{ database: string; user: string; password: string; host: string; engine: Engine }>();
+  const [shown, setShown] = useState<{ database: string; user: string; password: string; host: string; port: number; engine: Engine }>();
   const run = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/database-wizard", { params: { path: { id: accountId } }, body: { ...form, engine } })),
     onSuccess: (r) => {
-      setShown({ database: r.database.name, user: r.user.name, password: form.password, host: r.host, engine });
+      setShown({ database: r.database.name, user: r.user.name, password: form.password, host: r.host, port: r.port ?? 0, engine });
       setForm({ database: "", user: "", password: "" });
       onStarted(r);
     },
@@ -173,7 +173,7 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
       {shown && (
         <div className="mt-3 rounded-md bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
           <p className="mb-1 font-sans text-xs text-slate-500">{t("databases.connectionInfo")}</p>
-          <div>DB_HOST={shown.host}</div>{shown.engine === "pgsql" && <div>DB_PORT=5432</div>}<div>DB_NAME={shown.database}</div><div>DB_USER={shown.user}</div><div>DB_PASSWORD={shown.password}</div>
+          <div>DB_HOST={shown.host}</div>{shown.engine === "pgsql" && <div>DB_PORT=5432</div>}{shown.engine !== "pgsql" && shown.port > 0 && <div>DB_PORT={shown.port}</div>}<div>DB_NAME={shown.database}</div><div>DB_USER={shown.user}</div><div>DB_PASSWORD={shown.password}</div>
         </div>
       )}
     </Card>

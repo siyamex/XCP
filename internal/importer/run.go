@@ -360,8 +360,12 @@ func (s *Service) restoreJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	if _, err := s.agent.ImportRestoreHome(ctx, &agentv1.ImportHomeRequest{File: i.File, Username: i.Username, Source: i.Source}); err != nil {
 		return nil, jobs.Permanent(fmt.Errorf("unpack the home folder: %w", err))
 	}
+	dbServer := ""
+	if a, err := s.db.AccountByUsername(ctx, i.Username); err == nil {
+		dbServer = a.DBServerID // the databases are on the account's server
+	}
 	for _, d := range p.Databases {
-		if _, err := s.agent.ImportRestoreDatabase(ctx, &agentv1.ImportDatabaseRequest{File: i.File, Username: i.Username, From: d[0], To: d[1], Source: i.Source}); err != nil {
+		if _, err := s.agent.ImportRestoreDatabase(ctx, &agentv1.ImportDatabaseRequest{File: i.File, Username: i.Username, From: d[0], To: d[1], Source: i.Source, MysqlServer: dbServer}); err != nil {
 			x.warn("the data of %s could not be loaded: %v", d[1], err)
 			continue
 		}

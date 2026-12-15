@@ -79,8 +79,10 @@ type Overview struct {
 	Privileges []string   `json:"privileges"` // what a grant may list, besides "ALL"
 	MaxDBs     *int64     `json:"max_databases"`
 	MaxUsers   *int64     `json:"max_users"`
-	Server     string     `json:"server"` // "ok", or why sizes are missing
-	Host       string     `json:"host"`   // what applications connect to
+	Server     string     `json:"server"`                    // "ok", or why sizes are missing
+	Host       string     `json:"host"`                      // what applications connect to
+	Port       int        `json:"port"`                      // 0: the default of the server (3306), or the socket for localhost
+	External   string     `json:"external_server,omitempty"` // the name of the external server the databases are on (ADM-DB-06)
 	PHPMyAdmin bool       `json:"phpmyadmin"`
 	PostgreSQL bool       `json:"postgresql"` // the account may make PostgreSQL databases
 	PGHost     string     `json:"pg_host"`
@@ -105,6 +107,7 @@ type WizardResult struct {
 	Database Database `json:"database"`
 	User     User     `json:"user"`
 	Host     string   `json:"host"`
+	Port     int      `json:"port"` // 0: the default; set for databases on an external server
 	JobID    string   `json:"job_id"`
 }
 
@@ -341,6 +344,11 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 		o.PHPMyAdmin = slices.Contains(features, FeaturePHPMyAdmin)
 		pgFeature = slices.Contains(features, FeaturePostgreSQL)
 	}
+	if a.DBServerID != "" { // on an external MariaDB server: applications connect there, and phpMyAdmin does not reach it
+		if d, err := s.db.DBServerByID(ctx, a.DBServerID); err == nil {
+			o.Host, o.Port, o.External, o.PHPMyAdmin = d.Host, d.Port, d.Name, false
+		}
+	}
 	o.PostgreSQL = pgFeature && s.pgOn(ctx)
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
 	if err != nil {
@@ -356,7 +364,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	}
 	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	sizes, err := s.agent.MySQLDatabaseSizes(sctx, &agentv1.MySQLDatabaseSizesRequest{Username: a.Username})
+	sizes, err := s.agent.MySQLDatabaseSizes(sctx, &agentv1.MySQLDatabaseSizesRequest{Username: a.Username, MysqlServer: a.DBServerID})
 	switch {
 	case status.Code(err) == codes.NotFound:
 		o.Server = "MariaDB is not installed"
@@ -499,7 +507,7 @@ func (s *Service) RenameDatabase(ctx context.Context, c auth.Client, p *auth.Pri
 	if d.Engine == store.EnginePG {
 		_, err = s.agent.PGDatabaseRename(ctx, &agentv1.PGDatabaseRenameRequest{Username: a.Username, From: d.Name, To: to})
 	} else {
-		_, err = s.agent.MySQLDatabaseRename(ctx, &agentv1.MySQLDatabaseRenameRequest{Username: a.Username, From: d.Name, To: to})
+		_, err = s.agent.MySQLDatabaseRename(ctx, &agentv1.MySQLDatabaseRenameRequest{Username: a.Username, MysqlServer: a.DBServerID, From: d.Name, To: to})
 	}
 	switch {
 	case status.Code(err) == codes.InvalidArgument:
@@ -787,14 +795,18 @@ func (s *Service) Wizard(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return WizardResult{}, err
 	}
-	host := ConnectHost
+	host, port := ConnectHost, 0
 	if engine == store.EnginePG {
 		host = PGConnectHost
+	} else if a.DBServerID != "" {
+		if d, err := s.db.DBServerByID(ctx, a.DBServerID); err == nil {
+			host, port = d.Host, d.Port
+		}
 	}
 	return WizardResult{
 		Database: dbView(*d, []Access{{ID: u.ID, Name: u.Name, Privileges: privs}}),
 		User:     userView(*u, []Access{{ID: d.ID, Name: d.Name, Privileges: privs}}),
-		Host:     host, JobID: jobID,
+		Host:     host, Port: port, JobID: jobID,
 	}, nil
 }
 
@@ -813,6 +825,9 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if a.Status != store.AccountActive {
 		return "", apperr.NewConflict("bad_status", "phpMyAdmin opens only for an active account")
 	}
+	if a.DBServerID != "" {
+		return "", apperr.NewConflict("external_server", "phpMyAdmin does not reach databases on an external database server: connect with a MariaDB client")
+	}
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
 	if err != nil {
 		return "", err
@@ -823,7 +838,7 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 			names = append(names, d.Name)
 		}
 	}
-	res, err := s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, Databases: names})
+	res, err := s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, MysqlServer: a.DBServerID, Databases: names})
 	if status.Code(err) == codes.NotFound {
 		return "", apperr.NewConflict("not_installed", status.Convert(err).Message())
 	}

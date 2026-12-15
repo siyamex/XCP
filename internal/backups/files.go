@@ -173,7 +173,7 @@ func (s *Service) restoreFilesJob(ctx context.Context, j *jobs.Job, r jobs.Repor
 	r.Progress(50)
 	if len(p.Databases) > 0 {
 		r.Logf("restoring %d database(s)", len(p.Databases))
-		res, err := s.agent.BackupRestoreDatabases(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File, Databases: p.Databases})
+		res, err := s.agent.BackupRestoreDatabases(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File, Databases: p.Databases, MysqlServer: s.dbServerOf(ctx, b.AccountID)})
 		if err != nil {
 			return nil, jobs.Permanent(fmt.Errorf("restore the databases: %w", err))
 		}
@@ -189,4 +189,13 @@ func (s *Service) restoreFilesJob(ctx context.Context, j *jobs.Job, r jobs.Repor
 		out["databases"] = res.GetDatabases()
 	}
 	return out, nil
+}
+
+// dbServerOf is the external MariaDB server an account's databases are on ("" for this server's own).
+func (s *Service) dbServerOf(ctx context.Context, accountID string) string {
+	a, err := s.db.AccountByID(ctx, accountID)
+	if err != nil {
+		return ""
+	}
+	return a.DBServerID
 }

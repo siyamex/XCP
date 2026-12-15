@@ -3013,6 +3013,95 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/db-servers:
+    get:
+      tags: [system]
+      summary: External MariaDB servers
+      description: "Admins only (ADM-DB-06, ADR-0118). Servers an account's databases may live on instead of this server's own MariaDB. The admin account's password is never returned."
+      operationId: listDBServers
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The servers.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DBServer" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Add an external MariaDB server
+      description: "The panel signs in with the admin account over TLS (the certificate is always checked; ca names the authority when it is not a public one) and refuses a server that does not answer or whose account lacks ALL PRIVILEGES ON *.* WITH GRANT OPTION. client_host is this server as the database server sees it (an IP address or a network): the accounts' users are made for that host. At most 10."
+      operationId: createDBServer
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DBServerInput" } } }
+      responses:
+        "201":
+          description: Added.
+          content: { application/json: { schema: { $ref: "#/components/schemas/DBServer" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/db-servers/test:
+    post:
+      tags: [system]
+      summary: Try signing in to a server that is not kept
+      description: "Always 200: ok says whether it worked, detail why not."
+      operationId: testDBServer
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DBServerInput" } } }
+      responses:
+        "200":
+          description: The result.
+          content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean }, version: { type: string }, detail: { type: string } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /server/db-servers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [system]
+      summary: Change an external server
+      description: "An empty password keeps the saved one. The new settings are tested first. Accounts already on the server keep it."
+      operationId: updateDBServer
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DBServerInput" } } }
+      responses:
+        "200":
+          description: Changed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/DBServer" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [system]
+      summary: Remove an external server
+      description: "409 in_use while an account has its databases there."
+      operationId: deleteDBServer
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/db-default:
+    put:
+      tags: [system]
+      summary: The server new accounts get
+      description: "An account keeps the server it is made on; accounts that exist are not moved. An empty id is this server's own MariaDB."
+      operationId: setDBServerDefault
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [id], properties: { id: { type: string } } } } }
+      responses:
+        "204": { description: Set. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /server/plugins:
     get:
       tags: [system]
@@ -4834,6 +4923,7 @@ paths:
                   database: { $ref: "#/components/schemas/Database" }
                   user: { $ref: "#/components/schemas/DatabaseUser" }
                   host: { type: string, description: What applications on this server connect to }
+                  port: { type: integer, description: "Set for databases on an external server (ADM-DB-06); 0 otherwise" }
                   job_id: { type: string }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -9941,6 +10031,31 @@ components:
         domains: { type: array, items: { type: string } }
         lists: { type: array, items: { $ref: "#/components/schemas/MailingList" } }
         max: { type: integer }
+    DBServer:
+      type: object
+      required: [id, name, host, port, admin_user, ca, client_host, default, accounts]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        host: { type: string }
+        port: { type: integer }
+        admin_user: { type: string }
+        ca: { type: string }
+        client_host: { type: string }
+        default: { type: boolean }
+        accounts: { type: integer, description: "Accounts whose databases are on it" }
+    DBServerInput:
+      type: object
+      additionalProperties: false
+      required: [name, host, port, admin_user, client_host]
+      properties:
+        name: { type: string, maxLength: 60 }
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        admin_user: { type: string }
+        password: { type: string, description: "Required to add; empty on a change keeps the saved one" }
+        ca: { type: string, description: "PEM of the authority that signed the server's certificate; empty: the system's" }
+        client_host: { type: string }
     PluginEntry:
       type: object
       required: [label, path, roles]
@@ -10818,6 +10933,8 @@ components:
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
+        port: { type: integer, description: "The port of host when the databases are on an external server (0: the default)" }
+        external_server: { type: string, description: "The name of the external MariaDB server the databases are on; empty: this server (ADM-DB-06)" }
 
     TransferSource:
       type: object

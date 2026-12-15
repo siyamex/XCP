@@ -169,7 +169,7 @@ func (s *Service) ConvertDomain(ctx context.Context, c auth.Client, p *auth.Prin
 	}
 	a := &store.Account{
 		ID: ids.New(), Username: username, OwnerID: own, PackageID: in.PackageID,
-		PrimaryDomain: d.Name, Email: email, PHPVersion: from.PHPVersion, Status: store.AccountCreating,
+		PrimaryDomain: d.Name, Email: email, PHPVersion: from.PHPVersion, Status: store.AccountCreating, DBServerID: s.defaultDBServer(ctx),
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {

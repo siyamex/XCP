@@ -2411,6 +2411,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/db-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External MariaDB servers
+         * @description Admins only (ADM-DB-06, ADR-0118). Servers an account's databases may live on instead of this server's own MariaDB. The admin account's password is never returned.
+         */
+        get: operations["listDBServers"];
+        put?: never;
+        /**
+         * Add an external MariaDB server
+         * @description The panel signs in with the admin account over TLS (the certificate is always checked; ca names the authority when it is not a public one) and refuses a server that does not answer or whose account lacks ALL PRIVILEGES ON *.* WITH GRANT OPTION. client_host is this server as the database server sees it (an IP address or a network): the accounts' users are made for that host. At most 10.
+         */
+        post: operations["createDBServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/db-servers/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try signing in to a server that is not kept
+         * @description Always 200: ok says whether it worked, detail why not.
+         */
+        post: operations["testDBServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/db-servers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an external server
+         * @description An empty password keeps the saved one. The new settings are tested first. Accounts already on the server keep it.
+         */
+        put: operations["updateDBServer"];
+        post?: never;
+        /**
+         * Remove an external server
+         * @description 409 in_use while an account has its databases there.
+         */
+        delete: operations["deleteDBServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/db-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The server new accounts get
+         * @description An account keeps the server it is made on; accounts that exist are not moved. An empty id is this server's own MariaDB.
+         */
+        put: operations["setDBServerDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/plugins": {
         parameters: {
             query?: never;
@@ -8555,6 +8645,29 @@ export interface components {
             lists: components["schemas"]["MailingList"][];
             max: number;
         };
+        DBServer: {
+            id: string;
+            name: string;
+            host: string;
+            port: number;
+            admin_user: string;
+            ca: string;
+            client_host: string;
+            default: boolean;
+            /** @description Accounts whose databases are on it */
+            accounts: number;
+        };
+        DBServerInput: {
+            name: string;
+            host: string;
+            port: number;
+            admin_user: string;
+            /** @description Required to add; empty on a change keeps the saved one */
+            password?: string;
+            /** @description PEM of the authority that signed the server's certificate; empty: the system's */
+            ca?: string;
+            client_host: string;
+        };
         PluginEntry: {
             label: string;
             path: string;
@@ -9411,6 +9524,10 @@ export interface components {
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
             pg_host: string;
+            /** @description The port of host when the databases are on an external server (0: the default) */
+            port?: number;
+            /** @description The name of the external MariaDB server the databases are on; empty: this server (ADM-DB-06) */
+            external_server?: string;
         };
         TransferSource: {
             id: string;
@@ -15313,6 +15430,165 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    listDBServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DBServer"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createDBServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DBServerInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DBServer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    testDBServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DBServerInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        version?: string;
+                        detail?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    updateDBServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DBServerInput"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DBServer"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteDBServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setDBServerDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listPlugins: {
         parameters: {
             query?: never;
@@ -18204,6 +18480,8 @@ export interface operations {
                         user: components["schemas"]["DatabaseUser"];
                         /** @description What applications on this server connect to */
                         host: string;
+                        /** @description Set for databases on an external server (ADM-DB-06); 0 otherwise */
+                        port?: number;
                         job_id: string;
                     };
                 };

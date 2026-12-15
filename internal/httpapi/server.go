@@ -25,6 +25,7 @@ import (
 	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/cronjobs"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/dbservers"
 	"github.com/siyamex/XCP/internal/dbupgrade"
 	"github.com/siyamex/XCP/internal/dnsprovider"
 	"github.com/siyamex/XCP/internal/domains"
@@ -105,6 +106,7 @@ type Deps struct {
 	DBUpgrade     *dbupgrade.Service
 	Plugins       *plugins.Service
 	Lists         *lists.Service
+	DBServers     *dbservers.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
@@ -388,6 +390,12 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.listMembers},
 		{method: "POST", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.addListMember},
 		{method: "DELETE", path: "/api/v1/accounts/{id}/lists/{list}/members", access: authed, roles: adminOrUser, h: s.removeListMember},
+		{method: "GET", path: "/api/v1/server/db-servers", access: authed, roles: adminOnly, h: s.listDBServers},
+		{method: "POST", path: "/api/v1/server/db-servers", access: authed, roles: adminOnly, h: s.createDBServer},
+		{method: "POST", path: "/api/v1/server/db-servers/test", access: authed, roles: adminOnly, h: s.testDBServer},
+		{method: "PUT", path: "/api/v1/server/db-servers/{id}", access: authed, roles: adminOnly, h: s.updateDBServer},
+		{method: "DELETE", path: "/api/v1/server/db-servers/{id}", access: authed, roles: adminOnly, h: s.deleteDBServer},
+		{method: "PUT", path: "/api/v1/server/db-default", access: authed, roles: adminOnly, h: s.setDBServerDefault},
 		{method: "GET", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.listPlugins},
 		{method: "POST", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.installPlugin},
 		{method: "PUT", path: "/api/v1/server/plugins/{id}", access: authed, roles: adminOnly, h: s.setPluginEnabled},

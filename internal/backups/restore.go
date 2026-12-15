@@ -191,7 +191,7 @@ func (s *Service) restoreJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	var dbs []string
 	if len(plan.GetDatabases()) > 0 {
 		r.Logf("restoring %d database(s)", len(plan.GetDatabases()))
-		res, err := s.agent.BackupRestoreDatabases(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File})
+		res, err := s.agent.BackupRestoreDatabases(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File, MysqlServer: s.dbServerOf(ctx, accountID)})
 		if err != nil {
 			return nil, fmt.Errorf("restore the databases: %w", err)
 		}

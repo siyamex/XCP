@@ -89,7 +89,9 @@ type Service struct {
 	onActivated  func(ctx context.Context, a *store.Account)
 	onStatus     func(ctx context.Context, a *store.Account, kind, reason string)
 	onTerminated func(ctx context.Context, a *store.Account)
-	hooks        Hooks
+	// DefaultDBServer is the external MariaDB server new accounts get; empty or nil: this server's own (ADM-DB-06).
+	DefaultDBServer func(ctx context.Context) string
+	hooks           Hooks
 }
 
 // Extra is a service that keeps per-account state on the server beyond the
@@ -389,7 +391,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 
 	a := &store.Account{
 		ID: ids.New(), Username: username, OwnerID: own, PackageID: in.PackageID,
-		PrimaryDomain: domain, Email: email, PHPVersion: in.PHPVersion, Status: store.AccountCreating,
+		PrimaryDomain: domain, Email: email, PHPVersion: in.PHPVersion, Status: store.AccountCreating, DBServerID: s.defaultDBServer(ctx),
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -769,4 +771,11 @@ func (s *Service) SetDemo(ctx context.Context, c auth.Client, p *auth.Principal,
 	}
 	a.Demo = demo
 	return s.view(ctx, a), nil
+}
+
+func (s *Service) defaultDBServer(ctx context.Context) string {
+	if s.DefaultDBServer == nil {
+		return ""
+	}
+	return s.DefaultDBServer(ctx)
 }

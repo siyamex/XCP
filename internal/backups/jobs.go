@@ -144,7 +144,7 @@ func (s *Service) make(ctx context.Context, a *store.Account, stored string, par
 	}
 	req := &agentv1.BackupCreateRequest{
 		Username: a.Username, AccountJson: af,
-		SkipFiles: !slices.Contains(parts, agent.PartFiles), SkipMail: !slices.Contains(parts, agent.PartMail),
+		SkipFiles: !slices.Contains(parts, agent.PartFiles), SkipMail: !slices.Contains(parts, agent.PartMail), MysqlServer: a.DBServerID,
 	}
 	if parent != nil && stored == "" {
 		// Two seconds before the parent was started (file times are in whole seconds): what changed after is in this one, whatever the parent read.

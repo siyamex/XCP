@@ -278,7 +278,7 @@ func (f *Fake) MySQLAccountApply(_ context.Context, req *agentv1.MySQLAccountApp
 
 // MySQLAccountRemove implements Client.
 func (f *Fake) MySQLAccountRemove(_ context.Context, req *agentv1.MySQLAccountRemoveRequest, _ ...grpc.CallOption) (*agentv1.MySQLAccountRemoveResponse, error) {
-	f.recordf("MySQLAccountRemove %s", req.GetUsername())
+	f.recordf("MySQLAccountRemove %s%s", req.GetUsername(), onServer(req.GetMysqlServer()))
 	f.mysql.mu.Lock()
 	defer f.mysql.mu.Unlock()
 	a := f.mysql.account(req.GetUsername())
@@ -300,7 +300,7 @@ func (f *Fake) MySQLDatabaseSizes(_ context.Context, req *agentv1.MySQLDatabaseS
 
 // MySQLDatabaseDrop implements Client.
 func (f *Fake) MySQLDatabaseDrop(_ context.Context, req *agentv1.MySQLDatabaseDropRequest, _ ...grpc.CallOption) (*agentv1.MySQLDatabaseDropResponse, error) {
-	f.recordf("MySQLDatabaseDrop %s", req.GetDatabase())
+	f.recordf("MySQLDatabaseDrop %s%s", req.GetDatabase(), onServer(req.GetMysqlServer()))
 	if err := agent.CheckMySQLName(req.GetUsername(), req.GetDatabase(), agent.MaxDatabaseName); err != nil {
 		return nil, fakeInvalid(err)
 	}

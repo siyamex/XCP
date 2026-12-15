@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // seedAccount adds a feature list, a package and an account through q.
@@ -18,8 +19,9 @@ func seedAccount(t *testing.T, q querier, id, username, domain string) {
 	if err := SavePackage(ctx, q, &Package{ID: "P" + id, Name: "p" + id, FeatureListID: "F" + id, Limits: []byte("{}")}, true); err != nil {
 		t.Fatal(err)
 	}
-	a := &Account{ID: id, Username: username, UID: 10000 + len(id), PackageID: "P" + id, PrimaryDomain: domain, Status: AccountActive}
-	if err := InsertAccount(ctx, q, a); err != nil {
+	// Raw: the schema here is an old one, and InsertAccount writes today's columns.
+	if _, err := q.ExecContext(ctx, `INSERT INTO accounts (id, username, uid, package_id, primary_domain, email, php_version, status, status_detail, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, '', '', 'active', '', ?, ?)`, id, username, 10000+len(id), "P"+id, domain, FormatTime(time.Now()), FormatTime(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 }
