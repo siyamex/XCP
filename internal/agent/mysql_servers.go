@@ -189,7 +189,7 @@ func (m *MySQL) saveServers(list []MySQLServer) error {
 	if list == nil {
 		list = []MySQLServer{}
 	}
-	b, err := json.Marshal(list)
+	b, err := json.Marshal(list) //nolint:gosec // G117: the file is the point: root-only, 0600, and holds the admin passwords
 	if err != nil {
 		return err
 	}

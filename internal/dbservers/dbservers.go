@@ -16,6 +16,7 @@ import (
 
 	"google.golang.org/grpc/status"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/apperr"
@@ -198,6 +199,9 @@ func (s *Service) Test(ctx context.Context, p *auth.Principal, in Input) (*TestR
 	if in.Password == "" {
 		return nil, bad("password", "the admin account's password")
 	}
+	if err := checkShape(in); err != nil {
+		return nil, err
+	}
 	r, err := s.agent.MySQLServerTest(ctx, &agentv1.MySQLServerTestRequest{Server: &agentv1.MySQLServerProfile{
 		Id: "test", Host: strings.TrimSpace(in.Host), Port: int32(in.Port), User: in.AdminUser, Password: in.Password, Ca: in.CA, ClientHost: strings.TrimSpace(in.ClientHost), //nolint:gosec // G115: a port
 	}})
@@ -205,6 +209,15 @@ func (s *Service) Test(ctx context.Context, p *auth.Principal, in Input) (*TestR
 		return &TestResult{OK: false, Detail: status.Convert(err).Message()}, nil //nolint:nilerr // the answer of the test is the refusal
 	}
 	return &TestResult{OK: true, Version: r.GetVersion()}, nil
+}
+
+// checkShape refuses a profile the agent would refuse, before anything is tried over the network.
+func checkShape(in Input) error {
+	err := agent.CheckMySQLServer(agent.MySQLServer{ID: "check", Host: strings.TrimSpace(in.Host), Port: in.Port, User: strings.TrimSpace(in.AdminUser), Password: "x", CA: strings.TrimSpace(in.CA), ClientHost: strings.TrimSpace(in.ClientHost)})
+	if err != nil {
+		return bad("server", strings.TrimPrefix(err.Error(), agent.ErrInvalidRequest.Error()+": "))
+	}
+	return nil
 }
 
 func (s *Service) toStore(id string, in Input) (*store.DBServer, error) {
