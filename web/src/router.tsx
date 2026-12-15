@@ -44,6 +44,7 @@ import { MofhPage } from "./pages/MofhPage";
 import { DnsClusterPage } from "./pages/DnsClusterPage";
 import { DnsProvidersPage } from "./pages/DnsProvidersPage";
 import { DbServersPage } from "./pages/DbServersPage";
+import { NodesPage } from "./pages/NodesPage";
 import { PluginFramePage } from "./pages/PluginFramePage";
 import { PluginsPage } from "./pages/PluginsPage";
 import { SsoPage } from "./pages/SsoPage";
@@ -77,6 +78,7 @@ const domainsRoute = createRoute({ getParentRoute: () => appRoute, path: "/domai
 const zonesRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns", component: ZonesPage });
 const dnsClusterRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns/cluster", component: DnsClusterPage });
 const dbServersRoute = createRoute({ getParentRoute: () => appRoute, path: "/db-servers", component: DbServersPage });
+const nodesRoute = createRoute({ getParentRoute: () => appRoute, path: "/nodes", component: NodesPage });
 const pluginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/plugins", component: PluginsPage });
 const pluginFrameRoute = createRoute({ getParentRoute: () => appRoute, path: "/plugin/$pluginId/$index", component: PluginFramePage });
 const dnsProvidersRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns/providers", component: DnsProvidersPage });
@@ -132,7 +134,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, dnsProvidersRoute, pluginsRoute, pluginFrameRoute, dbServersRoute, dnsClusterRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, redisRoute, malwareRoute, advisorRoute, resourcesRoute, resellerDnsTemplateRoute, staffRoute, ssoRoute, ticketsRoute, mofhRoute, webhooksRoute, teamRoute, ddnsRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, dnsProvidersRoute, pluginsRoute, pluginFrameRoute, dbServersRoute, nodesRoute, dnsClusterRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, redisRoute, malwareRoute, advisorRoute, resourcesRoute, resellerDnsTemplateRoute, staffRoute, ssoRoute, ticketsRoute, mofhRoute, webhooksRoute, teamRoute, ddnsRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

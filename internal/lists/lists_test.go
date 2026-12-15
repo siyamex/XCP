@@ -483,3 +483,20 @@ func TestUnavailable(t *testing.T) {
 		t.Errorf("no secret: %v", err)
 	}
 }
+
+func TestAccountOnANodeHasNoLists(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET node_id = 'n1' WHERE id = 'alice'`); err != nil {
+		t.Fatal(err)
+	}
+	var c *apperr.Conflict
+	if _, err := e.svc.Overview(ctx, e.alice, "alice"); !errors.As(err, &c) || c.Code != "node_unsupported" {
+		t.Errorf("the overview of an account on a node: %v", err)
+	}
+	if _, err := e.svc.Create(ctx, client, e.admin, "alice", lists.Input{Name: "news", Domain: "alice.example", Owner: "o@alice.example"}); !errors.As(err, &c) {
+		t.Errorf("a list for it: %v", err)
+	}
+	if len(e.mm.lists) != 0 {
+		t.Error("Mailman was asked")
+	}
+}

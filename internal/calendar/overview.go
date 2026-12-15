@@ -29,6 +29,9 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	if err != nil {
 		return Overview{}, err
 	}
+	if gerr := apperr.NotOnNode(a.NodeID, "calendars and contacts"); gerr != nil {
+		return Overview{}, gerr
+	}
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {

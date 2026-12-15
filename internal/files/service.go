@@ -64,6 +64,9 @@ func (s *Service) Access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
+	if gerr := apperr.NotOnNode(a.NodeID, "the file manager"); gerr != nil {
+		return nil, gerr
+	}
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {
@@ -120,6 +123,9 @@ func noHelper(err error) bool {
 // stream sends a request to the account's helper, starting the helper's
 // socket through the agent first if it is not there.
 func (s *Service) stream(ctx context.Context, a *Account, method, path string, q url.Values, in any) (*http.Response, error) {
+	if err := apperr.NotOnNode(a.NodeID, "the file manager"); err != nil { // the helper that reaches the home is on this server (ADR-0119)
+		return nil, err
+	}
 	c := s.client(a.Username)
 	resp, err := c.Stream(ctx, method, path, q, in)
 	if noHelper(err) {

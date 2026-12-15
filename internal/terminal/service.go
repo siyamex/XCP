@@ -68,6 +68,9 @@ func (s *Service) Access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
+	if gerr := apperr.NotOnNode(a.NodeID, "the terminal"); gerr != nil {
+		return nil, gerr
+	}
 	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
 	if err != nil {
 		return nil, err

@@ -124,6 +124,7 @@ func (s *Service) renameJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, permanentIfRefused(err)
 	}
 	ctx = store.WithDBServer(ctx, a.DBServerID)
+	ctx = store.WithNode(ctx, a.NodeID)
 	for _, e := range s.extras {
 		if slices.Contains(extrasKept, e.name) {
 			continue

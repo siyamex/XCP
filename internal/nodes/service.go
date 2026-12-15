@@ -1,0 +1,553 @@
+package nodes
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/secretbox"
+	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
+)
+
+// Bounds and defaults.
+const (
+	MaxNodes    = 20
+	DefaultPort = 2444
+	maxName     = 60
+	pingTimeout = 5 * time.Second
+)
+
+// Service keeps the nodes, the panel's authority for them, and the connections to them.
+type Service struct {
+	db      *store.DB
+	audit   *audit.Recorder
+	box     *secretbox.Box
+	Log     *slog.Logger
+	Version string // the panel's; a node of another version is refused
+	Now     func() time.Time
+
+	mu     sync.Mutex
+	conns  map[string]*conn
+	active struct {
+		at time.Time
+		v  bool
+	}
+}
+
+type conn struct {
+	cc  *grpc.ClientConn
+	sig string // what it was made from: when that changes, the connection is made again
+}
+
+// NewService returns the service.
+func NewService(db *store.DB, rec *audit.Recorder, box *secretbox.Box, version string) *Service {
+	return &Service{db: db, audit: rec, box: box, Version: version, Now: time.Now, conns: map[string]*conn{}}
+}
+
+// Node is a node as the admin sees it.
+type Node struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Address    string     `json:"address"`
+	PublicIP   string     `json:"public_ip"`
+	Status     string     `json:"status"`
+	Detail     string     `json:"detail"`
+	Version    string     `json:"version"`
+	Hostname   string     `json:"hostname"`
+	Accounts   int        `json:"accounts"`
+	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
+}
+
+// Input makes or changes a node.
+type Input struct {
+	Name     string `json:"name"`
+	Address  string `json:"address"` // host or host:port of the node's agent (2444 by default)
+	PublicIP string `json:"public_ip"`
+}
+
+// Bundle is what the node needs to be set up: the authority, its certificate and key. It is shown once; the panel keeps no copy of the key.
+type Bundle struct {
+	CA      string `json:"ca"`
+	Cert    string `json:"cert"`
+	Key     string `json:"key"`
+	Listen  string `json:"listen"`
+	Command string `json:"command"`
+}
+
+func admin(p *auth.Principal) error {
+	if p == nil || p.Login.Role != store.RoleAdmin {
+		return apperr.ErrForbidden
+	}
+	return nil
+}
+
+func event(c auth.Client, p *auth.Principal, action, target string, details map[string]any) audit.Event {
+	return audit.Event{
+		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: action, Result: audit.ResultOK,
+		TargetType: "node", TargetID: target, Details: details,
+		ActorID: p.Login.ID, ImpersonatorID: p.Session.ImpersonatorID, Role: p.Login.Role,
+	}
+}
+
+func bad(field, msg string) error {
+	return &validate.Error{Field: field, Code: validate.CodeFormat, Message: msg}
+}
+
+func (s *Service) seal(ad, v string) string {
+	return base64.StdEncoding.EncodeToString(s.box.Seal([]byte(v), []byte("node-pki:"+ad)))
+}
+
+func (s *Service) open(ad, v string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		return "", err
+	}
+	b, err := s.box.Open(raw, []byte("node-pki:"+ad))
+	return string(b), err
+}
+
+// pki returns the authority and the panel's certificate, making them the first time.
+func (s *Service) pki(ctx context.Context) (ca, client Keys, err error) {
+	p, err := s.db.NodePKI(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		now := s.Now()
+		if ca, err = NewCA(now); err != nil {
+			return ca, client, err
+		}
+		if client, err = IssueController(ca, now); err != nil {
+			return ca, client, err
+		}
+		if err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+			return store.PutNodePKI(ctx, tx, &store.NodePKI{CACert: ca.Cert, CAKey: s.seal("ca", ca.Key), ClientCert: client.Cert, ClientKey: s.seal("client", client.Key)})
+		}); err != nil {
+			return ca, client, err
+		}
+		p, err = s.db.NodePKI(ctx) // another request may have made it first: use the stored one
+	}
+	if err != nil {
+		return ca, client, err
+	}
+	ca.Cert, client.Cert = p.CACert, p.ClientCert
+	if ca.Key, err = s.open("ca", p.CAKey); err != nil {
+		return ca, client, err
+	}
+	client.Key, err = s.open("client", p.ClientKey)
+	return ca, client, err
+}
+
+// splitAddress checks "host" or "host:port" and returns host and the address with its port.
+func splitAddress(a string) (host, addr string, err error) {
+	a = strings.TrimSpace(a)
+	host, port := a, strconv.Itoa(DefaultPort)
+	if h, p, e := net.SplitHostPort(a); e == nil {
+		host, port = h, p
+	}
+	if n, e := strconv.Atoi(port); e != nil || n < 1 || n > 65535 {
+		return "", "", bad("address", "a port from 1 to 65535")
+	}
+	if _, e := validate.IP(host); e != nil {
+		if d, e := validate.Domain(host); e != nil || d != strings.ToLower(host) {
+			return "", "", bad("address", "a host name or an IP address, with a port if it is not "+strconv.Itoa(DefaultPort))
+		}
+		host = strings.ToLower(host)
+	}
+	return host, net.JoinHostPort(host, port), nil
+}
+
+func cleanName(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || len([]rune(s)) > maxName || strings.ContainsFunc(s, unicode.IsControl) {
+		return "", bad("name", "a name of up to 60 characters")
+	}
+	return s, nil
+}
+
+func (s *Service) view(ctx context.Context, n store.Node) (Node, error) {
+	cnt, err := s.db.AccountsOnNode(ctx, n.ID)
+	return Node{ID: n.ID, Name: n.Name, Address: n.Address, PublicIP: n.PublicIP, Status: n.Status, Detail: n.Detail, Version: n.Version, Hostname: n.Hostname, Accounts: cnt, LastSeenAt: n.LastSeenAt}, err
+}
+
+func (s *Service) bundle(ca Keys, host, addr string) (*Bundle, error) {
+	k, err := IssueNode(ca, s.Now(), host)
+	if err != nil {
+		return nil, err
+	}
+	_, port, _ := net.SplitHostPort(addr)
+	return &Bundle{CA: ca.Cert, Cert: k.Cert, Key: k.Key, Listen: ":" + port, Command: "xcp-install --node --node-bundle node-bundle.json"}, nil
+}
+
+func (s *Service) checkPublicIP(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", nil
+	}
+	ip, err := validate.IP(v)
+	if err != nil || !ip.Is4() {
+		return "", bad("public_ip", "an IPv4 address")
+	}
+	return ip.String(), nil
+}
+
+// Create adds a node and returns the bundle to set it up with, once.
+func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, in Input) (*Node, *Bundle, error) {
+	if err := admin(p); err != nil {
+		return nil, nil, err
+	}
+	name, err := cleanName(in.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	host, addr, err := splitAddress(in.Address)
+	if err != nil {
+		return nil, nil, err
+	}
+	pub, err := s.checkPublicIP(in.PublicIP)
+	if err != nil {
+		return nil, nil, err
+	}
+	if n, err := s.db.CountNodes(ctx); err != nil {
+		return nil, nil, err
+	} else if n >= MaxNodes {
+		return nil, nil, apperr.NewConflict("limit_reached", "at most 20 nodes")
+	}
+	ca, _, err := s.pki(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := s.bundle(ca, host, addr)
+	if err != nil {
+		return nil, nil, err
+	}
+	n := &store.Node{ID: "n" + strings.ToLower(ids.New())[16:], Name: name, Address: addr, PublicIP: pub}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.InsertNode(ctx, tx, n); err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				return apperr.NewConflict("name_taken", "a node with this name exists")
+			}
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.create", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub}))
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	s.touch()
+	v, err := s.view(ctx, *n)
+	return &v, b, err
+}
+
+// Reissue makes a new certificate and key for a node (a lost bundle, a changed address, a certificate near its end) and returns them once.
+func (s *Service) Reissue(ctx context.Context, c auth.Client, p *auth.Principal, id string) (*Bundle, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	host, addr, err := splitAddress(n.Address)
+	if err != nil {
+		return nil, err
+	}
+	ca, _, err := s.pki(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.bundle(ca, host, addr)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.audit.Record(ctx, event(c, p, "node.reissue", n.ID, map[string]any{"name": n.Name})); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// Update changes a node's name, address and public IP. A new host needs a new certificate (Reissue).
+func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, in Input) (*Node, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	name, err := cleanName(in.Name)
+	if err != nil {
+		return nil, err
+	}
+	_, addr, err := splitAddress(in.Address)
+	if err != nil {
+		return nil, err
+	}
+	pub, err := s.checkPublicIP(in.PublicIP)
+	if err != nil {
+		return nil, err
+	}
+	n.Name, n.Address, n.PublicIP = name, addr, pub
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.UpdateNode(ctx, tx, n); err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				return apperr.NewConflict("name_taken", "a node with this name exists")
+			}
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.update", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub}))
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.drop(id)
+	v, err := s.view(ctx, *n)
+	return &v, err
+}
+
+// Delete removes a node that no account is on.
+func (s *Service) Delete(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if cnt, err := s.db.AccountsOnNode(ctx, id); err != nil {
+		return err
+	} else if cnt > 0 {
+		return apperr.NewConflict("in_use", fmt.Sprintf("%d account(s) live on this node", cnt))
+	}
+	if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.DeleteNode(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.delete", id, map[string]any{"name": n.Name}))
+	}); err != nil {
+		return err
+	}
+	s.drop(id)
+	s.touch()
+	return nil
+}
+
+// List returns the nodes.
+func (s *Service) List(ctx context.Context, p *auth.Principal) ([]Node, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	ns, err := s.db.Nodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Node, 0, len(ns))
+	for _, n := range ns {
+		v, err := s.view(ctx, n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+func (s *Service) touch() {
+	s.mu.Lock()
+	s.active.at = time.Time{}
+	s.mu.Unlock()
+}
+
+func (s *Service) drop(id string) {
+	s.mu.Lock()
+	if c, ok := s.conns[id]; ok {
+		_ = c.cc.Close()
+		delete(s.conns, id)
+	}
+	s.mu.Unlock()
+}
+
+// Close closes the connections to the nodes.
+func (s *Service) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, c := range s.conns {
+		_ = c.cc.Close()
+		delete(s.conns, id)
+	}
+	return nil
+}
+
+// Active tells whether there is a node at all (looked at every few seconds, not on every call).
+func (s *Service) Active(ctx context.Context) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Now().Sub(s.active.at) < 5*time.Second {
+		return s.active.v
+	}
+	n, err := s.db.CountNodes(ctx)
+	if err != nil {
+		return true // cannot tell: assume there are, which only makes the router stricter
+	}
+	s.active.at, s.active.v = s.Now(), n > 0
+	return s.active.v
+}
+
+// NodeOf is the node an account lives on.
+func (s *Service) NodeOf(ctx context.Context, username string) (string, bool, error) {
+	a, err := s.db.AccountByUsername(ctx, username)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return a.NodeID, true, nil
+}
+
+// Conn is the connection to a node.
+func (s *Service) Conn(ctx context.Context, id string) (grpc.ClientConnInterface, error) {
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("there is no node %s", id)
+	}
+	ca, client, err := s.pki(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256([]byte(n.Address + "|" + client.Cert + "|" + ca.Cert))
+	sig := hex.EncodeToString(sum[:])
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c, ok := s.conns[id]; ok {
+		if c.sig == sig {
+			return c.cc, nil
+		}
+		_ = c.cc.Close()
+		delete(s.conns, id)
+	}
+	host, _, _ := net.SplitHostPort(n.Address)
+	cfg, err := ClientTLS(ca, client, host)
+	if err != nil {
+		return nil, err
+	}
+	cc, err := grpc.NewClient(n.Address, grpc.WithTransportCredentials(credentials.NewTLS(cfg)))
+	if err != nil {
+		return nil, err
+	}
+	s.conns[id] = &conn{cc: cc, sig: sig}
+	return cc, nil
+}
+
+// Router is the agent client the panel uses when there may be nodes: it sends each call where it belongs. local is the connection to this server's agent.
+func (s *Service) Router(local grpc.ClientConnInterface) *Router {
+	return &Router{Local: local, Active: s.Active, NodeOf: s.NodeOf, Conn: s.Conn}
+}
+
+// Check asks a node who it is and records what it answered.
+func (s *Service) Check(ctx context.Context, n store.Node) {
+	cc, err := s.Conn(ctx, n.ID)
+	status, detail, version, host := store.NodeOffline, "", "", ""
+	var seen *time.Time
+	if err == nil {
+		cctx, cancel := context.WithTimeout(ctx, pingTimeout)
+		var r *agentv1.PingResponse
+		r, err = agentv1.NewAgentServiceClient(cc).Ping(cctx, &agentv1.PingRequest{})
+		cancel()
+		if err == nil {
+			t := s.Now().UTC()
+			seen, version, host, status = &t, r.GetVersion(), r.GetHostname(), store.NodeOnline
+			if s.Version != "" && version != s.Version {
+				status, detail = store.NodeRefused, fmt.Sprintf("the node runs %s and the panel %s: update the node", version, s.Version)
+			}
+		}
+	}
+	if err != nil {
+		detail = err.Error()
+		if len(detail) > 300 {
+			detail = detail[:300]
+		}
+	}
+	if err := s.db.SetNodeHealth(ctx, n.ID, status, detail, version, host, seen); err != nil && s.Log != nil {
+		s.Log.Warn("node health", "node", n.ID, "err", err)
+	}
+}
+
+// CheckAll looks at every node; Admin may call it from a button, and a job does it every minute.
+func (s *Service) CheckAll(ctx context.Context) error {
+	ns, err := s.db.Nodes(ctx)
+	if err != nil {
+		return err
+	}
+	var wg sync.WaitGroup
+	for _, n := range ns {
+		wg.Add(1)
+		go func() { defer wg.Done(); s.Check(ctx, n) }()
+	}
+	wg.Wait()
+	return nil
+}
+
+// CheckOne looks at one node now.
+func (s *Service) CheckOne(ctx context.Context, p *auth.Principal, id string) (*Node, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	s.Check(ctx, *n)
+	n, err = s.db.NodeByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.view(ctx, *n)
+	return &v, err
+}
+
+// Online tells whether a node answered at its last look (an account is placed on a node that does).
+func (s *Service) Online(ctx context.Context, id string) (bool, error) {
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	return n.Status == store.NodeOnline, nil
+}
+
+// Exists tells whether there is such a node.
+func (s *Service) Exists(ctx context.Context, id string) bool {
+	_, err := s.db.NodeByID(ctx, id)
+	return err == nil
+}
+
+// JobCheck looks at every node; it runs every minute.
+const JobCheck = "nodes.check"
+
+// RegisterJobs registers the health job.
+func (s *Service) RegisterJobs(w *jobs.Worker) {
+	w.Register(JobCheck, 1, func(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (any, error) { return nil, s.CheckAll(ctx) })
+}
+
+// Schedule runs the health job every minute.
+func (s *Service) Schedule(sched *jobs.Scheduler) error {
+	return sched.Every("* * * * *", JobCheck, struct{}{})
+}

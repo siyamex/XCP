@@ -229,7 +229,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.db.AccountByID(ctx, accountID)
-	if err != nil || !m.CanLogin || a.Status != store.AccountActive {
+	if err != nil || !m.CanLogin || a.Status != store.AccountActive || a.NodeID != "" { // mail is not on the node (ADR-0119)
 		http.Error(w, "this mailbox may not sign in", http.StatusForbidden)
 		return
 	}

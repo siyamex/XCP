@@ -44,6 +44,7 @@ import (
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
+	"github.com/siyamex/XCP/internal/nodes"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
@@ -107,6 +108,7 @@ type Deps struct {
 	Plugins       *plugins.Service
 	Lists         *lists.Service
 	DBServers     *dbservers.Service
+	Nodes         *nodes.Service
 	SSO           *sso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
@@ -396,6 +398,12 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/server/db-servers/{id}", access: authed, roles: adminOnly, h: s.updateDBServer},
 		{method: "DELETE", path: "/api/v1/server/db-servers/{id}", access: authed, roles: adminOnly, h: s.deleteDBServer},
 		{method: "PUT", path: "/api/v1/server/db-default", access: authed, roles: adminOnly, h: s.setDBServerDefault},
+		{method: "GET", path: "/api/v1/server/nodes", access: authed, roles: adminOnly, h: s.listNodes},
+		{method: "POST", path: "/api/v1/server/nodes", access: authed, roles: adminOnly, h: s.createNode},
+		{method: "PUT", path: "/api/v1/server/nodes/{id}", access: authed, roles: adminOnly, h: s.updateNode},
+		{method: "DELETE", path: "/api/v1/server/nodes/{id}", access: authed, roles: adminOnly, h: s.deleteNode},
+		{method: "POST", path: "/api/v1/server/nodes/{id}/bundle", access: authed, roles: adminOnly, h: s.reissueNode},
+		{method: "POST", path: "/api/v1/server/nodes/{id}/check", access: authed, roles: adminOnly, h: s.checkNode},
 		{method: "GET", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.listPlugins},
 		{method: "POST", path: "/api/v1/server/plugins", access: authed, roles: adminOnly, h: s.installPlugin},
 		{method: "PUT", path: "/api/v1/server/plugins/{id}", access: authed, roles: adminOnly, h: s.setPluginEnabled},

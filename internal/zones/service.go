@@ -508,7 +508,7 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 	if err != nil {
 		return nil, err
 	}
-	web := set.withDedicated(ded)
+	web := s.withNode(ctx, d.AccountID, set.withDedicated(ded), ded)
 	base := strings.TrimPrefix(d.Name, "*.")
 	var home *store.Zone
 	for i, z := range zs {

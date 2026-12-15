@@ -130,6 +130,9 @@ func (s *Service) autoSSLJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 func (s *Service) account(ctx context.Context, r jobs.Reporter, a *store.Account, ours []string,
 	getIssuer func() (issuer, error), res *result,
 ) (bool, error) {
+	if a.NodeID != "" {
+		return false, nil // the answers to the CA's challenge are written here, and the node serves the domain (ADR-0119)
+	}
 	ds, err := s.db.ListDomains(ctx, a.ID)
 	if err != nil {
 		return false, err

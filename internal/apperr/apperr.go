@@ -18,3 +18,12 @@ func (e *Conflict) Error() string { return e.Message }
 
 // NewConflict returns a *Conflict.
 func NewConflict(code, message string) *Conflict { return &Conflict{Code: code, Message: message} }
+
+// NotOnNode is the answer for something that does not work for an account that lives on a node yet (multi-node, stage 1, ADR-0119): the
+// feature reaches the account's files or its mail on this server, not on the node. It is an error to say so, not a silent half.
+func NotOnNode(nodeID, feature string) error {
+	if nodeID == "" {
+		return nil
+	}
+	return NewConflict("node_unsupported", feature+" is not available for an account on a node yet")
+}

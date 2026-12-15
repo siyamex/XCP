@@ -173,6 +173,9 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
+	if gerr := apperr.NotOnNode(a.NodeID, "email"); gerr != nil {
+		return nil, plans.Limits{}, gerr
+	}
 	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
 	if err != nil {
 		return nil, plans.Limits{}, err

@@ -38,7 +38,8 @@ type Account struct {
 	PackageName   string    `json:"package_name"`
 	Status        string    `json:"status"`
 	StatusDetail  string    `json:"status_detail"`
-	Demo          bool      `json:"demo"` // read-only for its own logins (ADM-ACC-13)
+	NodeID        string    `json:"node_id,omitempty"` // the node it lives on; empty: this server (ADR-0119)
+	Demo          bool      `json:"demo"`              // read-only for its own logins (ADM-ACC-13)
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 	OwnerID       string    `json:"owner_id,omitempty"` // the reseller who owns it; empty: the admins
@@ -54,6 +55,8 @@ type CreateInput struct {
 	Email      string `json:"email"`
 	Password   string `json:"password"`
 	PHPVersion string `json:"php_version"`
+	// NodeID places the account on another server (admin only, ADR-0119); empty: this server.
+	NodeID string `json:"node_id"`
 }
 
 // UpdateInput changes an account's package, contact email and PHP version.
@@ -91,7 +94,12 @@ type Service struct {
 	onTerminated func(ctx context.Context, a *store.Account)
 	// DefaultDBServer is the external MariaDB server new accounts get; empty or nil: this server's own (ADM-DB-06).
 	DefaultDBServer func(ctx context.Context) string
-	hooks           Hooks
+	// Nodes answers for the nodes accounts may be placed on; nil: there are none.
+	Nodes interface {
+		Exists(ctx context.Context, id string) bool
+		Online(ctx context.Context, id string) (bool, error)
+	}
+	hooks Hooks
 }
 
 // Extra is a service that keeps per-account state on the server beyond the
@@ -210,7 +218,7 @@ func event(c auth.Client, p *auth.Principal, action, accountID string, details m
 func (s *Service) view(ctx context.Context, a *store.Account) Account {
 	v := Account{
 		ID: a.ID, Username: a.Username, UID: a.UID, PrimaryDomain: a.PrimaryDomain, Email: a.Email,
-		OwnerID: a.OwnerID, PHPVersion: a.PHPVersion, PackageID: a.PackageID, Status: a.Status, StatusDetail: a.StatusDetail, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Demo: a.Demo,
+		OwnerID: a.OwnerID, PHPVersion: a.PHPVersion, PackageID: a.PackageID, Status: a.Status, StatusDetail: a.StatusDetail, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Demo: a.Demo, NodeID: a.NodeID,
 	}
 	if pk, err := s.db.PackageByID(ctx, a.PackageID); err == nil {
 		v.PackageName = pk.Name
@@ -379,6 +387,10 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err := s.checkQuota(ctx, own, in.PackageID, ""); err != nil {
 		return Account{}, err
 	}
+	node, err := s.placement(ctx, p, in.NodeID)
+	if err != nil {
+		return Account{}, err
+	}
 	if err := s.pre(ctx, c, p, "account.create", map[string]any{
 		"username": username, "domain": domain, "email": email, "package_id": in.PackageID, "package": pk.Name, "owner_id": own,
 	}); err != nil {
@@ -391,7 +403,10 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 
 	a := &store.Account{
 		ID: ids.New(), Username: username, OwnerID: own, PackageID: in.PackageID,
-		PrimaryDomain: domain, Email: email, PHPVersion: in.PHPVersion, Status: store.AccountCreating, DBServerID: s.defaultDBServer(ctx),
+		PrimaryDomain: domain, Email: email, PHPVersion: in.PHPVersion, Status: store.AccountCreating, DBServerID: s.defaultDBServer(ctx), NodeID: node,
+	}
+	if node != "" {
+		a.DBServerID = "" // its databases are on the node's own MariaDB
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -778,4 +793,23 @@ func (s *Service) defaultDBServer(ctx context.Context) string {
 		return ""
 	}
 	return s.DefaultDBServer(ctx)
+}
+
+// placement checks the node a new account is to live on: the admin's choice, a node that exists and answered at its last look.
+func (s *Service) placement(ctx context.Context, p *auth.Principal, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	if p == nil || p.Login.Role != store.RoleAdmin {
+		return "", &validate.Error{Field: "node_id", Code: validate.CodeFormat, Message: "only an admin places an account on a node"}
+	}
+	if s.Nodes == nil || !s.Nodes.Exists(ctx, id) {
+		return "", &validate.Error{Field: "node_id", Code: validate.CodeFormat, Message: "no such node"}
+	}
+	if ok, err := s.Nodes.Online(ctx, id); err != nil {
+		return "", err
+	} else if !ok {
+		return "", apperr.NewConflict("node_down", "the node did not answer at its last look: an account is made on a node that is online")
+	}
+	return id, nil
 }

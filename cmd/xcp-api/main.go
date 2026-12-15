@@ -57,6 +57,7 @@ import (
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
+	"github.com/siyamex/XCP/internal/nodes"
 	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
@@ -127,6 +128,17 @@ func serve(args []string) error {
 		return err
 	}
 	defer closer.Close()
+	nodesSvc := nodes.NewService(a.DB, a.Audit, a.Box, version.Version)
+	nodesSvc.Log = a.Log
+	defer nodesSvc.Close()
+	if !a.Cfg.Agent.Fake { // calls about an account go to the node it lives on (none, until the admin adds one)
+		cc, localCloser, err := agentrpc.DialConn(a.Cfg.Agent.Socket)
+		if err != nil {
+			return err
+		}
+		defer localCloser.Close()
+		agent = agentv1.NewAgentServiceClient(nodesSvc.Router(cc))
+	}
 	if a.Cfg.Agent.Fake {
 		a.Log.Warn("using the in-memory fake agent (agent.fake): nothing is changed on this system")
 	}
@@ -281,6 +293,7 @@ func serve(args []string) error {
 	dbsrv := dbservers.NewService(a.DB, a.Audit, a.Box, agent)
 	dbsrv.Log = a.Log
 	accts.DefaultDBServer = dbsrv.DefaultID
+	accts.Nodes = nodesSvc
 	go func() { // the agent keeps the servers itself; this only makes it agree with the database after a restore or a copied file
 		if err := dbsrv.Push(context.Background()); err != nil {
 			a.Log.Warn("external database servers were not given to the agent", "err", err)
@@ -397,6 +410,7 @@ func serve(args []string) error {
 	whs.RegisterJobs(worker)
 	dnsprov.RegisterJobs(worker)
 	dbup.RegisterJobs(worker)
+	nodesSvc.RegisterJobs(worker)
 	sshs.RegisterJobs(worker)
 	bks.UseBox(a.Box)
 	bks.RegisterJobs(worker)
@@ -448,6 +462,9 @@ func serve(args []string) error {
 	if err := whs.Schedule(sched); err != nil {
 		return err
 	}
+	if err := nodesSvc.Schedule(sched); err != nil {
+		return err
+	}
 	if err := dnsprov.Schedule(sched); err != nil {
 		return err
 	}
@@ -460,7 +477,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, Plugins: plug, Lists: lsts, DBServers: dbsrv, SSO: ssos, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

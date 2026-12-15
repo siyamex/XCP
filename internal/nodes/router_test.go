@@ -109,7 +109,7 @@ func TestFailsClosed(t *testing.T) {
 		t.Errorf("an account nobody knows: %v, sent %v", err, g.calls[n:])
 	}
 	err = g.r.Invoke(ctx, ptn+"MySQLAccountApply", &agentv1.MySQLAccountApplyRequest{}, nil)
-	if status.Code(err) != codes.InvalidArgument || len(g.calls) != n {
+	if status.Code(err) != codes.FailedPrecondition || len(g.calls) != n {
 		t.Errorf("a call about an account that names none: %v", err)
 	}
 	err = g.r.Invoke(ctx, ptn+"NoSuchCall", &agentv1.PingRequest{}, nil)
@@ -140,10 +140,15 @@ func TestAccountKeyedCalls(t *testing.T) {
 	call := func(old, nu string) error {
 		return g.r.Invoke(ctx, ptn+"AccountRename", &agentv1.AccountRenameRequest{OldUsername: old, NewUsername: nu}, nil)
 	}
-	// A rename keeps the account where it is: the new name is not an account yet, the old one is.
-	delete(g.accts, "newbob")
-	if err := g.r.Invoke(ctx, ptn+"AccountRename", &agentv1.AccountRenameRequest{OldUsername: "bob", NewUsername: ""}, nil); err != nil || g.last() != "n1 "+ptn+"AccountRename" {
-		t.Errorf("%v %v", g.last(), err)
+	// A rename keeps the account where it is: one of the two names is an account, the other is not (yet, or any more).
+	if err := call("bob", "newbob"); err != nil || g.last() != "n1 "+ptn+"AccountRename" {
+		t.Errorf("the old name is the account: %v %v", g.last(), err)
+	}
+	if err := call("oldbob", "dave"); err != nil || g.last() != "n2 "+ptn+"AccountRename" {
+		t.Errorf("the new name is the account: %v %v", g.last(), err)
+	}
+	if err := call("ghost", "ghost2"); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("neither is: %v", err)
 	}
 	n := len(g.calls)
 	if err := call("bob", "dave"); status.Code(err) != codes.FailedPrecondition || len(g.calls) != n {

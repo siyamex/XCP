@@ -60,7 +60,7 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 	if err != nil {
 		return ResetResult{}, err
 	}
-	web := set.withDedicated(ded)
+	web := s.withNode(ctx, a.ID, set.withDedicated(ded), ded)
 	retarget(want, webNames(z.Name, doms), set, web)
 	var res ResetResult
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {

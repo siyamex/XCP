@@ -184,14 +184,15 @@ export function AccountCreatePage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const packages = usePackages();
-  const [form, setForm] = useState({ username: "", domain: "", package_id: "", email: "", password: "", php_version: "" });
+  const [form, setForm] = useState({ username: "", domain: "", package_id: "", email: "", password: "", php_version: "", node_id: "" });
+  const nodes = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false }); // only an admin gets the list
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   useEffect(() => {
     if (!form.package_id && packages.data?.items[0]) setForm((f) => ({ ...f, package_id: packages.data!.items[0]!.id }));
   }, [packages.data, form.package_id]);
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts", { body: { ...form, email: form.email || undefined } })),
+    mutationFn: () => unwrap(api.POST("/accounts", { body: { ...form, email: form.email || undefined, node_id: form.node_id || undefined } })),
     onSuccess: async (a) => {
       await qc.invalidateQueries({ queryKey: ["accounts"] });
       await navigate({ to: "/accounts/$accountId", params: { accountId: a.id }, search: { job: a.job_id } as never });
@@ -230,6 +231,16 @@ export function AccountCreatePage() {
         <Field id="php" label={t("accounts.phpVersion")}>
           <PHPSelect id="php" value={form.php_version} onChange={(v) => setForm({ ...form, php_version: v })} />
         </Field>
+        {nodes.data && nodes.data.items.length > 0 && (
+          <Field id="node" label={t("accounts.node")}>
+            <select id="node" value={form.node_id} onChange={set("node_id")}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              <option value="">{t("accounts.nodeThis")}</option>
+              {nodes.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
+            </select>
+            <p className="text-xs text-slate-500">{t("accounts.nodeHint")}</p>
+          </Field>
+        )}
         <Field id="password" label={t("accounts.password")}>
           <div className="flex gap-2">
             <Input id="password" required minLength={10} autoComplete="new-password" value={form.password} onChange={set("password")} />
@@ -311,7 +322,7 @@ export function AccountDetailPage() {
         <CardTitle>{t("accounts.details")}</CardTitle>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {[["accounts.domain", a.primary_domain], ["accounts.uid", String(a.uid)], ["accounts.package", a.package_name], ["accounts.phpVersion", a.php_version || "default"],
-            ["accounts.created", fmtDateTime(a.created_at)]].map(([k, v]) => (
+            ["accounts.created", fmtDateTime(a.created_at)], ...(a.node_id ? [["accounts.node", a.node_id]] : [])].map(([k, v]) => (
             <div key={k}><dt className="text-slate-500">{t(k!)}</dt><dd className="font-medium">{v}</dd></div>
           ))}
         </dl>

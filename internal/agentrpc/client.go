@@ -17,10 +17,19 @@ type Client = agentv1.AgentServiceClient
 // Dial connects to the agent's Unix socket. The connection is lazy: errors
 // show up on the first call. Close the returned io.Closer on shutdown.
 func Dial(socketPath string) (Client, io.Closer, error) {
+	cc, closer, err := DialConn(socketPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return agentv1.NewAgentServiceClient(cc), closer, nil
+}
+
+// DialConn is Dial without the client on it: the connection, for something that sends calls elsewhere on its own (the node router).
+func DialConn(socketPath string) (grpc.ClientConnInterface, io.Closer, error) {
 	// local credentials refuse to send anything over a non-local connection.
 	cc, err := grpc.NewClient("unix://"+socketPath, grpc.WithTransportCredentials(local.NewCredentials()))
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent client: %w", err)
 	}
-	return agentv1.NewAgentServiceClient(cc), cc, nil
+	return cc, cc, nil
 }

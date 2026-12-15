@@ -13,6 +13,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
+
+	"github.com/siyamex/XCP/internal/store"
 )
 
 // Where an agent call goes. Every RPC of the agent is classified (TestEveryAgentCallIsClassified): a call about an account goes to the
@@ -175,19 +177,20 @@ func (r *Router) now() time.Time {
 	return time.Now()
 }
 
-func (r *Router) nodeOf(ctx context.Context, user string) (string, error) {
+// nodeOf is the node of an account; known is false for a name that is no account.
+func (r *Router) nodeOf(ctx context.Context, user string) (node string, known bool, err error) {
 	r.mu.Lock()
 	if c, ok := r.cache[user]; ok && r.now().Sub(c.at) < cacheTTL {
 		r.mu.Unlock()
-		return c.node, nil
+		return c.node, true, nil
 	}
 	r.mu.Unlock()
 	node, ok, err := r.NodeOf(ctx, user)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if !ok {
-		return "", status.Errorf(codes.FailedPrecondition, "an agent call names the account %q, which the panel does not know: not sent anywhere", user)
+		return "", false, nil
 	}
 	r.mu.Lock()
 	if r.cache == nil || len(r.cache) > 20000 {
@@ -195,7 +198,7 @@ func (r *Router) nodeOf(ctx context.Context, user string) (string, error) {
 	}
 	r.cache[user] = cached{node, r.now()}
 	r.mu.Unlock()
-	return node, nil
+	return node, true, nil
 }
 
 // Forget drops what the router remembers of an account's node (it was made, renamed or removed).
@@ -235,9 +238,15 @@ func (r *Router) target(ctx context.Context, method string, args any) (string, e
 		if user == "" {
 			continue
 		}
-		n, err := r.nodeOf(ctx, user)
+		n, known, err := r.nodeOf(ctx, user)
 		if err != nil {
 			return "", err
+		}
+		if !known {
+			if len(rt.fields) > 1 {
+				continue // a rename: one of the two names is not an account (yet, or any more)
+			}
+			return "", status.Errorf(codes.FailedPrecondition, "an agent call names the account %q, which the panel does not know: not sent anywhere", user)
 		}
 		if seen && n != node {
 			return "", status.Errorf(codes.FailedPrecondition, "agent call %s is about accounts on different servers: not supported", method)
@@ -245,7 +254,7 @@ func (r *Router) target(ctx context.Context, method string, args any) (string, e
 		node, seen = n, true
 	}
 	if !seen {
-		return "", status.Errorf(codes.InvalidArgument, "agent call %s names no account", method)
+		return "", status.Errorf(codes.FailedPrecondition, "agent call %s names no account the panel knows: not sent anywhere", method)
 	}
 	return node, nil
 }
@@ -292,17 +301,10 @@ func (r *Router) NewStream(ctx context.Context, desc *grpc.StreamDesc, method st
 	return c.NewStream(ctx, desc, method, opts...)
 }
 
-type ctxKey struct{}
-
 // WithNode makes the agent calls made with the returned context go to the node (and "" to this server), whatever they name.
-func WithNode(ctx context.Context, node string) context.Context {
-	return context.WithValue(ctx, ctxKey{}, node)
-}
+func WithNode(ctx context.Context, node string) context.Context { return store.WithNode(ctx, node) }
 
-func ctxNode(ctx context.Context) (string, bool) {
-	id, ok := ctx.Value(ctxKey{}).(string)
-	return id, ok
-}
+func ctxNode(ctx context.Context) (string, bool) { return store.NodeFrom(ctx) }
 
 // String describes the routes, for a log line at start.
 func (r *Router) String() string {

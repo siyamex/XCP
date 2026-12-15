@@ -565,3 +565,17 @@ func TestOnlyDAVMethodsAndAuditNamesTheActor(t *testing.T) {
 		t.Errorf("a path outside /dav/: %d", resp.StatusCode)
 	}
 }
+
+func TestWebDiskRefusedForAnAccountOnANode(t *testing.T) {
+	e := newEnv(t)
+	u := e.user(t, "docs", "documents", false)
+	if resp, _ := e.do("PROPFIND", "/dav/"+u.Login+"/", u.Login, goodPW, "", "Depth", "1"); resp.StatusCode != 207 {
+		t.Fatalf("before: %d", resp.StatusCode)
+	}
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET node_id = 'n1' WHERE id = 'alice'`); err != nil {
+		t.Fatal(err)
+	}
+	if resp, _ := e.do("PROPFIND", "/dav/"+u.Login+"/", u.Login, goodPW, "", "Depth", "1"); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("an account on a node: %d", resp.StatusCode)
+	}
+}

@@ -825,6 +825,9 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if a.Status != store.AccountActive {
 		return "", apperr.NewConflict("bad_status", "phpMyAdmin opens only for an active account")
 	}
+	if err := apperr.NotOnNode(a.NodeID, "phpMyAdmin"); err != nil {
+		return "", err
+	}
 	if a.DBServerID != "" {
 		return "", apperr.NewConflict("external_server", "phpMyAdmin does not reach databases on an external database server: connect with a MariaDB client")
 	}

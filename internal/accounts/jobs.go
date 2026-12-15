@@ -214,6 +214,7 @@ func (s *Service) terminateJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		}
 	}
 	ctx = store.WithDBServer(ctx, a.DBServerID) // the databases are on the account's server
+	ctx = store.WithNode(ctx, a.NodeID)         // and the account on its node
 	for _, e := range s.extras {
 		res, err := e.svc.RemoveAccount(ctx, a.Username)
 		if err != nil {

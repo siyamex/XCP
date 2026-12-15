@@ -133,6 +133,9 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
+	if gerr := apperr.NotOnNode(a.NodeID, "mailing lists"); gerr != nil {
+		return nil, gerr
+	}
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {

@@ -3013,6 +3013,95 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/nodes:
+    get:
+      tags: [system]
+      summary: Nodes
+      description: "Admins only (multi-node, stage 1, ADR-0119). Other servers whose agents this panel calls over mutual TLS; an account made on one has its agent calls sent there."
+      operationId: listNodes
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The nodes.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Node" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [system]
+      summary: Add a node
+      description: "Makes the panel's authority for nodes the first time, and a certificate and key for the node. The bundle in the answer is shown once; the panel keeps no copy of the key. Put it on the node with xcp-install --node."
+      operationId: createNode
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NodeInput" } } }
+      responses:
+        "201":
+          description: Added.
+          content: { application/json: { schema: { type: object, required: [node, bundle], properties: { node: { $ref: "#/components/schemas/Node" }, bundle: { $ref: "#/components/schemas/NodeBundle" } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/nodes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [system]
+      summary: Change a node's name, address or public IP
+      description: "A new host name or IP address needs a new certificate: ask for a new bundle."
+      operationId: updateNode
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NodeInput" } } }
+      responses:
+        "200":
+          description: Changed.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Node" } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [system]
+      summary: Remove a node
+      description: "409 in_use while an account lives on it."
+      operationId: deleteNode
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /server/nodes/{id}/bundle:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [system]
+      summary: A new certificate and key for a node
+      description: "For a lost bundle, a changed address or a certificate near its end. The old certificate stays good until it expires; shown once."
+      operationId: reissueNode
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The bundle.
+          content: { application/json: { schema: { $ref: "#/components/schemas/NodeBundle" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /server/nodes/{id}/check:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [system]
+      summary: Look at a node now
+      description: "Asks the node's agent who it is. A node whose version is not the panel's is refused."
+      operationId: checkNode
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The node, as found.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Node" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /server/db-servers:
     get:
       tags: [system]
@@ -10031,6 +10120,37 @@ components:
         domains: { type: array, items: { type: string } }
         lists: { type: array, items: { $ref: "#/components/schemas/MailingList" } }
         max: { type: integer }
+    Node:
+      type: object
+      required: [id, name, address, public_ip, status, detail, version, hostname, accounts]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        public_ip: { type: string }
+        status: { type: string, enum: [pending, online, offline, refused] }
+        detail: { type: string }
+        version: { type: string }
+        hostname: { type: string }
+        accounts: { type: integer }
+        last_seen_at: { type: string, format: date-time }
+    NodeInput:
+      type: object
+      additionalProperties: false
+      required: [name, address]
+      properties:
+        name: { type: string, maxLength: 60 }
+        address: { type: string, description: "Host name or IP address of the node's agent, with a port if it is not 2444" }
+        public_ip: { type: string, description: "What the DNS records of its accounts point to; IPv4" }
+    NodeBundle:
+      type: object
+      required: [ca, cert, key, listen, command]
+      properties:
+        ca: { type: string }
+        cert: { type: string }
+        key: { type: string }
+        listen: { type: string }
+        command: { type: string }
     DBServer:
       type: object
       required: [id, name, host, port, admin_user, ca, client_host, default, accounts]
@@ -10811,6 +10931,7 @@ components:
       required: [id, username, uid, primary_domain, email, php_version, package_id, package_name, status, status_detail, created_at, updated_at]
       properties:
         demo: { type: boolean, description: "Demo mode: read-only for its own logins (ADM-ACC-13)" }
+        node_id: { type: string, description: "The node the account lives on (ADR-0119); empty: this server" }
         owner_id: { type: string, description: "The reseller who owns the account; empty: the admins" }
         id: { type: string }
         username: { type: string }
@@ -10838,6 +10959,7 @@ components:
         email: { type: string }
         password: { type: string, minLength: 10 }
         php_version: { type: string, description: 'Installed version the package allows; "" or omitted = server default' }
+        node_id: { type: string, description: "Admin only: the node the account is made on (it must be online); empty or left out: this server. Placement is for good (ADR-0119)" }
 
     AccountUpdate:
       type: object

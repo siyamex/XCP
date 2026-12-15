@@ -512,3 +512,47 @@ func TestDefaultTasksAndCompilers(t *testing.T) {
 		t.Errorf("the package's limit: %+v", u.Limits)
 	}
 }
+
+type fakeNodes struct{ online map[string]bool }
+
+func (f fakeNodes) Exists(_ context.Context, id string) bool { _, ok := f.online[id]; return ok }
+func (f fakeNodes) Online(_ context.Context, id string) (bool, error) {
+	return f.online[id], nil
+}
+
+func TestAccountOnANode(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Nodes = fakeNodes{online: map[string]bool{"n1": true, "n2": false}}
+	e.svc.DefaultDBServer = func(context.Context) string { return "db9" } // an external database server is the default
+	var ve *validate.Error
+	// Only an admin places an account, on a node that exists and is online.
+	if _, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: "ghost1", Domain: "ghost1.example", PackageID: e.pkgID, Password: pw, NodeID: "nope"}); !errors.As(err, &ve) || ve.Field != "node_id" {
+		t.Errorf("a node that is not: %v", err)
+	}
+	var c *apperr.Conflict
+	if _, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: "down1", Domain: "down1.example", PackageID: e.pkgID, Password: pw, NodeID: "n2"}); !errors.As(err, &c) || c.Code != "node_down" {
+		t.Errorf("a node that is down: %v", err)
+	}
+	reseller := &auth.Principal{Login: &store.Login{ID: "R", Role: store.RoleReseller}, Session: &store.Session{}}
+	if _, err := e.svc.placement(ctx, reseller, "n1"); !errors.As(err, &ve) {
+		t.Errorf("a reseller placing an account: %v", err)
+	}
+	a := e.create(t, "node1", "node1.example")
+	if a.NodeID != "" {
+		t.Errorf("an account made without a choice is on %q", a.NodeID)
+	}
+	if row, _ := e.db.AccountByID(ctx, a.ID); row.DBServerID != "db9" {
+		t.Errorf("a local account takes the default database server: %q", row.DBServerID)
+	}
+	b, err := e.svc.Create(ctx, client, e.admin, CreateInput{Username: "node2", Domain: "node2.example", PackageID: e.pkgID, Password: pw, NodeID: "n1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.NodeID != "n1" {
+		t.Errorf("the view: %+v", b)
+	}
+	row, err := e.db.AccountByID(ctx, b.ID)
+	if err != nil || row.NodeID != "n1" || row.DBServerID != "" {
+		t.Errorf("on a node its databases are on the node's own MariaDB, not the default external one: %+v %v", row, err)
+	}
+}

@@ -101,3 +101,21 @@ func (s *Service) MoveWebAddresses(ctx context.Context, tx *sql.Tx, createdBy, a
 	}
 	return moved, nil
 }
+
+// withNode is web with the public address of the node the account lives on, for its websites' records (ADR-0119): the node serves them, not this
+// server. A dedicated address of the account, which is on the node, wins.
+func (s *Service) withNode(ctx context.Context, accountID string, web Settings, dedicated []store.ServerIP) Settings {
+	for _, ip := range dedicated {
+		if ip.Family == 4 {
+			return web
+		}
+	}
+	a, err := s.db.AccountByID(ctx, accountID)
+	if err != nil || a.NodeID == "" {
+		return web
+	}
+	if n, err := s.db.NodeByID(ctx, a.NodeID); err == nil && n.PublicIP != "" {
+		web.IPv4 = n.PublicIP
+	}
+	return web
+}

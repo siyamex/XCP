@@ -185,7 +185,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.db.AccountByID(ctx, u.AccountID)
-	if err != nil || !u.Enabled || a.Status != store.AccountActive {
+	if err != nil || !u.Enabled || a.Status != store.AccountActive || a.NodeID != "" { // an account on a node has its files there (ADR-0119)
 		http.Error(w, "this Web Disk login is switched off", http.StatusForbidden)
 		return
 	}

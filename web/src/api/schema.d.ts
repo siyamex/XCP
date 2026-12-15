@@ -2411,6 +2411,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nodes
+         * @description Admins only (multi-node, stage 1, ADR-0119). Other servers whose agents this panel calls over mutual TLS; an account made on one has its agent calls sent there.
+         */
+        get: operations["listNodes"];
+        put?: never;
+        /**
+         * Add a node
+         * @description Makes the panel's authority for nodes the first time, and a certificate and key for the node. The bundle in the answer is shown once; the panel keeps no copy of the key. Put it on the node with xcp-install --node.
+         */
+        post: operations["createNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/nodes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a node's name, address or public IP
+         * @description A new host name or IP address needs a new certificate: ask for a new bundle.
+         */
+        put: operations["updateNode"];
+        post?: never;
+        /**
+         * Remove a node
+         * @description 409 in_use while an account lives on it.
+         */
+        delete: operations["deleteNode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/nodes/{id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new certificate and key for a node
+         * @description For a lost bundle, a changed address or a certificate near its end. The old certificate stays good until it expires; shown once.
+         */
+        post: operations["reissueNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/nodes/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a node now
+         * @description Asks the node's agent who it is. A node whose version is not the panel's is refused.
+         */
+        post: operations["checkNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/db-servers": {
         parameters: {
             query?: never;
@@ -8645,6 +8739,34 @@ export interface components {
             lists: components["schemas"]["MailingList"][];
             max: number;
         };
+        Node: {
+            id: string;
+            name: string;
+            address: string;
+            public_ip: string;
+            /** @enum {string} */
+            status: "pending" | "online" | "offline" | "refused";
+            detail: string;
+            version: string;
+            hostname: string;
+            accounts: number;
+            /** Format: date-time */
+            last_seen_at?: string;
+        };
+        NodeInput: {
+            name: string;
+            /** @description Host name or IP address of the node's agent, with a port if it is not 2444 */
+            address: string;
+            /** @description What the DNS records of its accounts point to; IPv4 */
+            public_ip?: string;
+        };
+        NodeBundle: {
+            ca: string;
+            cert: string;
+            key: string;
+            listen: string;
+            command: string;
+        };
         DBServer: {
             id: string;
             name: string;
@@ -9406,6 +9528,8 @@ export interface components {
         Account: {
             /** @description Demo mode: read-only for its own logins (ADM-ACC-13) */
             demo?: boolean;
+            /** @description The node the account lives on (ADR-0119); empty: this server */
+            node_id?: string;
             /** @description The reseller who owns the account; empty: the admins */
             owner_id?: string;
             id: string;
@@ -9438,6 +9562,8 @@ export interface components {
             password: string;
             /** @description Installed version the package allows; "" or omitted = server default */
             php_version?: string;
+            /** @description Admin only: the node the account is made on (it must be online); empty or left out: this server. Placement is for good (ADR-0119) */
+            node_id?: string;
         };
         AccountUpdate: {
             package_id: string;
@@ -15428,6 +15554,160 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Node"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodeInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        node: components["schemas"]["Node"];
+                        bundle: components["schemas"]["NodeBundle"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodeInput"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    reissueNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeBundle"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    checkNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The node, as found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listDBServers: {
