@@ -141,3 +141,75 @@ func (s *Service) withNode(ctx context.Context, q interface {
 	}
 	return web
 }
+
+// nodeAddresses are the addresses an account's websites have on a node ("" is this server): the node's public IPv4 and no IPv6, or this server's.
+func (s *Service) nodeAddresses(ctx context.Context, node string, set Settings) (v4, v6 string) {
+	if node == "" {
+		return set.IPv4, set.IPv6
+	}
+	if n, err := s.db.NodeByID(ctx, node); err == nil {
+		return n.PublicIP, ""
+	}
+	return "", ""
+}
+
+// AccountMoved points the website records of an account that moved from one node to another ("" is this server) at the new address, inside tx, and
+// queues the zones to be served again (ADR-0120). The IPv6 records of its websites are removed when it goes to a node (there is no address to give
+// them); going back they are not made again. Records the user changed to other addresses stay.
+func (s *Service) AccountMoved(ctx context.Context, tx *sql.Tx, createdBy, accountID, from, to string) (int, error) {
+	set, err := s.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	ded, err := store.AccountWebIPs(ctx, tx, accountID)
+	if err != nil {
+		return 0, err
+	}
+	if len(ded) > 0 {
+		return 0, nil // a dedicated address of the account goes with it
+	}
+	f4, f6 := s.nodeAddresses(ctx, from, set)
+	t4, t6 := s.nodeAddresses(ctx, to, set)
+	moves := []AddressMove{{Type: "A", From: f4, To: t4}}
+	if t6 != "" {
+		moves = append(moves, AddressMove{Type: "AAAA", From: f6, To: t6})
+	}
+	n, err := s.MoveWebAddresses(ctx, tx, createdBy, accountID, moves)
+	if err != nil || t6 != "" || f6 == "" {
+		return n, err
+	}
+	// To a node: the AAAA records that held this server's address go.
+	zs, err := store.AccountZones(ctx, tx, accountID)
+	if err != nil {
+		return 0, err
+	}
+	doms, err := store.AccountDomains(ctx, tx, accountID)
+	if err != nil {
+		return 0, err
+	}
+	for _, z := range zs {
+		names := webNames(z.Name, doms)
+		recs, err := store.ZoneRecords(ctx, tx, z.ID)
+		if err != nil {
+			return 0, err
+		}
+		changed := false
+		for _, r := range recs {
+			if r.Type == "AAAA" && names[r.Name] && r.Content == f6 {
+				if err := store.DeleteRecord(ctx, tx, r.ID); err != nil {
+					return 0, err
+				}
+				n, changed = n+1, true
+			}
+		}
+		if changed {
+			if err := store.TouchZone(ctx, tx, z.ID); err != nil {
+				return 0, err
+			}
+			if _, err := s.enqueueApply(ctx, tx, createdBy, z); err != nil {
+				return 0, err
+			}
+		}
+	}
+	return n, nil
+}

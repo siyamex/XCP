@@ -141,6 +141,7 @@ step "MariaDB upgrade wizard (plan, confirmation, checked root-only dump, mariad
 step "Help links of the pages (help address in the branding, refusals)" docker exec "$NAME" python3 /opt/xcp/helplinks.py
 step "Calendars and contacts (Radicale behind the panel: CalDAV, CardDAV, secret, purge)" docker exec "$NAME" python3 /opt/xcp/caldav.py
 docker exec "$NAME" sh -c 'command -v php >/dev/null || (apt-get install -y php-cli php-curl >/dev/null 2>&1)' || true
+docker exec "$NAME" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends php-curl >/dev/null' || true
 docker exec "$NAME" mkdir -p /opt/xcp/whmcs && docker cp integrations/whmcs/modules/servers/xcp/xcp.php "$NAME:/opt/xcp/whmcs/xcp.php"
 step "WHMCS server module (connection test, create, password, package, suspend, terminate)" docker exec "$NAME" python3 /opt/xcp/whmcs.py
 step "P1 acceptance (account, domain, DNS, AutoSSL, FTP site, database, HTTPS, mail with DKIM, backup, terminate, restore)" docker exec "$NAME" python3 /opt/xcp/acceptance.py

@@ -52,7 +52,12 @@ if phase == "add":
 
 elif phase == "account":
     n = node()
-    st, n = api("POST", f"/server/nodes/{n['id']}/check")
+    for _ in range(30):  # the node's agent was started a moment ago
+        st, n2 = api("POST", f"/server/nodes/{n['id']}/check")
+        if n2.get("status") == "online":
+            break
+        time.sleep(2)
+    n = n2
     check(st == 200 and n["status"] == "online" and n["version"] and n["hostname"], "the node answers over mutual TLS", f"{st} {n}")
     st, lc = make("lc1")
     wait_job(lc["job_id"])
@@ -105,7 +110,11 @@ elif phase == "down":
     check(st == 409 and c.get("code") == "node_down", "no account is placed on it meanwhile", f"{st} {c}")
 
 elif phase == "up":
-    st, r = api("POST", f"/server/nodes/{node()['id']}/check")
+    for _ in range(30):  # the connection to a node that was stopped is made again after a short back-off
+        st, r = api("POST", f"/server/nodes/{node()['id']}/check")
+        if r.get("status") == "online":
+            break
+        time.sleep(2)
     check(r["status"] == "online", "the node is back", f"{r}")
     a = acct("nd1")
     st, r = api("POST", f"/accounts/{a['id']}/unsuspend")
@@ -132,7 +141,17 @@ elif phase in ("move", "moveback"):
     def apex():
         st, zones = api("GET", f"/dns/zones?account_id={a['id']}")
         st, zz = api("GET", f"/dns/zones/{zones['items'][0]['id']}")
-        return [r["content"] for r in zz["records"] if r["name"] in ("@", "lc1.xcp.test") and r["type"] == "A"]
+        out = []
+        for r in zz["records"]:
+            if r["name"] in ("@", "lc1.xcp.test") and r["type"] == "A":
+                out += r["content"] if isinstance(r["content"], list) else [r["content"]]
+        return out
+
+    def apex_is(want, seconds=40):  # the zones are made again by a job of their own, a moment after the move
+        end = time.time() + seconds
+        while time.time() < end and not want(apex()):
+            time.sleep(1)
+        return want(apex())
 
     if phase == "move":
         u = Session()
@@ -166,7 +185,7 @@ elif phase in ("move", "moveback"):
         check(sh("id", "lc1").returncode != 0 and not os.path.exists("/home/lc1"), "its user and home are gone from this server", "")
         check(sh("mariadb", "-N", "-B", "-e", "SHOW DATABASES LIKE 'lc1_mv'").stdout.strip() == "", "and its database", "")
         check(not os.path.exists("/var/backups/xcp/lc1"), "and its backups here", "")
-        check(apex() == [NODEIP], "its DNS points at the node", f"{apex()}")
+        check(apex_is(lambda v: v == [NODEIP]), "its DNS points at the node", f"{apex()} want {NODEIP}")
         st, lst = api("GET", f"/accounts/{a['id']}/backups")
         check(any(x["file"] == old for x in lst.get("backups", [])), "its backups are still listed", f"{lst}")
         st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": n["id"]})
@@ -177,12 +196,12 @@ elif phase in ("move", "moveback"):
         j = wait_long(r["job_id"])
         check(j["status"] == "succeeded", "its job succeeds", f"{j}")
         row = api("GET", f"/accounts/{a['id']}")[1]
-        check(row["node_id"] == "" and row["status"] == "active", "the account is back on this server", f"{row}")
+        check(not row.get("node_id") and row["status"] == "active", "the account is back on this server", f"{row}")
         check(sh("id", "lc1").returncode == 0 and open("/home/lc1/public_html/index.html").read() == "moved-file-marker\n", "its file came back", "")
         check(sh("mariadb", "-N", "-B", "-e", "SELECT v FROM lc1_mv.t").stdout.strip() == "moved-row-marker", "and its database row", "")
         old = open("/tmp/moved-backup-name").read()
         check(os.path.exists("/var/backups/xcp/lc1/" + old), "and its backup", "")
-        check(apex() and apex() != [NODEIP], "its DNS points here again", f"{apex()}")
+        check(apex_is(lambda v: v and v != [NODEIP]), "its DNS points here again", f"{apex()}")
 
 elif phase == "finish":
     a = acct("nd1")

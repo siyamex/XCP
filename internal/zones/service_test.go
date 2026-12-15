@@ -991,3 +991,38 @@ func (n nodeOnline) Exists(_ context.Context, id string) bool { _, ok := n[id]; 
 func (n nodeOnline) Online(_ context.Context, id string) (bool, error) {
 	return n[id], nil
 }
+
+// An account that moves to a node (and back) has the records of its websites follow it; the user's own records and mail stay (ADR-0120).
+func TestAccountMovedRetargetsItsWebsites(t *testing.T) {
+	e := newEnv(t)
+	n := &store.Node{ID: "n1", Name: "N1", Address: "n1.example:2444", PublicIP: "203.0.113.77"}
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error { return store.InsertNode(ctx, tx, n) }); err != nil {
+		t.Fatal(err)
+	}
+	a, p := e.account(t, "mover", "mover.example")
+	z := e.zone(t, p, a.ID)
+	e.waitServed(t, z.Name, func(r []string) bool { return len(r) > 0 })
+	move := func(from, to string) {
+		t.Helper()
+		err := e.db.Tx(ctx, func(tx *sql.Tx) error {
+			_, err := e.svc.AccountMoved(ctx, tx, "test", a.ID, from, to)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	move("", "n1")
+	e.waitServed(t, z.Name, func(r []string) bool {
+		s := strings.Join(r, "\n")
+		return strings.Contains(s, "@ A 203.0.113.77") && !strings.Contains(s, "@ A 192.0.2.10") && !strings.Contains(s, "@ AAAA")
+	})
+	if s := strings.Join(e.served(z.Name), "\n"); !strings.Contains(s, "mail A 192.0.2.10") {
+		t.Errorf("mail stays on this server:\n%s", s)
+	}
+	move("n1", "")
+	e.waitServed(t, z.Name, func(r []string) bool {
+		s := strings.Join(r, "\n")
+		return strings.Contains(s, "@ A 192.0.2.10") && !strings.Contains(s, "203.0.113.77")
+	})
+}

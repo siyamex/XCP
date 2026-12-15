@@ -200,11 +200,8 @@ func (s *Service) moveJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 	}
 	r.Progress(85)
 	if err := s.setNode(ctx, a.ID, user, p.To, func(tx *sql.Tx) error {
-		zs, err := store.AccountZones(ctx, tx, a.ID) // the records of its websites point to the node it is on
-		if err != nil {
-			return err
-		}
-		if err := s.zones.Enqueue(ctx, tx, "move", nil, zs); err != nil {
+		// the records of its websites point to the address of the node it is on now
+		if _, err := s.zones.AccountMoved(ctx, tx, "move", a.ID, p.From, p.To); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(auth.Client{}, nil, "account.move", a.ID, map[string]any{"username": user, "from": p.From, "to": p.To}))

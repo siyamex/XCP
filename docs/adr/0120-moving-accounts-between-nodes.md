@@ -47,6 +47,7 @@ or (in principle) from one node to another.
   stops its owner writing meanwhile. A big account takes long (a megabyte per round trip, twice: read and write). There is no "stop the site,
   then copy" mode yet.
 - DNS answers cached under the zones' TTL still name the old address for a while.
+- The website records (A, and AAAA when going to a node) are rewritten to the new address; AAAA records of its websites are removed going to a node and not made again going back; records the user pointed elsewhere stay.
 - The statistics the old node kept (logs, bandwidth) are not carried.
 - Node to node is the same code with the node named on both sides; it was unit-tested with two fakes but not tried, as that needs a third machine.
 
