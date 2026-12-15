@@ -424,6 +424,10 @@ service AgentService {
   // BackupRead returns a part of a backup and its size, for downloading it.
   rpc BackupRead(BackupReadRequest) returns (BackupReadResponse);
 
+  // BackupWrite puts a backup file into an account's backup folder, in parts (moving an account to another node, ADR-0120):
+  // offset must be the size so far (0 starts again), last renames the part into place, abort removes it. A file that is there is never replaced.
+  rpc BackupWrite(BackupWriteRequest) returns (BackupWriteResponse);
+
   // BackupDelete removes one backup of an account.
   rpc BackupDelete(BackupDeleteRequest) returns (BackupDeleteResponse);
 
@@ -1613,6 +1617,19 @@ message BackupReadRequest {
   string file = 2;
   int64 offset = 3;
   int64 length = 4;  // at most 1 MiB
+}
+
+message BackupWriteRequest {
+  string username = 1;
+  string file = 2;
+  int64 offset = 3;
+  bytes data = 4;  // at most 1 MiB
+  bool last = 5;
+  bool abort = 6;
+}
+
+message BackupWriteResponse {
+  int64 size = 1;  // the part's size now
 }
 
 message BackupReadResponse {

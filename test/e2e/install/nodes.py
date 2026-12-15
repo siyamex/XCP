@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The panel's side of the node end-to-end test (ADR-0119), run as root on the controller by nodes.sh in phases. nodes.sh runs a second
 container as the node, hands its address to phase "add", copies the bundle to the node and installs it there with --node, and checks what the
-node holds with docker exec. Phases: add NODEIP | account | down | up | finish."""
+node holds with docker exec. Phases: add NODEIP | account | down | up | move | moveback | finish."""
 import json, os, subprocess, sys, time
 
 from xcpe2e import Session, admin, check, finish
@@ -114,6 +114,75 @@ elif phase == "up":
     while time.time() < deadline and api("GET", f"/accounts/{a['id']}")[1]["status"] != "active":
         time.sleep(1)
     check(api("GET", f"/accounts/{a['id']}")[1]["status"] == "active", "the account is active again", "")
+
+elif phase in ("move", "moveback"):
+    # Moving an account to the node and back (ADR-0120). lc1 has a file, a database with a row and a backup.
+    n = node()
+    a = acct("lc1")
+
+    def wait_long(job_id, seconds=240):
+        end = time.time() + seconds
+        while time.time() < end:
+            st, j = api("GET", f"/jobs/{job_id}")
+            if j and j["status"] in ("succeeded", "failed"):
+                return j
+            time.sleep(1)
+        return {"status": "timeout"}
+
+    def apex():
+        st, zones = api("GET", f"/dns/zones?account_id={a['id']}")
+        st, zz = api("GET", f"/dns/zones/{zones['items'][0]['id']}")
+        return [r["content"] for r in zz["records"] if r["name"] in ("@", "lc1.xcp.test") and r["type"] == "A"]
+
+    if phase == "move":
+        u = Session()
+        u.login("lc1", PW)
+        os.makedirs("/home/lc1/public_html", exist_ok=True)
+        open("/home/lc1/public_html/index.html", "w").write("moved-file-marker\n")
+        sh("chown", "-R", "lc1:", "/home/lc1/public_html")
+        sh("chmod", "755", "/home/lc1", "/home/lc1/public_html")
+        st, w = u.call("POST", f"/accounts/{a['id']}/database-wizard", {"database": "mv", "user": "app", "password": PW})
+        wait_job(w.get("job_id", ""))
+        r = sh("mariadb", "-e", "CREATE TABLE lc1_mv.t (v VARCHAR(40)); INSERT INTO lc1_mv.t VALUES ('moved-row-marker')")
+        check(r.returncode == 0, "the account has a file and a database row", r.stderr)
+        st, b = u.call("POST", f"/accounts/{a['id']}/backups")
+        wait_job(b.get("job_id", ""))
+        st, lst = u.call("GET", f"/accounts/{a['id']}/backups")
+        old = lst["backups"][0]["file"]
+        open("/tmp/moved-backup-name", "w").write(old)
+        # Refusals first.
+        st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": ""})
+        check(st == 409 and r.get("code") == "same_node", "moving an account to where it is is refused", f"{st} {r}")
+        st, r = u.call("POST", f"/accounts/{a['id']}/node", {"node_id": n["id"]})
+        check(st in (401, 403, 404), "the account's own user cannot move it", f"{st}")
+        st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": "nope"})
+        check(st in (400, 404, 409), "a node that is not there is refused", f"{st}")
+        st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": n["id"]})
+        check(st == 202, "the move starts", f"{st} {r}")
+        j = wait_long(r["job_id"])
+        check(j["status"] == "succeeded", "the move's job succeeds", f"{j}")
+        row = api("GET", f"/accounts/{a['id']}")[1]
+        check(row["node_id"] == n["id"] and row["status"] == "active", "the account is on the node and active", f"{row}")
+        check(sh("id", "lc1").returncode != 0 and not os.path.exists("/home/lc1"), "its user and home are gone from this server", "")
+        check(sh("mariadb", "-N", "-B", "-e", "SHOW DATABASES LIKE 'lc1_mv'").stdout.strip() == "", "and its database", "")
+        check(not os.path.exists("/var/backups/xcp/lc1"), "and its backups here", "")
+        check(apex() == [NODEIP], "its DNS points at the node", f"{apex()}")
+        st, lst = api("GET", f"/accounts/{a['id']}/backups")
+        check(any(x["file"] == old for x in lst.get("backups", [])), "its backups are still listed", f"{lst}")
+        st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": n["id"]})
+        check(st == 409 and r.get("code") == "same_node", "and moving it there again is refused", f"{st} {r}")
+    else:
+        st, r = api("POST", f"/accounts/{a['id']}/node", {"node_id": ""})
+        check(st == 202, "the move back starts", f"{st} {r}")
+        j = wait_long(r["job_id"])
+        check(j["status"] == "succeeded", "its job succeeds", f"{j}")
+        row = api("GET", f"/accounts/{a['id']}")[1]
+        check(row["node_id"] == "" and row["status"] == "active", "the account is back on this server", f"{row}")
+        check(sh("id", "lc1").returncode == 0 and open("/home/lc1/public_html/index.html").read() == "moved-file-marker\n", "its file came back", "")
+        check(sh("mariadb", "-N", "-B", "-e", "SELECT v FROM lc1_mv.t").stdout.strip() == "moved-row-marker", "and its database row", "")
+        old = open("/tmp/moved-backup-name").read()
+        check(os.path.exists("/var/backups/xcp/lc1/" + old), "and its backup", "")
+        check(apex() and apex() != [NODEIP], "its DNS points here again", f"{apex()}")
 
 elif phase == "finish":
     a = acct("nd1")

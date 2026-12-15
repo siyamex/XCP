@@ -319,3 +319,9 @@ func (s *Service) ownerScheduleRun(ctx context.Context, r jobs.Reporter) (int, e
 	}
 	return n, nil
 }
+
+// Snapshot makes a full backup of an account on the server or node it is on and leaves it there without a record: the copy that is carried
+// when the account moves to another node (ADR-0120).
+func (s *Service) Snapshot(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error) {
+	return s.make(ctx, a, "", nil)
+}

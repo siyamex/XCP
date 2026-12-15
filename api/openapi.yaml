@@ -2121,6 +2121,31 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/node:
+    post:
+      tags: [accounts]
+      summary: Move an account to another node, or back to this server (admins)
+      description: "ADR-0120. Takes a backup of the account where it is, carries it and its other backups to the other node, checks the copy, switches the account over, makes it there, puts the files and databases in, points its DNS records at the new address and removes it from the old node. The account keeps working on the old node until the copy is checked; changes made after the copy was taken are lost. Refused (409 move_unsupported) for an account with mailboxes, email forwarders, mailing lists, certificates or PostgreSQL databases, or on an external database server, when going to a node; 409 same_node, node_down and busy otherwise."
+      operationId: moveAccountToNode
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { node_id: { type: string, description: "The node; empty for this server." } } }
+      responses:
+        "202":
+          description: Started; the job in job_id does it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/convert:
     post:
       tags: [accounts]
@@ -12581,7 +12606,7 @@ components:
         code:
           type: string
           description: Stable machine-readable error code.
-          examples: [invalid_credentials, unauthenticated, mfa_required, invalid_code, csrf_failed, rate_limited, validation_failed, password_change_required, forbidden, name_taken, in_use, username_taken, domain_taken, bad_status, limit_reached, rename_refused, not_installed, address_taken, no_zone, login_off, not_ready, exists, too_large, too_many, login_taken, busy, protected, bad_state, account_exists, not_ready]
+          examples: [invalid_credentials, unauthenticated, mfa_required, invalid_code, csrf_failed, rate_limited, validation_failed, password_change_required, forbidden, name_taken, in_use, username_taken, domain_taken, bad_status, limit_reached, rename_refused, not_installed, address_taken, no_zone, login_off, not_ready, exists, too_large, too_many, login_taken, busy, protected, bad_state, account_exists, not_ready, move_unsupported, same_node]
         detail: { type: string }
         request_id: { type: string }
         errors:

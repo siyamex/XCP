@@ -26,6 +26,7 @@ type jobPayload struct {
 func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobApply, 4, s.applyJob)
 	w.Register(JobTerminate, 2, s.terminateJob)
+	w.Register(JobMove, 1, s.moveJob)
 	w.Register(JobConvert, 1, s.convertJob)
 	w.Register(JobRename, 2, s.renameJob)
 }

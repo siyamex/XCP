@@ -241,3 +241,32 @@ func AccountNodeID(ctx context.Context, q interface {
 	}
 	return id, err
 }
+
+// SetAccountNode records the node an account lives on ("" is this server): the one place that changes it after the account was made.
+func SetAccountNode(ctx context.Context, q querier, id, nodeID string) error {
+	return execOne(ctx, q, `UPDATE accounts SET node_id = ?, updated_at = ? WHERE id = ?`, nodeID, FormatTime(time.Now().UTC()), id)
+}
+
+// MoveBlockers lists what an account has that does not work on a node yet (ADR-0119, ADR-0120), in words for the admin.
+func MoveBlockers(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, accountID string,
+) ([]string, error) {
+	var out []string
+	for _, c := range []struct{ what, query string }{
+		{"mailboxes", `SELECT COUNT(*) FROM mailboxes m JOIN domains d ON d.id = m.domain_id WHERE d.account_id = ?`},
+		{"email forwarders", `SELECT COUNT(*) FROM mail_forwarders m JOIN domains d ON d.id = m.domain_id WHERE d.account_id = ?`},
+		{"mailing lists", `SELECT COUNT(*) FROM mailing_lists WHERE account_id = ?`},
+		{"certificates", `SELECT COUNT(*) FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.account_id = ?`},
+		{"PostgreSQL databases", `SELECT COUNT(*) FROM databases WHERE engine = '` + EnginePG + `' AND account_id = ?`},
+	} {
+		var n int
+		if err := q.QueryRowContext(ctx, c.query, accountID).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			out = append(out, c.what)
+		}
+	}
+	return out, nil
+}

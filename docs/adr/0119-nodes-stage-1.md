@@ -30,7 +30,7 @@ yet; they say so instead of half-working.
   the user, home and pool here for an account that lives elsewhere). A job that knows the node (a termination, a rename) sets it in the context.
   With no nodes at all the router sends everything to this server without a look, as before.
 - **Placement.** An admin picks the node when making an account (`node_id`; it must exist and have answered at its last look, checked every minute and
-  on demand; a node running another version than the panel is refused). The account keeps it: there is no move. Its databases are on the
+  on demand; a node running another version than the panel is refused). The account keeps it until an admin moves it (ADR-0120). Its databases are on the
   node's own MariaDB (an account on a node does not take the default external database server of ADR-0118). The DNS records of its websites point to the
   node's public address; the zones stay on this server. A node cannot be removed while an account is on it.
 - **A node is installed with `xcp-install --node --node-bundle FILE`**: the agent, Apache and PHP, MariaDB, Pure-FTPd, the bundle's files in
@@ -44,7 +44,7 @@ yet; they say so instead of half-working.
 
 ## Not done (later stages)
 
-DNS, mail and database roles on nodes of their own; moving an account between nodes; the file manager and the terminal through the node; certificates for
+DNS, mail and database roles on nodes of their own; (moving an account between nodes: ADR-0120); the file manager and the terminal through the node; certificates for
 node domains; a firewall, PHP and web settings pushed to nodes ("config cluster"); usage and statistics from nodes; outbound-only nodes behind NAT; renewing certificates
 automatically; a panel database other than SQLite.
 

@@ -1800,6 +1800,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an account to another node, or back to this server (admins)
+         * @description ADR-0120. Takes a backup of the account where it is, carries it and its other backups to the other node, checks the copy, switches the account over, makes it there, puts the files and databases in, points its DNS records at the new address and removes it from the old node. The account keeps working on the old node until the copy is checked; changes made after the copy was taken are lost. Refused (409 move_unsupported) for an account with mailboxes, email forwarders, mailing lists, certificates or PostgreSQL databases, or on an external database server, when going to a node; 409 same_node, node_down and busy otherwise.
+         */
+        post: operations["moveAccountToNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/convert": {
         parameters: {
             query?: never;
@@ -11176,6 +11196,8 @@ export interface components {
              * @example bad_state
              * @example account_exists
              * @example not_ready
+             * @example move_unsupported
+             * @example same_node
              */
             code: string;
             detail?: string;
@@ -14411,6 +14433,39 @@ export interface operations {
             content: {
                 "application/json": {
                     username: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started; the job in job_id does it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    moveAccountToNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The node; empty for this server. */
+                    node_id?: string;
                 };
             };
         };

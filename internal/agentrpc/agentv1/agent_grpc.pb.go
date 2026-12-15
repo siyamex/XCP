@@ -159,6 +159,7 @@ const (
 	AgentService_BackupCreate_FullMethodName           = "/xcp.agent.v1.AgentService/BackupCreate"
 	AgentService_BackupCreateSystem_FullMethodName     = "/xcp.agent.v1.AgentService/BackupCreateSystem"
 	AgentService_BackupRead_FullMethodName             = "/xcp.agent.v1.AgentService/BackupRead"
+	AgentService_BackupWrite_FullMethodName            = "/xcp.agent.v1.AgentService/BackupWrite"
 	AgentService_BackupDelete_FullMethodName           = "/xcp.agent.v1.AgentService/BackupDelete"
 	AgentService_BackupRemoveAccount_FullMethodName    = "/xcp.agent.v1.AgentService/BackupRemoveAccount"
 	AgentService_ServerStatus_FullMethodName           = "/xcp.agent.v1.AgentService/ServerStatus"
@@ -494,6 +495,9 @@ type AgentServiceClient interface {
 	BackupCreateSystem(ctx context.Context, in *BackupCreateSystemRequest, opts ...grpc.CallOption) (*BackupCreateSystemResponse, error)
 	// BackupRead returns a part of a backup and its size, for downloading it.
 	BackupRead(ctx context.Context, in *BackupReadRequest, opts ...grpc.CallOption) (*BackupReadResponse, error)
+	// BackupWrite puts a backup file into an account's backup folder, in parts (moving an account to another node, ADR-0120):
+	// offset must be the size so far (0 starts again), last renames the part into place, abort removes it. A file that is there is never replaced.
+	BackupWrite(ctx context.Context, in *BackupWriteRequest, opts ...grpc.CallOption) (*BackupWriteResponse, error)
 	// BackupDelete removes one backup of an account.
 	BackupDelete(ctx context.Context, in *BackupDeleteRequest, opts ...grpc.CallOption) (*BackupDeleteResponse, error)
 	// BackupRemoveAccount removes all backups of an account.
@@ -1875,6 +1879,16 @@ func (c *agentServiceClient) BackupRead(ctx context.Context, in *BackupReadReque
 	return out, nil
 }
 
+func (c *agentServiceClient) BackupWrite(ctx context.Context, in *BackupWriteRequest, opts ...grpc.CallOption) (*BackupWriteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BackupWriteResponse)
+	err := c.cc.Invoke(ctx, AgentService_BackupWrite_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) BackupDelete(ctx context.Context, in *BackupDeleteRequest, opts ...grpc.CallOption) (*BackupDeleteResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(BackupDeleteResponse)
@@ -2451,6 +2465,9 @@ type AgentServiceServer interface {
 	BackupCreateSystem(context.Context, *BackupCreateSystemRequest) (*BackupCreateSystemResponse, error)
 	// BackupRead returns a part of a backup and its size, for downloading it.
 	BackupRead(context.Context, *BackupReadRequest) (*BackupReadResponse, error)
+	// BackupWrite puts a backup file into an account's backup folder, in parts (moving an account to another node, ADR-0120):
+	// offset must be the size so far (0 starts again), last renames the part into place, abort removes it. A file that is there is never replaced.
+	BackupWrite(context.Context, *BackupWriteRequest) (*BackupWriteResponse, error)
 	// BackupDelete removes one backup of an account.
 	BackupDelete(context.Context, *BackupDeleteRequest) (*BackupDeleteResponse, error)
 	// BackupRemoveAccount removes all backups of an account.
@@ -2914,6 +2931,9 @@ func (UnimplementedAgentServiceServer) BackupCreateSystem(context.Context, *Back
 }
 func (UnimplementedAgentServiceServer) BackupRead(context.Context, *BackupReadRequest) (*BackupReadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupRead not implemented")
+}
+func (UnimplementedAgentServiceServer) BackupWrite(context.Context, *BackupWriteRequest) (*BackupWriteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BackupWrite not implemented")
 }
 func (UnimplementedAgentServiceServer) BackupDelete(context.Context, *BackupDeleteRequest) (*BackupDeleteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method BackupDelete not implemented")
@@ -5375,6 +5395,24 @@ func _AgentService_BackupRead_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_BackupWrite_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BackupWriteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).BackupWrite(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_BackupWrite_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).BackupWrite(ctx, req.(*BackupWriteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_BackupDelete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(BackupDeleteRequest)
 	if err := dec(in); err != nil {
@@ -6391,6 +6429,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BackupRead",
 			Handler:    _AgentService_BackupRead_Handler,
+		},
+		{
+			MethodName: "BackupWrite",
+			Handler:    _AgentService_BackupWrite_Handler,
 		},
 		{
 			MethodName: "BackupDelete",

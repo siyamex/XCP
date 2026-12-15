@@ -100,6 +100,7 @@ type Service struct {
 		Online(ctx context.Context, id string) (bool, error)
 	}
 	hooks Hooks
+	move  *MoveDeps // moving accounts between nodes (ADR-0120); nil: not set up
 }
 
 // Extra is a service that keeps per-account state on the server beyond the

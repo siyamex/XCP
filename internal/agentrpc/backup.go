@@ -212,3 +212,50 @@ func (f *Fake) BackupResolve(_ context.Context, req *agentv1.BackupResolveReques
 	}
 	return &agentv1.BackupResolveResponse{Size: int64(len(b))}, nil
 }
+
+// BackupWrite implements agentv1.AgentServiceServer.
+func (s *Server) BackupWrite(_ context.Context, req *agentv1.BackupWriteRequest) (*agentv1.BackupWriteResponse, error) {
+	n, err := s.Backups.Write(req.GetUsername(), req.GetFile(), req.GetOffset(), req.GetData(), req.GetLast(), req.GetAbort())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.BackupWriteResponse{Size: n}, nil
+}
+
+// BackupWrite implements Client: the parts are kept until the last one, then the file is there.
+func (f *Fake) BackupWrite(_ context.Context, req *agentv1.BackupWriteRequest, _ ...grpc.CallOption) (*agentv1.BackupWriteResponse, error) {
+	f.recordf("BackupWrite %s %s at %d (%d bytes, last %v, abort %v)", req.GetUsername(), req.GetFile(), req.GetOffset(), len(req.GetData()), req.GetLast(), req.GetAbort())
+	if err := agent.CheckBackupFile(req.GetUsername(), req.GetFile()); err != nil {
+		return nil, fakeInvalid(err)
+	}
+	f.backups.mu.Lock()
+	defer f.backups.mu.Unlock()
+	if f.backups.files == nil {
+		f.backups.files = map[string]map[string][]byte{}
+	}
+	if f.backups.files[req.GetUsername()] == nil {
+		f.backups.files[req.GetUsername()] = map[string][]byte{}
+	}
+	files := f.backups.files[req.GetUsername()]
+	part := req.GetFile() + ".part"
+	if req.GetAbort() {
+		delete(files, part)
+		return &agentv1.BackupWriteResponse{}, nil
+	}
+	if _, ok := files[req.GetFile()]; ok {
+		return nil, fakeInvalid(fmt.Errorf("%s is already on this server", req.GetFile()))
+	}
+	if req.GetOffset() == 0 {
+		files[part] = nil
+	}
+	if int64(len(files[part])) != req.GetOffset() {
+		return nil, fakeInvalid(fmt.Errorf("offset %d: the part is %d bytes", req.GetOffset(), len(files[part])))
+	}
+	files[part] = append(files[part], req.GetData()...)
+	size := int64(len(files[part]))
+	if req.GetLast() {
+		files[req.GetFile()] = files[part]
+		delete(files, part)
+	}
+	return &agentv1.BackupWriteResponse{Size: size}, nil
+}

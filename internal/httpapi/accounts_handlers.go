@@ -290,3 +290,17 @@ func (s *Server) setAccountDemo(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, a)
 	return nil
 }
+
+// moveAccountToNode queues the move of an account to another node, or back to this server (ADR-0120).
+func (s *Server) moveAccountToNode(w http.ResponseWriter, r *http.Request) error {
+	var in accounts.MoveInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	a, err := s.Accounts.MoveAccount(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, a)
+	return nil
+}

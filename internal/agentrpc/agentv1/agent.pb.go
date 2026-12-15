@@ -10975,6 +10975,134 @@ func (x *BackupReadRequest) GetLength() int64 {
 	return 0
 }
 
+type BackupWriteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	File          string                 `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	Offset        int64                  `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
+	Data          []byte                 `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"` // at most 1 MiB
+	Last          bool                   `protobuf:"varint,5,opt,name=last,proto3" json:"last,omitempty"`
+	Abort         bool                   `protobuf:"varint,6,opt,name=abort,proto3" json:"abort,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupWriteRequest) Reset() {
+	*x = BackupWriteRequest{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupWriteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupWriteRequest) ProtoMessage() {}
+
+func (x *BackupWriteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupWriteRequest.ProtoReflect.Descriptor instead.
+func (*BackupWriteRequest) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{188}
+}
+
+func (x *BackupWriteRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *BackupWriteRequest) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *BackupWriteRequest) GetOffset() int64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *BackupWriteRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *BackupWriteRequest) GetLast() bool {
+	if x != nil {
+		return x.Last
+	}
+	return false
+}
+
+func (x *BackupWriteRequest) GetAbort() bool {
+	if x != nil {
+		return x.Abort
+	}
+	return false
+}
+
+type BackupWriteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Size          int64                  `protobuf:"varint,1,opt,name=size,proto3" json:"size,omitempty"` // the part's size now
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupWriteResponse) Reset() {
+	*x = BackupWriteResponse{}
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupWriteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupWriteResponse) ProtoMessage() {}
+
+func (x *BackupWriteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupWriteResponse.ProtoReflect.Descriptor instead.
+func (*BackupWriteResponse) Descriptor() ([]byte, []int) {
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{189}
+}
+
+func (x *BackupWriteResponse) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
 type BackupReadResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
@@ -10985,7 +11113,7 @@ type BackupReadResponse struct {
 
 func (x *BackupReadResponse) Reset() {
 	*x = BackupReadResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10997,7 +11125,7 @@ func (x *BackupReadResponse) String() string {
 func (*BackupReadResponse) ProtoMessage() {}
 
 func (x *BackupReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[188]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11010,7 +11138,7 @@ func (x *BackupReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupReadResponse.ProtoReflect.Descriptor instead.
 func (*BackupReadResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{188}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *BackupReadResponse) GetData() []byte {
@@ -11037,7 +11165,7 @@ type BackupDeleteRequest struct {
 
 func (x *BackupDeleteRequest) Reset() {
 	*x = BackupDeleteRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11049,7 +11177,7 @@ func (x *BackupDeleteRequest) String() string {
 func (*BackupDeleteRequest) ProtoMessage() {}
 
 func (x *BackupDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[189]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11062,7 +11190,7 @@ func (x *BackupDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupDeleteRequest.ProtoReflect.Descriptor instead.
 func (*BackupDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{189}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *BackupDeleteRequest) GetUsername() string {
@@ -11088,7 +11216,7 @@ type BackupDeleteResponse struct {
 
 func (x *BackupDeleteResponse) Reset() {
 	*x = BackupDeleteResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11100,7 +11228,7 @@ func (x *BackupDeleteResponse) String() string {
 func (*BackupDeleteResponse) ProtoMessage() {}
 
 func (x *BackupDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[190]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11113,7 +11241,7 @@ func (x *BackupDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupDeleteResponse.ProtoReflect.Descriptor instead.
 func (*BackupDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{190}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *BackupDeleteResponse) GetDeleted() bool {
@@ -11132,7 +11260,7 @@ type BackupRemoveAccountRequest struct {
 
 func (x *BackupRemoveAccountRequest) Reset() {
 	*x = BackupRemoveAccountRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11144,7 +11272,7 @@ func (x *BackupRemoveAccountRequest) String() string {
 func (*BackupRemoveAccountRequest) ProtoMessage() {}
 
 func (x *BackupRemoveAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[191]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11157,7 +11285,7 @@ func (x *BackupRemoveAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoveAccountRequest.ProtoReflect.Descriptor instead.
 func (*BackupRemoveAccountRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{191}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *BackupRemoveAccountRequest) GetUsername() string {
@@ -11176,7 +11304,7 @@ type BackupRemoveAccountResponse struct {
 
 func (x *BackupRemoveAccountResponse) Reset() {
 	*x = BackupRemoveAccountResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11188,7 +11316,7 @@ func (x *BackupRemoveAccountResponse) String() string {
 func (*BackupRemoveAccountResponse) ProtoMessage() {}
 
 func (x *BackupRemoveAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[192]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11201,7 +11329,7 @@ func (x *BackupRemoveAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoveAccountResponse.ProtoReflect.Descriptor instead.
 func (*BackupRemoveAccountResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{192}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *BackupRemoveAccountResponse) GetRemoved() bool {
@@ -11219,7 +11347,7 @@ type ServerStatusRequest struct {
 
 func (x *ServerStatusRequest) Reset() {
 	*x = ServerStatusRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11231,7 +11359,7 @@ func (x *ServerStatusRequest) String() string {
 func (*ServerStatusRequest) ProtoMessage() {}
 
 func (x *ServerStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[193]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11244,7 +11372,7 @@ func (x *ServerStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerStatusRequest.ProtoReflect.Descriptor instead.
 func (*ServerStatusRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{193}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{195}
 }
 
 type HostDisk struct {
@@ -11262,7 +11390,7 @@ type HostDisk struct {
 
 func (x *HostDisk) Reset() {
 	*x = HostDisk{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11274,7 +11402,7 @@ func (x *HostDisk) String() string {
 func (*HostDisk) ProtoMessage() {}
 
 func (x *HostDisk) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[194]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11287,7 +11415,7 @@ func (x *HostDisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostDisk.ProtoReflect.Descriptor instead.
 func (*HostDisk) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{194}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *HostDisk) GetMount() string {
@@ -11350,7 +11478,7 @@ type HostNet struct {
 
 func (x *HostNet) Reset() {
 	*x = HostNet{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11362,7 +11490,7 @@ func (x *HostNet) String() string {
 func (*HostNet) ProtoMessage() {}
 
 func (x *HostNet) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[195]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11375,7 +11503,7 @@ func (x *HostNet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostNet.ProtoReflect.Descriptor instead.
 func (*HostNet) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{195}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *HostNet) GetName() string {
@@ -11412,7 +11540,7 @@ type HostProc struct {
 
 func (x *HostProc) Reset() {
 	*x = HostProc{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[196]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11424,7 +11552,7 @@ func (x *HostProc) String() string {
 func (*HostProc) ProtoMessage() {}
 
 func (x *HostProc) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[196]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11437,7 +11565,7 @@ func (x *HostProc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostProc.ProtoReflect.Descriptor instead.
 func (*HostProc) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{196}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *HostProc) GetPid() int32 {
@@ -11486,7 +11614,7 @@ type HostAccount struct {
 
 func (x *HostAccount) Reset() {
 	*x = HostAccount{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[197]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11498,7 +11626,7 @@ func (x *HostAccount) String() string {
 func (*HostAccount) ProtoMessage() {}
 
 func (x *HostAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[197]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11511,7 +11639,7 @@ func (x *HostAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostAccount.ProtoReflect.Descriptor instead.
 func (*HostAccount) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{197}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *HostAccount) GetUsername() string {
@@ -11567,7 +11695,7 @@ type ServerStatusResponse struct {
 
 func (x *ServerStatusResponse) Reset() {
 	*x = ServerStatusResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[198]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11579,7 +11707,7 @@ func (x *ServerStatusResponse) String() string {
 func (*ServerStatusResponse) ProtoMessage() {}
 
 func (x *ServerStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[198]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11592,7 +11720,7 @@ func (x *ServerStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerStatusResponse.ProtoReflect.Descriptor instead.
 func (*ServerStatusResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{198}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *ServerStatusResponse) GetHostname() string {
@@ -11773,7 +11901,7 @@ type ServiceLogRequest struct {
 
 func (x *ServiceLogRequest) Reset() {
 	*x = ServiceLogRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[199]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11785,7 +11913,7 @@ func (x *ServiceLogRequest) String() string {
 func (*ServiceLogRequest) ProtoMessage() {}
 
 func (x *ServiceLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[199]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11798,7 +11926,7 @@ func (x *ServiceLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceLogRequest.ProtoReflect.Descriptor instead.
 func (*ServiceLogRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{199}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *ServiceLogRequest) GetService() string {
@@ -11825,7 +11953,7 @@ type ServiceLogResponse struct {
 
 func (x *ServiceLogResponse) Reset() {
 	*x = ServiceLogResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[200]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11837,7 +11965,7 @@ func (x *ServiceLogResponse) String() string {
 func (*ServiceLogResponse) ProtoMessage() {}
 
 func (x *ServiceLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[200]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11850,7 +11978,7 @@ func (x *ServiceLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceLogResponse.ProtoReflect.Descriptor instead.
 func (*ServiceLogResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{200}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *ServiceLogResponse) GetUnit() string {
@@ -11896,7 +12024,7 @@ type RemoteSpec struct {
 
 func (x *RemoteSpec) Reset() {
 	*x = RemoteSpec{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[201]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11908,7 +12036,7 @@ func (x *RemoteSpec) String() string {
 func (*RemoteSpec) ProtoMessage() {}
 
 func (x *RemoteSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[201]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11921,7 +12049,7 @@ func (x *RemoteSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteSpec.ProtoReflect.Descriptor instead.
 func (*RemoteSpec) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{201}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *RemoteSpec) GetKind() string {
@@ -12066,7 +12194,7 @@ type BackupRemoteTestRequest struct {
 
 func (x *BackupRemoteTestRequest) Reset() {
 	*x = BackupRemoteTestRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[202]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12078,7 +12206,7 @@ func (x *BackupRemoteTestRequest) String() string {
 func (*BackupRemoteTestRequest) ProtoMessage() {}
 
 func (x *BackupRemoteTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[202]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12091,7 +12219,7 @@ func (x *BackupRemoteTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteTestRequest.ProtoReflect.Descriptor instead.
 func (*BackupRemoteTestRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{202}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *BackupRemoteTestRequest) GetSpec() *RemoteSpec {
@@ -12110,7 +12238,7 @@ type BackupRemoteTestResponse struct {
 
 func (x *BackupRemoteTestResponse) Reset() {
 	*x = BackupRemoteTestResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[203]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12122,7 +12250,7 @@ func (x *BackupRemoteTestResponse) String() string {
 func (*BackupRemoteTestResponse) ProtoMessage() {}
 
 func (x *BackupRemoteTestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[203]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12135,7 +12263,7 @@ func (x *BackupRemoteTestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteTestResponse.ProtoReflect.Descriptor instead.
 func (*BackupRemoteTestResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{203}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *BackupRemoteTestResponse) GetHostKey() string {
@@ -12156,7 +12284,7 @@ type BackupRemoteFileRequest struct {
 
 func (x *BackupRemoteFileRequest) Reset() {
 	*x = BackupRemoteFileRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[204]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12168,7 +12296,7 @@ func (x *BackupRemoteFileRequest) String() string {
 func (*BackupRemoteFileRequest) ProtoMessage() {}
 
 func (x *BackupRemoteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[204]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12181,7 +12309,7 @@ func (x *BackupRemoteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteFileRequest.ProtoReflect.Descriptor instead.
 func (*BackupRemoteFileRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{204}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *BackupRemoteFileRequest) GetSpec() *RemoteSpec {
@@ -12214,7 +12342,7 @@ type BackupRemoteSizeResponse struct {
 
 func (x *BackupRemoteSizeResponse) Reset() {
 	*x = BackupRemoteSizeResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[205]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12226,7 +12354,7 @@ func (x *BackupRemoteSizeResponse) String() string {
 func (*BackupRemoteSizeResponse) ProtoMessage() {}
 
 func (x *BackupRemoteSizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[205]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12239,7 +12367,7 @@ func (x *BackupRemoteSizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteSizeResponse.ProtoReflect.Descriptor instead.
 func (*BackupRemoteSizeResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{205}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *BackupRemoteSizeResponse) GetSize() int64 {
@@ -12259,7 +12387,7 @@ type BackupRemoteListRequest struct {
 
 func (x *BackupRemoteListRequest) Reset() {
 	*x = BackupRemoteListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[206]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12271,7 +12399,7 @@ func (x *BackupRemoteListRequest) String() string {
 func (*BackupRemoteListRequest) ProtoMessage() {}
 
 func (x *BackupRemoteListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[206]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12284,7 +12412,7 @@ func (x *BackupRemoteListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteListRequest.ProtoReflect.Descriptor instead.
 func (*BackupRemoteListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{206}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *BackupRemoteListRequest) GetSpec() *RemoteSpec {
@@ -12313,7 +12441,7 @@ type RemoteObject struct {
 
 func (x *RemoteObject) Reset() {
 	*x = RemoteObject{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[207]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12325,7 +12453,7 @@ func (x *RemoteObject) String() string {
 func (*RemoteObject) ProtoMessage() {}
 
 func (x *RemoteObject) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[207]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12338,7 +12466,7 @@ func (x *RemoteObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteObject.ProtoReflect.Descriptor instead.
 func (*RemoteObject) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{207}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *RemoteObject) GetUsername() string {
@@ -12378,7 +12506,7 @@ type BackupRemoteListResponse struct {
 
 func (x *BackupRemoteListResponse) Reset() {
 	*x = BackupRemoteListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[208]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12390,7 +12518,7 @@ func (x *BackupRemoteListResponse) String() string {
 func (*BackupRemoteListResponse) ProtoMessage() {}
 
 func (x *BackupRemoteListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[208]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12403,7 +12531,7 @@ func (x *BackupRemoteListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteListResponse.ProtoReflect.Descriptor instead.
 func (*BackupRemoteListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{208}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *BackupRemoteListResponse) GetObjects() []*RemoteObject {
@@ -12421,7 +12549,7 @@ type BackupRemoteDeleteResponse struct {
 
 func (x *BackupRemoteDeleteResponse) Reset() {
 	*x = BackupRemoteDeleteResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[209]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12433,7 +12561,7 @@ func (x *BackupRemoteDeleteResponse) String() string {
 func (*BackupRemoteDeleteResponse) ProtoMessage() {}
 
 func (x *BackupRemoteDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[209]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12446,7 +12574,7 @@ func (x *BackupRemoteDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRemoteDeleteResponse.ProtoReflect.Descriptor instead.
 func (*BackupRemoteDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{209}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{211}
 }
 
 type BackupInspectRequest struct {
@@ -12459,7 +12587,7 @@ type BackupInspectRequest struct {
 
 func (x *BackupInspectRequest) Reset() {
 	*x = BackupInspectRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[210]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12471,7 +12599,7 @@ func (x *BackupInspectRequest) String() string {
 func (*BackupInspectRequest) ProtoMessage() {}
 
 func (x *BackupInspectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[210]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12484,7 +12612,7 @@ func (x *BackupInspectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupInspectRequest.ProtoReflect.Descriptor instead.
 func (*BackupInspectRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{210}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *BackupInspectRequest) GetUsername() string {
@@ -12514,7 +12642,7 @@ type BackupInspectResponse struct {
 
 func (x *BackupInspectResponse) Reset() {
 	*x = BackupInspectResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[211]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12526,7 +12654,7 @@ func (x *BackupInspectResponse) String() string {
 func (*BackupInspectResponse) ProtoMessage() {}
 
 func (x *BackupInspectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[211]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12539,7 +12667,7 @@ func (x *BackupInspectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupInspectResponse.ProtoReflect.Descriptor instead.
 func (*BackupInspectResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{211}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *BackupInspectResponse) GetAccountJson() []byte {
@@ -12593,7 +12721,7 @@ type BackupRestoreRequest struct {
 
 func (x *BackupRestoreRequest) Reset() {
 	*x = BackupRestoreRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[212]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12605,7 +12733,7 @@ func (x *BackupRestoreRequest) String() string {
 func (*BackupRestoreRequest) ProtoMessage() {}
 
 func (x *BackupRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[212]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12618,7 +12746,7 @@ func (x *BackupRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRestoreRequest.ProtoReflect.Descriptor instead.
 func (*BackupRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{212}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *BackupRestoreRequest) GetUsername() string {
@@ -12674,7 +12802,7 @@ type BackupListRequest struct {
 
 func (x *BackupListRequest) Reset() {
 	*x = BackupListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[213]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12686,7 +12814,7 @@ func (x *BackupListRequest) String() string {
 func (*BackupListRequest) ProtoMessage() {}
 
 func (x *BackupListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[213]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12699,7 +12827,7 @@ func (x *BackupListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupListRequest.ProtoReflect.Descriptor instead.
 func (*BackupListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{213}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *BackupListRequest) GetUsername() string {
@@ -12736,7 +12864,7 @@ type BackupListEntry struct {
 
 func (x *BackupListEntry) Reset() {
 	*x = BackupListEntry{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[214]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12748,7 +12876,7 @@ func (x *BackupListEntry) String() string {
 func (*BackupListEntry) ProtoMessage() {}
 
 func (x *BackupListEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[214]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12761,7 +12889,7 @@ func (x *BackupListEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupListEntry.ProtoReflect.Descriptor instead.
 func (*BackupListEntry) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{214}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *BackupListEntry) GetName() string {
@@ -12811,7 +12939,7 @@ type BackupListResponse struct {
 
 func (x *BackupListResponse) Reset() {
 	*x = BackupListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[215]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12823,7 +12951,7 @@ func (x *BackupListResponse) String() string {
 func (*BackupListResponse) ProtoMessage() {}
 
 func (x *BackupListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[215]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12836,7 +12964,7 @@ func (x *BackupListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupListResponse.ProtoReflect.Descriptor instead.
 func (*BackupListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{215}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{217}
 }
 
 func (x *BackupListResponse) GetEntries() []*BackupListEntry {
@@ -12876,7 +13004,7 @@ type BackupRestoreHomeResponse struct {
 
 func (x *BackupRestoreHomeResponse) Reset() {
 	*x = BackupRestoreHomeResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[216]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[218]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12888,7 +13016,7 @@ func (x *BackupRestoreHomeResponse) String() string {
 func (*BackupRestoreHomeResponse) ProtoMessage() {}
 
 func (x *BackupRestoreHomeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[216]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[218]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12901,7 +13029,7 @@ func (x *BackupRestoreHomeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRestoreHomeResponse.ProtoReflect.Descriptor instead.
 func (*BackupRestoreHomeResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{216}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{218}
 }
 
 func (x *BackupRestoreHomeResponse) GetEntries() int64 {
@@ -12920,7 +13048,7 @@ type BackupRestoreDatabasesResponse struct {
 
 func (x *BackupRestoreDatabasesResponse) Reset() {
 	*x = BackupRestoreDatabasesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[217]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[219]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12932,7 +13060,7 @@ func (x *BackupRestoreDatabasesResponse) String() string {
 func (*BackupRestoreDatabasesResponse) ProtoMessage() {}
 
 func (x *BackupRestoreDatabasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[217]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[219]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12945,7 +13073,7 @@ func (x *BackupRestoreDatabasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRestoreDatabasesResponse.ProtoReflect.Descriptor instead.
 func (*BackupRestoreDatabasesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{217}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{219}
 }
 
 func (x *BackupRestoreDatabasesResponse) GetDatabases() []string {
@@ -12964,7 +13092,7 @@ type HostnameSetRequest struct {
 
 func (x *HostnameSetRequest) Reset() {
 	*x = HostnameSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[218]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[220]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12976,7 +13104,7 @@ func (x *HostnameSetRequest) String() string {
 func (*HostnameSetRequest) ProtoMessage() {}
 
 func (x *HostnameSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[218]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[220]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12989,7 +13117,7 @@ func (x *HostnameSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostnameSetRequest.ProtoReflect.Descriptor instead.
 func (*HostnameSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{218}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{220}
 }
 
 func (x *HostnameSetRequest) GetHostname() string {
@@ -13007,7 +13135,7 @@ type HostnameSetResponse struct {
 
 func (x *HostnameSetResponse) Reset() {
 	*x = HostnameSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[219]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[221]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13019,7 +13147,7 @@ func (x *HostnameSetResponse) String() string {
 func (*HostnameSetResponse) ProtoMessage() {}
 
 func (x *HostnameSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[219]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[221]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13032,7 +13160,7 @@ func (x *HostnameSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostnameSetResponse.ProtoReflect.Descriptor instead.
 func (*HostnameSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{219}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{221}
 }
 
 type TimezoneSetRequest struct {
@@ -13044,7 +13172,7 @@ type TimezoneSetRequest struct {
 
 func (x *TimezoneSetRequest) Reset() {
 	*x = TimezoneSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[220]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[222]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13056,7 +13184,7 @@ func (x *TimezoneSetRequest) String() string {
 func (*TimezoneSetRequest) ProtoMessage() {}
 
 func (x *TimezoneSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[220]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[222]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13069,7 +13197,7 @@ func (x *TimezoneSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimezoneSetRequest.ProtoReflect.Descriptor instead.
 func (*TimezoneSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{220}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{222}
 }
 
 func (x *TimezoneSetRequest) GetTimezone() string {
@@ -13087,7 +13215,7 @@ type TimezoneSetResponse struct {
 
 func (x *TimezoneSetResponse) Reset() {
 	*x = TimezoneSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[221]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[223]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13099,7 +13227,7 @@ func (x *TimezoneSetResponse) String() string {
 func (*TimezoneSetResponse) ProtoMessage() {}
 
 func (x *TimezoneSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[221]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[223]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13112,7 +13240,7 @@ func (x *TimezoneSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimezoneSetResponse.ProtoReflect.Descriptor instead.
 func (*TimezoneSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{221}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{223}
 }
 
 type RootKey struct {
@@ -13127,7 +13255,7 @@ type RootKey struct {
 
 func (x *RootKey) Reset() {
 	*x = RootKey{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[222]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[224]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13139,7 +13267,7 @@ func (x *RootKey) String() string {
 func (*RootKey) ProtoMessage() {}
 
 func (x *RootKey) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[222]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[224]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13152,7 +13280,7 @@ func (x *RootKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKey.ProtoReflect.Descriptor instead.
 func (*RootKey) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{222}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{224}
 }
 
 func (x *RootKey) GetType() string {
@@ -13191,7 +13319,7 @@ type RootKeysListRequest struct {
 
 func (x *RootKeysListRequest) Reset() {
 	*x = RootKeysListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[223]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[225]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13203,7 +13331,7 @@ func (x *RootKeysListRequest) String() string {
 func (*RootKeysListRequest) ProtoMessage() {}
 
 func (x *RootKeysListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[223]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[225]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13216,7 +13344,7 @@ func (x *RootKeysListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeysListRequest.ProtoReflect.Descriptor instead.
 func (*RootKeysListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{223}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{225}
 }
 
 type RootKeysListResponse struct {
@@ -13228,7 +13356,7 @@ type RootKeysListResponse struct {
 
 func (x *RootKeysListResponse) Reset() {
 	*x = RootKeysListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[224]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13240,7 +13368,7 @@ func (x *RootKeysListResponse) String() string {
 func (*RootKeysListResponse) ProtoMessage() {}
 
 func (x *RootKeysListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[224]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13253,7 +13381,7 @@ func (x *RootKeysListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeysListResponse.ProtoReflect.Descriptor instead.
 func (*RootKeysListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{224}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{226}
 }
 
 func (x *RootKeysListResponse) GetKeys() []*RootKey {
@@ -13272,7 +13400,7 @@ type RootKeyAddRequest struct {
 
 func (x *RootKeyAddRequest) Reset() {
 	*x = RootKeyAddRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[225]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[227]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13284,7 +13412,7 @@ func (x *RootKeyAddRequest) String() string {
 func (*RootKeyAddRequest) ProtoMessage() {}
 
 func (x *RootKeyAddRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[225]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[227]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13297,7 +13425,7 @@ func (x *RootKeyAddRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeyAddRequest.ProtoReflect.Descriptor instead.
 func (*RootKeyAddRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{225}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{227}
 }
 
 func (x *RootKeyAddRequest) GetKey() string {
@@ -13317,7 +13445,7 @@ type RootKeyAddResponse struct {
 
 func (x *RootKeyAddResponse) Reset() {
 	*x = RootKeyAddResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[226]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13329,7 +13457,7 @@ func (x *RootKeyAddResponse) String() string {
 func (*RootKeyAddResponse) ProtoMessage() {}
 
 func (x *RootKeyAddResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[226]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13342,7 +13470,7 @@ func (x *RootKeyAddResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeyAddResponse.ProtoReflect.Descriptor instead.
 func (*RootKeyAddResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{226}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{228}
 }
 
 func (x *RootKeyAddResponse) GetFingerprint() string {
@@ -13368,7 +13496,7 @@ type RootKeyRemoveRequest struct {
 
 func (x *RootKeyRemoveRequest) Reset() {
 	*x = RootKeyRemoveRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[227]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[229]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13380,7 +13508,7 @@ func (x *RootKeyRemoveRequest) String() string {
 func (*RootKeyRemoveRequest) ProtoMessage() {}
 
 func (x *RootKeyRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[227]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[229]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13393,7 +13521,7 @@ func (x *RootKeyRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeyRemoveRequest.ProtoReflect.Descriptor instead.
 func (*RootKeyRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{227}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{229}
 }
 
 func (x *RootKeyRemoveRequest) GetFingerprint() string {
@@ -13411,7 +13539,7 @@ type RootKeyRemoveResponse struct {
 
 func (x *RootKeyRemoveResponse) Reset() {
 	*x = RootKeyRemoveResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[228]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[230]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13423,7 +13551,7 @@ func (x *RootKeyRemoveResponse) String() string {
 func (*RootKeyRemoveResponse) ProtoMessage() {}
 
 func (x *RootKeyRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[228]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[230]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13436,7 +13564,7 @@ func (x *RootKeyRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootKeyRemoveResponse.ProtoReflect.Descriptor instead.
 func (*RootKeyRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{228}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{230}
 }
 
 type RootPasswordSetRequest struct {
@@ -13448,7 +13576,7 @@ type RootPasswordSetRequest struct {
 
 func (x *RootPasswordSetRequest) Reset() {
 	*x = RootPasswordSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[229]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[231]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13460,7 +13588,7 @@ func (x *RootPasswordSetRequest) String() string {
 func (*RootPasswordSetRequest) ProtoMessage() {}
 
 func (x *RootPasswordSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[229]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[231]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13473,7 +13601,7 @@ func (x *RootPasswordSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootPasswordSetRequest.ProtoReflect.Descriptor instead.
 func (*RootPasswordSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{229}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{231}
 }
 
 func (x *RootPasswordSetRequest) GetPassword() string {
@@ -13491,7 +13619,7 @@ type RootPasswordSetResponse struct {
 
 func (x *RootPasswordSetResponse) Reset() {
 	*x = RootPasswordSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[230]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13503,7 +13631,7 @@ func (x *RootPasswordSetResponse) String() string {
 func (*RootPasswordSetResponse) ProtoMessage() {}
 
 func (x *RootPasswordSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[230]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13516,7 +13644,7 @@ func (x *RootPasswordSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootPasswordSetResponse.ProtoReflect.Descriptor instead.
 func (*RootPasswordSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{230}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{232}
 }
 
 type ResolversGetRequest struct {
@@ -13527,7 +13655,7 @@ type ResolversGetRequest struct {
 
 func (x *ResolversGetRequest) Reset() {
 	*x = ResolversGetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[231]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[233]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13539,7 +13667,7 @@ func (x *ResolversGetRequest) String() string {
 func (*ResolversGetRequest) ProtoMessage() {}
 
 func (x *ResolversGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[231]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[233]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13552,7 +13680,7 @@ func (x *ResolversGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversGetRequest.ProtoReflect.Descriptor instead.
 func (*ResolversGetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{231}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{233}
 }
 
 type ResolversGetResponse struct {
@@ -13565,7 +13693,7 @@ type ResolversGetResponse struct {
 
 func (x *ResolversGetResponse) Reset() {
 	*x = ResolversGetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[232]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[234]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13577,7 +13705,7 @@ func (x *ResolversGetResponse) String() string {
 func (*ResolversGetResponse) ProtoMessage() {}
 
 func (x *ResolversGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[232]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[234]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13590,7 +13718,7 @@ func (x *ResolversGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversGetResponse.ProtoReflect.Descriptor instead.
 func (*ResolversGetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{232}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{234}
 }
 
 func (x *ResolversGetResponse) GetConfigured() []string {
@@ -13616,7 +13744,7 @@ type ResolversSetRequest struct {
 
 func (x *ResolversSetRequest) Reset() {
 	*x = ResolversSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[233]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[235]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13628,7 +13756,7 @@ func (x *ResolversSetRequest) String() string {
 func (*ResolversSetRequest) ProtoMessage() {}
 
 func (x *ResolversSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[233]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[235]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13641,7 +13769,7 @@ func (x *ResolversSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversSetRequest.ProtoReflect.Descriptor instead.
 func (*ResolversSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{233}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{235}
 }
 
 func (x *ResolversSetRequest) GetServers() []string {
@@ -13660,7 +13788,7 @@ type ResolversSetResponse struct {
 
 func (x *ResolversSetResponse) Reset() {
 	*x = ResolversSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[234]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[236]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13672,7 +13800,7 @@ func (x *ResolversSetResponse) String() string {
 func (*ResolversSetResponse) ProtoMessage() {}
 
 func (x *ResolversSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[234]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[236]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13685,7 +13813,7 @@ func (x *ResolversSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolversSetResponse.ProtoReflect.Descriptor instead.
 func (*ResolversSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{234}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{236}
 }
 
 func (x *ResolversSetResponse) GetChanged() bool {
@@ -13703,7 +13831,7 @@ type TimeSyncGetRequest struct {
 
 func (x *TimeSyncGetRequest) Reset() {
 	*x = TimeSyncGetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[235]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[237]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13715,7 +13843,7 @@ func (x *TimeSyncGetRequest) String() string {
 func (*TimeSyncGetRequest) ProtoMessage() {}
 
 func (x *TimeSyncGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[235]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[237]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13728,7 +13856,7 @@ func (x *TimeSyncGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncGetRequest.ProtoReflect.Descriptor instead.
 func (*TimeSyncGetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{235}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{237}
 }
 
 type TimeSyncGetResponse struct {
@@ -13748,7 +13876,7 @@ type TimeSyncGetResponse struct {
 
 func (x *TimeSyncGetResponse) Reset() {
 	*x = TimeSyncGetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[236]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[238]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13760,7 +13888,7 @@ func (x *TimeSyncGetResponse) String() string {
 func (*TimeSyncGetResponse) ProtoMessage() {}
 
 func (x *TimeSyncGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[236]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[238]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13773,7 +13901,7 @@ func (x *TimeSyncGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncGetResponse.ProtoReflect.Descriptor instead.
 func (*TimeSyncGetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{236}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{238}
 }
 
 func (x *TimeSyncGetResponse) GetEnabled() bool {
@@ -13849,7 +13977,7 @@ type TimeSyncSetRequest struct {
 
 func (x *TimeSyncSetRequest) Reset() {
 	*x = TimeSyncSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[237]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[239]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13861,7 +13989,7 @@ func (x *TimeSyncSetRequest) String() string {
 func (*TimeSyncSetRequest) ProtoMessage() {}
 
 func (x *TimeSyncSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[237]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[239]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13874,7 +14002,7 @@ func (x *TimeSyncSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncSetRequest.ProtoReflect.Descriptor instead.
 func (*TimeSyncSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{237}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{239}
 }
 
 func (x *TimeSyncSetRequest) GetEnabled() bool {
@@ -13900,7 +14028,7 @@ type TimeSyncSetResponse struct {
 
 func (x *TimeSyncSetResponse) Reset() {
 	*x = TimeSyncSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[238]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[240]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13912,7 +14040,7 @@ func (x *TimeSyncSetResponse) String() string {
 func (*TimeSyncSetResponse) ProtoMessage() {}
 
 func (x *TimeSyncSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[238]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[240]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13925,7 +14053,7 @@ func (x *TimeSyncSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeSyncSetResponse.ProtoReflect.Descriptor instead.
 func (*TimeSyncSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{238}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{240}
 }
 
 func (x *TimeSyncSetResponse) GetChanged() bool {
@@ -13944,7 +14072,7 @@ type OSUpdatesSetRequest struct {
 
 func (x *OSUpdatesSetRequest) Reset() {
 	*x = OSUpdatesSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[239]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[241]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13956,7 +14084,7 @@ func (x *OSUpdatesSetRequest) String() string {
 func (*OSUpdatesSetRequest) ProtoMessage() {}
 
 func (x *OSUpdatesSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[239]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[241]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13969,7 +14097,7 @@ func (x *OSUpdatesSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSUpdatesSetRequest.ProtoReflect.Descriptor instead.
 func (*OSUpdatesSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{239}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{241}
 }
 
 func (x *OSUpdatesSetRequest) GetEnabled() bool {
@@ -13988,7 +14116,7 @@ type OSUpdatesSetResponse struct {
 
 func (x *OSUpdatesSetResponse) Reset() {
 	*x = OSUpdatesSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[240]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[242]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14000,7 +14128,7 @@ func (x *OSUpdatesSetResponse) String() string {
 func (*OSUpdatesSetResponse) ProtoMessage() {}
 
 func (x *OSUpdatesSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[240]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[242]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14013,7 +14141,7 @@ func (x *OSUpdatesSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OSUpdatesSetResponse.ProtoReflect.Descriptor instead.
 func (*OSUpdatesSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{240}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{242}
 }
 
 func (x *OSUpdatesSetResponse) GetChanged() bool {
@@ -14033,7 +14161,7 @@ type SSHSettingsSetRequest struct {
 
 func (x *SSHSettingsSetRequest) Reset() {
 	*x = SSHSettingsSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[241]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[243]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14045,7 +14173,7 @@ func (x *SSHSettingsSetRequest) String() string {
 func (*SSHSettingsSetRequest) ProtoMessage() {}
 
 func (x *SSHSettingsSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[241]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[243]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14058,7 +14186,7 @@ func (x *SSHSettingsSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSettingsSetRequest.ProtoReflect.Descriptor instead.
 func (*SSHSettingsSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{241}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{243}
 }
 
 func (x *SSHSettingsSetRequest) GetPasswordAuth() bool {
@@ -14084,7 +14212,7 @@ type SSHSettingsSetResponse struct {
 
 func (x *SSHSettingsSetResponse) Reset() {
 	*x = SSHSettingsSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[242]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[244]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14096,7 +14224,7 @@ func (x *SSHSettingsSetResponse) String() string {
 func (*SSHSettingsSetResponse) ProtoMessage() {}
 
 func (x *SSHSettingsSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[242]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[244]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14109,7 +14237,7 @@ func (x *SSHSettingsSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHSettingsSetResponse.ProtoReflect.Descriptor instead.
 func (*SSHSettingsSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{242}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{244}
 }
 
 func (x *SSHSettingsSetResponse) GetChanged() bool {
@@ -14128,7 +14256,7 @@ type ServerRebootRequest struct {
 
 func (x *ServerRebootRequest) Reset() {
 	*x = ServerRebootRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[243]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[245]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14140,7 +14268,7 @@ func (x *ServerRebootRequest) String() string {
 func (*ServerRebootRequest) ProtoMessage() {}
 
 func (x *ServerRebootRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[243]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[245]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14153,7 +14281,7 @@ func (x *ServerRebootRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerRebootRequest.ProtoReflect.Descriptor instead.
 func (*ServerRebootRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{243}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{245}
 }
 
 func (x *ServerRebootRequest) GetForce() bool {
@@ -14171,7 +14299,7 @@ type ServerRebootResponse struct {
 
 func (x *ServerRebootResponse) Reset() {
 	*x = ServerRebootResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[244]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[246]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14183,7 +14311,7 @@ func (x *ServerRebootResponse) String() string {
 func (*ServerRebootResponse) ProtoMessage() {}
 
 func (x *ServerRebootResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[244]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[246]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14196,7 +14324,7 @@ func (x *ServerRebootResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerRebootResponse.ProtoReflect.Descriptor instead.
 func (*ServerRebootResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{244}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{246}
 }
 
 type FirewallPort struct {
@@ -14209,7 +14337,7 @@ type FirewallPort struct {
 
 func (x *FirewallPort) Reset() {
 	*x = FirewallPort{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[245]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[247]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14221,7 +14349,7 @@ func (x *FirewallPort) String() string {
 func (*FirewallPort) ProtoMessage() {}
 
 func (x *FirewallPort) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[245]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[247]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14234,7 +14362,7 @@ func (x *FirewallPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallPort.ProtoReflect.Descriptor instead.
 func (*FirewallPort) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{245}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{247}
 }
 
 func (x *FirewallPort) GetPort() string {
@@ -14261,7 +14389,7 @@ type FirewallBan struct {
 
 func (x *FirewallBan) Reset() {
 	*x = FirewallBan{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[246]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[248]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14273,7 +14401,7 @@ func (x *FirewallBan) String() string {
 func (*FirewallBan) ProtoMessage() {}
 
 func (x *FirewallBan) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[246]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[248]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14286,7 +14414,7 @@ func (x *FirewallBan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallBan.ProtoReflect.Descriptor instead.
 func (*FirewallBan) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{246}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{248}
 }
 
 func (x *FirewallBan) GetIp() string {
@@ -14314,7 +14442,7 @@ type FirewallRestriction struct {
 
 func (x *FirewallRestriction) Reset() {
 	*x = FirewallRestriction{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[247]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[249]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14326,7 +14454,7 @@ func (x *FirewallRestriction) String() string {
 func (*FirewallRestriction) ProtoMessage() {}
 
 func (x *FirewallRestriction) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[247]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[249]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14339,7 +14467,7 @@ func (x *FirewallRestriction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallRestriction.ProtoReflect.Descriptor instead.
 func (*FirewallRestriction) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{247}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{249}
 }
 
 func (x *FirewallRestriction) GetName() string {
@@ -14390,7 +14518,7 @@ type FirewallApplyRequest struct {
 
 func (x *FirewallApplyRequest) Reset() {
 	*x = FirewallApplyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[248]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[250]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14402,7 +14530,7 @@ func (x *FirewallApplyRequest) String() string {
 func (*FirewallApplyRequest) ProtoMessage() {}
 
 func (x *FirewallApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[248]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[250]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14415,7 +14543,7 @@ func (x *FirewallApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallApplyRequest.ProtoReflect.Descriptor instead.
 func (*FirewallApplyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{248}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{250}
 }
 
 func (x *FirewallApplyRequest) GetEnabled() bool {
@@ -14532,7 +14660,7 @@ type FirewallApplyResponse struct {
 
 func (x *FirewallApplyResponse) Reset() {
 	*x = FirewallApplyResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[249]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[251]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14544,7 +14672,7 @@ func (x *FirewallApplyResponse) String() string {
 func (*FirewallApplyResponse) ProtoMessage() {}
 
 func (x *FirewallApplyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[249]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[251]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14557,7 +14685,7 @@ func (x *FirewallApplyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallApplyResponse.ProtoReflect.Descriptor instead.
 func (*FirewallApplyResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{249}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{251}
 }
 
 func (x *FirewallApplyResponse) GetChanged() bool {
@@ -14575,7 +14703,7 @@ type PGStatusRequest struct {
 
 func (x *PGStatusRequest) Reset() {
 	*x = PGStatusRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[250]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[252]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14587,7 +14715,7 @@ func (x *PGStatusRequest) String() string {
 func (*PGStatusRequest) ProtoMessage() {}
 
 func (x *PGStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[250]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[252]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14600,7 +14728,7 @@ func (x *PGStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGStatusRequest.ProtoReflect.Descriptor instead.
 func (*PGStatusRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{250}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{252}
 }
 
 type PGStatusResponse struct {
@@ -14615,7 +14743,7 @@ type PGStatusResponse struct {
 
 func (x *PGStatusResponse) Reset() {
 	*x = PGStatusResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[251]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[253]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14627,7 +14755,7 @@ func (x *PGStatusResponse) String() string {
 func (*PGStatusResponse) ProtoMessage() {}
 
 func (x *PGStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[251]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[253]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14640,7 +14768,7 @@ func (x *PGStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGStatusResponse.ProtoReflect.Descriptor instead.
 func (*PGStatusResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{251}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{253}
 }
 
 func (x *PGStatusResponse) GetInstalled() bool {
@@ -14680,7 +14808,7 @@ type PGSetEnabledRequest struct {
 
 func (x *PGSetEnabledRequest) Reset() {
 	*x = PGSetEnabledRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[252]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[254]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14692,7 +14820,7 @@ func (x *PGSetEnabledRequest) String() string {
 func (*PGSetEnabledRequest) ProtoMessage() {}
 
 func (x *PGSetEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[252]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[254]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14705,7 +14833,7 @@ func (x *PGSetEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGSetEnabledRequest.ProtoReflect.Descriptor instead.
 func (*PGSetEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{252}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{254}
 }
 
 func (x *PGSetEnabledRequest) GetEnabled() bool {
@@ -14725,7 +14853,7 @@ type PGGrant struct {
 
 func (x *PGGrant) Reset() {
 	*x = PGGrant{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[253]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[255]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14737,7 +14865,7 @@ func (x *PGGrant) String() string {
 func (*PGGrant) ProtoMessage() {}
 
 func (x *PGGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[253]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[255]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14750,7 +14878,7 @@ func (x *PGGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGGrant.ProtoReflect.Descriptor instead.
 func (*PGGrant) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{253}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{255}
 }
 
 func (x *PGGrant) GetDatabase() string {
@@ -14778,7 +14906,7 @@ type PGUser struct {
 
 func (x *PGUser) Reset() {
 	*x = PGUser{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[254]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[256]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14790,7 +14918,7 @@ func (x *PGUser) String() string {
 func (*PGUser) ProtoMessage() {}
 
 func (x *PGUser) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[254]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[256]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14803,7 +14931,7 @@ func (x *PGUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGUser.ProtoReflect.Descriptor instead.
 func (*PGUser) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{254}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{256}
 }
 
 func (x *PGUser) GetName() string {
@@ -14840,7 +14968,7 @@ type PGAccountApplyRequest struct {
 
 func (x *PGAccountApplyRequest) Reset() {
 	*x = PGAccountApplyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[255]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14852,7 +14980,7 @@ func (x *PGAccountApplyRequest) String() string {
 func (*PGAccountApplyRequest) ProtoMessage() {}
 
 func (x *PGAccountApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[255]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14865,7 +14993,7 @@ func (x *PGAccountApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGAccountApplyRequest.ProtoReflect.Descriptor instead.
 func (*PGAccountApplyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{255}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{257}
 }
 
 func (x *PGAccountApplyRequest) GetUsername() string {
@@ -14911,7 +15039,7 @@ type PGAccountApplyResponse struct {
 
 func (x *PGAccountApplyResponse) Reset() {
 	*x = PGAccountApplyResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14923,7 +15051,7 @@ func (x *PGAccountApplyResponse) String() string {
 func (*PGAccountApplyResponse) ProtoMessage() {}
 
 func (x *PGAccountApplyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14936,7 +15064,7 @@ func (x *PGAccountApplyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGAccountApplyResponse.ProtoReflect.Descriptor instead.
 func (*PGAccountApplyResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{256}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{258}
 }
 
 type PGAccountRemoveRequest struct {
@@ -14948,7 +15076,7 @@ type PGAccountRemoveRequest struct {
 
 func (x *PGAccountRemoveRequest) Reset() {
 	*x = PGAccountRemoveRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14960,7 +15088,7 @@ func (x *PGAccountRemoveRequest) String() string {
 func (*PGAccountRemoveRequest) ProtoMessage() {}
 
 func (x *PGAccountRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14973,7 +15101,7 @@ func (x *PGAccountRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGAccountRemoveRequest.ProtoReflect.Descriptor instead.
 func (*PGAccountRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{257}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{259}
 }
 
 func (x *PGAccountRemoveRequest) GetUsername() string {
@@ -14992,7 +15120,7 @@ type PGDatabaseSizesRequest struct {
 
 func (x *PGDatabaseSizesRequest) Reset() {
 	*x = PGDatabaseSizesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15004,7 +15132,7 @@ func (x *PGDatabaseSizesRequest) String() string {
 func (*PGDatabaseSizesRequest) ProtoMessage() {}
 
 func (x *PGDatabaseSizesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15017,7 +15145,7 @@ func (x *PGDatabaseSizesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGDatabaseSizesRequest.ProtoReflect.Descriptor instead.
 func (*PGDatabaseSizesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{258}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *PGDatabaseSizesRequest) GetUsername() string {
@@ -15037,7 +15165,7 @@ type PGDatabaseDropRequest struct {
 
 func (x *PGDatabaseDropRequest) Reset() {
 	*x = PGDatabaseDropRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15049,7 +15177,7 @@ func (x *PGDatabaseDropRequest) String() string {
 func (*PGDatabaseDropRequest) ProtoMessage() {}
 
 func (x *PGDatabaseDropRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15062,7 +15190,7 @@ func (x *PGDatabaseDropRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGDatabaseDropRequest.ProtoReflect.Descriptor instead.
 func (*PGDatabaseDropRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{259}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *PGDatabaseDropRequest) GetUsername() string {
@@ -15090,7 +15218,7 @@ type PGDatabaseRenameRequest struct {
 
 func (x *PGDatabaseRenameRequest) Reset() {
 	*x = PGDatabaseRenameRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15102,7 +15230,7 @@ func (x *PGDatabaseRenameRequest) String() string {
 func (*PGDatabaseRenameRequest) ProtoMessage() {}
 
 func (x *PGDatabaseRenameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15115,7 +15243,7 @@ func (x *PGDatabaseRenameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PGDatabaseRenameRequest.ProtoReflect.Descriptor instead.
 func (*PGDatabaseRenameRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{260}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *PGDatabaseRenameRequest) GetUsername() string {
@@ -15155,7 +15283,7 @@ type AppSpec struct {
 
 func (x *AppSpec) Reset() {
 	*x = AppSpec{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[263]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15167,7 +15295,7 @@ func (x *AppSpec) String() string {
 func (*AppSpec) ProtoMessage() {}
 
 func (x *AppSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[263]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15180,7 +15308,7 @@ func (x *AppSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppSpec.ProtoReflect.Descriptor instead.
 func (*AppSpec) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{261}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{263}
 }
 
 func (x *AppSpec) GetId() string {
@@ -15250,7 +15378,7 @@ type AppsApplyRequest struct {
 
 func (x *AppsApplyRequest) Reset() {
 	*x = AppsApplyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15262,7 +15390,7 @@ func (x *AppsApplyRequest) String() string {
 func (*AppsApplyRequest) ProtoMessage() {}
 
 func (x *AppsApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15275,7 +15403,7 @@ func (x *AppsApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsApplyRequest.ProtoReflect.Descriptor instead.
 func (*AppsApplyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{262}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *AppsApplyRequest) GetUsername() string {
@@ -15307,7 +15435,7 @@ type AppsApplyResponse struct {
 
 func (x *AppsApplyResponse) Reset() {
 	*x = AppsApplyResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15319,7 +15447,7 @@ func (x *AppsApplyResponse) String() string {
 func (*AppsApplyResponse) ProtoMessage() {}
 
 func (x *AppsApplyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15332,7 +15460,7 @@ func (x *AppsApplyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsApplyResponse.ProtoReflect.Descriptor instead.
 func (*AppsApplyResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{263}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{265}
 }
 
 type AppsRemoveRequest struct {
@@ -15344,7 +15472,7 @@ type AppsRemoveRequest struct {
 
 func (x *AppsRemoveRequest) Reset() {
 	*x = AppsRemoveRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15356,7 +15484,7 @@ func (x *AppsRemoveRequest) String() string {
 func (*AppsRemoveRequest) ProtoMessage() {}
 
 func (x *AppsRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15369,7 +15497,7 @@ func (x *AppsRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsRemoveRequest.ProtoReflect.Descriptor instead.
 func (*AppsRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{264}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{266}
 }
 
 func (x *AppsRemoveRequest) GetUsername() string {
@@ -15388,7 +15516,7 @@ type AppsRemoveResponse struct {
 
 func (x *AppsRemoveResponse) Reset() {
 	*x = AppsRemoveResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15400,7 +15528,7 @@ func (x *AppsRemoveResponse) String() string {
 func (*AppsRemoveResponse) ProtoMessage() {}
 
 func (x *AppsRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15413,7 +15541,7 @@ func (x *AppsRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsRemoveResponse.ProtoReflect.Descriptor instead.
 func (*AppsRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{265}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *AppsRemoveResponse) GetRemoved() uint32 {
@@ -15433,7 +15561,7 @@ type AppRef struct {
 
 func (x *AppRef) Reset() {
 	*x = AppRef{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15445,7 +15573,7 @@ func (x *AppRef) String() string {
 func (*AppRef) ProtoMessage() {}
 
 func (x *AppRef) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15458,7 +15586,7 @@ func (x *AppRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppRef.ProtoReflect.Descriptor instead.
 func (*AppRef) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{266}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *AppRef) GetUsername() string {
@@ -15485,7 +15613,7 @@ type AppStatesRequest struct {
 
 func (x *AppStatesRequest) Reset() {
 	*x = AppStatesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15497,7 +15625,7 @@ func (x *AppStatesRequest) String() string {
 func (*AppStatesRequest) ProtoMessage() {}
 
 func (x *AppStatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15510,7 +15638,7 @@ func (x *AppStatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppStatesRequest.ProtoReflect.Descriptor instead.
 func (*AppStatesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{267}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{269}
 }
 
 func (x *AppStatesRequest) GetUsername() string {
@@ -15537,7 +15665,7 @@ type AppUnitState struct {
 
 func (x *AppUnitState) Reset() {
 	*x = AppUnitState{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[268]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15549,7 +15677,7 @@ func (x *AppUnitState) String() string {
 func (*AppUnitState) ProtoMessage() {}
 
 func (x *AppUnitState) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[268]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15562,7 +15690,7 @@ func (x *AppUnitState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppUnitState.ProtoReflect.Descriptor instead.
 func (*AppUnitState) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{268}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *AppUnitState) GetActive() string {
@@ -15588,7 +15716,7 @@ type AppStatesResponse struct {
 
 func (x *AppStatesResponse) Reset() {
 	*x = AppStatesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[269]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15600,7 +15728,7 @@ func (x *AppStatesResponse) String() string {
 func (*AppStatesResponse) ProtoMessage() {}
 
 func (x *AppStatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[269]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15613,7 +15741,7 @@ func (x *AppStatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppStatesResponse.ProtoReflect.Descriptor instead.
 func (*AppStatesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{269}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *AppStatesResponse) GetStates() map[string]*AppUnitState {
@@ -15634,7 +15762,7 @@ type AppLogsRequest struct {
 
 func (x *AppLogsRequest) Reset() {
 	*x = AppLogsRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[270]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15646,7 +15774,7 @@ func (x *AppLogsRequest) String() string {
 func (*AppLogsRequest) ProtoMessage() {}
 
 func (x *AppLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[270]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15659,7 +15787,7 @@ func (x *AppLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppLogsRequest.ProtoReflect.Descriptor instead.
 func (*AppLogsRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{270}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *AppLogsRequest) GetUsername() string {
@@ -15692,7 +15820,7 @@ type AppLogsResponse struct {
 
 func (x *AppLogsResponse) Reset() {
 	*x = AppLogsResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[271]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15704,7 +15832,7 @@ func (x *AppLogsResponse) String() string {
 func (*AppLogsResponse) ProtoMessage() {}
 
 func (x *AppLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[271]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15717,7 +15845,7 @@ func (x *AppLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppLogsResponse.ProtoReflect.Descriptor instead.
 func (*AppLogsResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{271}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{273}
 }
 
 func (x *AppLogsResponse) GetText() string {
@@ -15737,7 +15865,7 @@ type AppInstallRequest struct {
 
 func (x *AppInstallRequest) Reset() {
 	*x = AppInstallRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[272]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15749,7 +15877,7 @@ func (x *AppInstallRequest) String() string {
 func (*AppInstallRequest) ProtoMessage() {}
 
 func (x *AppInstallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[272]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15762,7 +15890,7 @@ func (x *AppInstallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppInstallRequest.ProtoReflect.Descriptor instead.
 func (*AppInstallRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{272}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *AppInstallRequest) GetUsername() string {
@@ -15787,7 +15915,7 @@ type AppRuntimesRequest struct {
 
 func (x *AppRuntimesRequest) Reset() {
 	*x = AppRuntimesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[273]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15799,7 +15927,7 @@ func (x *AppRuntimesRequest) String() string {
 func (*AppRuntimesRequest) ProtoMessage() {}
 
 func (x *AppRuntimesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[273]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15812,7 +15940,7 @@ func (x *AppRuntimesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppRuntimesRequest.ProtoReflect.Descriptor instead.
 func (*AppRuntimesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{273}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{275}
 }
 
 type AppRuntimesResponse struct {
@@ -15825,7 +15953,7 @@ type AppRuntimesResponse struct {
 
 func (x *AppRuntimesResponse) Reset() {
 	*x = AppRuntimesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[274]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15837,7 +15965,7 @@ func (x *AppRuntimesResponse) String() string {
 func (*AppRuntimesResponse) ProtoMessage() {}
 
 func (x *AppRuntimesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[274]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15850,7 +15978,7 @@ func (x *AppRuntimesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppRuntimesResponse.ProtoReflect.Descriptor instead.
 func (*AppRuntimesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{274}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *AppRuntimesResponse) GetNode() string {
@@ -15878,7 +16006,7 @@ type RecipeArchive struct {
 
 func (x *RecipeArchive) Reset() {
 	*x = RecipeArchive{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[275]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15890,7 +16018,7 @@ func (x *RecipeArchive) String() string {
 func (*RecipeArchive) ProtoMessage() {}
 
 func (x *RecipeArchive) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[275]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15903,7 +16031,7 @@ func (x *RecipeArchive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeArchive.ProtoReflect.Descriptor instead.
 func (*RecipeArchive) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{275}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *RecipeArchive) GetUrl() string {
@@ -15937,7 +16065,7 @@ type RecipeStep struct {
 
 func (x *RecipeStep) Reset() {
 	*x = RecipeStep{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[276]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15949,7 +16077,7 @@ func (x *RecipeStep) String() string {
 func (*RecipeStep) ProtoMessage() {}
 
 func (x *RecipeStep) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[276]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15962,7 +16090,7 @@ func (x *RecipeStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeStep.ProtoReflect.Descriptor instead.
 func (*RecipeStep) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{276}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *RecipeStep) GetArgv() []string {
@@ -15991,7 +16119,7 @@ type RecipeRunRequest struct {
 
 func (x *RecipeRunRequest) Reset() {
 	*x = RecipeRunRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[277]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16003,7 +16131,7 @@ func (x *RecipeRunRequest) String() string {
 func (*RecipeRunRequest) ProtoMessage() {}
 
 func (x *RecipeRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[277]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16016,7 +16144,7 @@ func (x *RecipeRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeRunRequest.ProtoReflect.Descriptor instead.
 func (*RecipeRunRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{277}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *RecipeRunRequest) GetUsername() string {
@@ -16058,7 +16186,7 @@ type RecipeRunResponse struct {
 
 func (x *RecipeRunResponse) Reset() {
 	*x = RecipeRunResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[278]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16070,7 +16198,7 @@ func (x *RecipeRunResponse) String() string {
 func (*RecipeRunResponse) ProtoMessage() {}
 
 func (x *RecipeRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[278]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16083,7 +16211,7 @@ func (x *RecipeRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeRunResponse.ProtoReflect.Descriptor instead.
 func (*RecipeRunResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{278}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *RecipeRunResponse) GetFailedStep() int32 {
@@ -16117,7 +16245,7 @@ type FolderClearRequest struct {
 
 func (x *FolderClearRequest) Reset() {
 	*x = FolderClearRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[279]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16129,7 +16257,7 @@ func (x *FolderClearRequest) String() string {
 func (*FolderClearRequest) ProtoMessage() {}
 
 func (x *FolderClearRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[279]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16142,7 +16270,7 @@ func (x *FolderClearRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FolderClearRequest.ProtoReflect.Descriptor instead.
 func (*FolderClearRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{279}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *FolderClearRequest) GetUsername() string {
@@ -16168,7 +16296,7 @@ type WPDetectRequest struct {
 
 func (x *WPDetectRequest) Reset() {
 	*x = WPDetectRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[280]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16180,7 +16308,7 @@ func (x *WPDetectRequest) String() string {
 func (*WPDetectRequest) ProtoMessage() {}
 
 func (x *WPDetectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[280]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16193,7 +16321,7 @@ func (x *WPDetectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPDetectRequest.ProtoReflect.Descriptor instead.
 func (*WPDetectRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{280}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *WPDetectRequest) GetUsername() string {
@@ -16213,7 +16341,7 @@ type WPSite struct {
 
 func (x *WPSite) Reset() {
 	*x = WPSite{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[281]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16225,7 +16353,7 @@ func (x *WPSite) String() string {
 func (*WPSite) ProtoMessage() {}
 
 func (x *WPSite) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[281]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16238,7 +16366,7 @@ func (x *WPSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPSite.ProtoReflect.Descriptor instead.
 func (*WPSite) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{281}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *WPSite) GetFolder() string {
@@ -16264,7 +16392,7 @@ type WPDetectResponse struct {
 
 func (x *WPDetectResponse) Reset() {
 	*x = WPDetectResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[282]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16276,7 +16404,7 @@ func (x *WPDetectResponse) String() string {
 func (*WPDetectResponse) ProtoMessage() {}
 
 func (x *WPDetectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[282]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16289,7 +16417,7 @@ func (x *WPDetectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPDetectResponse.ProtoReflect.Descriptor instead.
 func (*WPDetectResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{282}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *WPDetectResponse) GetSites() []*WPSite {
@@ -16309,7 +16437,7 @@ type WPSiteRequest struct {
 
 func (x *WPSiteRequest) Reset() {
 	*x = WPSiteRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[283]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16321,7 +16449,7 @@ func (x *WPSiteRequest) String() string {
 func (*WPSiteRequest) ProtoMessage() {}
 
 func (x *WPSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[283]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16334,7 +16462,7 @@ func (x *WPSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPSiteRequest.ProtoReflect.Descriptor instead.
 func (*WPSiteRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{283}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *WPSiteRequest) GetUsername() string {
@@ -16366,7 +16494,7 @@ type WPDetailsResponse struct {
 
 func (x *WPDetailsResponse) Reset() {
 	*x = WPDetailsResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[284]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16378,7 +16506,7 @@ func (x *WPDetailsResponse) String() string {
 func (*WPDetailsResponse) ProtoMessage() {}
 
 func (x *WPDetailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[284]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16391,7 +16519,7 @@ func (x *WPDetailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPDetailsResponse.ProtoReflect.Descriptor instead.
 func (*WPDetailsResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{284}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *WPDetailsResponse) GetUrl() string {
@@ -16456,7 +16584,7 @@ type WPActionRequest struct {
 
 func (x *WPActionRequest) Reset() {
 	*x = WPActionRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[285]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16468,7 +16596,7 @@ func (x *WPActionRequest) String() string {
 func (*WPActionRequest) ProtoMessage() {}
 
 func (x *WPActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[285]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16481,7 +16609,7 @@ func (x *WPActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WPActionRequest.ProtoReflect.Descriptor instead.
 func (*WPActionRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{285}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{287}
 }
 
 func (x *WPActionRequest) GetUsername() string {
@@ -16527,7 +16655,7 @@ type ImportFilesRequest struct {
 
 func (x *ImportFilesRequest) Reset() {
 	*x = ImportFilesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[286]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16539,7 +16667,7 @@ func (x *ImportFilesRequest) String() string {
 func (*ImportFilesRequest) ProtoMessage() {}
 
 func (x *ImportFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[286]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16552,7 +16680,7 @@ func (x *ImportFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFilesRequest.ProtoReflect.Descriptor instead.
 func (*ImportFilesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{286}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{288}
 }
 
 type ImportFileInfo struct {
@@ -16566,7 +16694,7 @@ type ImportFileInfo struct {
 
 func (x *ImportFileInfo) Reset() {
 	*x = ImportFileInfo{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[287]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16578,7 +16706,7 @@ func (x *ImportFileInfo) String() string {
 func (*ImportFileInfo) ProtoMessage() {}
 
 func (x *ImportFileInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[287]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16591,7 +16719,7 @@ func (x *ImportFileInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFileInfo.ProtoReflect.Descriptor instead.
 func (*ImportFileInfo) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{287}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *ImportFileInfo) GetName() string {
@@ -16624,7 +16752,7 @@ type ImportFilesResponse struct {
 
 func (x *ImportFilesResponse) Reset() {
 	*x = ImportFilesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[288]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[290]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16636,7 +16764,7 @@ func (x *ImportFilesResponse) String() string {
 func (*ImportFilesResponse) ProtoMessage() {}
 
 func (x *ImportFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[288]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[290]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16649,7 +16777,7 @@ func (x *ImportFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFilesResponse.ProtoReflect.Descriptor instead.
 func (*ImportFilesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{288}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{290}
 }
 
 func (x *ImportFilesResponse) GetFiles() []*ImportFileInfo {
@@ -16668,7 +16796,7 @@ type ImportFileRequest struct {
 
 func (x *ImportFileRequest) Reset() {
 	*x = ImportFileRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[289]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[291]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16680,7 +16808,7 @@ func (x *ImportFileRequest) String() string {
 func (*ImportFileRequest) ProtoMessage() {}
 
 func (x *ImportFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[289]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[291]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16693,7 +16821,7 @@ func (x *ImportFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFileRequest.ProtoReflect.Descriptor instead.
 func (*ImportFileRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{289}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{291}
 }
 
 func (x *ImportFileRequest) GetFile() string {
@@ -16715,7 +16843,7 @@ type CPDomainMsg struct {
 
 func (x *CPDomainMsg) Reset() {
 	*x = CPDomainMsg{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[290]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[292]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16727,7 +16855,7 @@ func (x *CPDomainMsg) String() string {
 func (*CPDomainMsg) ProtoMessage() {}
 
 func (x *CPDomainMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[290]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[292]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16740,7 +16868,7 @@ func (x *CPDomainMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPDomainMsg.ProtoReflect.Descriptor instead.
 func (*CPDomainMsg) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{290}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{292}
 }
 
 func (x *CPDomainMsg) GetName() string {
@@ -16781,7 +16909,7 @@ type CPGrantMsg struct {
 
 func (x *CPGrantMsg) Reset() {
 	*x = CPGrantMsg{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[291]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[293]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16793,7 +16921,7 @@ func (x *CPGrantMsg) String() string {
 func (*CPGrantMsg) ProtoMessage() {}
 
 func (x *CPGrantMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[291]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[293]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16806,7 +16934,7 @@ func (x *CPGrantMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPGrantMsg.ProtoReflect.Descriptor instead.
 func (*CPGrantMsg) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{291}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{293}
 }
 
 func (x *CPGrantMsg) GetDatabase() string {
@@ -16834,7 +16962,7 @@ type CPDBUserMsg struct {
 
 func (x *CPDBUserMsg) Reset() {
 	*x = CPDBUserMsg{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[292]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[294]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16846,7 +16974,7 @@ func (x *CPDBUserMsg) String() string {
 func (*CPDBUserMsg) ProtoMessage() {}
 
 func (x *CPDBUserMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[292]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[294]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16859,7 +16987,7 @@ func (x *CPDBUserMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPDBUserMsg.ProtoReflect.Descriptor instead.
 func (*CPDBUserMsg) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{292}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{294}
 }
 
 func (x *CPDBUserMsg) GetName() string {
@@ -16895,7 +17023,7 @@ type CPMailboxMsg struct {
 
 func (x *CPMailboxMsg) Reset() {
 	*x = CPMailboxMsg{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[293]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[295]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16907,7 +17035,7 @@ func (x *CPMailboxMsg) String() string {
 func (*CPMailboxMsg) ProtoMessage() {}
 
 func (x *CPMailboxMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[293]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[295]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16920,7 +17048,7 @@ func (x *CPMailboxMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPMailboxMsg.ProtoReflect.Descriptor instead.
 func (*CPMailboxMsg) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{293}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{295}
 }
 
 func (x *CPMailboxMsg) GetDomain() string {
@@ -16962,7 +17090,7 @@ type CPForwarderMsg struct {
 
 func (x *CPForwarderMsg) Reset() {
 	*x = CPForwarderMsg{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[294]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[296]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16974,7 +17102,7 @@ func (x *CPForwarderMsg) String() string {
 func (*CPForwarderMsg) ProtoMessage() {}
 
 func (x *CPForwarderMsg) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[294]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[296]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16987,7 +17115,7 @@ func (x *CPForwarderMsg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPForwarderMsg.ProtoReflect.Descriptor instead.
 func (*CPForwarderMsg) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{294}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{296}
 }
 
 func (x *CPForwarderMsg) GetDomain() string {
@@ -17033,7 +17161,7 @@ type CPManifest struct {
 
 func (x *CPManifest) Reset() {
 	*x = CPManifest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[295]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[297]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17045,7 +17173,7 @@ func (x *CPManifest) String() string {
 func (*CPManifest) ProtoMessage() {}
 
 func (x *CPManifest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[295]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[297]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17058,7 +17186,7 @@ func (x *CPManifest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPManifest.ProtoReflect.Descriptor instead.
 func (*CPManifest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{295}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{297}
 }
 
 func (x *CPManifest) GetUser() string {
@@ -17170,7 +17298,7 @@ type ImportHomeRequest struct {
 
 func (x *ImportHomeRequest) Reset() {
 	*x = ImportHomeRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[296]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[298]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17182,7 +17310,7 @@ func (x *ImportHomeRequest) String() string {
 func (*ImportHomeRequest) ProtoMessage() {}
 
 func (x *ImportHomeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[296]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[298]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17195,7 +17323,7 @@ func (x *ImportHomeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportHomeRequest.ProtoReflect.Descriptor instead.
 func (*ImportHomeRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{296}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{298}
 }
 
 func (x *ImportHomeRequest) GetFile() string {
@@ -17233,7 +17361,7 @@ type ImportDatabaseRequest struct {
 
 func (x *ImportDatabaseRequest) Reset() {
 	*x = ImportDatabaseRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[297]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[299]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17245,7 +17373,7 @@ func (x *ImportDatabaseRequest) String() string {
 func (*ImportDatabaseRequest) ProtoMessage() {}
 
 func (x *ImportDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[297]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[299]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17258,7 +17386,7 @@ func (x *ImportDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*ImportDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{297}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{299}
 }
 
 func (x *ImportDatabaseRequest) GetFile() string {
@@ -17314,7 +17442,7 @@ type ImportUploadWriteRequest struct {
 
 func (x *ImportUploadWriteRequest) Reset() {
 	*x = ImportUploadWriteRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[298]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[300]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17326,7 +17454,7 @@ func (x *ImportUploadWriteRequest) String() string {
 func (*ImportUploadWriteRequest) ProtoMessage() {}
 
 func (x *ImportUploadWriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[298]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[300]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17339,7 +17467,7 @@ func (x *ImportUploadWriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportUploadWriteRequest.ProtoReflect.Descriptor instead.
 func (*ImportUploadWriteRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{298}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{300}
 }
 
 func (x *ImportUploadWriteRequest) GetId() string {
@@ -17372,7 +17500,7 @@ type ImportUploadResponse struct {
 
 func (x *ImportUploadResponse) Reset() {
 	*x = ImportUploadResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[299]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[301]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17384,7 +17512,7 @@ func (x *ImportUploadResponse) String() string {
 func (*ImportUploadResponse) ProtoMessage() {}
 
 func (x *ImportUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[299]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[301]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17397,7 +17525,7 @@ func (x *ImportUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportUploadResponse.ProtoReflect.Descriptor instead.
 func (*ImportUploadResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{299}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{301}
 }
 
 func (x *ImportUploadResponse) GetSize() int64 {
@@ -17417,7 +17545,7 @@ type ImportUploadFinishRequest struct {
 
 func (x *ImportUploadFinishRequest) Reset() {
 	*x = ImportUploadFinishRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[300]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[302]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17429,7 +17557,7 @@ func (x *ImportUploadFinishRequest) String() string {
 func (*ImportUploadFinishRequest) ProtoMessage() {}
 
 func (x *ImportUploadFinishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[300]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[302]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17442,7 +17570,7 @@ func (x *ImportUploadFinishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportUploadFinishRequest.ProtoReflect.Descriptor instead.
 func (*ImportUploadFinishRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{300}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{302}
 }
 
 func (x *ImportUploadFinishRequest) GetId() string {
@@ -17468,7 +17596,7 @@ type ImportUploadAbortRequest struct {
 
 func (x *ImportUploadAbortRequest) Reset() {
 	*x = ImportUploadAbortRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[301]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[303]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17480,7 +17608,7 @@ func (x *ImportUploadAbortRequest) String() string {
 func (*ImportUploadAbortRequest) ProtoMessage() {}
 
 func (x *ImportUploadAbortRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[301]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[303]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17493,7 +17621,7 @@ func (x *ImportUploadAbortRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportUploadAbortRequest.ProtoReflect.Descriptor instead.
 func (*ImportUploadAbortRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{301}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{303}
 }
 
 func (x *ImportUploadAbortRequest) GetId() string {
@@ -17513,7 +17641,7 @@ type ImportFetchRequest struct {
 
 func (x *ImportFetchRequest) Reset() {
 	*x = ImportFetchRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[302]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[304]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17525,7 +17653,7 @@ func (x *ImportFetchRequest) String() string {
 func (*ImportFetchRequest) ProtoMessage() {}
 
 func (x *ImportFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[302]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[304]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17538,7 +17666,7 @@ func (x *ImportFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFetchRequest.ProtoReflect.Descriptor instead.
 func (*ImportFetchRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{302}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{304}
 }
 
 func (x *ImportFetchRequest) GetUrl() string {
@@ -17563,7 +17691,7 @@ type WAFStatusRequest struct {
 
 func (x *WAFStatusRequest) Reset() {
 	*x = WAFStatusRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[303]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[305]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17575,7 +17703,7 @@ func (x *WAFStatusRequest) String() string {
 func (*WAFStatusRequest) ProtoMessage() {}
 
 func (x *WAFStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[303]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[305]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17588,7 +17716,7 @@ func (x *WAFStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFStatusRequest.ProtoReflect.Descriptor instead.
 func (*WAFStatusRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{303}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{305}
 }
 
 type WAFStatusResponse struct {
@@ -17601,7 +17729,7 @@ type WAFStatusResponse struct {
 
 func (x *WAFStatusResponse) Reset() {
 	*x = WAFStatusResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[304]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[306]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17613,7 +17741,7 @@ func (x *WAFStatusResponse) String() string {
 func (*WAFStatusResponse) ProtoMessage() {}
 
 func (x *WAFStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[304]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[306]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17626,7 +17754,7 @@ func (x *WAFStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFStatusResponse.ProtoReflect.Descriptor instead.
 func (*WAFStatusResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{304}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{306}
 }
 
 func (x *WAFStatusResponse) GetInstalled() bool {
@@ -17654,7 +17782,7 @@ type WAFLogRequest struct {
 
 func (x *WAFLogRequest) Reset() {
 	*x = WAFLogRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[305]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[307]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17666,7 +17794,7 @@ func (x *WAFLogRequest) String() string {
 func (*WAFLogRequest) ProtoMessage() {}
 
 func (x *WAFLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[305]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[307]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17679,7 +17807,7 @@ func (x *WAFLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFLogRequest.ProtoReflect.Descriptor instead.
 func (*WAFLogRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{305}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{307}
 }
 
 func (x *WAFLogRequest) GetHosts() []string {
@@ -17713,7 +17841,7 @@ type WAFRuleHit struct {
 
 func (x *WAFRuleHit) Reset() {
 	*x = WAFRuleHit{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[306]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[308]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17725,7 +17853,7 @@ func (x *WAFRuleHit) String() string {
 func (*WAFRuleHit) ProtoMessage() {}
 
 func (x *WAFRuleHit) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[306]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[308]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17738,7 +17866,7 @@ func (x *WAFRuleHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFRuleHit.ProtoReflect.Descriptor instead.
 func (*WAFRuleHit) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{306}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{308}
 }
 
 func (x *WAFRuleHit) GetId() string {
@@ -17770,7 +17898,7 @@ type WAFLogEntry struct {
 
 func (x *WAFLogEntry) Reset() {
 	*x = WAFLogEntry{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[307]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[309]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17782,7 +17910,7 @@ func (x *WAFLogEntry) String() string {
 func (*WAFLogEntry) ProtoMessage() {}
 
 func (x *WAFLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[307]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[309]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17795,7 +17923,7 @@ func (x *WAFLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFLogEntry.ProtoReflect.Descriptor instead.
 func (*WAFLogEntry) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{307}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{309}
 }
 
 func (x *WAFLogEntry) GetTime() string {
@@ -17856,7 +17984,7 @@ type WAFLogResponse struct {
 
 func (x *WAFLogResponse) Reset() {
 	*x = WAFLogResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[308]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17868,7 +17996,7 @@ func (x *WAFLogResponse) String() string {
 func (*WAFLogResponse) ProtoMessage() {}
 
 func (x *WAFLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[308]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17881,7 +18009,7 @@ func (x *WAFLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WAFLogResponse.ProtoReflect.Descriptor instead.
 func (*WAFLogResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{308}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{310}
 }
 
 func (x *WAFLogResponse) GetEntries() []*WAFLogEntry {
@@ -17903,7 +18031,7 @@ type RedisApplyRequest struct {
 
 func (x *RedisApplyRequest) Reset() {
 	*x = RedisApplyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[309]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17915,7 +18043,7 @@ func (x *RedisApplyRequest) String() string {
 func (*RedisApplyRequest) ProtoMessage() {}
 
 func (x *RedisApplyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[309]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17928,7 +18056,7 @@ func (x *RedisApplyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedisApplyRequest.ProtoReflect.Descriptor instead.
 func (*RedisApplyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{309}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{311}
 }
 
 func (x *RedisApplyRequest) GetUsername() string {
@@ -17968,7 +18096,7 @@ type RedisRef struct {
 
 func (x *RedisRef) Reset() {
 	*x = RedisRef{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17980,7 +18108,7 @@ func (x *RedisRef) String() string {
 func (*RedisRef) ProtoMessage() {}
 
 func (x *RedisRef) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[310]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17993,7 +18121,7 @@ func (x *RedisRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedisRef.ProtoReflect.Descriptor instead.
 func (*RedisRef) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{310}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{312}
 }
 
 func (x *RedisRef) GetUsername() string {
@@ -18015,7 +18143,7 @@ type RedisStatusResponse struct {
 
 func (x *RedisStatusResponse) Reset() {
 	*x = RedisStatusResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18027,7 +18155,7 @@ func (x *RedisStatusResponse) String() string {
 func (*RedisStatusResponse) ProtoMessage() {}
 
 func (x *RedisStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[311]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18040,7 +18168,7 @@ func (x *RedisStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedisStatusResponse.ProtoReflect.Descriptor instead.
 func (*RedisStatusResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{311}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{313}
 }
 
 func (x *RedisStatusResponse) GetActive() string {
@@ -18081,7 +18209,7 @@ type MalwareScanRequest struct {
 
 func (x *MalwareScanRequest) Reset() {
 	*x = MalwareScanRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18093,7 +18221,7 @@ func (x *MalwareScanRequest) String() string {
 func (*MalwareScanRequest) ProtoMessage() {}
 
 func (x *MalwareScanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[312]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18106,7 +18234,7 @@ func (x *MalwareScanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MalwareScanRequest.ProtoReflect.Descriptor instead.
 func (*MalwareScanRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{312}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{314}
 }
 
 func (x *MalwareScanRequest) GetUsername() string {
@@ -18133,7 +18261,7 @@ type MalwareHit struct {
 
 func (x *MalwareHit) Reset() {
 	*x = MalwareHit{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18145,7 +18273,7 @@ func (x *MalwareHit) String() string {
 func (*MalwareHit) ProtoMessage() {}
 
 func (x *MalwareHit) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[313]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18158,7 +18286,7 @@ func (x *MalwareHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MalwareHit.ProtoReflect.Descriptor instead.
 func (*MalwareHit) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{313}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{315}
 }
 
 func (x *MalwareHit) GetPath() string {
@@ -18186,7 +18314,7 @@ type MalwareScanResponse struct {
 
 func (x *MalwareScanResponse) Reset() {
 	*x = MalwareScanResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18198,7 +18326,7 @@ func (x *MalwareScanResponse) String() string {
 func (*MalwareScanResponse) ProtoMessage() {}
 
 func (x *MalwareScanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[314]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18211,7 +18339,7 @@ func (x *MalwareScanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MalwareScanResponse.ProtoReflect.Descriptor instead.
 func (*MalwareScanResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{314}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{316}
 }
 
 func (x *MalwareScanResponse) GetHits() []*MalwareHit {
@@ -18247,7 +18375,7 @@ type MalwareFileRequest struct {
 
 func (x *MalwareFileRequest) Reset() {
 	*x = MalwareFileRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18259,7 +18387,7 @@ func (x *MalwareFileRequest) String() string {
 func (*MalwareFileRequest) ProtoMessage() {}
 
 func (x *MalwareFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[315]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18272,7 +18400,7 @@ func (x *MalwareFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MalwareFileRequest.ProtoReflect.Descriptor instead.
 func (*MalwareFileRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{315}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{317}
 }
 
 func (x *MalwareFileRequest) GetUsername() string {
@@ -18314,7 +18442,7 @@ type MalwareQuarantineResponse struct {
 
 func (x *MalwareQuarantineResponse) Reset() {
 	*x = MalwareQuarantineResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[318]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18326,7 +18454,7 @@ func (x *MalwareQuarantineResponse) String() string {
 func (*MalwareQuarantineResponse) ProtoMessage() {}
 
 func (x *MalwareQuarantineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[316]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[318]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18339,7 +18467,7 @@ func (x *MalwareQuarantineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MalwareQuarantineResponse.ProtoReflect.Descriptor instead.
 func (*MalwareQuarantineResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{316}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{318}
 }
 
 func (x *MalwareQuarantineResponse) GetSize() int64 {
@@ -18371,7 +18499,7 @@ type SecurityStateRequest struct {
 
 func (x *SecurityStateRequest) Reset() {
 	*x = SecurityStateRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[319]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18383,7 +18511,7 @@ func (x *SecurityStateRequest) String() string {
 func (*SecurityStateRequest) ProtoMessage() {}
 
 func (x *SecurityStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[317]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[319]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18396,7 +18524,7 @@ func (x *SecurityStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityStateRequest.ProtoReflect.Descriptor instead.
 func (*SecurityStateRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{317}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{319}
 }
 
 type SecurityStateResponse struct {
@@ -18419,7 +18547,7 @@ type SecurityStateResponse struct {
 
 func (x *SecurityStateResponse) Reset() {
 	*x = SecurityStateResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[318]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[320]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18431,7 +18559,7 @@ func (x *SecurityStateResponse) String() string {
 func (*SecurityStateResponse) ProtoMessage() {}
 
 func (x *SecurityStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[318]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[320]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18444,7 +18572,7 @@ func (x *SecurityStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityStateResponse.ProtoReflect.Descriptor instead.
 func (*SecurityStateResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{318}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{320}
 }
 
 func (x *SecurityStateResponse) GetSshKnown() bool {
@@ -18539,7 +18667,7 @@ type ResourceSampleRequest struct {
 
 func (x *ResourceSampleRequest) Reset() {
 	*x = ResourceSampleRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[319]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[321]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18551,7 +18679,7 @@ func (x *ResourceSampleRequest) String() string {
 func (*ResourceSampleRequest) ProtoMessage() {}
 
 func (x *ResourceSampleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[319]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[321]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18564,7 +18692,7 @@ func (x *ResourceSampleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceSampleRequest.ProtoReflect.Descriptor instead.
 func (*ResourceSampleRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{319}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{321}
 }
 
 type ResourceSampleResponse struct {
@@ -18577,7 +18705,7 @@ type ResourceSampleResponse struct {
 
 func (x *ResourceSampleResponse) Reset() {
 	*x = ResourceSampleResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[320]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[322]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18589,7 +18717,7 @@ func (x *ResourceSampleResponse) String() string {
 func (*ResourceSampleResponse) ProtoMessage() {}
 
 func (x *ResourceSampleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[320]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[322]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18602,7 +18730,7 @@ func (x *ResourceSampleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceSampleResponse.ProtoReflect.Descriptor instead.
 func (*ResourceSampleResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{320}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{322}
 }
 
 func (x *ResourceSampleResponse) GetAvailable() bool {
@@ -18641,7 +18769,7 @@ type AccountResources struct {
 
 func (x *AccountResources) Reset() {
 	*x = AccountResources{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[321]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[323]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18653,7 +18781,7 @@ func (x *AccountResources) String() string {
 func (*AccountResources) ProtoMessage() {}
 
 func (x *AccountResources) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[321]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[323]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18666,7 +18794,7 @@ func (x *AccountResources) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountResources.ProtoReflect.Descriptor instead.
 func (*AccountResources) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{321}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{323}
 }
 
 func (x *AccountResources) GetUsername() string {
@@ -18768,7 +18896,7 @@ type MySQLProcessesRequest struct {
 
 func (x *MySQLProcessesRequest) Reset() {
 	*x = MySQLProcessesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[322]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[324]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18780,7 +18908,7 @@ func (x *MySQLProcessesRequest) String() string {
 func (*MySQLProcessesRequest) ProtoMessage() {}
 
 func (x *MySQLProcessesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[322]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[324]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18793,7 +18921,7 @@ func (x *MySQLProcessesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLProcessesRequest.ProtoReflect.Descriptor instead.
 func (*MySQLProcessesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{322}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{324}
 }
 
 type MySQLProcess struct {
@@ -18812,7 +18940,7 @@ type MySQLProcess struct {
 
 func (x *MySQLProcess) Reset() {
 	*x = MySQLProcess{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[323]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[325]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18824,7 +18952,7 @@ func (x *MySQLProcess) String() string {
 func (*MySQLProcess) ProtoMessage() {}
 
 func (x *MySQLProcess) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[323]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[325]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18837,7 +18965,7 @@ func (x *MySQLProcess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLProcess.ProtoReflect.Descriptor instead.
 func (*MySQLProcess) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{323}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{325}
 }
 
 func (x *MySQLProcess) GetId() int64 {
@@ -18905,7 +19033,7 @@ type MySQLProcessesResponse struct {
 
 func (x *MySQLProcessesResponse) Reset() {
 	*x = MySQLProcessesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[324]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[326]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18917,7 +19045,7 @@ func (x *MySQLProcessesResponse) String() string {
 func (*MySQLProcessesResponse) ProtoMessage() {}
 
 func (x *MySQLProcessesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[324]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[326]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18930,7 +19058,7 @@ func (x *MySQLProcessesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLProcessesResponse.ProtoReflect.Descriptor instead.
 func (*MySQLProcessesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{324}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{326}
 }
 
 func (x *MySQLProcessesResponse) GetProcesses() []*MySQLProcess {
@@ -18950,7 +19078,7 @@ type MySQLKillRequest struct {
 
 func (x *MySQLKillRequest) Reset() {
 	*x = MySQLKillRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[325]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[327]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18962,7 +19090,7 @@ func (x *MySQLKillRequest) String() string {
 func (*MySQLKillRequest) ProtoMessage() {}
 
 func (x *MySQLKillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[325]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[327]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18975,7 +19103,7 @@ func (x *MySQLKillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLKillRequest.ProtoReflect.Descriptor instead.
 func (*MySQLKillRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{325}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{327}
 }
 
 func (x *MySQLKillRequest) GetId() int64 {
@@ -19000,7 +19128,7 @@ type MySQLKillResponse struct {
 
 func (x *MySQLKillResponse) Reset() {
 	*x = MySQLKillResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[326]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[328]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19012,7 +19140,7 @@ func (x *MySQLKillResponse) String() string {
 func (*MySQLKillResponse) ProtoMessage() {}
 
 func (x *MySQLKillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[326]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[328]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19025,7 +19153,7 @@ func (x *MySQLKillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLKillResponse.ProtoReflect.Descriptor instead.
 func (*MySQLKillResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{326}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{328}
 }
 
 type MySQLSlowLogRequest struct {
@@ -19036,7 +19164,7 @@ type MySQLSlowLogRequest struct {
 
 func (x *MySQLSlowLogRequest) Reset() {
 	*x = MySQLSlowLogRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[327]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[329]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19048,7 +19176,7 @@ func (x *MySQLSlowLogRequest) String() string {
 func (*MySQLSlowLogRequest) ProtoMessage() {}
 
 func (x *MySQLSlowLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[327]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[329]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19061,7 +19189,7 @@ func (x *MySQLSlowLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLSlowLogRequest.ProtoReflect.Descriptor instead.
 func (*MySQLSlowLogRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{327}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{329}
 }
 
 type MySQLSlowQuery struct {
@@ -19081,7 +19209,7 @@ type MySQLSlowQuery struct {
 
 func (x *MySQLSlowQuery) Reset() {
 	*x = MySQLSlowQuery{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[328]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[330]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19093,7 +19221,7 @@ func (x *MySQLSlowQuery) String() string {
 func (*MySQLSlowQuery) ProtoMessage() {}
 
 func (x *MySQLSlowQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[328]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[330]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19106,7 +19234,7 @@ func (x *MySQLSlowQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLSlowQuery.ProtoReflect.Descriptor instead.
 func (*MySQLSlowQuery) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{328}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{330}
 }
 
 func (x *MySQLSlowQuery) GetAt() int64 {
@@ -19185,7 +19313,7 @@ type MySQLSlowLogResponse struct {
 
 func (x *MySQLSlowLogResponse) Reset() {
 	*x = MySQLSlowLogResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[329]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[331]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19197,7 +19325,7 @@ func (x *MySQLSlowLogResponse) String() string {
 func (*MySQLSlowLogResponse) ProtoMessage() {}
 
 func (x *MySQLSlowLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[329]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[331]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19210,7 +19338,7 @@ func (x *MySQLSlowLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MySQLSlowLogResponse.ProtoReflect.Descriptor instead.
 func (*MySQLSlowLogResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{329}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{331}
 }
 
 func (x *MySQLSlowLogResponse) GetEnabled() bool {
@@ -19258,7 +19386,7 @@ type MailRepairPermissionsRequest struct {
 
 func (x *MailRepairPermissionsRequest) Reset() {
 	*x = MailRepairPermissionsRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[330]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[332]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19270,7 +19398,7 @@ func (x *MailRepairPermissionsRequest) String() string {
 func (*MailRepairPermissionsRequest) ProtoMessage() {}
 
 func (x *MailRepairPermissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[330]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[332]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19283,7 +19411,7 @@ func (x *MailRepairPermissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailRepairPermissionsRequest.ProtoReflect.Descriptor instead.
 func (*MailRepairPermissionsRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{330}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{332}
 }
 
 func (x *MailRepairPermissionsRequest) GetUsername() string {
@@ -19311,7 +19439,7 @@ type MailRepairPermissionsResponse struct {
 
 func (x *MailRepairPermissionsResponse) Reset() {
 	*x = MailRepairPermissionsResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[331]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[333]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19323,7 +19451,7 @@ func (x *MailRepairPermissionsResponse) String() string {
 func (*MailRepairPermissionsResponse) ProtoMessage() {}
 
 func (x *MailRepairPermissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[331]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[333]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19336,7 +19464,7 @@ func (x *MailRepairPermissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailRepairPermissionsResponse.ProtoReflect.Descriptor instead.
 func (*MailRepairPermissionsResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{331}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{333}
 }
 
 func (x *MailRepairPermissionsResponse) GetChecked() int64 {
@@ -19368,7 +19496,7 @@ type ConfigOverrideListRequest struct {
 
 func (x *ConfigOverrideListRequest) Reset() {
 	*x = ConfigOverrideListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[332]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[334]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19380,7 +19508,7 @@ func (x *ConfigOverrideListRequest) String() string {
 func (*ConfigOverrideListRequest) ProtoMessage() {}
 
 func (x *ConfigOverrideListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[332]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[334]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19393,7 +19521,7 @@ func (x *ConfigOverrideListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideListRequest.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{332}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{334}
 }
 
 type ConfigOverride struct {
@@ -19408,7 +19536,7 @@ type ConfigOverride struct {
 
 func (x *ConfigOverride) Reset() {
 	*x = ConfigOverride{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[333]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[335]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19420,7 +19548,7 @@ func (x *ConfigOverride) String() string {
 func (*ConfigOverride) ProtoMessage() {}
 
 func (x *ConfigOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[333]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[335]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19433,7 +19561,7 @@ func (x *ConfigOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverride.ProtoReflect.Descriptor instead.
 func (*ConfigOverride) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{333}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{335}
 }
 
 func (x *ConfigOverride) GetId() string {
@@ -19473,7 +19601,7 @@ type ConfigOverrideListResponse struct {
 
 func (x *ConfigOverrideListResponse) Reset() {
 	*x = ConfigOverrideListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[334]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[336]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19485,7 +19613,7 @@ func (x *ConfigOverrideListResponse) String() string {
 func (*ConfigOverrideListResponse) ProtoMessage() {}
 
 func (x *ConfigOverrideListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[334]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[336]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19498,7 +19626,7 @@ func (x *ConfigOverrideListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideListResponse.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{334}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{336}
 }
 
 func (x *ConfigOverrideListResponse) GetItems() []*ConfigOverride {
@@ -19517,7 +19645,7 @@ type ConfigOverrideGetRequest struct {
 
 func (x *ConfigOverrideGetRequest) Reset() {
 	*x = ConfigOverrideGetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[335]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[337]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19529,7 +19657,7 @@ func (x *ConfigOverrideGetRequest) String() string {
 func (*ConfigOverrideGetRequest) ProtoMessage() {}
 
 func (x *ConfigOverrideGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[335]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[337]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19542,7 +19670,7 @@ func (x *ConfigOverrideGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideGetRequest.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideGetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{335}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{337}
 }
 
 func (x *ConfigOverrideGetRequest) GetId() string {
@@ -19561,7 +19689,7 @@ type ConfigOverrideGetResponse struct {
 
 func (x *ConfigOverrideGetResponse) Reset() {
 	*x = ConfigOverrideGetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[336]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[338]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19573,7 +19701,7 @@ func (x *ConfigOverrideGetResponse) String() string {
 func (*ConfigOverrideGetResponse) ProtoMessage() {}
 
 func (x *ConfigOverrideGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[336]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[338]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19586,7 +19714,7 @@ func (x *ConfigOverrideGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideGetResponse.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideGetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{336}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{338}
 }
 
 func (x *ConfigOverrideGetResponse) GetContent() string {
@@ -19606,7 +19734,7 @@ type ConfigOverrideSetRequest struct {
 
 func (x *ConfigOverrideSetRequest) Reset() {
 	*x = ConfigOverrideSetRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[337]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[339]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19618,7 +19746,7 @@ func (x *ConfigOverrideSetRequest) String() string {
 func (*ConfigOverrideSetRequest) ProtoMessage() {}
 
 func (x *ConfigOverrideSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[337]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[339]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19631,7 +19759,7 @@ func (x *ConfigOverrideSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideSetRequest.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideSetRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{337}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{339}
 }
 
 func (x *ConfigOverrideSetRequest) GetId() string {
@@ -19657,7 +19785,7 @@ type ConfigOverrideSetResponse struct {
 
 func (x *ConfigOverrideSetResponse) Reset() {
 	*x = ConfigOverrideSetResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[338]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[340]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19669,7 +19797,7 @@ func (x *ConfigOverrideSetResponse) String() string {
 func (*ConfigOverrideSetResponse) ProtoMessage() {}
 
 func (x *ConfigOverrideSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[338]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[340]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19682,7 +19810,7 @@ func (x *ConfigOverrideSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigOverrideSetResponse.ProtoReflect.Descriptor instead.
 func (*ConfigOverrideSetResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{338}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{340}
 }
 
 func (x *ConfigOverrideSetResponse) GetChanged() bool {
@@ -19703,7 +19831,7 @@ type HookRunRequest struct {
 
 func (x *HookRunRequest) Reset() {
 	*x = HookRunRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[339]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[341]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19715,7 +19843,7 @@ func (x *HookRunRequest) String() string {
 func (*HookRunRequest) ProtoMessage() {}
 
 func (x *HookRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[339]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[341]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19728,7 +19856,7 @@ func (x *HookRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRunRequest.ProtoReflect.Descriptor instead.
 func (*HookRunRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{339}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{341}
 }
 
 func (x *HookRunRequest) GetEvent() string {
@@ -19764,7 +19892,7 @@ type HookResult struct {
 
 func (x *HookResult) Reset() {
 	*x = HookResult{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[340]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[342]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19776,7 +19904,7 @@ func (x *HookResult) String() string {
 func (*HookResult) ProtoMessage() {}
 
 func (x *HookResult) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[340]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[342]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19789,7 +19917,7 @@ func (x *HookResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookResult.ProtoReflect.Descriptor instead.
 func (*HookResult) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{340}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{342}
 }
 
 func (x *HookResult) GetName() string {
@@ -19832,7 +19960,7 @@ type HookRunResponse struct {
 
 func (x *HookRunResponse) Reset() {
 	*x = HookRunResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[341]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[343]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19844,7 +19972,7 @@ func (x *HookRunResponse) String() string {
 func (*HookRunResponse) ProtoMessage() {}
 
 func (x *HookRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[341]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[343]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19857,7 +19985,7 @@ func (x *HookRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRunResponse.ProtoReflect.Descriptor instead.
 func (*HookRunResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{341}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{343}
 }
 
 func (x *HookRunResponse) GetBlocked() bool {
@@ -19896,7 +20024,7 @@ type HookListRequest struct {
 
 func (x *HookListRequest) Reset() {
 	*x = HookListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[342]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[344]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19908,7 +20036,7 @@ func (x *HookListRequest) String() string {
 func (*HookListRequest) ProtoMessage() {}
 
 func (x *HookListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[342]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[344]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19921,7 +20049,7 @@ func (x *HookListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookListRequest.ProtoReflect.Descriptor instead.
 func (*HookListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{342}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{344}
 }
 
 type HookScript struct {
@@ -19936,7 +20064,7 @@ type HookScript struct {
 
 func (x *HookScript) Reset() {
 	*x = HookScript{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[343]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[345]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19948,7 +20076,7 @@ func (x *HookScript) String() string {
 func (*HookScript) ProtoMessage() {}
 
 func (x *HookScript) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[343]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[345]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19961,7 +20089,7 @@ func (x *HookScript) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookScript.ProtoReflect.Descriptor instead.
 func (*HookScript) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{343}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{345}
 }
 
 func (x *HookScript) GetEvent() string {
@@ -20001,7 +20129,7 @@ type HookListResponse struct {
 
 func (x *HookListResponse) Reset() {
 	*x = HookListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[344]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[346]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20013,7 +20141,7 @@ func (x *HookListResponse) String() string {
 func (*HookListResponse) ProtoMessage() {}
 
 func (x *HookListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[344]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[346]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20026,7 +20154,7 @@ func (x *HookListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookListResponse.ProtoReflect.Descriptor instead.
 func (*HookListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{344}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{346}
 }
 
 func (x *HookListResponse) GetItems() []*HookScript {
@@ -20049,7 +20177,7 @@ type AccountTreeCopyRequest struct {
 
 func (x *AccountTreeCopyRequest) Reset() {
 	*x = AccountTreeCopyRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[345]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[347]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20061,7 +20189,7 @@ func (x *AccountTreeCopyRequest) String() string {
 func (*AccountTreeCopyRequest) ProtoMessage() {}
 
 func (x *AccountTreeCopyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[345]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[347]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20074,7 +20202,7 @@ func (x *AccountTreeCopyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountTreeCopyRequest.ProtoReflect.Descriptor instead.
 func (*AccountTreeCopyRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{345}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{347}
 }
 
 func (x *AccountTreeCopyRequest) GetFromUsername() string {
@@ -20124,7 +20252,7 @@ type AccountTreeCopyResponse struct {
 
 func (x *AccountTreeCopyResponse) Reset() {
 	*x = AccountTreeCopyResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[346]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[348]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20136,7 +20264,7 @@ func (x *AccountTreeCopyResponse) String() string {
 func (*AccountTreeCopyResponse) ProtoMessage() {}
 
 func (x *AccountTreeCopyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[346]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[348]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20149,7 +20277,7 @@ func (x *AccountTreeCopyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountTreeCopyResponse.ProtoReflect.Descriptor instead.
 func (*AccountTreeCopyResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{346}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{348}
 }
 
 func (x *AccountTreeCopyResponse) GetDirs() int64 {
@@ -20190,7 +20318,7 @@ type AccountTreeRemoveRequest struct {
 
 func (x *AccountTreeRemoveRequest) Reset() {
 	*x = AccountTreeRemoveRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[347]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[349]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20202,7 +20330,7 @@ func (x *AccountTreeRemoveRequest) String() string {
 func (*AccountTreeRemoveRequest) ProtoMessage() {}
 
 func (x *AccountTreeRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[347]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[349]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20215,7 +20343,7 @@ func (x *AccountTreeRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountTreeRemoveRequest.ProtoReflect.Descriptor instead.
 func (*AccountTreeRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{347}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{349}
 }
 
 func (x *AccountTreeRemoveRequest) GetUsername() string {
@@ -20241,7 +20369,7 @@ type AccountTreeRemoveResponse struct {
 
 func (x *AccountTreeRemoveResponse) Reset() {
 	*x = AccountTreeRemoveResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[348]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[350]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20253,7 +20381,7 @@ func (x *AccountTreeRemoveResponse) String() string {
 func (*AccountTreeRemoveResponse) ProtoMessage() {}
 
 func (x *AccountTreeRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[348]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[350]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20266,7 +20394,7 @@ func (x *AccountTreeRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountTreeRemoveResponse.ProtoReflect.Descriptor instead.
 func (*AccountTreeRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{348}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{350}
 }
 
 func (x *AccountTreeRemoveResponse) GetRemoved() int64 {
@@ -20286,7 +20414,7 @@ type BackupResolveRequest struct {
 
 func (x *BackupResolveRequest) Reset() {
 	*x = BackupResolveRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[349]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[351]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20298,7 +20426,7 @@ func (x *BackupResolveRequest) String() string {
 func (*BackupResolveRequest) ProtoMessage() {}
 
 func (x *BackupResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[349]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[351]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20311,7 +20439,7 @@ func (x *BackupResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupResolveRequest.ProtoReflect.Descriptor instead.
 func (*BackupResolveRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{349}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{351}
 }
 
 func (x *BackupResolveRequest) GetUsername() string {
@@ -20337,7 +20465,7 @@ type BackupResolveResponse struct {
 
 func (x *BackupResolveResponse) Reset() {
 	*x = BackupResolveResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[350]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[352]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20349,7 +20477,7 @@ func (x *BackupResolveResponse) String() string {
 func (*BackupResolveResponse) ProtoMessage() {}
 
 func (x *BackupResolveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[350]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[352]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20362,7 +20490,7 @@ func (x *BackupResolveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupResolveResponse.ProtoReflect.Descriptor instead.
 func (*BackupResolveResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{350}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{352}
 }
 
 func (x *BackupResolveResponse) GetSize() int64 {
@@ -20382,7 +20510,7 @@ type AccountRenameRequest struct {
 
 func (x *AccountRenameRequest) Reset() {
 	*x = AccountRenameRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[351]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[353]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20394,7 +20522,7 @@ func (x *AccountRenameRequest) String() string {
 func (*AccountRenameRequest) ProtoMessage() {}
 
 func (x *AccountRenameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[351]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[353]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20407,7 +20535,7 @@ func (x *AccountRenameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountRenameRequest.ProtoReflect.Descriptor instead.
 func (*AccountRenameRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{351}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{353}
 }
 
 func (x *AccountRenameRequest) GetOldUsername() string {
@@ -20433,7 +20561,7 @@ type AccountRenameResponse struct {
 
 func (x *AccountRenameResponse) Reset() {
 	*x = AccountRenameResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[352]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[354]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20445,7 +20573,7 @@ func (x *AccountRenameResponse) String() string {
 func (*AccountRenameResponse) ProtoMessage() {}
 
 func (x *AccountRenameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[352]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[354]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20458,7 +20586,7 @@ func (x *AccountRenameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountRenameResponse.ProtoReflect.Descriptor instead.
 func (*AccountRenameResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{352}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{354}
 }
 
 func (x *AccountRenameResponse) GetRenamed() bool {
@@ -20479,7 +20607,7 @@ type BackupRenameFilesRequest struct {
 
 func (x *BackupRenameFilesRequest) Reset() {
 	*x = BackupRenameFilesRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[353]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[355]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20491,7 +20619,7 @@ func (x *BackupRenameFilesRequest) String() string {
 func (*BackupRenameFilesRequest) ProtoMessage() {}
 
 func (x *BackupRenameFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[353]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[355]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20504,7 +20632,7 @@ func (x *BackupRenameFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRenameFilesRequest.ProtoReflect.Descriptor instead.
 func (*BackupRenameFilesRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{353}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{355}
 }
 
 func (x *BackupRenameFilesRequest) GetOldUsername() string {
@@ -20537,7 +20665,7 @@ type BackupRenameFilesResponse struct {
 
 func (x *BackupRenameFilesResponse) Reset() {
 	*x = BackupRenameFilesResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[354]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[356]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20549,7 +20677,7 @@ func (x *BackupRenameFilesResponse) String() string {
 func (*BackupRenameFilesResponse) ProtoMessage() {}
 
 func (x *BackupRenameFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[354]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[356]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20562,7 +20690,7 @@ func (x *BackupRenameFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRenameFilesResponse.ProtoReflect.Descriptor instead.
 func (*BackupRenameFilesResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{354}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{356}
 }
 
 func (x *BackupRenameFilesResponse) GetMoved() int32 {
@@ -20580,7 +20708,7 @@ type PHPExtensionListRequest struct {
 
 func (x *PHPExtensionListRequest) Reset() {
 	*x = PHPExtensionListRequest{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[355]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[357]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20592,7 +20720,7 @@ func (x *PHPExtensionListRequest) String() string {
 func (*PHPExtensionListRequest) ProtoMessage() {}
 
 func (x *PHPExtensionListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[355]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[357]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20605,7 +20733,7 @@ func (x *PHPExtensionListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PHPExtensionListRequest.ProtoReflect.Descriptor instead.
 func (*PHPExtensionListRequest) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{355}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{357}
 }
 
 type PHPExtensionSet struct {
@@ -20619,7 +20747,7 @@ type PHPExtensionSet struct {
 
 func (x *PHPExtensionSet) Reset() {
 	*x = PHPExtensionSet{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[356]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[358]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20631,7 +20759,7 @@ func (x *PHPExtensionSet) String() string {
 func (*PHPExtensionSet) ProtoMessage() {}
 
 func (x *PHPExtensionSet) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[356]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[358]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20644,7 +20772,7 @@ func (x *PHPExtensionSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PHPExtensionSet.ProtoReflect.Descriptor instead.
 func (*PHPExtensionSet) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{356}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{358}
 }
 
 func (x *PHPExtensionSet) GetVersion() string {
@@ -20677,7 +20805,7 @@ type PHPExtensionListResponse struct {
 
 func (x *PHPExtensionListResponse) Reset() {
 	*x = PHPExtensionListResponse{}
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[357]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[359]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20689,7 +20817,7 @@ func (x *PHPExtensionListResponse) String() string {
 func (*PHPExtensionListResponse) ProtoMessage() {}
 
 func (x *PHPExtensionListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_xcp_agent_v1_agent_proto_msgTypes[357]
+	mi := &file_xcp_agent_v1_agent_proto_msgTypes[359]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20702,7 +20830,7 @@ func (x *PHPExtensionListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PHPExtensionListResponse.ProtoReflect.Descriptor instead.
 func (*PHPExtensionListResponse) Descriptor() ([]byte, []int) {
-	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{357}
+	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{359}
 }
 
 func (x *PHPExtensionListResponse) GetVersions() []*PHPExtensionSet {
@@ -21493,7 +21621,16 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x03R\x06offset\x12\x16\n" +
-	"\x06length\x18\x04 \x01(\x03R\x06length\"<\n" +
+	"\x06length\x18\x04 \x01(\x03R\x06length\"\x9a\x01\n" +
+	"\x12BackupWriteRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
+	"\x04file\x18\x02 \x01(\tR\x04file\x12\x16\n" +
+	"\x06offset\x18\x03 \x01(\x03R\x06offset\x12\x12\n" +
+	"\x04data\x18\x04 \x01(\fR\x04data\x12\x12\n" +
+	"\x04last\x18\x05 \x01(\bR\x04last\x12\x14\n" +
+	"\x05abort\x18\x06 \x01(\bR\x05abort\")\n" +
+	"\x13BackupWriteResponse\x12\x12\n" +
+	"\x04size\x18\x01 \x01(\x03R\x04size\"<\n" +
 	"\x12BackupReadResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\"E\n" +
@@ -22196,7 +22333,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\tCanonical\x12\x19\n" +
 	"\x15CANONICAL_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCANONICAL_WWW\x10\x01\x12\x12\n" +
-	"\x0eCANONICAL_BARE\x10\x022\xe9o\n" +
+	"\x0eCANONICAL_BARE\x10\x022\xbdp\n" +
 	"\fAgentService\x12=\n" +
 	"\x04Ping\x12\x19.xcp.agent.v1.PingRequest\x1a\x1a.xcp.agent.v1.PingResponse\x12X\n" +
 	"\rServiceStatus\x12\".xcp.agent.v1.ServiceStatusRequest\x1a#.xcp.agent.v1.ServiceStatusResponse\x12X\n" +
@@ -22338,7 +22475,8 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\fBackupCreate\x12!.xcp.agent.v1.BackupCreateRequest\x1a\".xcp.agent.v1.BackupCreateResponse\x12g\n" +
 	"\x12BackupCreateSystem\x12'.xcp.agent.v1.BackupCreateSystemRequest\x1a(.xcp.agent.v1.BackupCreateSystemResponse\x12O\n" +
 	"\n" +
-	"BackupRead\x12\x1f.xcp.agent.v1.BackupReadRequest\x1a .xcp.agent.v1.BackupReadResponse\x12U\n" +
+	"BackupRead\x12\x1f.xcp.agent.v1.BackupReadRequest\x1a .xcp.agent.v1.BackupReadResponse\x12R\n" +
+	"\vBackupWrite\x12 .xcp.agent.v1.BackupWriteRequest\x1a!.xcp.agent.v1.BackupWriteResponse\x12U\n" +
 	"\fBackupDelete\x12!.xcp.agent.v1.BackupDeleteRequest\x1a\".xcp.agent.v1.BackupDeleteResponse\x12j\n" +
 	"\x13BackupRemoveAccount\x12(.xcp.agent.v1.BackupRemoveAccountRequest\x1a).xcp.agent.v1.BackupRemoveAccountResponse\x12U\n" +
 	"\fServerStatus\x12!.xcp.agent.v1.ServerStatusRequest\x1a\".xcp.agent.v1.ServerStatusResponse\x12O\n" +
@@ -22383,7 +22521,7 @@ func file_xcp_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_xcp_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 371)
+var file_xcp_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 373)
 var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(ServiceActionKind)(0),                 // 0: xcp.agent.v1.ServiceActionKind
 	(Validator)(0),                         // 1: xcp.agent.v1.Validator
@@ -22577,189 +22715,191 @@ var file_xcp_agent_v1_agent_proto_goTypes = []any{
 	(*BackupCreateSystemResponse)(nil),     // 189: xcp.agent.v1.BackupCreateSystemResponse
 	(*BackupCreateResponse)(nil),           // 190: xcp.agent.v1.BackupCreateResponse
 	(*BackupReadRequest)(nil),              // 191: xcp.agent.v1.BackupReadRequest
-	(*BackupReadResponse)(nil),             // 192: xcp.agent.v1.BackupReadResponse
-	(*BackupDeleteRequest)(nil),            // 193: xcp.agent.v1.BackupDeleteRequest
-	(*BackupDeleteResponse)(nil),           // 194: xcp.agent.v1.BackupDeleteResponse
-	(*BackupRemoveAccountRequest)(nil),     // 195: xcp.agent.v1.BackupRemoveAccountRequest
-	(*BackupRemoveAccountResponse)(nil),    // 196: xcp.agent.v1.BackupRemoveAccountResponse
-	(*ServerStatusRequest)(nil),            // 197: xcp.agent.v1.ServerStatusRequest
-	(*HostDisk)(nil),                       // 198: xcp.agent.v1.HostDisk
-	(*HostNet)(nil),                        // 199: xcp.agent.v1.HostNet
-	(*HostProc)(nil),                       // 200: xcp.agent.v1.HostProc
-	(*HostAccount)(nil),                    // 201: xcp.agent.v1.HostAccount
-	(*ServerStatusResponse)(nil),           // 202: xcp.agent.v1.ServerStatusResponse
-	(*ServiceLogRequest)(nil),              // 203: xcp.agent.v1.ServiceLogRequest
-	(*ServiceLogResponse)(nil),             // 204: xcp.agent.v1.ServiceLogResponse
-	(*RemoteSpec)(nil),                     // 205: xcp.agent.v1.RemoteSpec
-	(*BackupRemoteTestRequest)(nil),        // 206: xcp.agent.v1.BackupRemoteTestRequest
-	(*BackupRemoteTestResponse)(nil),       // 207: xcp.agent.v1.BackupRemoteTestResponse
-	(*BackupRemoteFileRequest)(nil),        // 208: xcp.agent.v1.BackupRemoteFileRequest
-	(*BackupRemoteSizeResponse)(nil),       // 209: xcp.agent.v1.BackupRemoteSizeResponse
-	(*BackupRemoteListRequest)(nil),        // 210: xcp.agent.v1.BackupRemoteListRequest
-	(*RemoteObject)(nil),                   // 211: xcp.agent.v1.RemoteObject
-	(*BackupRemoteListResponse)(nil),       // 212: xcp.agent.v1.BackupRemoteListResponse
-	(*BackupRemoteDeleteResponse)(nil),     // 213: xcp.agent.v1.BackupRemoteDeleteResponse
-	(*BackupInspectRequest)(nil),           // 214: xcp.agent.v1.BackupInspectRequest
-	(*BackupInspectResponse)(nil),          // 215: xcp.agent.v1.BackupInspectResponse
-	(*BackupRestoreRequest)(nil),           // 216: xcp.agent.v1.BackupRestoreRequest
-	(*BackupListRequest)(nil),              // 217: xcp.agent.v1.BackupListRequest
-	(*BackupListEntry)(nil),                // 218: xcp.agent.v1.BackupListEntry
-	(*BackupListResponse)(nil),             // 219: xcp.agent.v1.BackupListResponse
-	(*BackupRestoreHomeResponse)(nil),      // 220: xcp.agent.v1.BackupRestoreHomeResponse
-	(*BackupRestoreDatabasesResponse)(nil), // 221: xcp.agent.v1.BackupRestoreDatabasesResponse
-	(*HostnameSetRequest)(nil),             // 222: xcp.agent.v1.HostnameSetRequest
-	(*HostnameSetResponse)(nil),            // 223: xcp.agent.v1.HostnameSetResponse
-	(*TimezoneSetRequest)(nil),             // 224: xcp.agent.v1.TimezoneSetRequest
-	(*TimezoneSetResponse)(nil),            // 225: xcp.agent.v1.TimezoneSetResponse
-	(*RootKey)(nil),                        // 226: xcp.agent.v1.RootKey
-	(*RootKeysListRequest)(nil),            // 227: xcp.agent.v1.RootKeysListRequest
-	(*RootKeysListResponse)(nil),           // 228: xcp.agent.v1.RootKeysListResponse
-	(*RootKeyAddRequest)(nil),              // 229: xcp.agent.v1.RootKeyAddRequest
-	(*RootKeyAddResponse)(nil),             // 230: xcp.agent.v1.RootKeyAddResponse
-	(*RootKeyRemoveRequest)(nil),           // 231: xcp.agent.v1.RootKeyRemoveRequest
-	(*RootKeyRemoveResponse)(nil),          // 232: xcp.agent.v1.RootKeyRemoveResponse
-	(*RootPasswordSetRequest)(nil),         // 233: xcp.agent.v1.RootPasswordSetRequest
-	(*RootPasswordSetResponse)(nil),        // 234: xcp.agent.v1.RootPasswordSetResponse
-	(*ResolversGetRequest)(nil),            // 235: xcp.agent.v1.ResolversGetRequest
-	(*ResolversGetResponse)(nil),           // 236: xcp.agent.v1.ResolversGetResponse
-	(*ResolversSetRequest)(nil),            // 237: xcp.agent.v1.ResolversSetRequest
-	(*ResolversSetResponse)(nil),           // 238: xcp.agent.v1.ResolversSetResponse
-	(*TimeSyncGetRequest)(nil),             // 239: xcp.agent.v1.TimeSyncGetRequest
-	(*TimeSyncGetResponse)(nil),            // 240: xcp.agent.v1.TimeSyncGetResponse
-	(*TimeSyncSetRequest)(nil),             // 241: xcp.agent.v1.TimeSyncSetRequest
-	(*TimeSyncSetResponse)(nil),            // 242: xcp.agent.v1.TimeSyncSetResponse
-	(*OSUpdatesSetRequest)(nil),            // 243: xcp.agent.v1.OSUpdatesSetRequest
-	(*OSUpdatesSetResponse)(nil),           // 244: xcp.agent.v1.OSUpdatesSetResponse
-	(*SSHSettingsSetRequest)(nil),          // 245: xcp.agent.v1.SSHSettingsSetRequest
-	(*SSHSettingsSetResponse)(nil),         // 246: xcp.agent.v1.SSHSettingsSetResponse
-	(*ServerRebootRequest)(nil),            // 247: xcp.agent.v1.ServerRebootRequest
-	(*ServerRebootResponse)(nil),           // 248: xcp.agent.v1.ServerRebootResponse
-	(*FirewallPort)(nil),                   // 249: xcp.agent.v1.FirewallPort
-	(*FirewallBan)(nil),                    // 250: xcp.agent.v1.FirewallBan
-	(*FirewallRestriction)(nil),            // 251: xcp.agent.v1.FirewallRestriction
-	(*FirewallApplyRequest)(nil),           // 252: xcp.agent.v1.FirewallApplyRequest
-	(*FirewallApplyResponse)(nil),          // 253: xcp.agent.v1.FirewallApplyResponse
-	(*PGStatusRequest)(nil),                // 254: xcp.agent.v1.PGStatusRequest
-	(*PGStatusResponse)(nil),               // 255: xcp.agent.v1.PGStatusResponse
-	(*PGSetEnabledRequest)(nil),            // 256: xcp.agent.v1.PGSetEnabledRequest
-	(*PGGrant)(nil),                        // 257: xcp.agent.v1.PGGrant
-	(*PGUser)(nil),                         // 258: xcp.agent.v1.PGUser
-	(*PGAccountApplyRequest)(nil),          // 259: xcp.agent.v1.PGAccountApplyRequest
-	(*PGAccountApplyResponse)(nil),         // 260: xcp.agent.v1.PGAccountApplyResponse
-	(*PGAccountRemoveRequest)(nil),         // 261: xcp.agent.v1.PGAccountRemoveRequest
-	(*PGDatabaseSizesRequest)(nil),         // 262: xcp.agent.v1.PGDatabaseSizesRequest
-	(*PGDatabaseDropRequest)(nil),          // 263: xcp.agent.v1.PGDatabaseDropRequest
-	(*PGDatabaseRenameRequest)(nil),        // 264: xcp.agent.v1.PGDatabaseRenameRequest
-	(*AppSpec)(nil),                        // 265: xcp.agent.v1.AppSpec
-	(*AppsApplyRequest)(nil),               // 266: xcp.agent.v1.AppsApplyRequest
-	(*AppsApplyResponse)(nil),              // 267: xcp.agent.v1.AppsApplyResponse
-	(*AppsRemoveRequest)(nil),              // 268: xcp.agent.v1.AppsRemoveRequest
-	(*AppsRemoveResponse)(nil),             // 269: xcp.agent.v1.AppsRemoveResponse
-	(*AppRef)(nil),                         // 270: xcp.agent.v1.AppRef
-	(*AppStatesRequest)(nil),               // 271: xcp.agent.v1.AppStatesRequest
-	(*AppUnitState)(nil),                   // 272: xcp.agent.v1.AppUnitState
-	(*AppStatesResponse)(nil),              // 273: xcp.agent.v1.AppStatesResponse
-	(*AppLogsRequest)(nil),                 // 274: xcp.agent.v1.AppLogsRequest
-	(*AppLogsResponse)(nil),                // 275: xcp.agent.v1.AppLogsResponse
-	(*AppInstallRequest)(nil),              // 276: xcp.agent.v1.AppInstallRequest
-	(*AppRuntimesRequest)(nil),             // 277: xcp.agent.v1.AppRuntimesRequest
-	(*AppRuntimesResponse)(nil),            // 278: xcp.agent.v1.AppRuntimesResponse
-	(*RecipeArchive)(nil),                  // 279: xcp.agent.v1.RecipeArchive
-	(*RecipeStep)(nil),                     // 280: xcp.agent.v1.RecipeStep
-	(*RecipeRunRequest)(nil),               // 281: xcp.agent.v1.RecipeRunRequest
-	(*RecipeRunResponse)(nil),              // 282: xcp.agent.v1.RecipeRunResponse
-	(*FolderClearRequest)(nil),             // 283: xcp.agent.v1.FolderClearRequest
-	(*WPDetectRequest)(nil),                // 284: xcp.agent.v1.WPDetectRequest
-	(*WPSite)(nil),                         // 285: xcp.agent.v1.WPSite
-	(*WPDetectResponse)(nil),               // 286: xcp.agent.v1.WPDetectResponse
-	(*WPSiteRequest)(nil),                  // 287: xcp.agent.v1.WPSiteRequest
-	(*WPDetailsResponse)(nil),              // 288: xcp.agent.v1.WPDetailsResponse
-	(*WPActionRequest)(nil),                // 289: xcp.agent.v1.WPActionRequest
-	(*ImportFilesRequest)(nil),             // 290: xcp.agent.v1.ImportFilesRequest
-	(*ImportFileInfo)(nil),                 // 291: xcp.agent.v1.ImportFileInfo
-	(*ImportFilesResponse)(nil),            // 292: xcp.agent.v1.ImportFilesResponse
-	(*ImportFileRequest)(nil),              // 293: xcp.agent.v1.ImportFileRequest
-	(*CPDomainMsg)(nil),                    // 294: xcp.agent.v1.CPDomainMsg
-	(*CPGrantMsg)(nil),                     // 295: xcp.agent.v1.CPGrantMsg
-	(*CPDBUserMsg)(nil),                    // 296: xcp.agent.v1.CPDBUserMsg
-	(*CPMailboxMsg)(nil),                   // 297: xcp.agent.v1.CPMailboxMsg
-	(*CPForwarderMsg)(nil),                 // 298: xcp.agent.v1.CPForwarderMsg
-	(*CPManifest)(nil),                     // 299: xcp.agent.v1.CPManifest
-	(*ImportHomeRequest)(nil),              // 300: xcp.agent.v1.ImportHomeRequest
-	(*ImportDatabaseRequest)(nil),          // 301: xcp.agent.v1.ImportDatabaseRequest
-	(*ImportUploadWriteRequest)(nil),       // 302: xcp.agent.v1.ImportUploadWriteRequest
-	(*ImportUploadResponse)(nil),           // 303: xcp.agent.v1.ImportUploadResponse
-	(*ImportUploadFinishRequest)(nil),      // 304: xcp.agent.v1.ImportUploadFinishRequest
-	(*ImportUploadAbortRequest)(nil),       // 305: xcp.agent.v1.ImportUploadAbortRequest
-	(*ImportFetchRequest)(nil),             // 306: xcp.agent.v1.ImportFetchRequest
-	(*WAFStatusRequest)(nil),               // 307: xcp.agent.v1.WAFStatusRequest
-	(*WAFStatusResponse)(nil),              // 308: xcp.agent.v1.WAFStatusResponse
-	(*WAFLogRequest)(nil),                  // 309: xcp.agent.v1.WAFLogRequest
-	(*WAFRuleHit)(nil),                     // 310: xcp.agent.v1.WAFRuleHit
-	(*WAFLogEntry)(nil),                    // 311: xcp.agent.v1.WAFLogEntry
-	(*WAFLogResponse)(nil),                 // 312: xcp.agent.v1.WAFLogResponse
-	(*RedisApplyRequest)(nil),              // 313: xcp.agent.v1.RedisApplyRequest
-	(*RedisRef)(nil),                       // 314: xcp.agent.v1.RedisRef
-	(*RedisStatusResponse)(nil),            // 315: xcp.agent.v1.RedisStatusResponse
-	(*MalwareScanRequest)(nil),             // 316: xcp.agent.v1.MalwareScanRequest
-	(*MalwareHit)(nil),                     // 317: xcp.agent.v1.MalwareHit
-	(*MalwareScanResponse)(nil),            // 318: xcp.agent.v1.MalwareScanResponse
-	(*MalwareFileRequest)(nil),             // 319: xcp.agent.v1.MalwareFileRequest
-	(*MalwareQuarantineResponse)(nil),      // 320: xcp.agent.v1.MalwareQuarantineResponse
-	(*SecurityStateRequest)(nil),           // 321: xcp.agent.v1.SecurityStateRequest
-	(*SecurityStateResponse)(nil),          // 322: xcp.agent.v1.SecurityStateResponse
-	(*ResourceSampleRequest)(nil),          // 323: xcp.agent.v1.ResourceSampleRequest
-	(*ResourceSampleResponse)(nil),         // 324: xcp.agent.v1.ResourceSampleResponse
-	(*AccountResources)(nil),               // 325: xcp.agent.v1.AccountResources
-	(*MySQLProcessesRequest)(nil),          // 326: xcp.agent.v1.MySQLProcessesRequest
-	(*MySQLProcess)(nil),                   // 327: xcp.agent.v1.MySQLProcess
-	(*MySQLProcessesResponse)(nil),         // 328: xcp.agent.v1.MySQLProcessesResponse
-	(*MySQLKillRequest)(nil),               // 329: xcp.agent.v1.MySQLKillRequest
-	(*MySQLKillResponse)(nil),              // 330: xcp.agent.v1.MySQLKillResponse
-	(*MySQLSlowLogRequest)(nil),            // 331: xcp.agent.v1.MySQLSlowLogRequest
-	(*MySQLSlowQuery)(nil),                 // 332: xcp.agent.v1.MySQLSlowQuery
-	(*MySQLSlowLogResponse)(nil),           // 333: xcp.agent.v1.MySQLSlowLogResponse
-	(*MailRepairPermissionsRequest)(nil),   // 334: xcp.agent.v1.MailRepairPermissionsRequest
-	(*MailRepairPermissionsResponse)(nil),  // 335: xcp.agent.v1.MailRepairPermissionsResponse
-	(*ConfigOverrideListRequest)(nil),      // 336: xcp.agent.v1.ConfigOverrideListRequest
-	(*ConfigOverride)(nil),                 // 337: xcp.agent.v1.ConfigOverride
-	(*ConfigOverrideListResponse)(nil),     // 338: xcp.agent.v1.ConfigOverrideListResponse
-	(*ConfigOverrideGetRequest)(nil),       // 339: xcp.agent.v1.ConfigOverrideGetRequest
-	(*ConfigOverrideGetResponse)(nil),      // 340: xcp.agent.v1.ConfigOverrideGetResponse
-	(*ConfigOverrideSetRequest)(nil),       // 341: xcp.agent.v1.ConfigOverrideSetRequest
-	(*ConfigOverrideSetResponse)(nil),      // 342: xcp.agent.v1.ConfigOverrideSetResponse
-	(*HookRunRequest)(nil),                 // 343: xcp.agent.v1.HookRunRequest
-	(*HookResult)(nil),                     // 344: xcp.agent.v1.HookResult
-	(*HookRunResponse)(nil),                // 345: xcp.agent.v1.HookRunResponse
-	(*HookListRequest)(nil),                // 346: xcp.agent.v1.HookListRequest
-	(*HookScript)(nil),                     // 347: xcp.agent.v1.HookScript
-	(*HookListResponse)(nil),               // 348: xcp.agent.v1.HookListResponse
-	(*AccountTreeCopyRequest)(nil),         // 349: xcp.agent.v1.AccountTreeCopyRequest
-	(*AccountTreeCopyResponse)(nil),        // 350: xcp.agent.v1.AccountTreeCopyResponse
-	(*AccountTreeRemoveRequest)(nil),       // 351: xcp.agent.v1.AccountTreeRemoveRequest
-	(*AccountTreeRemoveResponse)(nil),      // 352: xcp.agent.v1.AccountTreeRemoveResponse
-	(*BackupResolveRequest)(nil),           // 353: xcp.agent.v1.BackupResolveRequest
-	(*BackupResolveResponse)(nil),          // 354: xcp.agent.v1.BackupResolveResponse
-	(*AccountRenameRequest)(nil),           // 355: xcp.agent.v1.AccountRenameRequest
-	(*AccountRenameResponse)(nil),          // 356: xcp.agent.v1.AccountRenameResponse
-	(*BackupRenameFilesRequest)(nil),       // 357: xcp.agent.v1.BackupRenameFilesRequest
-	(*BackupRenameFilesResponse)(nil),      // 358: xcp.agent.v1.BackupRenameFilesResponse
-	(*PHPExtensionListRequest)(nil),        // 359: xcp.agent.v1.PHPExtensionListRequest
-	(*PHPExtensionSet)(nil),                // 360: xcp.agent.v1.PHPExtensionSet
-	(*PHPExtensionListResponse)(nil),       // 361: xcp.agent.v1.PHPExtensionListResponse
-	nil,                                    // 362: xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
-	nil,                                    // 363: xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
-	nil,                                    // 364: xcp.agent.v1.ApacheStatusResponse.StatesEntry
-	nil,                                    // 365: xcp.agent.v1.VirtualHost.PhpIniEntry
-	nil,                                    // 366: xcp.agent.v1.WebOptions.ErrorPagesEntry
-	nil,                                    // 367: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	nil,                                    // 368: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
-	nil,                                    // 369: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
-	nil,                                    // 370: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
-	nil,                                    // 371: xcp.agent.v1.ServerStatusResponse.VersionsEntry
-	nil,                                    // 372: xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
-	nil,                                    // 373: xcp.agent.v1.AppSpec.EnvEntry
-	nil,                                    // 374: xcp.agent.v1.AppStatesResponse.StatesEntry
+	(*BackupWriteRequest)(nil),             // 192: xcp.agent.v1.BackupWriteRequest
+	(*BackupWriteResponse)(nil),            // 193: xcp.agent.v1.BackupWriteResponse
+	(*BackupReadResponse)(nil),             // 194: xcp.agent.v1.BackupReadResponse
+	(*BackupDeleteRequest)(nil),            // 195: xcp.agent.v1.BackupDeleteRequest
+	(*BackupDeleteResponse)(nil),           // 196: xcp.agent.v1.BackupDeleteResponse
+	(*BackupRemoveAccountRequest)(nil),     // 197: xcp.agent.v1.BackupRemoveAccountRequest
+	(*BackupRemoveAccountResponse)(nil),    // 198: xcp.agent.v1.BackupRemoveAccountResponse
+	(*ServerStatusRequest)(nil),            // 199: xcp.agent.v1.ServerStatusRequest
+	(*HostDisk)(nil),                       // 200: xcp.agent.v1.HostDisk
+	(*HostNet)(nil),                        // 201: xcp.agent.v1.HostNet
+	(*HostProc)(nil),                       // 202: xcp.agent.v1.HostProc
+	(*HostAccount)(nil),                    // 203: xcp.agent.v1.HostAccount
+	(*ServerStatusResponse)(nil),           // 204: xcp.agent.v1.ServerStatusResponse
+	(*ServiceLogRequest)(nil),              // 205: xcp.agent.v1.ServiceLogRequest
+	(*ServiceLogResponse)(nil),             // 206: xcp.agent.v1.ServiceLogResponse
+	(*RemoteSpec)(nil),                     // 207: xcp.agent.v1.RemoteSpec
+	(*BackupRemoteTestRequest)(nil),        // 208: xcp.agent.v1.BackupRemoteTestRequest
+	(*BackupRemoteTestResponse)(nil),       // 209: xcp.agent.v1.BackupRemoteTestResponse
+	(*BackupRemoteFileRequest)(nil),        // 210: xcp.agent.v1.BackupRemoteFileRequest
+	(*BackupRemoteSizeResponse)(nil),       // 211: xcp.agent.v1.BackupRemoteSizeResponse
+	(*BackupRemoteListRequest)(nil),        // 212: xcp.agent.v1.BackupRemoteListRequest
+	(*RemoteObject)(nil),                   // 213: xcp.agent.v1.RemoteObject
+	(*BackupRemoteListResponse)(nil),       // 214: xcp.agent.v1.BackupRemoteListResponse
+	(*BackupRemoteDeleteResponse)(nil),     // 215: xcp.agent.v1.BackupRemoteDeleteResponse
+	(*BackupInspectRequest)(nil),           // 216: xcp.agent.v1.BackupInspectRequest
+	(*BackupInspectResponse)(nil),          // 217: xcp.agent.v1.BackupInspectResponse
+	(*BackupRestoreRequest)(nil),           // 218: xcp.agent.v1.BackupRestoreRequest
+	(*BackupListRequest)(nil),              // 219: xcp.agent.v1.BackupListRequest
+	(*BackupListEntry)(nil),                // 220: xcp.agent.v1.BackupListEntry
+	(*BackupListResponse)(nil),             // 221: xcp.agent.v1.BackupListResponse
+	(*BackupRestoreHomeResponse)(nil),      // 222: xcp.agent.v1.BackupRestoreHomeResponse
+	(*BackupRestoreDatabasesResponse)(nil), // 223: xcp.agent.v1.BackupRestoreDatabasesResponse
+	(*HostnameSetRequest)(nil),             // 224: xcp.agent.v1.HostnameSetRequest
+	(*HostnameSetResponse)(nil),            // 225: xcp.agent.v1.HostnameSetResponse
+	(*TimezoneSetRequest)(nil),             // 226: xcp.agent.v1.TimezoneSetRequest
+	(*TimezoneSetResponse)(nil),            // 227: xcp.agent.v1.TimezoneSetResponse
+	(*RootKey)(nil),                        // 228: xcp.agent.v1.RootKey
+	(*RootKeysListRequest)(nil),            // 229: xcp.agent.v1.RootKeysListRequest
+	(*RootKeysListResponse)(nil),           // 230: xcp.agent.v1.RootKeysListResponse
+	(*RootKeyAddRequest)(nil),              // 231: xcp.agent.v1.RootKeyAddRequest
+	(*RootKeyAddResponse)(nil),             // 232: xcp.agent.v1.RootKeyAddResponse
+	(*RootKeyRemoveRequest)(nil),           // 233: xcp.agent.v1.RootKeyRemoveRequest
+	(*RootKeyRemoveResponse)(nil),          // 234: xcp.agent.v1.RootKeyRemoveResponse
+	(*RootPasswordSetRequest)(nil),         // 235: xcp.agent.v1.RootPasswordSetRequest
+	(*RootPasswordSetResponse)(nil),        // 236: xcp.agent.v1.RootPasswordSetResponse
+	(*ResolversGetRequest)(nil),            // 237: xcp.agent.v1.ResolversGetRequest
+	(*ResolversGetResponse)(nil),           // 238: xcp.agent.v1.ResolversGetResponse
+	(*ResolversSetRequest)(nil),            // 239: xcp.agent.v1.ResolversSetRequest
+	(*ResolversSetResponse)(nil),           // 240: xcp.agent.v1.ResolversSetResponse
+	(*TimeSyncGetRequest)(nil),             // 241: xcp.agent.v1.TimeSyncGetRequest
+	(*TimeSyncGetResponse)(nil),            // 242: xcp.agent.v1.TimeSyncGetResponse
+	(*TimeSyncSetRequest)(nil),             // 243: xcp.agent.v1.TimeSyncSetRequest
+	(*TimeSyncSetResponse)(nil),            // 244: xcp.agent.v1.TimeSyncSetResponse
+	(*OSUpdatesSetRequest)(nil),            // 245: xcp.agent.v1.OSUpdatesSetRequest
+	(*OSUpdatesSetResponse)(nil),           // 246: xcp.agent.v1.OSUpdatesSetResponse
+	(*SSHSettingsSetRequest)(nil),          // 247: xcp.agent.v1.SSHSettingsSetRequest
+	(*SSHSettingsSetResponse)(nil),         // 248: xcp.agent.v1.SSHSettingsSetResponse
+	(*ServerRebootRequest)(nil),            // 249: xcp.agent.v1.ServerRebootRequest
+	(*ServerRebootResponse)(nil),           // 250: xcp.agent.v1.ServerRebootResponse
+	(*FirewallPort)(nil),                   // 251: xcp.agent.v1.FirewallPort
+	(*FirewallBan)(nil),                    // 252: xcp.agent.v1.FirewallBan
+	(*FirewallRestriction)(nil),            // 253: xcp.agent.v1.FirewallRestriction
+	(*FirewallApplyRequest)(nil),           // 254: xcp.agent.v1.FirewallApplyRequest
+	(*FirewallApplyResponse)(nil),          // 255: xcp.agent.v1.FirewallApplyResponse
+	(*PGStatusRequest)(nil),                // 256: xcp.agent.v1.PGStatusRequest
+	(*PGStatusResponse)(nil),               // 257: xcp.agent.v1.PGStatusResponse
+	(*PGSetEnabledRequest)(nil),            // 258: xcp.agent.v1.PGSetEnabledRequest
+	(*PGGrant)(nil),                        // 259: xcp.agent.v1.PGGrant
+	(*PGUser)(nil),                         // 260: xcp.agent.v1.PGUser
+	(*PGAccountApplyRequest)(nil),          // 261: xcp.agent.v1.PGAccountApplyRequest
+	(*PGAccountApplyResponse)(nil),         // 262: xcp.agent.v1.PGAccountApplyResponse
+	(*PGAccountRemoveRequest)(nil),         // 263: xcp.agent.v1.PGAccountRemoveRequest
+	(*PGDatabaseSizesRequest)(nil),         // 264: xcp.agent.v1.PGDatabaseSizesRequest
+	(*PGDatabaseDropRequest)(nil),          // 265: xcp.agent.v1.PGDatabaseDropRequest
+	(*PGDatabaseRenameRequest)(nil),        // 266: xcp.agent.v1.PGDatabaseRenameRequest
+	(*AppSpec)(nil),                        // 267: xcp.agent.v1.AppSpec
+	(*AppsApplyRequest)(nil),               // 268: xcp.agent.v1.AppsApplyRequest
+	(*AppsApplyResponse)(nil),              // 269: xcp.agent.v1.AppsApplyResponse
+	(*AppsRemoveRequest)(nil),              // 270: xcp.agent.v1.AppsRemoveRequest
+	(*AppsRemoveResponse)(nil),             // 271: xcp.agent.v1.AppsRemoveResponse
+	(*AppRef)(nil),                         // 272: xcp.agent.v1.AppRef
+	(*AppStatesRequest)(nil),               // 273: xcp.agent.v1.AppStatesRequest
+	(*AppUnitState)(nil),                   // 274: xcp.agent.v1.AppUnitState
+	(*AppStatesResponse)(nil),              // 275: xcp.agent.v1.AppStatesResponse
+	(*AppLogsRequest)(nil),                 // 276: xcp.agent.v1.AppLogsRequest
+	(*AppLogsResponse)(nil),                // 277: xcp.agent.v1.AppLogsResponse
+	(*AppInstallRequest)(nil),              // 278: xcp.agent.v1.AppInstallRequest
+	(*AppRuntimesRequest)(nil),             // 279: xcp.agent.v1.AppRuntimesRequest
+	(*AppRuntimesResponse)(nil),            // 280: xcp.agent.v1.AppRuntimesResponse
+	(*RecipeArchive)(nil),                  // 281: xcp.agent.v1.RecipeArchive
+	(*RecipeStep)(nil),                     // 282: xcp.agent.v1.RecipeStep
+	(*RecipeRunRequest)(nil),               // 283: xcp.agent.v1.RecipeRunRequest
+	(*RecipeRunResponse)(nil),              // 284: xcp.agent.v1.RecipeRunResponse
+	(*FolderClearRequest)(nil),             // 285: xcp.agent.v1.FolderClearRequest
+	(*WPDetectRequest)(nil),                // 286: xcp.agent.v1.WPDetectRequest
+	(*WPSite)(nil),                         // 287: xcp.agent.v1.WPSite
+	(*WPDetectResponse)(nil),               // 288: xcp.agent.v1.WPDetectResponse
+	(*WPSiteRequest)(nil),                  // 289: xcp.agent.v1.WPSiteRequest
+	(*WPDetailsResponse)(nil),              // 290: xcp.agent.v1.WPDetailsResponse
+	(*WPActionRequest)(nil),                // 291: xcp.agent.v1.WPActionRequest
+	(*ImportFilesRequest)(nil),             // 292: xcp.agent.v1.ImportFilesRequest
+	(*ImportFileInfo)(nil),                 // 293: xcp.agent.v1.ImportFileInfo
+	(*ImportFilesResponse)(nil),            // 294: xcp.agent.v1.ImportFilesResponse
+	(*ImportFileRequest)(nil),              // 295: xcp.agent.v1.ImportFileRequest
+	(*CPDomainMsg)(nil),                    // 296: xcp.agent.v1.CPDomainMsg
+	(*CPGrantMsg)(nil),                     // 297: xcp.agent.v1.CPGrantMsg
+	(*CPDBUserMsg)(nil),                    // 298: xcp.agent.v1.CPDBUserMsg
+	(*CPMailboxMsg)(nil),                   // 299: xcp.agent.v1.CPMailboxMsg
+	(*CPForwarderMsg)(nil),                 // 300: xcp.agent.v1.CPForwarderMsg
+	(*CPManifest)(nil),                     // 301: xcp.agent.v1.CPManifest
+	(*ImportHomeRequest)(nil),              // 302: xcp.agent.v1.ImportHomeRequest
+	(*ImportDatabaseRequest)(nil),          // 303: xcp.agent.v1.ImportDatabaseRequest
+	(*ImportUploadWriteRequest)(nil),       // 304: xcp.agent.v1.ImportUploadWriteRequest
+	(*ImportUploadResponse)(nil),           // 305: xcp.agent.v1.ImportUploadResponse
+	(*ImportUploadFinishRequest)(nil),      // 306: xcp.agent.v1.ImportUploadFinishRequest
+	(*ImportUploadAbortRequest)(nil),       // 307: xcp.agent.v1.ImportUploadAbortRequest
+	(*ImportFetchRequest)(nil),             // 308: xcp.agent.v1.ImportFetchRequest
+	(*WAFStatusRequest)(nil),               // 309: xcp.agent.v1.WAFStatusRequest
+	(*WAFStatusResponse)(nil),              // 310: xcp.agent.v1.WAFStatusResponse
+	(*WAFLogRequest)(nil),                  // 311: xcp.agent.v1.WAFLogRequest
+	(*WAFRuleHit)(nil),                     // 312: xcp.agent.v1.WAFRuleHit
+	(*WAFLogEntry)(nil),                    // 313: xcp.agent.v1.WAFLogEntry
+	(*WAFLogResponse)(nil),                 // 314: xcp.agent.v1.WAFLogResponse
+	(*RedisApplyRequest)(nil),              // 315: xcp.agent.v1.RedisApplyRequest
+	(*RedisRef)(nil),                       // 316: xcp.agent.v1.RedisRef
+	(*RedisStatusResponse)(nil),            // 317: xcp.agent.v1.RedisStatusResponse
+	(*MalwareScanRequest)(nil),             // 318: xcp.agent.v1.MalwareScanRequest
+	(*MalwareHit)(nil),                     // 319: xcp.agent.v1.MalwareHit
+	(*MalwareScanResponse)(nil),            // 320: xcp.agent.v1.MalwareScanResponse
+	(*MalwareFileRequest)(nil),             // 321: xcp.agent.v1.MalwareFileRequest
+	(*MalwareQuarantineResponse)(nil),      // 322: xcp.agent.v1.MalwareQuarantineResponse
+	(*SecurityStateRequest)(nil),           // 323: xcp.agent.v1.SecurityStateRequest
+	(*SecurityStateResponse)(nil),          // 324: xcp.agent.v1.SecurityStateResponse
+	(*ResourceSampleRequest)(nil),          // 325: xcp.agent.v1.ResourceSampleRequest
+	(*ResourceSampleResponse)(nil),         // 326: xcp.agent.v1.ResourceSampleResponse
+	(*AccountResources)(nil),               // 327: xcp.agent.v1.AccountResources
+	(*MySQLProcessesRequest)(nil),          // 328: xcp.agent.v1.MySQLProcessesRequest
+	(*MySQLProcess)(nil),                   // 329: xcp.agent.v1.MySQLProcess
+	(*MySQLProcessesResponse)(nil),         // 330: xcp.agent.v1.MySQLProcessesResponse
+	(*MySQLKillRequest)(nil),               // 331: xcp.agent.v1.MySQLKillRequest
+	(*MySQLKillResponse)(nil),              // 332: xcp.agent.v1.MySQLKillResponse
+	(*MySQLSlowLogRequest)(nil),            // 333: xcp.agent.v1.MySQLSlowLogRequest
+	(*MySQLSlowQuery)(nil),                 // 334: xcp.agent.v1.MySQLSlowQuery
+	(*MySQLSlowLogResponse)(nil),           // 335: xcp.agent.v1.MySQLSlowLogResponse
+	(*MailRepairPermissionsRequest)(nil),   // 336: xcp.agent.v1.MailRepairPermissionsRequest
+	(*MailRepairPermissionsResponse)(nil),  // 337: xcp.agent.v1.MailRepairPermissionsResponse
+	(*ConfigOverrideListRequest)(nil),      // 338: xcp.agent.v1.ConfigOverrideListRequest
+	(*ConfigOverride)(nil),                 // 339: xcp.agent.v1.ConfigOverride
+	(*ConfigOverrideListResponse)(nil),     // 340: xcp.agent.v1.ConfigOverrideListResponse
+	(*ConfigOverrideGetRequest)(nil),       // 341: xcp.agent.v1.ConfigOverrideGetRequest
+	(*ConfigOverrideGetResponse)(nil),      // 342: xcp.agent.v1.ConfigOverrideGetResponse
+	(*ConfigOverrideSetRequest)(nil),       // 343: xcp.agent.v1.ConfigOverrideSetRequest
+	(*ConfigOverrideSetResponse)(nil),      // 344: xcp.agent.v1.ConfigOverrideSetResponse
+	(*HookRunRequest)(nil),                 // 345: xcp.agent.v1.HookRunRequest
+	(*HookResult)(nil),                     // 346: xcp.agent.v1.HookResult
+	(*HookRunResponse)(nil),                // 347: xcp.agent.v1.HookRunResponse
+	(*HookListRequest)(nil),                // 348: xcp.agent.v1.HookListRequest
+	(*HookScript)(nil),                     // 349: xcp.agent.v1.HookScript
+	(*HookListResponse)(nil),               // 350: xcp.agent.v1.HookListResponse
+	(*AccountTreeCopyRequest)(nil),         // 351: xcp.agent.v1.AccountTreeCopyRequest
+	(*AccountTreeCopyResponse)(nil),        // 352: xcp.agent.v1.AccountTreeCopyResponse
+	(*AccountTreeRemoveRequest)(nil),       // 353: xcp.agent.v1.AccountTreeRemoveRequest
+	(*AccountTreeRemoveResponse)(nil),      // 354: xcp.agent.v1.AccountTreeRemoveResponse
+	(*BackupResolveRequest)(nil),           // 355: xcp.agent.v1.BackupResolveRequest
+	(*BackupResolveResponse)(nil),          // 356: xcp.agent.v1.BackupResolveResponse
+	(*AccountRenameRequest)(nil),           // 357: xcp.agent.v1.AccountRenameRequest
+	(*AccountRenameResponse)(nil),          // 358: xcp.agent.v1.AccountRenameResponse
+	(*BackupRenameFilesRequest)(nil),       // 359: xcp.agent.v1.BackupRenameFilesRequest
+	(*BackupRenameFilesResponse)(nil),      // 360: xcp.agent.v1.BackupRenameFilesResponse
+	(*PHPExtensionListRequest)(nil),        // 361: xcp.agent.v1.PHPExtensionListRequest
+	(*PHPExtensionSet)(nil),                // 362: xcp.agent.v1.PHPExtensionSet
+	(*PHPExtensionListResponse)(nil),       // 363: xcp.agent.v1.PHPExtensionListResponse
+	nil,                                    // 364: xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
+	nil,                                    // 365: xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
+	nil,                                    // 366: xcp.agent.v1.ApacheStatusResponse.StatesEntry
+	nil,                                    // 367: xcp.agent.v1.VirtualHost.PhpIniEntry
+	nil,                                    // 368: xcp.agent.v1.WebOptions.ErrorPagesEntry
+	nil,                                    // 369: xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	nil,                                    // 370: xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	nil,                                    // 371: xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	nil,                                    // 372: xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	nil,                                    // 373: xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	nil,                                    // 374: xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
+	nil,                                    // 375: xcp.agent.v1.AppSpec.EnvEntry
+	nil,                                    // 376: xcp.agent.v1.AppStatesResponse.StatesEntry
 }
 var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	0,   // 0: xcp.agent.v1.ServiceActionRequest.action:type_name -> xcp.agent.v1.ServiceActionKind
@@ -22769,12 +22909,12 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	14,  // 4: xcp.agent.v1.AccountEnsureRequest.limits:type_name -> xcp.agent.v1.ResourceLimits
 	2,   // 5: xcp.agent.v1.AccountSetSuspendedRequest.shell:type_name -> xcp.agent.v1.Shell
 	57,  // 6: xcp.agent.v1.SiteApplyRequest.vhosts:type_name -> xcp.agent.v1.VirtualHost
-	362, // 7: xcp.agent.v1.MySQLTuningSetRequest.values:type_name -> xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
+	364, // 7: xcp.agent.v1.MySQLTuningSetRequest.values:type_name -> xcp.agent.v1.MySQLTuningSetRequest.ValuesEntry
 	32,  // 8: xcp.agent.v1.MySQLUpgradePlanResponse.dumps:type_name -> xcp.agent.v1.MySQLUpgradeDump
 	37,  // 9: xcp.agent.v1.MySQLServersApplyRequest.servers:type_name -> xcp.agent.v1.MySQLServerProfile
 	37,  // 10: xcp.agent.v1.MySQLServerTestRequest.server:type_name -> xcp.agent.v1.MySQLServerProfile
-	363, // 11: xcp.agent.v1.MySQLVariablesResponse.values:type_name -> xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
-	364, // 12: xcp.agent.v1.ApacheStatusResponse.states:type_name -> xcp.agent.v1.ApacheStatusResponse.StatesEntry
+	365, // 11: xcp.agent.v1.MySQLVariablesResponse.values:type_name -> xcp.agent.v1.MySQLVariablesResponse.ValuesEntry
+	366, // 12: xcp.agent.v1.ApacheStatusResponse.states:type_name -> xcp.agent.v1.ApacheStatusResponse.StatesEntry
 	54,  // 13: xcp.agent.v1.LogRotationSetRequest.web:type_name -> xcp.agent.v1.LogRotate
 	54,  // 14: xcp.agent.v1.LogRotationSetRequest.ftp:type_name -> xcp.agent.v1.LogRotate
 	54,  // 15: xcp.agent.v1.LogRotationSetRequest.mail:type_name -> xcp.agent.v1.LogRotate
@@ -22782,8 +22922,8 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	68,  // 17: xcp.agent.v1.VirtualHost.redirects:type_name -> xcp.agent.v1.Redirect
 	67,  // 18: xcp.agent.v1.VirtualHost.tls:type_name -> xcp.agent.v1.TLS
 	58,  // 19: xcp.agent.v1.VirtualHost.web:type_name -> xcp.agent.v1.WebOptions
-	365, // 20: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
-	366, // 21: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
+	367, // 20: xcp.agent.v1.VirtualHost.php_ini:type_name -> xcp.agent.v1.VirtualHost.PhpIniEntry
+	368, // 21: xcp.agent.v1.WebOptions.error_pages:type_name -> xcp.agent.v1.WebOptions.ErrorPagesEntry
 	66,  // 22: xcp.agent.v1.WebOptions.cache_rules:type_name -> xcp.agent.v1.CacheRule
 	64,  // 23: xcp.agent.v1.WebOptions.protected_dirs:type_name -> xcp.agent.v1.ProtectedDir
 	63,  // 24: xcp.agent.v1.WebOptions.hsts:type_name -> xcp.agent.v1.HSTS
@@ -22792,16 +22932,16 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	61,  // 27: xcp.agent.v1.WebOptions.handlers:type_name -> xcp.agent.v1.HandlerRule
 	59,  // 28: xcp.agent.v1.WebOptions.env:type_name -> xcp.agent.v1.EnvVar
 	65,  // 29: xcp.agent.v1.ProtectedDir.users:type_name -> xcp.agent.v1.HtUser
-	367, // 30: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
-	368, // 31: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
+	369, // 30: xcp.agent.v1.PHPGlobalIniGetResponse.values:type_name -> xcp.agent.v1.PHPGlobalIniGetResponse.ValuesEntry
+	370, // 31: xcp.agent.v1.PHPGlobalIniSetRequest.values:type_name -> xcp.agent.v1.PHPGlobalIniSetRequest.ValuesEntry
 	84,  // 32: xcp.agent.v1.DNSZoneApplyRequest.records:type_name -> xcp.agent.v1.DNSRecord
 	82,  // 33: xcp.agent.v1.DNSSECKeysResponse.keys:type_name -> xcp.agent.v1.DNSSECKey
 	67,  // 34: xcp.agent.v1.HostCertificateInstallRequest.tls:type_name -> xcp.agent.v1.TLS
 	95,  // 35: xcp.agent.v1.MySQLAccountApplyRequest.users:type_name -> xcp.agent.v1.MySQLUser
 	96,  // 36: xcp.agent.v1.MySQLUser.grants:type_name -> xcp.agent.v1.MySQLGrant
-	369, // 37: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
+	371, // 37: xcp.agent.v1.MySQLDatabaseSizesResponse.sizes:type_name -> xcp.agent.v1.MySQLDatabaseSizesResponse.SizesEntry
 	105, // 38: xcp.agent.v1.MySQLDatabaseMaintainResponse.tables:type_name -> xcp.agent.v1.MySQLTableResult
-	370, // 39: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
+	372, // 39: xcp.agent.v1.MySQLInventoryResponse.databases:type_name -> xcp.agent.v1.MySQLInventoryResponse.DatabasesEntry
 	110, // 40: xcp.agent.v1.MySQLInventoryResponse.users:type_name -> xcp.agent.v1.MySQLInventoryUser
 	129, // 41: xcp.agent.v1.MailAccountApplyRequest.domains:type_name -> xcp.agent.v1.MailDomain
 	130, // 42: xcp.agent.v1.MailDomain.mailboxes:type_name -> xcp.agent.v1.Mailbox
@@ -22819,50 +22959,50 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	167, // 54: xcp.agent.v1.FTPSessionsResponse.sessions:type_name -> xcp.agent.v1.FTPSession
 	173, // 55: xcp.agent.v1.CronAccountApplyRequest.jobs:type_name -> xcp.agent.v1.CronJob
 	179, // 56: xcp.agent.v1.CronStatusResponse.runs:type_name -> xcp.agent.v1.CronRun
-	198, // 57: xcp.agent.v1.ServerStatusResponse.disks:type_name -> xcp.agent.v1.HostDisk
-	199, // 58: xcp.agent.v1.ServerStatusResponse.net:type_name -> xcp.agent.v1.HostNet
-	200, // 59: xcp.agent.v1.ServerStatusResponse.procs:type_name -> xcp.agent.v1.HostProc
-	201, // 60: xcp.agent.v1.ServerStatusResponse.accounts:type_name -> xcp.agent.v1.HostAccount
-	371, // 61: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
-	205, // 62: xcp.agent.v1.BackupRemoteTestRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
-	205, // 63: xcp.agent.v1.BackupRemoteFileRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
-	205, // 64: xcp.agent.v1.BackupRemoteListRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
-	211, // 65: xcp.agent.v1.BackupRemoteListResponse.objects:type_name -> xcp.agent.v1.RemoteObject
-	218, // 66: xcp.agent.v1.BackupListResponse.entries:type_name -> xcp.agent.v1.BackupListEntry
-	226, // 67: xcp.agent.v1.RootKeysListResponse.keys:type_name -> xcp.agent.v1.RootKey
-	249, // 68: xcp.agent.v1.FirewallRestriction.ports:type_name -> xcp.agent.v1.FirewallPort
-	249, // 69: xcp.agent.v1.FirewallApplyRequest.open_ports:type_name -> xcp.agent.v1.FirewallPort
-	250, // 70: xcp.agent.v1.FirewallApplyRequest.bans:type_name -> xcp.agent.v1.FirewallBan
-	251, // 71: xcp.agent.v1.FirewallApplyRequest.restrictions:type_name -> xcp.agent.v1.FirewallRestriction
-	249, // 72: xcp.agent.v1.FirewallApplyRequest.rate_ports:type_name -> xcp.agent.v1.FirewallPort
-	249, // 73: xcp.agent.v1.FirewallApplyRequest.geo_ports:type_name -> xcp.agent.v1.FirewallPort
-	257, // 74: xcp.agent.v1.PGUser.grants:type_name -> xcp.agent.v1.PGGrant
-	258, // 75: xcp.agent.v1.PGAccountApplyRequest.users:type_name -> xcp.agent.v1.PGUser
-	372, // 76: xcp.agent.v1.PGAccountApplyRequest.database_ids:type_name -> xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
-	373, // 77: xcp.agent.v1.AppSpec.env:type_name -> xcp.agent.v1.AppSpec.EnvEntry
-	265, // 78: xcp.agent.v1.AppsApplyRequest.apps:type_name -> xcp.agent.v1.AppSpec
-	374, // 79: xcp.agent.v1.AppStatesResponse.states:type_name -> xcp.agent.v1.AppStatesResponse.StatesEntry
-	265, // 80: xcp.agent.v1.AppInstallRequest.app:type_name -> xcp.agent.v1.AppSpec
-	279, // 81: xcp.agent.v1.RecipeRunRequest.archive:type_name -> xcp.agent.v1.RecipeArchive
-	280, // 82: xcp.agent.v1.RecipeRunRequest.steps:type_name -> xcp.agent.v1.RecipeStep
-	285, // 83: xcp.agent.v1.WPDetectResponse.sites:type_name -> xcp.agent.v1.WPSite
-	291, // 84: xcp.agent.v1.ImportFilesResponse.files:type_name -> xcp.agent.v1.ImportFileInfo
-	295, // 85: xcp.agent.v1.CPDBUserMsg.grants:type_name -> xcp.agent.v1.CPGrantMsg
-	294, // 86: xcp.agent.v1.CPManifest.domains:type_name -> xcp.agent.v1.CPDomainMsg
-	296, // 87: xcp.agent.v1.CPManifest.db_users:type_name -> xcp.agent.v1.CPDBUserMsg
-	297, // 88: xcp.agent.v1.CPManifest.mailboxes:type_name -> xcp.agent.v1.CPMailboxMsg
-	298, // 89: xcp.agent.v1.CPManifest.forwarders:type_name -> xcp.agent.v1.CPForwarderMsg
-	310, // 90: xcp.agent.v1.WAFLogEntry.rules:type_name -> xcp.agent.v1.WAFRuleHit
-	311, // 91: xcp.agent.v1.WAFLogResponse.entries:type_name -> xcp.agent.v1.WAFLogEntry
-	317, // 92: xcp.agent.v1.MalwareScanResponse.hits:type_name -> xcp.agent.v1.MalwareHit
-	325, // 93: xcp.agent.v1.ResourceSampleResponse.accounts:type_name -> xcp.agent.v1.AccountResources
-	327, // 94: xcp.agent.v1.MySQLProcessesResponse.processes:type_name -> xcp.agent.v1.MySQLProcess
-	332, // 95: xcp.agent.v1.MySQLSlowLogResponse.entries:type_name -> xcp.agent.v1.MySQLSlowQuery
-	337, // 96: xcp.agent.v1.ConfigOverrideListResponse.items:type_name -> xcp.agent.v1.ConfigOverride
-	344, // 97: xcp.agent.v1.HookRunResponse.results:type_name -> xcp.agent.v1.HookResult
-	347, // 98: xcp.agent.v1.HookListResponse.items:type_name -> xcp.agent.v1.HookScript
-	360, // 99: xcp.agent.v1.PHPExtensionListResponse.versions:type_name -> xcp.agent.v1.PHPExtensionSet
-	272, // 100: xcp.agent.v1.AppStatesResponse.StatesEntry.value:type_name -> xcp.agent.v1.AppUnitState
+	200, // 57: xcp.agent.v1.ServerStatusResponse.disks:type_name -> xcp.agent.v1.HostDisk
+	201, // 58: xcp.agent.v1.ServerStatusResponse.net:type_name -> xcp.agent.v1.HostNet
+	202, // 59: xcp.agent.v1.ServerStatusResponse.procs:type_name -> xcp.agent.v1.HostProc
+	203, // 60: xcp.agent.v1.ServerStatusResponse.accounts:type_name -> xcp.agent.v1.HostAccount
+	373, // 61: xcp.agent.v1.ServerStatusResponse.versions:type_name -> xcp.agent.v1.ServerStatusResponse.VersionsEntry
+	207, // 62: xcp.agent.v1.BackupRemoteTestRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
+	207, // 63: xcp.agent.v1.BackupRemoteFileRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
+	207, // 64: xcp.agent.v1.BackupRemoteListRequest.spec:type_name -> xcp.agent.v1.RemoteSpec
+	213, // 65: xcp.agent.v1.BackupRemoteListResponse.objects:type_name -> xcp.agent.v1.RemoteObject
+	220, // 66: xcp.agent.v1.BackupListResponse.entries:type_name -> xcp.agent.v1.BackupListEntry
+	228, // 67: xcp.agent.v1.RootKeysListResponse.keys:type_name -> xcp.agent.v1.RootKey
+	251, // 68: xcp.agent.v1.FirewallRestriction.ports:type_name -> xcp.agent.v1.FirewallPort
+	251, // 69: xcp.agent.v1.FirewallApplyRequest.open_ports:type_name -> xcp.agent.v1.FirewallPort
+	252, // 70: xcp.agent.v1.FirewallApplyRequest.bans:type_name -> xcp.agent.v1.FirewallBan
+	253, // 71: xcp.agent.v1.FirewallApplyRequest.restrictions:type_name -> xcp.agent.v1.FirewallRestriction
+	251, // 72: xcp.agent.v1.FirewallApplyRequest.rate_ports:type_name -> xcp.agent.v1.FirewallPort
+	251, // 73: xcp.agent.v1.FirewallApplyRequest.geo_ports:type_name -> xcp.agent.v1.FirewallPort
+	259, // 74: xcp.agent.v1.PGUser.grants:type_name -> xcp.agent.v1.PGGrant
+	260, // 75: xcp.agent.v1.PGAccountApplyRequest.users:type_name -> xcp.agent.v1.PGUser
+	374, // 76: xcp.agent.v1.PGAccountApplyRequest.database_ids:type_name -> xcp.agent.v1.PGAccountApplyRequest.DatabaseIdsEntry
+	375, // 77: xcp.agent.v1.AppSpec.env:type_name -> xcp.agent.v1.AppSpec.EnvEntry
+	267, // 78: xcp.agent.v1.AppsApplyRequest.apps:type_name -> xcp.agent.v1.AppSpec
+	376, // 79: xcp.agent.v1.AppStatesResponse.states:type_name -> xcp.agent.v1.AppStatesResponse.StatesEntry
+	267, // 80: xcp.agent.v1.AppInstallRequest.app:type_name -> xcp.agent.v1.AppSpec
+	281, // 81: xcp.agent.v1.RecipeRunRequest.archive:type_name -> xcp.agent.v1.RecipeArchive
+	282, // 82: xcp.agent.v1.RecipeRunRequest.steps:type_name -> xcp.agent.v1.RecipeStep
+	287, // 83: xcp.agent.v1.WPDetectResponse.sites:type_name -> xcp.agent.v1.WPSite
+	293, // 84: xcp.agent.v1.ImportFilesResponse.files:type_name -> xcp.agent.v1.ImportFileInfo
+	297, // 85: xcp.agent.v1.CPDBUserMsg.grants:type_name -> xcp.agent.v1.CPGrantMsg
+	296, // 86: xcp.agent.v1.CPManifest.domains:type_name -> xcp.agent.v1.CPDomainMsg
+	298, // 87: xcp.agent.v1.CPManifest.db_users:type_name -> xcp.agent.v1.CPDBUserMsg
+	299, // 88: xcp.agent.v1.CPManifest.mailboxes:type_name -> xcp.agent.v1.CPMailboxMsg
+	300, // 89: xcp.agent.v1.CPManifest.forwarders:type_name -> xcp.agent.v1.CPForwarderMsg
+	312, // 90: xcp.agent.v1.WAFLogEntry.rules:type_name -> xcp.agent.v1.WAFRuleHit
+	313, // 91: xcp.agent.v1.WAFLogResponse.entries:type_name -> xcp.agent.v1.WAFLogEntry
+	319, // 92: xcp.agent.v1.MalwareScanResponse.hits:type_name -> xcp.agent.v1.MalwareHit
+	327, // 93: xcp.agent.v1.ResourceSampleResponse.accounts:type_name -> xcp.agent.v1.AccountResources
+	329, // 94: xcp.agent.v1.MySQLProcessesResponse.processes:type_name -> xcp.agent.v1.MySQLProcess
+	334, // 95: xcp.agent.v1.MySQLSlowLogResponse.entries:type_name -> xcp.agent.v1.MySQLSlowQuery
+	339, // 96: xcp.agent.v1.ConfigOverrideListResponse.items:type_name -> xcp.agent.v1.ConfigOverride
+	346, // 97: xcp.agent.v1.HookRunResponse.results:type_name -> xcp.agent.v1.HookResult
+	349, // 98: xcp.agent.v1.HookListResponse.items:type_name -> xcp.agent.v1.HookScript
+	362, // 99: xcp.agent.v1.PHPExtensionListResponse.versions:type_name -> xcp.agent.v1.PHPExtensionSet
+	274, // 100: xcp.agent.v1.AppStatesResponse.StatesEntry.value:type_name -> xcp.agent.v1.AppUnitState
 	4,   // 101: xcp.agent.v1.AgentService.Ping:input_type -> xcp.agent.v1.PingRequest
 	6,   // 102: xcp.agent.v1.AgentService.ServiceStatus:input_type -> xcp.agent.v1.ServiceStatusRequest
 	8,   // 103: xcp.agent.v1.AgentService.ServiceAction:input_type -> xcp.agent.v1.ServiceActionRequest
@@ -22889,46 +23029,46 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	154, // 124: xcp.agent.v1.AgentService.ClamAVStatus:input_type -> xcp.agent.v1.ClamAVStatusRequest
 	50,  // 125: xcp.agent.v1.AgentService.ToolRun:input_type -> xcp.agent.v1.ToolRunRequest
 	81,  // 126: xcp.agent.v1.AgentService.DNSSECKeys:input_type -> xcp.agent.v1.DNSSECKeysRequest
-	254, // 127: xcp.agent.v1.AgentService.PGStatus:input_type -> xcp.agent.v1.PGStatusRequest
-	256, // 128: xcp.agent.v1.AgentService.PGSetEnabled:input_type -> xcp.agent.v1.PGSetEnabledRequest
-	259, // 129: xcp.agent.v1.AgentService.PGAccountApply:input_type -> xcp.agent.v1.PGAccountApplyRequest
-	261, // 130: xcp.agent.v1.AgentService.PGAccountRemove:input_type -> xcp.agent.v1.PGAccountRemoveRequest
-	262, // 131: xcp.agent.v1.AgentService.PGDatabaseSizes:input_type -> xcp.agent.v1.PGDatabaseSizesRequest
-	263, // 132: xcp.agent.v1.AgentService.PGDatabaseDrop:input_type -> xcp.agent.v1.PGDatabaseDropRequest
-	264, // 133: xcp.agent.v1.AgentService.PGDatabaseRename:input_type -> xcp.agent.v1.PGDatabaseRenameRequest
-	266, // 134: xcp.agent.v1.AgentService.AppsApply:input_type -> xcp.agent.v1.AppsApplyRequest
-	268, // 135: xcp.agent.v1.AgentService.AppsRemove:input_type -> xcp.agent.v1.AppsRemoveRequest
-	270, // 136: xcp.agent.v1.AgentService.AppRestart:input_type -> xcp.agent.v1.AppRef
-	271, // 137: xcp.agent.v1.AgentService.AppStates:input_type -> xcp.agent.v1.AppStatesRequest
-	274, // 138: xcp.agent.v1.AgentService.AppLogs:input_type -> xcp.agent.v1.AppLogsRequest
-	276, // 139: xcp.agent.v1.AgentService.AppInstall:input_type -> xcp.agent.v1.AppInstallRequest
-	277, // 140: xcp.agent.v1.AgentService.AppRuntimes:input_type -> xcp.agent.v1.AppRuntimesRequest
-	281, // 141: xcp.agent.v1.AgentService.RecipeRun:input_type -> xcp.agent.v1.RecipeRunRequest
-	283, // 142: xcp.agent.v1.AgentService.FolderClear:input_type -> xcp.agent.v1.FolderClearRequest
-	284, // 143: xcp.agent.v1.AgentService.WPDetect:input_type -> xcp.agent.v1.WPDetectRequest
-	287, // 144: xcp.agent.v1.AgentService.WPDetails:input_type -> xcp.agent.v1.WPSiteRequest
-	289, // 145: xcp.agent.v1.AgentService.WPAction:input_type -> xcp.agent.v1.WPActionRequest
-	290, // 146: xcp.agent.v1.AgentService.ImportFiles:input_type -> xcp.agent.v1.ImportFilesRequest
-	293, // 147: xcp.agent.v1.AgentService.ImportInspect:input_type -> xcp.agent.v1.ImportFileRequest
-	300, // 148: xcp.agent.v1.AgentService.ImportRestoreHome:input_type -> xcp.agent.v1.ImportHomeRequest
-	301, // 149: xcp.agent.v1.AgentService.ImportRestoreDatabase:input_type -> xcp.agent.v1.ImportDatabaseRequest
-	302, // 150: xcp.agent.v1.AgentService.ImportUploadWrite:input_type -> xcp.agent.v1.ImportUploadWriteRequest
-	304, // 151: xcp.agent.v1.AgentService.ImportUploadFinish:input_type -> xcp.agent.v1.ImportUploadFinishRequest
-	305, // 152: xcp.agent.v1.AgentService.ImportUploadAbort:input_type -> xcp.agent.v1.ImportUploadAbortRequest
-	306, // 153: xcp.agent.v1.AgentService.ImportFetch:input_type -> xcp.agent.v1.ImportFetchRequest
-	293, // 154: xcp.agent.v1.AgentService.ImportDelete:input_type -> xcp.agent.v1.ImportFileRequest
-	307, // 155: xcp.agent.v1.AgentService.WAFStatus:input_type -> xcp.agent.v1.WAFStatusRequest
-	309, // 156: xcp.agent.v1.AgentService.WAFLog:input_type -> xcp.agent.v1.WAFLogRequest
-	313, // 157: xcp.agent.v1.AgentService.RedisApply:input_type -> xcp.agent.v1.RedisApplyRequest
-	314, // 158: xcp.agent.v1.AgentService.RedisRemove:input_type -> xcp.agent.v1.RedisRef
-	314, // 159: xcp.agent.v1.AgentService.RedisStatus:input_type -> xcp.agent.v1.RedisRef
-	314, // 160: xcp.agent.v1.AgentService.RedisFlush:input_type -> xcp.agent.v1.RedisRef
-	316, // 161: xcp.agent.v1.AgentService.MalwareScan:input_type -> xcp.agent.v1.MalwareScanRequest
-	319, // 162: xcp.agent.v1.AgentService.MalwareQuarantine:input_type -> xcp.agent.v1.MalwareFileRequest
-	319, // 163: xcp.agent.v1.AgentService.MalwareRestore:input_type -> xcp.agent.v1.MalwareFileRequest
-	319, // 164: xcp.agent.v1.AgentService.MalwareDelete:input_type -> xcp.agent.v1.MalwareFileRequest
-	321, // 165: xcp.agent.v1.AgentService.SecurityState:input_type -> xcp.agent.v1.SecurityStateRequest
-	323, // 166: xcp.agent.v1.AgentService.ResourceSample:input_type -> xcp.agent.v1.ResourceSampleRequest
+	256, // 127: xcp.agent.v1.AgentService.PGStatus:input_type -> xcp.agent.v1.PGStatusRequest
+	258, // 128: xcp.agent.v1.AgentService.PGSetEnabled:input_type -> xcp.agent.v1.PGSetEnabledRequest
+	261, // 129: xcp.agent.v1.AgentService.PGAccountApply:input_type -> xcp.agent.v1.PGAccountApplyRequest
+	263, // 130: xcp.agent.v1.AgentService.PGAccountRemove:input_type -> xcp.agent.v1.PGAccountRemoveRequest
+	264, // 131: xcp.agent.v1.AgentService.PGDatabaseSizes:input_type -> xcp.agent.v1.PGDatabaseSizesRequest
+	265, // 132: xcp.agent.v1.AgentService.PGDatabaseDrop:input_type -> xcp.agent.v1.PGDatabaseDropRequest
+	266, // 133: xcp.agent.v1.AgentService.PGDatabaseRename:input_type -> xcp.agent.v1.PGDatabaseRenameRequest
+	268, // 134: xcp.agent.v1.AgentService.AppsApply:input_type -> xcp.agent.v1.AppsApplyRequest
+	270, // 135: xcp.agent.v1.AgentService.AppsRemove:input_type -> xcp.agent.v1.AppsRemoveRequest
+	272, // 136: xcp.agent.v1.AgentService.AppRestart:input_type -> xcp.agent.v1.AppRef
+	273, // 137: xcp.agent.v1.AgentService.AppStates:input_type -> xcp.agent.v1.AppStatesRequest
+	276, // 138: xcp.agent.v1.AgentService.AppLogs:input_type -> xcp.agent.v1.AppLogsRequest
+	278, // 139: xcp.agent.v1.AgentService.AppInstall:input_type -> xcp.agent.v1.AppInstallRequest
+	279, // 140: xcp.agent.v1.AgentService.AppRuntimes:input_type -> xcp.agent.v1.AppRuntimesRequest
+	283, // 141: xcp.agent.v1.AgentService.RecipeRun:input_type -> xcp.agent.v1.RecipeRunRequest
+	285, // 142: xcp.agent.v1.AgentService.FolderClear:input_type -> xcp.agent.v1.FolderClearRequest
+	286, // 143: xcp.agent.v1.AgentService.WPDetect:input_type -> xcp.agent.v1.WPDetectRequest
+	289, // 144: xcp.agent.v1.AgentService.WPDetails:input_type -> xcp.agent.v1.WPSiteRequest
+	291, // 145: xcp.agent.v1.AgentService.WPAction:input_type -> xcp.agent.v1.WPActionRequest
+	292, // 146: xcp.agent.v1.AgentService.ImportFiles:input_type -> xcp.agent.v1.ImportFilesRequest
+	295, // 147: xcp.agent.v1.AgentService.ImportInspect:input_type -> xcp.agent.v1.ImportFileRequest
+	302, // 148: xcp.agent.v1.AgentService.ImportRestoreHome:input_type -> xcp.agent.v1.ImportHomeRequest
+	303, // 149: xcp.agent.v1.AgentService.ImportRestoreDatabase:input_type -> xcp.agent.v1.ImportDatabaseRequest
+	304, // 150: xcp.agent.v1.AgentService.ImportUploadWrite:input_type -> xcp.agent.v1.ImportUploadWriteRequest
+	306, // 151: xcp.agent.v1.AgentService.ImportUploadFinish:input_type -> xcp.agent.v1.ImportUploadFinishRequest
+	307, // 152: xcp.agent.v1.AgentService.ImportUploadAbort:input_type -> xcp.agent.v1.ImportUploadAbortRequest
+	308, // 153: xcp.agent.v1.AgentService.ImportFetch:input_type -> xcp.agent.v1.ImportFetchRequest
+	295, // 154: xcp.agent.v1.AgentService.ImportDelete:input_type -> xcp.agent.v1.ImportFileRequest
+	309, // 155: xcp.agent.v1.AgentService.WAFStatus:input_type -> xcp.agent.v1.WAFStatusRequest
+	311, // 156: xcp.agent.v1.AgentService.WAFLog:input_type -> xcp.agent.v1.WAFLogRequest
+	315, // 157: xcp.agent.v1.AgentService.RedisApply:input_type -> xcp.agent.v1.RedisApplyRequest
+	316, // 158: xcp.agent.v1.AgentService.RedisRemove:input_type -> xcp.agent.v1.RedisRef
+	316, // 159: xcp.agent.v1.AgentService.RedisStatus:input_type -> xcp.agent.v1.RedisRef
+	316, // 160: xcp.agent.v1.AgentService.RedisFlush:input_type -> xcp.agent.v1.RedisRef
+	318, // 161: xcp.agent.v1.AgentService.MalwareScan:input_type -> xcp.agent.v1.MalwareScanRequest
+	321, // 162: xcp.agent.v1.AgentService.MalwareQuarantine:input_type -> xcp.agent.v1.MalwareFileRequest
+	321, // 163: xcp.agent.v1.AgentService.MalwareRestore:input_type -> xcp.agent.v1.MalwareFileRequest
+	321, // 164: xcp.agent.v1.AgentService.MalwareDelete:input_type -> xcp.agent.v1.MalwareFileRequest
+	323, // 165: xcp.agent.v1.AgentService.SecurityState:input_type -> xcp.agent.v1.SecurityStateRequest
+	325, // 166: xcp.agent.v1.AgentService.ResourceSample:input_type -> xcp.agent.v1.ResourceSampleRequest
 	46,  // 167: xcp.agent.v1.AgentService.WebFrontSet:input_type -> xcp.agent.v1.WebFrontSetRequest
 	48,  // 168: xcp.agent.v1.AgentService.WebFrontGet:input_type -> xcp.agent.v1.WebFrontGetRequest
 	44,  // 169: xcp.agent.v1.AgentService.GitRun:input_type -> xcp.agent.v1.GitRunRequest
@@ -22940,9 +23080,9 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	38,  // 175: xcp.agent.v1.AgentService.MySQLServersApply:input_type -> xcp.agent.v1.MySQLServersApplyRequest
 	40,  // 176: xcp.agent.v1.AgentService.MySQLServerTest:input_type -> xcp.agent.v1.MySQLServerTestRequest
 	42,  // 177: xcp.agent.v1.AgentService.MySQLVariables:input_type -> xcp.agent.v1.MySQLVariablesRequest
-	326, // 178: xcp.agent.v1.AgentService.MySQLProcesses:input_type -> xcp.agent.v1.MySQLProcessesRequest
-	329, // 179: xcp.agent.v1.AgentService.MySQLKill:input_type -> xcp.agent.v1.MySQLKillRequest
-	331, // 180: xcp.agent.v1.AgentService.MySQLSlowLog:input_type -> xcp.agent.v1.MySQLSlowLogRequest
+	328, // 178: xcp.agent.v1.AgentService.MySQLProcesses:input_type -> xcp.agent.v1.MySQLProcessesRequest
+	331, // 179: xcp.agent.v1.AgentService.MySQLKill:input_type -> xcp.agent.v1.MySQLKillRequest
+	333, // 180: xcp.agent.v1.AgentService.MySQLSlowLog:input_type -> xcp.agent.v1.MySQLSlowLogRequest
 	94,  // 181: xcp.agent.v1.AgentService.MySQLAccountApply:input_type -> xcp.agent.v1.MySQLAccountApplyRequest
 	98,  // 182: xcp.agent.v1.AgentService.MySQLAccountRemove:input_type -> xcp.agent.v1.MySQLAccountRemoveRequest
 	100, // 183: xcp.agent.v1.AgentService.MySQLDatabaseSizes:input_type -> xcp.agent.v1.MySQLDatabaseSizesRequest
@@ -22963,18 +23103,18 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	140, // 198: xcp.agent.v1.AgentService.MailAccountRemove:input_type -> xcp.agent.v1.MailAccountRemoveRequest
 	153, // 199: xcp.agent.v1.AgentService.MailSettingsApply:input_type -> xcp.agent.v1.MailSettingsApplyRequest
 	147, // 200: xcp.agent.v1.AgentService.MailQueueList:input_type -> xcp.agent.v1.MailQueueListRequest
-	334, // 201: xcp.agent.v1.AgentService.MailRepairPermissions:input_type -> xcp.agent.v1.MailRepairPermissionsRequest
-	336, // 202: xcp.agent.v1.AgentService.ConfigOverrideList:input_type -> xcp.agent.v1.ConfigOverrideListRequest
-	339, // 203: xcp.agent.v1.AgentService.ConfigOverrideGet:input_type -> xcp.agent.v1.ConfigOverrideGetRequest
-	341, // 204: xcp.agent.v1.AgentService.ConfigOverrideSet:input_type -> xcp.agent.v1.ConfigOverrideSetRequest
-	343, // 205: xcp.agent.v1.AgentService.HookRun:input_type -> xcp.agent.v1.HookRunRequest
-	353, // 206: xcp.agent.v1.AgentService.BackupResolve:input_type -> xcp.agent.v1.BackupResolveRequest
-	355, // 207: xcp.agent.v1.AgentService.AccountRename:input_type -> xcp.agent.v1.AccountRenameRequest
-	357, // 208: xcp.agent.v1.AgentService.BackupRenameFiles:input_type -> xcp.agent.v1.BackupRenameFilesRequest
-	359, // 209: xcp.agent.v1.AgentService.PHPExtensionList:input_type -> xcp.agent.v1.PHPExtensionListRequest
-	346, // 210: xcp.agent.v1.AgentService.HookList:input_type -> xcp.agent.v1.HookListRequest
-	349, // 211: xcp.agent.v1.AgentService.AccountTreeCopy:input_type -> xcp.agent.v1.AccountTreeCopyRequest
-	351, // 212: xcp.agent.v1.AgentService.AccountTreeRemove:input_type -> xcp.agent.v1.AccountTreeRemoveRequest
+	336, // 201: xcp.agent.v1.AgentService.MailRepairPermissions:input_type -> xcp.agent.v1.MailRepairPermissionsRequest
+	338, // 202: xcp.agent.v1.AgentService.ConfigOverrideList:input_type -> xcp.agent.v1.ConfigOverrideListRequest
+	341, // 203: xcp.agent.v1.AgentService.ConfigOverrideGet:input_type -> xcp.agent.v1.ConfigOverrideGetRequest
+	343, // 204: xcp.agent.v1.AgentService.ConfigOverrideSet:input_type -> xcp.agent.v1.ConfigOverrideSetRequest
+	345, // 205: xcp.agent.v1.AgentService.HookRun:input_type -> xcp.agent.v1.HookRunRequest
+	355, // 206: xcp.agent.v1.AgentService.BackupResolve:input_type -> xcp.agent.v1.BackupResolveRequest
+	357, // 207: xcp.agent.v1.AgentService.AccountRename:input_type -> xcp.agent.v1.AccountRenameRequest
+	359, // 208: xcp.agent.v1.AgentService.BackupRenameFiles:input_type -> xcp.agent.v1.BackupRenameFilesRequest
+	361, // 209: xcp.agent.v1.AgentService.PHPExtensionList:input_type -> xcp.agent.v1.PHPExtensionListRequest
+	348, // 210: xcp.agent.v1.AgentService.HookList:input_type -> xcp.agent.v1.HookListRequest
+	351, // 211: xcp.agent.v1.AgentService.AccountTreeCopy:input_type -> xcp.agent.v1.AccountTreeCopyRequest
+	353, // 212: xcp.agent.v1.AgentService.AccountTreeRemove:input_type -> xcp.agent.v1.AccountTreeRemoveRequest
 	142, // 213: xcp.agent.v1.AgentService.MailboxUsage:input_type -> xcp.agent.v1.MailboxUsageRequest
 	145, // 214: xcp.agent.v1.AgentService.MailboxCleanup:input_type -> xcp.agent.v1.MailboxCleanupRequest
 	151, // 215: xcp.agent.v1.AgentService.MailQueueAction:input_type -> xcp.agent.v1.MailQueueActionRequest
@@ -22994,193 +23134,195 @@ var file_xcp_agent_v1_agent_proto_depIdxs = []int32{
 	187, // 229: xcp.agent.v1.AgentService.BackupCreate:input_type -> xcp.agent.v1.BackupCreateRequest
 	188, // 230: xcp.agent.v1.AgentService.BackupCreateSystem:input_type -> xcp.agent.v1.BackupCreateSystemRequest
 	191, // 231: xcp.agent.v1.AgentService.BackupRead:input_type -> xcp.agent.v1.BackupReadRequest
-	193, // 232: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
-	195, // 233: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
-	197, // 234: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
-	203, // 235: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
-	214, // 236: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
-	206, // 237: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
-	208, // 238: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	210, // 239: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
-	208, // 240: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	208, // 241: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
-	216, // 242: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
-	217, // 243: xcp.agent.v1.AgentService.BackupList:input_type -> xcp.agent.v1.BackupListRequest
-	216, // 244: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
-	222, // 245: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
-	224, // 246: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
-	227, // 247: xcp.agent.v1.AgentService.RootKeysList:input_type -> xcp.agent.v1.RootKeysListRequest
-	229, // 248: xcp.agent.v1.AgentService.RootKeyAdd:input_type -> xcp.agent.v1.RootKeyAddRequest
-	231, // 249: xcp.agent.v1.AgentService.RootKeyRemove:input_type -> xcp.agent.v1.RootKeyRemoveRequest
-	233, // 250: xcp.agent.v1.AgentService.RootPasswordSet:input_type -> xcp.agent.v1.RootPasswordSetRequest
-	235, // 251: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
-	237, // 252: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
-	239, // 253: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
-	241, // 254: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
-	243, // 255: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
-	245, // 256: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
-	247, // 257: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
-	252, // 258: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
-	5,   // 259: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
-	7,   // 260: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
-	9,   // 261: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
-	11,  // 262: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
-	13,  // 263: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
-	18,  // 264: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
-	20,  // 265: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
-	22,  // 266: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
-	69,  // 267: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
-	71,  // 268: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
-	75,  // 269: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
-	25,  // 270: xcp.agent.v1.AgentService.WebGlobalSet:output_type -> xcp.agent.v1.WebGlobalSetResponse
-	53,  // 271: xcp.agent.v1.AgentService.ApacheStatus:output_type -> xcp.agent.v1.ApacheStatusResponse
-	27,  // 272: xcp.agent.v1.AgentService.WebIncludeSet:output_type -> xcp.agent.v1.WebIncludeSetResponse
-	56,  // 273: xcp.agent.v1.AgentService.LogRotationSet:output_type -> xcp.agent.v1.LogRotationSetResponse
-	73,  // 274: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
-	77,  // 275: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
-	79,  // 276: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
-	85,  // 277: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
-	87,  // 278: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
-	89,  // 279: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
-	91,  // 280: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
-	93,  // 281: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
-	155, // 282: xcp.agent.v1.AgentService.ClamAVStatus:output_type -> xcp.agent.v1.ClamAVStatusResponse
-	51,  // 283: xcp.agent.v1.AgentService.ToolRun:output_type -> xcp.agent.v1.ToolRunResponse
-	83,  // 284: xcp.agent.v1.AgentService.DNSSECKeys:output_type -> xcp.agent.v1.DNSSECKeysResponse
-	255, // 285: xcp.agent.v1.AgentService.PGStatus:output_type -> xcp.agent.v1.PGStatusResponse
-	255, // 286: xcp.agent.v1.AgentService.PGSetEnabled:output_type -> xcp.agent.v1.PGStatusResponse
-	260, // 287: xcp.agent.v1.AgentService.PGAccountApply:output_type -> xcp.agent.v1.PGAccountApplyResponse
-	99,  // 288: xcp.agent.v1.AgentService.PGAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
-	101, // 289: xcp.agent.v1.AgentService.PGDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
-	103, // 290: xcp.agent.v1.AgentService.PGDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
-	121, // 291: xcp.agent.v1.AgentService.PGDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
-	267, // 292: xcp.agent.v1.AgentService.AppsApply:output_type -> xcp.agent.v1.AppsApplyResponse
-	269, // 293: xcp.agent.v1.AgentService.AppsRemove:output_type -> xcp.agent.v1.AppsRemoveResponse
-	267, // 294: xcp.agent.v1.AgentService.AppRestart:output_type -> xcp.agent.v1.AppsApplyResponse
-	273, // 295: xcp.agent.v1.AgentService.AppStates:output_type -> xcp.agent.v1.AppStatesResponse
-	275, // 296: xcp.agent.v1.AgentService.AppLogs:output_type -> xcp.agent.v1.AppLogsResponse
-	51,  // 297: xcp.agent.v1.AgentService.AppInstall:output_type -> xcp.agent.v1.ToolRunResponse
-	278, // 298: xcp.agent.v1.AgentService.AppRuntimes:output_type -> xcp.agent.v1.AppRuntimesResponse
-	282, // 299: xcp.agent.v1.AgentService.RecipeRun:output_type -> xcp.agent.v1.RecipeRunResponse
-	267, // 300: xcp.agent.v1.AgentService.FolderClear:output_type -> xcp.agent.v1.AppsApplyResponse
-	286, // 301: xcp.agent.v1.AgentService.WPDetect:output_type -> xcp.agent.v1.WPDetectResponse
-	288, // 302: xcp.agent.v1.AgentService.WPDetails:output_type -> xcp.agent.v1.WPDetailsResponse
-	51,  // 303: xcp.agent.v1.AgentService.WPAction:output_type -> xcp.agent.v1.ToolRunResponse
-	292, // 304: xcp.agent.v1.AgentService.ImportFiles:output_type -> xcp.agent.v1.ImportFilesResponse
-	299, // 305: xcp.agent.v1.AgentService.ImportInspect:output_type -> xcp.agent.v1.CPManifest
-	267, // 306: xcp.agent.v1.AgentService.ImportRestoreHome:output_type -> xcp.agent.v1.AppsApplyResponse
-	267, // 307: xcp.agent.v1.AgentService.ImportRestoreDatabase:output_type -> xcp.agent.v1.AppsApplyResponse
-	303, // 308: xcp.agent.v1.AgentService.ImportUploadWrite:output_type -> xcp.agent.v1.ImportUploadResponse
-	303, // 309: xcp.agent.v1.AgentService.ImportUploadFinish:output_type -> xcp.agent.v1.ImportUploadResponse
-	267, // 310: xcp.agent.v1.AgentService.ImportUploadAbort:output_type -> xcp.agent.v1.AppsApplyResponse
-	303, // 311: xcp.agent.v1.AgentService.ImportFetch:output_type -> xcp.agent.v1.ImportUploadResponse
-	267, // 312: xcp.agent.v1.AgentService.ImportDelete:output_type -> xcp.agent.v1.AppsApplyResponse
-	308, // 313: xcp.agent.v1.AgentService.WAFStatus:output_type -> xcp.agent.v1.WAFStatusResponse
-	312, // 314: xcp.agent.v1.AgentService.WAFLog:output_type -> xcp.agent.v1.WAFLogResponse
-	267, // 315: xcp.agent.v1.AgentService.RedisApply:output_type -> xcp.agent.v1.AppsApplyResponse
-	267, // 316: xcp.agent.v1.AgentService.RedisRemove:output_type -> xcp.agent.v1.AppsApplyResponse
-	315, // 317: xcp.agent.v1.AgentService.RedisStatus:output_type -> xcp.agent.v1.RedisStatusResponse
-	267, // 318: xcp.agent.v1.AgentService.RedisFlush:output_type -> xcp.agent.v1.AppsApplyResponse
-	318, // 319: xcp.agent.v1.AgentService.MalwareScan:output_type -> xcp.agent.v1.MalwareScanResponse
-	320, // 320: xcp.agent.v1.AgentService.MalwareQuarantine:output_type -> xcp.agent.v1.MalwareQuarantineResponse
-	267, // 321: xcp.agent.v1.AgentService.MalwareRestore:output_type -> xcp.agent.v1.AppsApplyResponse
-	267, // 322: xcp.agent.v1.AgentService.MalwareDelete:output_type -> xcp.agent.v1.AppsApplyResponse
-	322, // 323: xcp.agent.v1.AgentService.SecurityState:output_type -> xcp.agent.v1.SecurityStateResponse
-	324, // 324: xcp.agent.v1.AgentService.ResourceSample:output_type -> xcp.agent.v1.ResourceSampleResponse
-	47,  // 325: xcp.agent.v1.AgentService.WebFrontSet:output_type -> xcp.agent.v1.WebFrontSetResponse
-	49,  // 326: xcp.agent.v1.AgentService.WebFrontGet:output_type -> xcp.agent.v1.WebFrontGetResponse
-	45,  // 327: xcp.agent.v1.AgentService.GitRun:output_type -> xcp.agent.v1.GitRunResponse
-	17,  // 328: xcp.agent.v1.AgentService.CompilerAccessSet:output_type -> xcp.agent.v1.CompilerAccessSetResponse
-	29,  // 329: xcp.agent.v1.AgentService.MySQLTuningSet:output_type -> xcp.agent.v1.MySQLTuningSetResponse
-	31,  // 330: xcp.agent.v1.AgentService.MySQLUpgradePlan:output_type -> xcp.agent.v1.MySQLUpgradePlanResponse
-	34,  // 331: xcp.agent.v1.AgentService.MySQLUpgradeBackup:output_type -> xcp.agent.v1.MySQLUpgradeBackupResponse
-	36,  // 332: xcp.agent.v1.AgentService.MySQLUpgradeRun:output_type -> xcp.agent.v1.MySQLUpgradeRunResponse
-	39,  // 333: xcp.agent.v1.AgentService.MySQLServersApply:output_type -> xcp.agent.v1.MySQLServersApplyResponse
-	41,  // 334: xcp.agent.v1.AgentService.MySQLServerTest:output_type -> xcp.agent.v1.MySQLServerTestResponse
-	43,  // 335: xcp.agent.v1.AgentService.MySQLVariables:output_type -> xcp.agent.v1.MySQLVariablesResponse
-	328, // 336: xcp.agent.v1.AgentService.MySQLProcesses:output_type -> xcp.agent.v1.MySQLProcessesResponse
-	330, // 337: xcp.agent.v1.AgentService.MySQLKill:output_type -> xcp.agent.v1.MySQLKillResponse
-	333, // 338: xcp.agent.v1.AgentService.MySQLSlowLog:output_type -> xcp.agent.v1.MySQLSlowLogResponse
-	97,  // 339: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
-	99,  // 340: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
-	101, // 341: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
-	103, // 342: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
-	121, // 343: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
-	106, // 344: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
-	117, // 345: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
-	119, // 346: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
-	115, // 347: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
-	111, // 348: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
-	113, // 349: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
-	108, // 350: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
-	123, // 351: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
-	125, // 352: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
-	127, // 353: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
-	139, // 354: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
-	135, // 355: xcp.agent.v1.AgentService.MailFiltersCheck:output_type -> xcp.agent.v1.MailFiltersCheckResponse
-	141, // 356: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
-	156, // 357: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
-	150, // 358: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
-	335, // 359: xcp.agent.v1.AgentService.MailRepairPermissions:output_type -> xcp.agent.v1.MailRepairPermissionsResponse
-	338, // 360: xcp.agent.v1.AgentService.ConfigOverrideList:output_type -> xcp.agent.v1.ConfigOverrideListResponse
-	340, // 361: xcp.agent.v1.AgentService.ConfigOverrideGet:output_type -> xcp.agent.v1.ConfigOverrideGetResponse
-	342, // 362: xcp.agent.v1.AgentService.ConfigOverrideSet:output_type -> xcp.agent.v1.ConfigOverrideSetResponse
-	345, // 363: xcp.agent.v1.AgentService.HookRun:output_type -> xcp.agent.v1.HookRunResponse
-	354, // 364: xcp.agent.v1.AgentService.BackupResolve:output_type -> xcp.agent.v1.BackupResolveResponse
-	356, // 365: xcp.agent.v1.AgentService.AccountRename:output_type -> xcp.agent.v1.AccountRenameResponse
-	358, // 366: xcp.agent.v1.AgentService.BackupRenameFiles:output_type -> xcp.agent.v1.BackupRenameFilesResponse
-	361, // 367: xcp.agent.v1.AgentService.PHPExtensionList:output_type -> xcp.agent.v1.PHPExtensionListResponse
-	348, // 368: xcp.agent.v1.AgentService.HookList:output_type -> xcp.agent.v1.HookListResponse
-	350, // 369: xcp.agent.v1.AgentService.AccountTreeCopy:output_type -> xcp.agent.v1.AccountTreeCopyResponse
-	352, // 370: xcp.agent.v1.AgentService.AccountTreeRemove:output_type -> xcp.agent.v1.AccountTreeRemoveResponse
-	144, // 371: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
-	146, // 372: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
-	152, // 373: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
-	158, // 374: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
-	160, // 375: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
-	162, // 376: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
-	165, // 377: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
-	172, // 378: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
-	168, // 379: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
-	170, // 380: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
-	175, // 381: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
-	177, // 382: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
-	180, // 383: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
-	182, // 384: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
-	186, // 385: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
-	184, // 386: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
-	190, // 387: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
-	189, // 388: xcp.agent.v1.AgentService.BackupCreateSystem:output_type -> xcp.agent.v1.BackupCreateSystemResponse
-	192, // 389: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
-	194, // 390: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
-	196, // 391: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
-	202, // 392: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
-	204, // 393: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
-	215, // 394: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
-	207, // 395: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
-	209, // 396: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	212, // 397: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
-	213, // 398: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
-	209, // 399: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
-	220, // 400: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
-	219, // 401: xcp.agent.v1.AgentService.BackupList:output_type -> xcp.agent.v1.BackupListResponse
-	221, // 402: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
-	223, // 403: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
-	225, // 404: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
-	228, // 405: xcp.agent.v1.AgentService.RootKeysList:output_type -> xcp.agent.v1.RootKeysListResponse
-	230, // 406: xcp.agent.v1.AgentService.RootKeyAdd:output_type -> xcp.agent.v1.RootKeyAddResponse
-	232, // 407: xcp.agent.v1.AgentService.RootKeyRemove:output_type -> xcp.agent.v1.RootKeyRemoveResponse
-	234, // 408: xcp.agent.v1.AgentService.RootPasswordSet:output_type -> xcp.agent.v1.RootPasswordSetResponse
-	236, // 409: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
-	238, // 410: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
-	240, // 411: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
-	242, // 412: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
-	244, // 413: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
-	246, // 414: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
-	248, // 415: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
-	253, // 416: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
-	259, // [259:417] is the sub-list for method output_type
-	101, // [101:259] is the sub-list for method input_type
+	192, // 232: xcp.agent.v1.AgentService.BackupWrite:input_type -> xcp.agent.v1.BackupWriteRequest
+	195, // 233: xcp.agent.v1.AgentService.BackupDelete:input_type -> xcp.agent.v1.BackupDeleteRequest
+	197, // 234: xcp.agent.v1.AgentService.BackupRemoveAccount:input_type -> xcp.agent.v1.BackupRemoveAccountRequest
+	199, // 235: xcp.agent.v1.AgentService.ServerStatus:input_type -> xcp.agent.v1.ServerStatusRequest
+	205, // 236: xcp.agent.v1.AgentService.ServiceLog:input_type -> xcp.agent.v1.ServiceLogRequest
+	216, // 237: xcp.agent.v1.AgentService.BackupInspect:input_type -> xcp.agent.v1.BackupInspectRequest
+	208, // 238: xcp.agent.v1.AgentService.BackupRemoteTest:input_type -> xcp.agent.v1.BackupRemoteTestRequest
+	210, // 239: xcp.agent.v1.AgentService.BackupRemoteUpload:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	212, // 240: xcp.agent.v1.AgentService.BackupRemoteList:input_type -> xcp.agent.v1.BackupRemoteListRequest
+	210, // 241: xcp.agent.v1.AgentService.BackupRemoteDelete:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	210, // 242: xcp.agent.v1.AgentService.BackupRemoteFetch:input_type -> xcp.agent.v1.BackupRemoteFileRequest
+	218, // 243: xcp.agent.v1.AgentService.BackupRestoreHome:input_type -> xcp.agent.v1.BackupRestoreRequest
+	219, // 244: xcp.agent.v1.AgentService.BackupList:input_type -> xcp.agent.v1.BackupListRequest
+	218, // 245: xcp.agent.v1.AgentService.BackupRestoreDatabases:input_type -> xcp.agent.v1.BackupRestoreRequest
+	224, // 246: xcp.agent.v1.AgentService.HostnameSet:input_type -> xcp.agent.v1.HostnameSetRequest
+	226, // 247: xcp.agent.v1.AgentService.TimezoneSet:input_type -> xcp.agent.v1.TimezoneSetRequest
+	229, // 248: xcp.agent.v1.AgentService.RootKeysList:input_type -> xcp.agent.v1.RootKeysListRequest
+	231, // 249: xcp.agent.v1.AgentService.RootKeyAdd:input_type -> xcp.agent.v1.RootKeyAddRequest
+	233, // 250: xcp.agent.v1.AgentService.RootKeyRemove:input_type -> xcp.agent.v1.RootKeyRemoveRequest
+	235, // 251: xcp.agent.v1.AgentService.RootPasswordSet:input_type -> xcp.agent.v1.RootPasswordSetRequest
+	237, // 252: xcp.agent.v1.AgentService.ResolversGet:input_type -> xcp.agent.v1.ResolversGetRequest
+	239, // 253: xcp.agent.v1.AgentService.ResolversSet:input_type -> xcp.agent.v1.ResolversSetRequest
+	241, // 254: xcp.agent.v1.AgentService.TimeSyncGet:input_type -> xcp.agent.v1.TimeSyncGetRequest
+	243, // 255: xcp.agent.v1.AgentService.TimeSyncSet:input_type -> xcp.agent.v1.TimeSyncSetRequest
+	245, // 256: xcp.agent.v1.AgentService.OSUpdatesSet:input_type -> xcp.agent.v1.OSUpdatesSetRequest
+	247, // 257: xcp.agent.v1.AgentService.SSHSettingsSet:input_type -> xcp.agent.v1.SSHSettingsSetRequest
+	249, // 258: xcp.agent.v1.AgentService.ServerReboot:input_type -> xcp.agent.v1.ServerRebootRequest
+	254, // 259: xcp.agent.v1.AgentService.FirewallApply:input_type -> xcp.agent.v1.FirewallApplyRequest
+	5,   // 260: xcp.agent.v1.AgentService.Ping:output_type -> xcp.agent.v1.PingResponse
+	7,   // 261: xcp.agent.v1.AgentService.ServiceStatus:output_type -> xcp.agent.v1.ServiceStatusResponse
+	9,   // 262: xcp.agent.v1.AgentService.ServiceAction:output_type -> xcp.agent.v1.ServiceActionResponse
+	11,  // 263: xcp.agent.v1.AgentService.FileWriteManaged:output_type -> xcp.agent.v1.FileWriteManagedResponse
+	13,  // 264: xcp.agent.v1.AgentService.FileRemoveManaged:output_type -> xcp.agent.v1.FileRemoveManagedResponse
+	18,  // 265: xcp.agent.v1.AgentService.AccountEnsure:output_type -> xcp.agent.v1.AccountEnsureResponse
+	20,  // 266: xcp.agent.v1.AgentService.AccountSetSuspended:output_type -> xcp.agent.v1.AccountSetSuspendedResponse
+	22,  // 267: xcp.agent.v1.AgentService.AccountDelete:output_type -> xcp.agent.v1.AccountDeleteResponse
+	69,  // 268: xcp.agent.v1.AgentService.SiteApply:output_type -> xcp.agent.v1.SiteApplyResponse
+	71,  // 269: xcp.agent.v1.AgentService.SiteRemove:output_type -> xcp.agent.v1.SiteRemoveResponse
+	75,  // 270: xcp.agent.v1.AgentService.UserDirSet:output_type -> xcp.agent.v1.UserDirSetResponse
+	25,  // 271: xcp.agent.v1.AgentService.WebGlobalSet:output_type -> xcp.agent.v1.WebGlobalSetResponse
+	53,  // 272: xcp.agent.v1.AgentService.ApacheStatus:output_type -> xcp.agent.v1.ApacheStatusResponse
+	27,  // 273: xcp.agent.v1.AgentService.WebIncludeSet:output_type -> xcp.agent.v1.WebIncludeSetResponse
+	56,  // 274: xcp.agent.v1.AgentService.LogRotationSet:output_type -> xcp.agent.v1.LogRotationSetResponse
+	73,  // 275: xcp.agent.v1.AgentService.PHPVersions:output_type -> xcp.agent.v1.PHPVersionsResponse
+	77,  // 276: xcp.agent.v1.AgentService.PHPGlobalIniGet:output_type -> xcp.agent.v1.PHPGlobalIniGetResponse
+	79,  // 277: xcp.agent.v1.AgentService.PHPGlobalIniSet:output_type -> xcp.agent.v1.PHPGlobalIniSetResponse
+	85,  // 278: xcp.agent.v1.AgentService.DNSZoneApply:output_type -> xcp.agent.v1.DNSZoneApplyResponse
+	87,  // 279: xcp.agent.v1.AgentService.DNSZoneDelete:output_type -> xcp.agent.v1.DNSZoneDeleteResponse
+	89,  // 280: xcp.agent.v1.AgentService.DNSZoneList:output_type -> xcp.agent.v1.DNSZoneListResponse
+	91,  // 281: xcp.agent.v1.AgentService.HostCertificateInstall:output_type -> xcp.agent.v1.HostCertificateInstallResponse
+	93,  // 282: xcp.agent.v1.AgentService.MySQLStatus:output_type -> xcp.agent.v1.MySQLStatusResponse
+	155, // 283: xcp.agent.v1.AgentService.ClamAVStatus:output_type -> xcp.agent.v1.ClamAVStatusResponse
+	51,  // 284: xcp.agent.v1.AgentService.ToolRun:output_type -> xcp.agent.v1.ToolRunResponse
+	83,  // 285: xcp.agent.v1.AgentService.DNSSECKeys:output_type -> xcp.agent.v1.DNSSECKeysResponse
+	257, // 286: xcp.agent.v1.AgentService.PGStatus:output_type -> xcp.agent.v1.PGStatusResponse
+	257, // 287: xcp.agent.v1.AgentService.PGSetEnabled:output_type -> xcp.agent.v1.PGStatusResponse
+	262, // 288: xcp.agent.v1.AgentService.PGAccountApply:output_type -> xcp.agent.v1.PGAccountApplyResponse
+	99,  // 289: xcp.agent.v1.AgentService.PGAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
+	101, // 290: xcp.agent.v1.AgentService.PGDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
+	103, // 291: xcp.agent.v1.AgentService.PGDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
+	121, // 292: xcp.agent.v1.AgentService.PGDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
+	269, // 293: xcp.agent.v1.AgentService.AppsApply:output_type -> xcp.agent.v1.AppsApplyResponse
+	271, // 294: xcp.agent.v1.AgentService.AppsRemove:output_type -> xcp.agent.v1.AppsRemoveResponse
+	269, // 295: xcp.agent.v1.AgentService.AppRestart:output_type -> xcp.agent.v1.AppsApplyResponse
+	275, // 296: xcp.agent.v1.AgentService.AppStates:output_type -> xcp.agent.v1.AppStatesResponse
+	277, // 297: xcp.agent.v1.AgentService.AppLogs:output_type -> xcp.agent.v1.AppLogsResponse
+	51,  // 298: xcp.agent.v1.AgentService.AppInstall:output_type -> xcp.agent.v1.ToolRunResponse
+	280, // 299: xcp.agent.v1.AgentService.AppRuntimes:output_type -> xcp.agent.v1.AppRuntimesResponse
+	284, // 300: xcp.agent.v1.AgentService.RecipeRun:output_type -> xcp.agent.v1.RecipeRunResponse
+	269, // 301: xcp.agent.v1.AgentService.FolderClear:output_type -> xcp.agent.v1.AppsApplyResponse
+	288, // 302: xcp.agent.v1.AgentService.WPDetect:output_type -> xcp.agent.v1.WPDetectResponse
+	290, // 303: xcp.agent.v1.AgentService.WPDetails:output_type -> xcp.agent.v1.WPDetailsResponse
+	51,  // 304: xcp.agent.v1.AgentService.WPAction:output_type -> xcp.agent.v1.ToolRunResponse
+	294, // 305: xcp.agent.v1.AgentService.ImportFiles:output_type -> xcp.agent.v1.ImportFilesResponse
+	301, // 306: xcp.agent.v1.AgentService.ImportInspect:output_type -> xcp.agent.v1.CPManifest
+	269, // 307: xcp.agent.v1.AgentService.ImportRestoreHome:output_type -> xcp.agent.v1.AppsApplyResponse
+	269, // 308: xcp.agent.v1.AgentService.ImportRestoreDatabase:output_type -> xcp.agent.v1.AppsApplyResponse
+	305, // 309: xcp.agent.v1.AgentService.ImportUploadWrite:output_type -> xcp.agent.v1.ImportUploadResponse
+	305, // 310: xcp.agent.v1.AgentService.ImportUploadFinish:output_type -> xcp.agent.v1.ImportUploadResponse
+	269, // 311: xcp.agent.v1.AgentService.ImportUploadAbort:output_type -> xcp.agent.v1.AppsApplyResponse
+	305, // 312: xcp.agent.v1.AgentService.ImportFetch:output_type -> xcp.agent.v1.ImportUploadResponse
+	269, // 313: xcp.agent.v1.AgentService.ImportDelete:output_type -> xcp.agent.v1.AppsApplyResponse
+	310, // 314: xcp.agent.v1.AgentService.WAFStatus:output_type -> xcp.agent.v1.WAFStatusResponse
+	314, // 315: xcp.agent.v1.AgentService.WAFLog:output_type -> xcp.agent.v1.WAFLogResponse
+	269, // 316: xcp.agent.v1.AgentService.RedisApply:output_type -> xcp.agent.v1.AppsApplyResponse
+	269, // 317: xcp.agent.v1.AgentService.RedisRemove:output_type -> xcp.agent.v1.AppsApplyResponse
+	317, // 318: xcp.agent.v1.AgentService.RedisStatus:output_type -> xcp.agent.v1.RedisStatusResponse
+	269, // 319: xcp.agent.v1.AgentService.RedisFlush:output_type -> xcp.agent.v1.AppsApplyResponse
+	320, // 320: xcp.agent.v1.AgentService.MalwareScan:output_type -> xcp.agent.v1.MalwareScanResponse
+	322, // 321: xcp.agent.v1.AgentService.MalwareQuarantine:output_type -> xcp.agent.v1.MalwareQuarantineResponse
+	269, // 322: xcp.agent.v1.AgentService.MalwareRestore:output_type -> xcp.agent.v1.AppsApplyResponse
+	269, // 323: xcp.agent.v1.AgentService.MalwareDelete:output_type -> xcp.agent.v1.AppsApplyResponse
+	324, // 324: xcp.agent.v1.AgentService.SecurityState:output_type -> xcp.agent.v1.SecurityStateResponse
+	326, // 325: xcp.agent.v1.AgentService.ResourceSample:output_type -> xcp.agent.v1.ResourceSampleResponse
+	47,  // 326: xcp.agent.v1.AgentService.WebFrontSet:output_type -> xcp.agent.v1.WebFrontSetResponse
+	49,  // 327: xcp.agent.v1.AgentService.WebFrontGet:output_type -> xcp.agent.v1.WebFrontGetResponse
+	45,  // 328: xcp.agent.v1.AgentService.GitRun:output_type -> xcp.agent.v1.GitRunResponse
+	17,  // 329: xcp.agent.v1.AgentService.CompilerAccessSet:output_type -> xcp.agent.v1.CompilerAccessSetResponse
+	29,  // 330: xcp.agent.v1.AgentService.MySQLTuningSet:output_type -> xcp.agent.v1.MySQLTuningSetResponse
+	31,  // 331: xcp.agent.v1.AgentService.MySQLUpgradePlan:output_type -> xcp.agent.v1.MySQLUpgradePlanResponse
+	34,  // 332: xcp.agent.v1.AgentService.MySQLUpgradeBackup:output_type -> xcp.agent.v1.MySQLUpgradeBackupResponse
+	36,  // 333: xcp.agent.v1.AgentService.MySQLUpgradeRun:output_type -> xcp.agent.v1.MySQLUpgradeRunResponse
+	39,  // 334: xcp.agent.v1.AgentService.MySQLServersApply:output_type -> xcp.agent.v1.MySQLServersApplyResponse
+	41,  // 335: xcp.agent.v1.AgentService.MySQLServerTest:output_type -> xcp.agent.v1.MySQLServerTestResponse
+	43,  // 336: xcp.agent.v1.AgentService.MySQLVariables:output_type -> xcp.agent.v1.MySQLVariablesResponse
+	330, // 337: xcp.agent.v1.AgentService.MySQLProcesses:output_type -> xcp.agent.v1.MySQLProcessesResponse
+	332, // 338: xcp.agent.v1.AgentService.MySQLKill:output_type -> xcp.agent.v1.MySQLKillResponse
+	335, // 339: xcp.agent.v1.AgentService.MySQLSlowLog:output_type -> xcp.agent.v1.MySQLSlowLogResponse
+	97,  // 340: xcp.agent.v1.AgentService.MySQLAccountApply:output_type -> xcp.agent.v1.MySQLAccountApplyResponse
+	99,  // 341: xcp.agent.v1.AgentService.MySQLAccountRemove:output_type -> xcp.agent.v1.MySQLAccountRemoveResponse
+	101, // 342: xcp.agent.v1.AgentService.MySQLDatabaseSizes:output_type -> xcp.agent.v1.MySQLDatabaseSizesResponse
+	103, // 343: xcp.agent.v1.AgentService.MySQLDatabaseDrop:output_type -> xcp.agent.v1.MySQLDatabaseDropResponse
+	121, // 344: xcp.agent.v1.AgentService.MySQLDatabaseRename:output_type -> xcp.agent.v1.MySQLDatabaseRenameResponse
+	106, // 345: xcp.agent.v1.AgentService.MySQLDatabaseMaintain:output_type -> xcp.agent.v1.MySQLDatabaseMaintainResponse
+	117, // 346: xcp.agent.v1.AgentService.MySQLDatabaseExport:output_type -> xcp.agent.v1.MySQLDatabaseExportResponse
+	119, // 347: xcp.agent.v1.AgentService.MySQLDatabaseImport:output_type -> xcp.agent.v1.MySQLDatabaseImportResponse
+	115, // 348: xcp.agent.v1.AgentService.MySQLListen:output_type -> xcp.agent.v1.MySQLListenResponse
+	111, // 349: xcp.agent.v1.AgentService.MySQLInventory:output_type -> xcp.agent.v1.MySQLInventoryResponse
+	113, // 350: xcp.agent.v1.AgentService.MySQLOrphanDrop:output_type -> xcp.agent.v1.MySQLOrphanDropResponse
+	108, // 351: xcp.agent.v1.AgentService.SSHKeysApply:output_type -> xcp.agent.v1.SSHKeysApplyResponse
+	123, // 352: xcp.agent.v1.AgentService.MySQLSignon:output_type -> xcp.agent.v1.MySQLSignonResponse
+	125, // 353: xcp.agent.v1.AgentService.MySQLSignonExpire:output_type -> xcp.agent.v1.MySQLSignonExpireResponse
+	127, // 354: xcp.agent.v1.AgentService.MySQLRootPassword:output_type -> xcp.agent.v1.MySQLRootPasswordResponse
+	139, // 355: xcp.agent.v1.AgentService.MailAccountApply:output_type -> xcp.agent.v1.MailAccountApplyResponse
+	135, // 356: xcp.agent.v1.AgentService.MailFiltersCheck:output_type -> xcp.agent.v1.MailFiltersCheckResponse
+	141, // 357: xcp.agent.v1.AgentService.MailAccountRemove:output_type -> xcp.agent.v1.MailAccountRemoveResponse
+	156, // 358: xcp.agent.v1.AgentService.MailSettingsApply:output_type -> xcp.agent.v1.MailSettingsApplyResponse
+	150, // 359: xcp.agent.v1.AgentService.MailQueueList:output_type -> xcp.agent.v1.MailQueueListResponse
+	337, // 360: xcp.agent.v1.AgentService.MailRepairPermissions:output_type -> xcp.agent.v1.MailRepairPermissionsResponse
+	340, // 361: xcp.agent.v1.AgentService.ConfigOverrideList:output_type -> xcp.agent.v1.ConfigOverrideListResponse
+	342, // 362: xcp.agent.v1.AgentService.ConfigOverrideGet:output_type -> xcp.agent.v1.ConfigOverrideGetResponse
+	344, // 363: xcp.agent.v1.AgentService.ConfigOverrideSet:output_type -> xcp.agent.v1.ConfigOverrideSetResponse
+	347, // 364: xcp.agent.v1.AgentService.HookRun:output_type -> xcp.agent.v1.HookRunResponse
+	356, // 365: xcp.agent.v1.AgentService.BackupResolve:output_type -> xcp.agent.v1.BackupResolveResponse
+	358, // 366: xcp.agent.v1.AgentService.AccountRename:output_type -> xcp.agent.v1.AccountRenameResponse
+	360, // 367: xcp.agent.v1.AgentService.BackupRenameFiles:output_type -> xcp.agent.v1.BackupRenameFilesResponse
+	363, // 368: xcp.agent.v1.AgentService.PHPExtensionList:output_type -> xcp.agent.v1.PHPExtensionListResponse
+	350, // 369: xcp.agent.v1.AgentService.HookList:output_type -> xcp.agent.v1.HookListResponse
+	352, // 370: xcp.agent.v1.AgentService.AccountTreeCopy:output_type -> xcp.agent.v1.AccountTreeCopyResponse
+	354, // 371: xcp.agent.v1.AgentService.AccountTreeRemove:output_type -> xcp.agent.v1.AccountTreeRemoveResponse
+	144, // 372: xcp.agent.v1.AgentService.MailboxUsage:output_type -> xcp.agent.v1.MailboxUsageResponse
+	146, // 373: xcp.agent.v1.AgentService.MailboxCleanup:output_type -> xcp.agent.v1.MailboxCleanupResponse
+	152, // 374: xcp.agent.v1.AgentService.MailQueueAction:output_type -> xcp.agent.v1.MailQueueActionResponse
+	158, // 375: xcp.agent.v1.AgentService.MailWebmailSignon:output_type -> xcp.agent.v1.MailWebmailSignonResponse
+	160, // 376: xcp.agent.v1.AgentService.MailWebmailExpire:output_type -> xcp.agent.v1.MailWebmailExpireResponse
+	162, // 377: xcp.agent.v1.AgentService.UserHelperStart:output_type -> xcp.agent.v1.UserHelperStartResponse
+	165, // 378: xcp.agent.v1.AgentService.FTPAccountApply:output_type -> xcp.agent.v1.FTPAccountApplyResponse
+	172, // 379: xcp.agent.v1.AgentService.FTPAccountRemove:output_type -> xcp.agent.v1.FTPAccountRemoveResponse
+	168, // 380: xcp.agent.v1.AgentService.FTPSessions:output_type -> xcp.agent.v1.FTPSessionsResponse
+	170, // 381: xcp.agent.v1.AgentService.FTPSessionKill:output_type -> xcp.agent.v1.FTPSessionKillResponse
+	175, // 382: xcp.agent.v1.AgentService.CronAccountApply:output_type -> xcp.agent.v1.CronAccountApplyResponse
+	177, // 383: xcp.agent.v1.AgentService.CronAccountRemove:output_type -> xcp.agent.v1.CronAccountRemoveResponse
+	180, // 384: xcp.agent.v1.AgentService.CronStatus:output_type -> xcp.agent.v1.CronStatusResponse
+	182, // 385: xcp.agent.v1.AgentService.SiteLogTail:output_type -> xcp.agent.v1.SiteLogTailResponse
+	186, // 386: xcp.agent.v1.AgentService.SiteLogRead:output_type -> xcp.agent.v1.SiteLogReadResponse
+	184, // 387: xcp.agent.v1.AgentService.VisitorReport:output_type -> xcp.agent.v1.VisitorReportResponse
+	190, // 388: xcp.agent.v1.AgentService.BackupCreate:output_type -> xcp.agent.v1.BackupCreateResponse
+	189, // 389: xcp.agent.v1.AgentService.BackupCreateSystem:output_type -> xcp.agent.v1.BackupCreateSystemResponse
+	194, // 390: xcp.agent.v1.AgentService.BackupRead:output_type -> xcp.agent.v1.BackupReadResponse
+	193, // 391: xcp.agent.v1.AgentService.BackupWrite:output_type -> xcp.agent.v1.BackupWriteResponse
+	196, // 392: xcp.agent.v1.AgentService.BackupDelete:output_type -> xcp.agent.v1.BackupDeleteResponse
+	198, // 393: xcp.agent.v1.AgentService.BackupRemoveAccount:output_type -> xcp.agent.v1.BackupRemoveAccountResponse
+	204, // 394: xcp.agent.v1.AgentService.ServerStatus:output_type -> xcp.agent.v1.ServerStatusResponse
+	206, // 395: xcp.agent.v1.AgentService.ServiceLog:output_type -> xcp.agent.v1.ServiceLogResponse
+	217, // 396: xcp.agent.v1.AgentService.BackupInspect:output_type -> xcp.agent.v1.BackupInspectResponse
+	209, // 397: xcp.agent.v1.AgentService.BackupRemoteTest:output_type -> xcp.agent.v1.BackupRemoteTestResponse
+	211, // 398: xcp.agent.v1.AgentService.BackupRemoteUpload:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	214, // 399: xcp.agent.v1.AgentService.BackupRemoteList:output_type -> xcp.agent.v1.BackupRemoteListResponse
+	215, // 400: xcp.agent.v1.AgentService.BackupRemoteDelete:output_type -> xcp.agent.v1.BackupRemoteDeleteResponse
+	211, // 401: xcp.agent.v1.AgentService.BackupRemoteFetch:output_type -> xcp.agent.v1.BackupRemoteSizeResponse
+	222, // 402: xcp.agent.v1.AgentService.BackupRestoreHome:output_type -> xcp.agent.v1.BackupRestoreHomeResponse
+	221, // 403: xcp.agent.v1.AgentService.BackupList:output_type -> xcp.agent.v1.BackupListResponse
+	223, // 404: xcp.agent.v1.AgentService.BackupRestoreDatabases:output_type -> xcp.agent.v1.BackupRestoreDatabasesResponse
+	225, // 405: xcp.agent.v1.AgentService.HostnameSet:output_type -> xcp.agent.v1.HostnameSetResponse
+	227, // 406: xcp.agent.v1.AgentService.TimezoneSet:output_type -> xcp.agent.v1.TimezoneSetResponse
+	230, // 407: xcp.agent.v1.AgentService.RootKeysList:output_type -> xcp.agent.v1.RootKeysListResponse
+	232, // 408: xcp.agent.v1.AgentService.RootKeyAdd:output_type -> xcp.agent.v1.RootKeyAddResponse
+	234, // 409: xcp.agent.v1.AgentService.RootKeyRemove:output_type -> xcp.agent.v1.RootKeyRemoveResponse
+	236, // 410: xcp.agent.v1.AgentService.RootPasswordSet:output_type -> xcp.agent.v1.RootPasswordSetResponse
+	238, // 411: xcp.agent.v1.AgentService.ResolversGet:output_type -> xcp.agent.v1.ResolversGetResponse
+	240, // 412: xcp.agent.v1.AgentService.ResolversSet:output_type -> xcp.agent.v1.ResolversSetResponse
+	242, // 413: xcp.agent.v1.AgentService.TimeSyncGet:output_type -> xcp.agent.v1.TimeSyncGetResponse
+	244, // 414: xcp.agent.v1.AgentService.TimeSyncSet:output_type -> xcp.agent.v1.TimeSyncSetResponse
+	246, // 415: xcp.agent.v1.AgentService.OSUpdatesSet:output_type -> xcp.agent.v1.OSUpdatesSetResponse
+	248, // 416: xcp.agent.v1.AgentService.SSHSettingsSet:output_type -> xcp.agent.v1.SSHSettingsSetResponse
+	250, // 417: xcp.agent.v1.AgentService.ServerReboot:output_type -> xcp.agent.v1.ServerRebootResponse
+	255, // 418: xcp.agent.v1.AgentService.FirewallApply:output_type -> xcp.agent.v1.FirewallApplyResponse
+	260, // [260:419] is the sub-list for method output_type
+	101, // [101:260] is the sub-list for method input_type
 	101, // [101:101] is the sub-list for extension type_name
 	101, // [101:101] is the sub-list for extension extendee
 	0,   // [0:101] is the sub-list for field type_name
@@ -23198,7 +23340,7 @@ func file_xcp_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_xcp_agent_v1_agent_proto_rawDesc), len(file_xcp_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   371,
+			NumMessages:   373,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

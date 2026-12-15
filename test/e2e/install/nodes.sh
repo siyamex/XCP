@@ -60,6 +60,22 @@ sleep 12
 docker exec $NODE sh -c 'until systemctl is-active xcp-agent >/dev/null 2>&1; do sleep 1; done'
 docker exec $CTL python3 /opt/xcp/nodes.py up "$NODEIP"
 
+echo "== an account moved to the node and back (ADR-0120)"
+docker exec $CTL python3 /opt/xcp/nodes.py move "$NODEIP"
+docker exec $NODE sh -c 'id lc1 >/dev/null && grep -q moved-file-marker /home/lc1/public_html/index.html' && echo "OK   the moved account's user and file are on the node" || { echo "FAIL the moved account is not on the node"; exit 1; }
+row=$(docker exec $NODE mariadb -N -B -e "SELECT v FROM lc1_mv.t")
+[ "$row" = moved-row-marker ] && echo "OK   its database and the row in it are on the node" || { echo "FAIL the database row on the node: $row"; exit 1; }
+BK=$(docker exec $CTL cat /tmp/moved-backup-name)
+docker exec $NODE test -f "/var/backups/xcp/lc1/$BK" && echo "OK   its older backup is on the node" || { echo "FAIL the backup is not on the node"; exit 1; }
+sleep 2
+body=$(docker exec $CTL curl -s -m 10 -H "Host: lc1.xcp.test" "http://$NODEIP/" || true)
+echo "$body" | grep -q moved-file-marker && echo "OK   the node serves the moved site" || { echo "FAIL the moved site on the node: $body" | head -3; exit 1; }
+here=$(docker exec $CTL curl -s -m 10 -H "Host: lc1.xcp.test" "http://127.0.0.1/" || true)
+echo "$here" | grep -q moved-file-marker && { echo "FAIL the controller still serves it"; exit 1; } || echo "OK   the controller no longer does"
+docker exec $CTL python3 /opt/xcp/nodes.py moveback "$NODEIP"
+n=$(docker exec $NODE mariadb -N -B -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = 'lc1_mv'")
+docker exec $NODE sh -c '! id lc1 >/dev/null 2>&1 && ! test -d /home/lc1 && ! test -d /var/backups/xcp/lc1' && [ "$n" = 0 ] && echo "OK   the node let go of the account, its database and backups" || { echo "FAIL the node still holds it ($n)"; exit 1; }
+
 echo "== finish"
 docker exec $CTL python3 /opt/xcp/nodes.py finish "$NODEIP"
 docker exec $NODE sh -c '! id nd1 >/dev/null 2>&1 && ! test -d /home/nd1' && echo "OK   the account is gone from the node" || { echo "FAIL the node still has the account"; exit 1; }

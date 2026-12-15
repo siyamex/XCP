@@ -308,6 +308,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/suspend", access: authed, roles: adminOrReseller, h: s.suspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/unsuspend", access: authed, roles: adminOrReseller, h: s.unsuspendAccount},
 		{method: "POST", path: "/api/v1/accounts/{id}/rename", access: authed, roles: adminOrReseller, h: s.renameAccount},
+		{method: "POST", path: "/api/v1/accounts/{id}/node", access: authed, roles: adminOnly, h: s.moveAccountToNode},
 		{method: "PUT", path: "/api/v1/accounts/{id}/demo", access: authed, roles: adminOrReseller, h: s.setAccountDemo},
 		{method: "POST", path: "/api/v1/accounts/{id}/password", access: authed, roles: adminOrReseller, h: s.setAccountPassword},
 		{method: "POST", path: "/api/v1/accounts/move", access: authed, roles: adminOnly, h: s.moveAccounts},

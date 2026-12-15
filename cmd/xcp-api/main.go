@@ -131,13 +131,16 @@ func serve(args []string) error {
 	nodesSvc := nodes.NewService(a.DB, a.Audit, a.Box, version.Version)
 	nodesSvc.Log = a.Log
 	defer nodesSvc.Close()
+	forgetNode := func(string) {}
 	if !a.Cfg.Agent.Fake { // calls about an account go to the node it lives on (none, until the admin adds one)
 		cc, localCloser, err := agentrpc.DialConn(a.Cfg.Agent.Socket)
 		if err != nil {
 			return err
 		}
 		defer localCloser.Close()
-		agent = agentv1.NewAgentServiceClient(nodesSvc.Router(cc))
+		rt := nodesSvc.Router(cc)
+		forgetNode = rt.Forget
+		agent = agentv1.NewAgentServiceClient(rt)
 	}
 	if a.Cfg.Agent.Fake {
 		a.Log.Warn("using the in-memory fake agent (agent.fake): nothing is changed on this system")
@@ -364,6 +367,7 @@ func serve(args []string) error {
 		return res, nil
 	})
 	accts.Attach("backups", bks)
+	accts.UseMove(accounts.MoveDeps{Snapshot: bks.Snapshot, Forget: forgetNode})
 	// Removing a domain removes its mail addresses and FTP logins.
 	doms.SetMailHook(func(ctx context.Context, tx *sql.Tx, by, accountID string) error {
 		if err := mailHook(ctx, tx, by, accountID); err != nil {

@@ -298,6 +298,9 @@ export function AccountDetailPage() {
   const demo = useMutation({ mutationFn: (on: boolean) => unwrap(api.PUT("/accounts/{id}/demo", { ...path, body: { demo: on } })), onSuccess: refresh });
   const [newName, setNewName] = useState("");
   const rename = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/rename", { ...path, body: { username: newName } })), onSuccess: (r) => { setNewName(""); started(r); } });
+  const nodeList = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false }); // only an admin gets the list
+  const [moveTo, setMoveTo] = useState<string | null>(null);
+  const move = useMutation({ mutationFn: (to: string) => unwrap(api.POST("/accounts/{id}/node", { ...path, body: { node_id: to } })), onSuccess: (r) => { setMoveTo(null); started(r); } });
   const terminate = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/terminate", { ...path, body: { confirm } })),
     onSuccess: (a) => { started(a); void navigate({ to: "/accounts" }); },
@@ -306,7 +309,7 @@ export function AccountDetailPage() {
   if (account.isPending) return <Spinner />;
   if (!account.data) return <ErrorAlert error={account.error} />;
   const a = account.data;
-  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? demo.error ?? terminate.error;
+  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? move.error ?? demo.error ?? terminate.error;
 
   return (
     <div className="space-y-6">
@@ -406,6 +409,33 @@ export function AccountDetailPage() {
               </Field>
             </div>
             <Button type="submit" variant="secondary" disabled={!newName || newName === a.username || rename.isPending}>{t("accounts.rename")}</Button>
+          </form>
+        </Card>
+      )}
+
+      {(a.status === "active" || a.status === "suspended") && nodeList.data && nodeList.data.items.length > 0 && (
+        <Card>
+          <CardTitle>{t("accounts.move")}</CardTitle>
+          <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.moveHelp")}</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const to = moveTo ?? "";
+              const name = to === "" ? t("accounts.nodeThis") : (nodeList.data.items.find((n) => n.id === to)?.name ?? to);
+              if (window.confirm(t("accounts.moveConfirm", { name: a.username, to: name }))) move.mutate(to);
+            }}
+            className="flex max-w-xl flex-wrap items-end gap-2"
+          >
+            <div className="flex-1">
+              <Field id="move-to" label={t("accounts.moveTo")}>
+                <select id="move-to" value={moveTo ?? a.node_id ?? ""} onChange={(e) => setMoveTo(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                  <option value="">{t("accounts.nodeThis")}</option>
+                  {nodeList.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Button type="submit" variant="secondary" disabled={moveTo === null || moveTo === (a.node_id ?? "") || move.isPending}>{t("accounts.moveButton")}</Button>
           </form>
         </Card>
       )}
