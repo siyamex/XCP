@@ -116,6 +116,8 @@ type Options struct {
 	NoDB          bool   // skip installing MariaDB and phpMyAdmin
 	NoMail        bool   // skip installing the mail server
 	NoFTP         bool   // skip installing the FTP server
+	Node          bool   // set the server up as a node of another panel (ADR-0119): the agent, the web, database and FTP servers; no panel, no admin, no DNS or mail
+	NodeBundle    string // path of the bundle the panel made for the node (certificate, key, authority)
 	MailingLists  bool   // install Mailman 3 for mailing lists (a server that has it keeps it)
 	DryRun        bool
 	Out           io.Writer
@@ -150,6 +152,9 @@ type installer struct {
 func Run(ctx context.Context, o Options) (*Result, error) {
 	if o.Out == nil {
 		o.Out = io.Discard
+	}
+	if o.Node {
+		o.NoDNS, o.NoMail = true, true
 	}
 	in := &installer{o: o, uid: -1, gid: -1}
 	steps := []struct {
@@ -406,8 +411,13 @@ format = "json"
 
 func (in *installer) config(context.Context) error {
 	cfg := fmt.Sprintf(configTemplate, PanelPort, CertFile, KeyFile, ServiceUser, StateDir+"/xcp.db")
-	_, err := in.writeFile(ConfigFile, []byte(cfg), 0o644, rootRoot, true)
-	return err
+	if _, err := in.writeFile(ConfigFile, []byte(cfg), 0o644, rootRoot, true); err != nil {
+		return err
+	}
+	if in.o.Node {
+		return in.nodeSetup()
+	}
+	return nil
 }
 
 // apacheStatus writes the status page's location with a new secret, once;
@@ -685,6 +695,9 @@ func (in *installer) web(ctx context.Context) error {
 
 func (in *installer) services(ctx context.Context) error {
 	sys := in.o.Sys
+	if in.o.Node {
+		return in.nodeServices(ctx)
+	}
 	if in.o.DryRun {
 		in.logf("    would run: systemctl daemon-reload; systemctl enable --now xcp-agent xcp-api")
 		return nil
@@ -711,6 +724,10 @@ func (in *installer) services(ctx context.Context) error {
 }
 
 func (in *installer) admin(ctx context.Context) error {
+	if in.o.Node {
+		in.logf("    a node has no panel of its own: no admin")
+		return nil
+	}
 	if in.o.DryRun {
 		in.logf("    would create admin %q if no login exists", in.o.AdminUser)
 		return nil

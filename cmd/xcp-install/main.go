@@ -44,6 +44,8 @@ func run() error {
 	noDNS := flag.Bool("no-dns", false, "do not install PowerDNS")
 	dnsDriver := flag.String("dns-driver", "", "DNS server: powerdns (the default) or bind; a server keeps the one it has")
 	mailingLists := flag.Bool("mailing-lists", false, "install Mailman 3 for mailing lists (needs the mail server; a server that has it keeps it)")
+	node := flag.Bool("node", false, "set this server up as a node of another XCP panel: the agent, web, database and FTP servers, no panel")
+	nodeBundle := flag.String("node-bundle", "", "with --node: the bundle (node-bundle.json) the panel made when the node was added")
 	noDB := flag.Bool("no-db", false, "do not install MariaDB and phpMyAdmin")
 	noMail := flag.Bool("no-mail", false, "do not install the mail server (Postfix, Dovecot, Rspamd)")
 	noFTP := flag.Bool("no-ftp", false, "do not install the FTP server (Pure-FTPd)")
@@ -98,7 +100,7 @@ func run() error {
 	ips := hostinfo.ServerIPs()
 	res, err := install.Run(ctx, install.Options{
 		Root: "/", BinDir: *from, Hostname: h, IPs: ips,
-		AdminUser: *adminUser, AdminPassword: password, NoWeb: roles.NoWeb, NoDNS: roles.NoDNS, NoDB: roles.NoDB, NoMail: roles.NoMail, NoFTP: roles.NoFTP, DNSDriver: *dnsDriver, MailingLists: *mailingLists, DryRun: *dryRun, Out: os.Stdout, Sys: sys,
+		AdminUser: *adminUser, AdminPassword: password, NoWeb: roles.NoWeb, NoDNS: roles.NoDNS, NoDB: roles.NoDB, NoMail: roles.NoMail, NoFTP: roles.NoFTP, DNSDriver: *dnsDriver, Node: *node, NodeBundle: *nodeBundle, MailingLists: *mailingLists, DryRun: *dryRun, Out: os.Stdout, Sys: sys,
 	})
 	if err != nil {
 		return err
