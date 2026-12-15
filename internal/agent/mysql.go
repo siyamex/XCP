@@ -46,6 +46,9 @@ type MySQL struct {
 	mu          sync.Mutex
 	db          *sql.DB
 	upgrading   atomic.Bool // MariaDB is being upgraded: its calls fail at once
+	ServersFile string      // MySQLServersFile; tests change it
+	serversMu   sync.RWMutex
+	remotes     map[string]*remote
 	upgradeBusy atomic.Bool // an upgrade is running (it reads the plan before the flag goes up)
 }
 
@@ -302,6 +305,9 @@ func (m *MySQL) now() time.Time {
 
 // conn returns a connection as MariaDB's root. Callers hold m.mu.
 func (m *MySQL) conn(ctx context.Context) (*sql.Conn, error) {
+	if id := serverOf(ctx); id != "" { // an external server: this server's upgrade and installation do not matter to it
+		return m.connectRemote(ctx, id)
+	}
 	if m.upgrading.Load() {
 		return nil, ErrUpgrading
 	}
@@ -467,8 +473,7 @@ func (m *MySQL) ApplyAccount(ctx context.Context, a MySQLAccount) (bool, error) 
 	if err := CheckMySQLAccount(a); err != nil {
 		return false, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return false, err
@@ -505,7 +510,7 @@ func (m *MySQL) ApplyAccount(ctx context.Context, a MySQLAccount) (bool, error) 
 	if a.Locked {
 		lock = " ACCOUNT LOCK"
 	}
-	hosts := append([]string{"localhost"}, a.RemoteHosts...)
+	hosts := append([]string{m.clientHost(ctx)}, a.RemoteHosts...)
 	for _, u := range a.Users {
 		auth := " IDENTIFIED BY PASSWORD " + quote(u.PasswordHash)
 		st := users[u.Name]
@@ -570,8 +575,7 @@ func (m *MySQL) DatabaseSizes(ctx context.Context, username string) (map[string]
 	if validate.Username(username) != nil {
 		return nil, invalid("%q is not an account name", username)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return nil, err
@@ -586,8 +590,7 @@ func (m *MySQL) DropDatabase(ctx context.Context, username, name string) (bool, 
 	if err := CheckMySQLName(username, name, MaxDatabaseName); err != nil {
 		return false, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return false, err
@@ -615,8 +618,7 @@ func (m *MySQL) RenameDatabase(ctx context.Context, username, from, to string) e
 	if err := CheckMySQLName(username, to, MaxDatabaseName); err != nil {
 		return err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return err
@@ -688,8 +690,7 @@ func (m *MySQL) RemoveAccount(ctx context.Context, username string) (dbs, users 
 	if validate.Username(username) != nil {
 		return 0, 0, invalid("%q is not an account name", username)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return 0, 0, err
@@ -807,6 +808,9 @@ var ticketRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // databases of the account, valid for SignonTTL, and a one-time ticket
 // for phpMyAdmin to sign in as it. It returns the ticket's ID.
 func (m *MySQL) Signon(ctx context.Context, username string, databases []string) (string, error) {
+	if serverOf(ctx) != "" {
+		return "", invalid("phpMyAdmin is not available for databases on an external server")
+	}
 	if validate.Username(username) != nil {
 		return "", invalid("%q is not an account name", username)
 	}

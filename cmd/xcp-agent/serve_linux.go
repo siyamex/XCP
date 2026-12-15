@@ -80,7 +80,15 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	go crons.Loop(ctx)
 	pg := &agent.PostgreSQL{Run: runner, Services: agent.Systemctl{Run: runner}}
-	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg}
+	my := &agent.MySQL{
+		Server: agent.MariaDBServer, Socket: agent.MySQLSocket,
+		TicketDir: agent.PMATicketDir, TicketUser: agent.PMAUser, VersionFile: agent.PMAVersionFile,
+		Services: agent.Systemctl{Run: runner}, Run: runner,
+	}
+	if err := my.LoadServers(); err != nil {
+		return err
+	}
+	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg, MySQL: my}
 	agentv1.RegisterAgentServiceServer(gs, &agentrpc.Server{
 		Services: agent.Services{
 			Registry: agent.NewServiceRegistry(agent.UbuntuServices()),
@@ -126,11 +134,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			HomesRoot: cfg.Paths.HomesRoot, HostCert: hc, PanelCert: cfg.API.TLSCert, PanelKey: cfg.API.TLSKey,
 			Services: agent.Systemctl{Run: runner}, Run: runner,
 		},
-		MySQL: &agent.MySQL{
-			Server: agent.MariaDBServer, Socket: agent.MySQLSocket,
-			TicketDir: agent.PMATicketDir, TicketUser: agent.PMAUser, VersionFile: agent.PMAVersionFile,
-			Services: agent.Systemctl{Run: runner}, Run: runner,
-		},
+		MySQL:      my,
 		PostgreSQL: pg,
 		Version:    version.Version,
 		Hostname:   hostname,

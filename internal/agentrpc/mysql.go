@@ -40,6 +40,7 @@ func (s *Server) MySQLStatus(ctx context.Context, _ *agentv1.MySQLStatusRequest)
 
 // MySQLAccountApply implements agentv1.AgentServiceServer.
 func (s *Server) MySQLAccountApply(ctx context.Context, req *agentv1.MySQLAccountApplyRequest) (*agentv1.MySQLAccountApplyResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	changed, err := s.MySQL.ApplyAccount(ctx, mysqlAccountFrom(req))
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -49,6 +50,7 @@ func (s *Server) MySQLAccountApply(ctx context.Context, req *agentv1.MySQLAccoun
 
 // MySQLAccountRemove implements agentv1.AgentServiceServer.
 func (s *Server) MySQLAccountRemove(ctx context.Context, req *agentv1.MySQLAccountRemoveRequest) (*agentv1.MySQLAccountRemoveResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	dbs, users, err := s.MySQL.RemoveAccount(ctx, req.GetUsername())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -58,6 +60,7 @@ func (s *Server) MySQLAccountRemove(ctx context.Context, req *agentv1.MySQLAccou
 
 // MySQLDatabaseSizes implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseSizes(ctx context.Context, req *agentv1.MySQLDatabaseSizesRequest) (*agentv1.MySQLDatabaseSizesResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	sizes, err := s.MySQL.DatabaseSizes(ctx, req.GetUsername())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -67,6 +70,7 @@ func (s *Server) MySQLDatabaseSizes(ctx context.Context, req *agentv1.MySQLDatab
 
 // MySQLDatabaseDrop implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseDrop(ctx context.Context, req *agentv1.MySQLDatabaseDropRequest) (*agentv1.MySQLDatabaseDropResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	dropped, err := s.MySQL.DropDatabase(ctx, req.GetUsername(), req.GetDatabase())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -76,6 +80,7 @@ func (s *Server) MySQLDatabaseDrop(ctx context.Context, req *agentv1.MySQLDataba
 
 // MySQLDatabaseMaintain implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseMaintain(ctx context.Context, req *agentv1.MySQLDatabaseMaintainRequest) (*agentv1.MySQLDatabaseMaintainResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	list, err := s.MySQL.Maintain(ctx, req.GetUsername(), req.GetDatabase(), req.GetAction())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -129,6 +134,7 @@ func (s *Server) MySQLListen(ctx context.Context, req *agentv1.MySQLListenReques
 
 // MySQLDatabaseExport implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseExport(ctx context.Context, req *agentv1.MySQLDatabaseExportRequest) (*agentv1.MySQLDatabaseExportResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	path, size, err := s.Backups.ExportDatabase(ctx, req.GetUsername(), req.GetDatabase())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -138,6 +144,7 @@ func (s *Server) MySQLDatabaseExport(ctx context.Context, req *agentv1.MySQLData
 
 // MySQLDatabaseImport implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseImport(ctx context.Context, req *agentv1.MySQLDatabaseImportRequest) (*agentv1.MySQLDatabaseImportResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	if err := s.Backups.ImportDatabase(ctx, s.MySQL, req.GetUsername(), req.GetDatabase(), req.GetPath()); err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -146,6 +153,7 @@ func (s *Server) MySQLDatabaseImport(ctx context.Context, req *agentv1.MySQLData
 
 // MySQLDatabaseRename implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseRename(ctx context.Context, req *agentv1.MySQLDatabaseRenameRequest) (*agentv1.MySQLDatabaseRenameResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	if err := s.MySQL.RenameDatabase(ctx, req.GetUsername(), req.GetFrom(), req.GetTo()); err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -154,6 +162,7 @@ func (s *Server) MySQLDatabaseRename(ctx context.Context, req *agentv1.MySQLData
 
 // MySQLSignon implements agentv1.AgentServiceServer.
 func (s *Server) MySQLSignon(ctx context.Context, req *agentv1.MySQLSignonRequest) (*agentv1.MySQLSignonResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	ticket, err := s.MySQL.Signon(ctx, req.GetUsername(), req.GetDatabases())
 	if err != nil {
 		return nil, s.toStatus(err)
@@ -248,7 +257,7 @@ func (f *Fake) MySQLStatus(context.Context, *agentv1.MySQLStatusRequest, ...grpc
 
 // MySQLAccountApply implements Client.
 func (f *Fake) MySQLAccountApply(_ context.Context, req *agentv1.MySQLAccountApplyRequest, _ ...grpc.CallOption) (*agentv1.MySQLAccountApplyResponse, error) {
-	f.recordf("MySQLAccountApply %s (%d databases, %d users)", req.GetUsername(), len(req.GetDatabases()), len(req.GetUsers()))
+	f.recordf("MySQLAccountApply %s (%d databases, %d users)%s", req.GetUsername(), len(req.GetDatabases()), len(req.GetUsers()), onServer(req.GetMysqlServer()))
 	in := mysqlAccountFrom(req)
 	if err := agent.CheckMySQLAccount(in); err != nil {
 		return nil, fakeInvalid(err)
@@ -493,4 +502,12 @@ func (f *Fake) MySQLRootPassword(_ context.Context, req *agentv1.MySQLRootPasswo
 	defer f.mysql.mu.Unlock()
 	f.mysql.rootHash = req.GetPasswordHash()
 	return &agentv1.MySQLRootPasswordResponse{}, nil
+}
+
+// onServer is the note a recorded call carries when it is for an external MariaDB server.
+func onServer(id string) string {
+	if id == "" {
+		return ""
+	}
+	return " on " + id
 }

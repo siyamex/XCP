@@ -71,8 +71,7 @@ func (m *MySQL) Maintain(ctx context.Context, username, name, action string) ([]
 	if err := CheckMaintainAction(action); err != nil {
 		return nil, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	c, err := m.conn(ctx)
 	if err != nil {
 		return nil, err

@@ -30,25 +30,35 @@ func (m *MySQL) runDump(ctx context.Context, run *execx.Runner, db string, dump 
 	b := make([]byte, 20)
 	_, _ = rand.Read(b) // never fails (crypto/rand)
 	user, pass := "xcprestore"+hex.EncodeToString(b[:4]), hex.EncodeToString(b[4:])
-	if _, err := c.ExecContext(ctx, fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED BY '%s'", user, pass)); err != nil {
+	host := m.clientHost(ctx)
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("CREATE USER '%s'@'%s' IDENTIFIED BY '%s'", user, host, pass)); err != nil {
 		return err
 	}
 	defer func() { // even when the restore was canceled
-		_, _ = c.ExecContext(context.WithoutCancel(ctx), fmt.Sprintf("DROP USER IF EXISTS '%s'@'localhost'", user))
+		_, _ = c.ExecContext(context.WithoutCancel(ctx), fmt.Sprintf("DROP USER IF EXISTS '%s'@'%s'", user, host))
 	}()
-	if _, err := c.ExecContext(ctx, fmt.Sprintf("GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'localhost'", db, user)); err != nil {
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'%s'", db, user, host)); err != nil {
 		return err
 	}
 	pr, pw := io.Pipe()
 	go func() { pw.CloseWithError(stripDefiners(pw, dump)) }()
 	args := []string{"--protocol=SOCKET", "--socket=" + m.Socket, "--user=" + user, "--default-character-set=utf8mb4", "--max-allowed-packet=256M"}
+	env := append(slices.Clone(execx.SafeEnv), "MYSQL_PWD="+pass)
+	if serverOf(ctx) != "" { // an external server: over the network as the temporary user, with the server's certificate checked
+		flags, e, done, err := m.remoteClient(ctx, user, pass)
+		if err != nil {
+			return err
+		}
+		defer done()
+		args, env = append(flags, "--default-character-set=utf8mb4", "--max-allowed-packet=256M"), e
+	}
 	if selectDB {
 		args = append(args, "--database="+db)
 	}
 	res, err := run.Run(ctx, execx.Cmd{
 		Path: MariaDBClientPath, Stdin: pr, Timeout: backupMaxRuntime, MaxOutput: 64 << 10,
 		Args: args,
-		Env:  append(slices.Clone(execx.SafeEnv), "MYSQL_PWD="+pass),
+		Env:  env,
 	})
 	pr.Close()
 	if err != nil {

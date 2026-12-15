@@ -30,6 +30,7 @@ type Fake struct {
 	failCheck    string           // non-empty: validated writes fail with this output
 	mysqlVars    map[string]int64 // MySQLTuningSet's values
 	mdb          *FakeMariaDB     // the MariaDB upgrade
+	mysqlServers []string         // external MariaDB servers given by MySQLServersApply
 	mysqlProcs   []*agentv1.MySQLProcess
 	mysqlSlow    *agentv1.MySQLSlowLogResponse
 	overrides    map[string]string // ConfigOverrideSet's texts

@@ -205,6 +205,14 @@ service AgentService {
   // mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
   rpc MySQLUpgradeRun(MySQLUpgradeRunRequest) returns (MySQLUpgradeRunResponse);
 
+  // MySQLServersApply replaces the external MariaDB servers the agent knows (ADM-DB-06); it keeps them root-only. The account-level
+  // MariaDB calls name one of them by id.
+  rpc MySQLServersApply(MySQLServersApplyRequest) returns (MySQLServersApplyResponse);
+
+  // MySQLServerTest signs in to a MariaDB server that is not (yet) kept, and says its version. FAILED_PRECONDITION: it refuses, or the
+  // admin account lacks privileges.
+  rpc MySQLServerTest(MySQLServerTestRequest) returns (MySQLServerTestResponse);
+
   // MySQLVariables reads what MariaDB uses now for those settings.
   rpc MySQLVariables(MySQLVariablesRequest) returns (MySQLVariablesResponse);
 
@@ -741,6 +749,30 @@ message MySQLUpgradeRunResponse {
   string output = 4;  // the end of what apt-get and mariadb-upgrade said
 }
 
+message MySQLServerProfile {
+  string id = 1;
+  string host = 2;
+  int32 port = 3;
+  string user = 4;      // the admin account
+  string password = 5;
+  string ca = 6;        // PEM of the authority; empty: the system's
+  string client_host = 7;  // this server as the database server sees it
+}
+
+message MySQLServersApplyRequest {
+  repeated MySQLServerProfile servers = 1;
+}
+
+message MySQLServersApplyResponse {}
+
+message MySQLServerTestRequest {
+  MySQLServerProfile server = 1;
+}
+
+message MySQLServerTestResponse {
+  string version = 1;
+}
+
 message MySQLVariablesRequest {}
 
 message MySQLVariablesResponse {
@@ -1056,6 +1088,7 @@ message MySQLAccountApplyRequest {
   repeated MySQLUser users = 3;
   bool locked = 4;                // suspended: users locked, sign-on users dropped
   repeated string remote_hosts = 5;  // MariaDB host patterns the users may also connect from
+  string mysql_server = 6;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLUser {
@@ -1075,6 +1108,7 @@ message MySQLAccountApplyResponse {
 
 message MySQLAccountRemoveRequest {
   string username = 1;
+  string mysql_server = 2;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLAccountRemoveResponse {
@@ -1084,6 +1118,7 @@ message MySQLAccountRemoveResponse {
 
 message MySQLDatabaseSizesRequest {
   string username = 1;
+  string mysql_server = 2;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLDatabaseSizesResponse {
@@ -1093,6 +1128,7 @@ message MySQLDatabaseSizesResponse {
 message MySQLDatabaseDropRequest {
   string username = 1;
   string database = 2;
+  string mysql_server = 3;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLDatabaseDropResponse {
@@ -1103,6 +1139,7 @@ message MySQLDatabaseMaintainRequest {
   string username = 1;
   string database = 2;
   string action = 3;  // check, repair or optimize
+  string mysql_server = 4;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLTableResult {
@@ -1156,6 +1193,7 @@ message MySQLListenResponse {
 message MySQLDatabaseExportRequest {
   string username = 1;
   string database = 2;
+  string mysql_server = 3;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLDatabaseExportResponse {
@@ -1167,6 +1205,7 @@ message MySQLDatabaseImportRequest {
   string username = 1;
   string database = 2;
   string path = 3;  // relative to the account's home
+  string mysql_server = 4;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLDatabaseImportResponse {}
@@ -1175,6 +1214,7 @@ message MySQLDatabaseRenameRequest {
   string username = 1;
   string from = 2;
   string to = 3;
+  string mysql_server = 4;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLDatabaseRenameResponse {}
@@ -1182,6 +1222,7 @@ message MySQLDatabaseRenameResponse {}
 message MySQLSignonRequest {
   string username = 1;
   repeated string databases = 2;
+  string mysql_server = 3;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message MySQLSignonResponse {
@@ -1547,6 +1588,7 @@ message BackupCreateRequest {
   // since_unix, on top of the backup file parent_file. Only for a backup of everything.
   int64 since_unix = 7;
   string parent_file = 8;
+  string mysql_server = 9;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message BackupCreateSystemRequest {}
@@ -1745,6 +1787,7 @@ message BackupRestoreRequest {
   bool overwrite = 4;  // with paths: replace files that exist
   // Databases: only these; empty: every dump in the backup.
   repeated string databases = 5;
+  string mysql_server = 6;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message BackupListRequest {

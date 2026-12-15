@@ -17,6 +17,7 @@ import (
 
 // BackupCreate implements agentv1.AgentServiceServer.
 func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequest) (*agentv1.BackupCreateResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	res, err := s.Backups.Create(ctx, agent.BackupRequest{
 		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), PGDatabases: req.GetPgDatabases(),
 		SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(), Parent: req.GetParentFile(), Since: sinceOf(req.GetSinceUnix()),

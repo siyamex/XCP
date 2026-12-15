@@ -36,6 +36,7 @@ type Backups struct {
 	Version   string // the panel's, for the manifest
 	Now       func() time.Time
 	PG        *PostgreSQL // dumps PostgreSQL databases; nil: none
+	MySQL     *MySQL      // reaches external MariaDB servers (ADR-0118); nil: only this one
 }
 
 // Paths and limits of backups.
@@ -387,11 +388,24 @@ func repackHome(ht *hashingTar, r io.Reader) error {
 	}
 }
 
+// dumpClient is the connection flags and environment of mariadb-dump for the context's server: none for this server's own.
+func (b *Backups) dumpClient(ctx context.Context) (flags, env []string, done func(), err error) {
+	if b.MySQL == nil {
+		return nil, nil, func() {}, nil
+	}
+	return b.MySQL.remoteClient(ctx, "", "")
+}
+
 // mysqlDump writes a MariaDB database's dump to w.
 func (b *Backups) mysqlDump(ctx context.Context, db string, w io.Writer) error {
+	flags, env, done, err := b.dumpClient(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	res, err := b.Run.Run(ctx, execx.Cmd{
-		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: w,
-		Args: []string{"--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--databases", "--", db},
+		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: w, Env: env,
+		Args: append(flags, "--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--databases", "--", db),
 	})
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr)))

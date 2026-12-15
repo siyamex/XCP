@@ -55,6 +55,7 @@ func (s *Server) BackupList(_ context.Context, req *agentv1.BackupListRequest) (
 
 // BackupRestoreDatabases implements agentv1.AgentServiceServer.
 func (s *Server) BackupRestoreDatabases(ctx context.Context, req *agentv1.BackupRestoreRequest) (*agentv1.BackupRestoreDatabasesResponse, error) {
+	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
 	dbs, err := s.Backups.RestoreDatabases(ctx, req.GetUsername(), req.GetFile(), s.MySQL, req.GetDatabases())
 	if err != nil {
 		return nil, s.toStatus(err)

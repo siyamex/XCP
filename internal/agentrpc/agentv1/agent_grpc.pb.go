@@ -102,6 +102,8 @@ const (
 	AgentService_MySQLUpgradePlan_FullMethodName       = "/xcp.agent.v1.AgentService/MySQLUpgradePlan"
 	AgentService_MySQLUpgradeBackup_FullMethodName     = "/xcp.agent.v1.AgentService/MySQLUpgradeBackup"
 	AgentService_MySQLUpgradeRun_FullMethodName        = "/xcp.agent.v1.AgentService/MySQLUpgradeRun"
+	AgentService_MySQLServersApply_FullMethodName      = "/xcp.agent.v1.AgentService/MySQLServersApply"
+	AgentService_MySQLServerTest_FullMethodName        = "/xcp.agent.v1.AgentService/MySQLServerTest"
 	AgentService_MySQLVariables_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLVariables"
 	AgentService_MySQLProcesses_FullMethodName         = "/xcp.agent.v1.AgentService/MySQLProcesses"
 	AgentService_MySQLKill_FullMethodName              = "/xcp.agent.v1.AgentService/MySQLKill"
@@ -335,6 +337,12 @@ type AgentServiceClient interface {
 	// MySQLUpgradeRun upgrades the MariaDB packages to what the package sources offer (when they offer more) and runs
 	// mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
 	MySQLUpgradeRun(ctx context.Context, in *MySQLUpgradeRunRequest, opts ...grpc.CallOption) (*MySQLUpgradeRunResponse, error)
+	// MySQLServersApply replaces the external MariaDB servers the agent knows (ADM-DB-06); it keeps them root-only. The account-level
+	// MariaDB calls name one of them by id.
+	MySQLServersApply(ctx context.Context, in *MySQLServersApplyRequest, opts ...grpc.CallOption) (*MySQLServersApplyResponse, error)
+	// MySQLServerTest signs in to a MariaDB server that is not (yet) kept, and says its version. FAILED_PRECONDITION: it refuses, or the
+	// admin account lacks privileges.
+	MySQLServerTest(ctx context.Context, in *MySQLServerTestRequest, opts ...grpc.CallOption) (*MySQLServerTestResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(ctx context.Context, in *MySQLVariablesRequest, opts ...grpc.CallOption) (*MySQLVariablesResponse, error)
 	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
@@ -1291,6 +1299,26 @@ func (c *agentServiceClient) MySQLUpgradeRun(ctx context.Context, in *MySQLUpgra
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLUpgradeRunResponse)
 	err := c.cc.Invoke(ctx, AgentService_MySQLUpgradeRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLServersApply(ctx context.Context, in *MySQLServersApplyRequest, opts ...grpc.CallOption) (*MySQLServersApplyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLServersApplyResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLServersApply_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MySQLServerTest(ctx context.Context, in *MySQLServerTestRequest, opts ...grpc.CallOption) (*MySQLServerTestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLServerTestResponse)
+	err := c.cc.Invoke(ctx, AgentService_MySQLServerTest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2266,6 +2294,12 @@ type AgentServiceServer interface {
 	// MySQLUpgradeRun upgrades the MariaDB packages to what the package sources offer (when they offer more) and runs
 	// mariadb-upgrade. It refuses without a dump made by MySQLUpgradeBackup. Other MariaDB calls fail meanwhile.
 	MySQLUpgradeRun(context.Context, *MySQLUpgradeRunRequest) (*MySQLUpgradeRunResponse, error)
+	// MySQLServersApply replaces the external MariaDB servers the agent knows (ADM-DB-06); it keeps them root-only. The account-level
+	// MariaDB calls name one of them by id.
+	MySQLServersApply(context.Context, *MySQLServersApplyRequest) (*MySQLServersApplyResponse, error)
+	// MySQLServerTest signs in to a MariaDB server that is not (yet) kept, and says its version. FAILED_PRECONDITION: it refuses, or the
+	// admin account lacks privileges.
+	MySQLServerTest(context.Context, *MySQLServerTestRequest) (*MySQLServerTestResponse, error)
 	// MySQLVariables reads what MariaDB uses now for those settings.
 	MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error)
 	// MySQLProcesses lists MariaDB's connections (ADM-DB-03).
@@ -2709,6 +2743,12 @@ func (UnimplementedAgentServiceServer) MySQLUpgradeBackup(context.Context, *MySQ
 }
 func (UnimplementedAgentServiceServer) MySQLUpgradeRun(context.Context, *MySQLUpgradeRunRequest) (*MySQLUpgradeRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLUpgradeRun not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLServersApply(context.Context, *MySQLServersApplyRequest) (*MySQLServersApplyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLServersApply not implemented")
+}
+func (UnimplementedAgentServiceServer) MySQLServerTest(context.Context, *MySQLServerTestRequest) (*MySQLServerTestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MySQLServerTest not implemented")
 }
 func (UnimplementedAgentServiceServer) MySQLVariables(context.Context, *MySQLVariablesRequest) (*MySQLVariablesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MySQLVariables not implemented")
@@ -4305,6 +4345,42 @@ func _AgentService_MySQLUpgradeRun_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).MySQLUpgradeRun(ctx, req.(*MySQLUpgradeRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLServersApply_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLServersApplyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLServersApply(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLServersApply_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLServersApply(ctx, req.(*MySQLServersApplyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MySQLServerTest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MySQLServerTestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MySQLServerTest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MySQLServerTest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MySQLServerTest(ctx, req.(*MySQLServerTestRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6087,6 +6163,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MySQLUpgradeRun",
 			Handler:    _AgentService_MySQLUpgradeRun_Handler,
+		},
+		{
+			MethodName: "MySQLServersApply",
+			Handler:    _AgentService_MySQLServersApply_Handler,
+		},
+		{
+			MethodName: "MySQLServerTest",
+			Handler:    _AgentService_MySQLServerTest_Handler,
 		},
 		{
 			MethodName: "MySQLVariables",

@@ -86,9 +86,14 @@ func (b *Backups) ExportDatabase(ctx context.Context, username, db string) (stri
 		return fail(err)
 	}
 	gz := gzip.NewWriter(f)
+	flags, env, done, err := b.dumpClient(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	defer done()
 	res, err := b.Run.Run(ctx, execx.Cmd{
-		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: gz,
-		Args: []string{"--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--", db},
+		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: gz, Env: env,
+		Args: append(flags, "--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--", db),
 	})
 	if err != nil {
 		return fail(fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr))))
@@ -157,7 +162,6 @@ func (b *Backups) ImportDatabase(ctx context.Context, m *MySQL, username, db, re
 		defer zr.Close()
 		dump = zr
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	defer m.lock(ctx)()
 	return m.runDump(ctx, b.Run, db, dump, true)
 }
