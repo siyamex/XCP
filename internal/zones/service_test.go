@@ -957,3 +957,37 @@ func TestAfterApplyHearsOfEveryApply(t *testing.T) {
 		t.Errorf("AfterApply heard %v, want the zone %s of account %s", heard, z.ID, a.ID)
 	}
 }
+
+// A node's account has the records of its websites at the node's public address; the zone stays here (ADR-0119).
+func TestAccountOnANodeHasTheNodesAddress(t *testing.T) {
+	e := newEnv(t)
+	n := &store.Node{ID: "n1", Name: "N1", Address: "n1.example:2444", PublicIP: "203.0.113.77"}
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error { return store.InsertNode(ctx, tx, n) }); err != nil {
+		t.Fatal(err)
+	}
+	e.accts.Nodes = nodeOnline{"n1": true}
+	a, err := e.accts.Create(ctx, client, e.admin, accounts.CreateInput{Username: "nodey", Domain: "nodey.example", PackageID: e.pkgID, Password: pw, NodeID: "n1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { got, _ := e.accts.Get(ctx, e.admin, a.ID); return got.Status == store.AccountActive })
+	waitFor(t, func() bool { _, ok := e.fake.Zone("nodey.example"); return ok })
+	served := strings.Join(e.served("nodey.example"), "\n")
+	if !strings.Contains(served, "@ A 203.0.113.77") || !strings.Contains(served, "www CNAME") || strings.Contains(served, "@ A 192.0.2.10") || strings.Contains(served, "@ AAAA") || !strings.Contains(served, "mail A 192.0.2.10") {
+		t.Errorf("a node's website records point to the node (no IPv6), and mail stays here:\n%s", served)
+	}
+	// An account here is as before.
+	b, _ := e.account(t, "here", "here.example")
+	waitFor(t, func() bool { _, ok := e.fake.Zone("here.example"); return ok })
+	if s := strings.Join(e.served("here.example"), "\n"); !strings.Contains(s, "@ A 192.0.2.10") {
+		t.Errorf("an account on this server:\n%s", s)
+	}
+	_ = b
+}
+
+type nodeOnline map[string]bool
+
+func (n nodeOnline) Exists(_ context.Context, id string) bool { _, ok := n[id]; return ok }
+func (n nodeOnline) Online(_ context.Context, id string) (bool, error) {
+	return n[id], nil
+}

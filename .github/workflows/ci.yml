@@ -63,6 +63,8 @@ jobs:
         run: sh test/e2e/install/run.sh
       - name: BIND driver end to end
         run: sh test/e2e/install/bind.sh
+      - name: Nodes end to end (two containers)
+        run: sh test/e2e/install/nodes.sh
 
   cross-build:
     # Dev on Windows/macOS must keep compiling (fake agent, stubs).

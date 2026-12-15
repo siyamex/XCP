@@ -508,7 +508,7 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 	if err != nil {
 		return nil, err
 	}
-	web := s.withNode(ctx, d.AccountID, set.withDedicated(ded), ded)
+	web := s.withNode(ctx, tx, d.AccountID, set.withDedicated(ded), ded)
 	base := strings.TrimPrefix(d.Name, "*.")
 	var home *store.Zone
 	for i, z := range zs {
@@ -537,7 +537,9 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 		if err != nil {
 			return nil, err
 		}
-		retarget(recs, map[string]bool{z.Name: true, "www." + z.Name: true}, set, web)
+		names := map[string]bool{z.Name: true, "www." + z.Name: true}
+		retarget(recs, names, set, web)
+		recs = withoutV6(recs, names, set, web)
 		for _, r := range recs {
 			r.ID, r.ZoneID = ids.New(), z.ID
 			if err := store.InsertRecord(ctx, tx, &r); err != nil && !errors.Is(err, store.ErrConflict) {

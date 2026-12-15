@@ -228,3 +228,16 @@ func RenameAccount(ctx context.Context, q querier, id, oldName, newName string, 
 func SetAccountDemo(ctx context.Context, q querier, id string, demo bool) error {
 	return execOne(ctx, q, `UPDATE accounts SET demo = ?, updated_at = ? WHERE id = ?`, demo, FormatTime(time.Now().UTC()), id)
 }
+
+// AccountNodeID is the node an account lives on, read through q (a transaction sees an account made in it).
+func AccountNodeID(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, accountID string,
+) (string, error) {
+	var id string
+	err := q.QueryRowContext(ctx, `SELECT node_id FROM accounts WHERE id = ?`, accountID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}

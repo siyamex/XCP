@@ -35,6 +35,24 @@ func webNames(zone string, doms []store.Domain) map[string]bool {
 	return out
 }
 
+// noV6 marks "no IPv6 address for the websites": retarget drops their AAAA records of the main address instead of leaving this server's.
+const noV6 = "-"
+
+// withoutV6 removes the AAAA records of the website names that hold this server's address, when web has none (a node's account).
+func withoutV6(recs []store.ZoneRecord, names map[string]bool, set, web Settings) []store.ZoneRecord {
+	if web.IPv6 != noV6 {
+		return recs
+	}
+	out := recs[:0:0]
+	for _, r := range recs {
+		if r.Type == "AAAA" && names[r.Name] && r.Content == set.IPv6 {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
 // retarget points the address records of the website names from the main
 // addresses (set) to the account's (web).
 func retarget(recs []store.ZoneRecord, names map[string]bool, set, web Settings) {
@@ -45,7 +63,7 @@ func retarget(recs []store.ZoneRecord, names map[string]bool, set, web Settings)
 		switch {
 		case r.Type == "A" && r.Content == set.IPv4 && web.IPv4 != "":
 			recs[i].Content = web.IPv4
-		case r.Type == "AAAA" && r.Content == set.IPv6 && web.IPv6 != "":
+		case r.Type == "AAAA" && r.Content == set.IPv6 && web.IPv6 != "" && web.IPv6 != noV6:
 			recs[i].Content = web.IPv6
 		}
 	}
@@ -104,18 +122,22 @@ func (s *Service) MoveWebAddresses(ctx context.Context, tx *sql.Tx, createdBy, a
 
 // withNode is web with the public address of the node the account lives on, for its websites' records (ADR-0119): the node serves them, not this
 // server. A dedicated address of the account, which is on the node, wins.
-func (s *Service) withNode(ctx context.Context, accountID string, web Settings, dedicated []store.ServerIP) Settings {
+func (s *Service) withNode(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, accountID string, web Settings, dedicated []store.ServerIP,
+) Settings {
 	for _, ip := range dedicated {
 		if ip.Family == 4 {
 			return web
 		}
 	}
-	a, err := s.db.AccountByID(ctx, accountID)
-	if err != nil || a.NodeID == "" {
+	node, err := store.AccountNodeID(ctx, q, accountID)
+	if err != nil || node == "" {
 		return web
 	}
-	if n, err := s.db.NodeByID(ctx, a.NodeID); err == nil && n.PublicIP != "" {
+	if n, err := s.db.NodeByID(ctx, node); err == nil && n.PublicIP != "" {
 		web.IPv4 = n.PublicIP
+		web.IPv6 = noV6 // the node has no IPv6 address the panel knows: this server's must not be served for its websites
 	}
 	return web
 }
