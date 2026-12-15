@@ -2230,6 +2230,7 @@ message ImportDatabaseRequest {
   string from = 3; // the database's name in the backup
   string to = 4;   // its name here
   string source = 5;
+  string mysql_server = 6;  // an external MariaDB server (ADM-DB-06); empty: this one
 }
 
 message ImportUploadWriteRequest {
