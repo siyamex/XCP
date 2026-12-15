@@ -36,13 +36,14 @@ type Account struct {
 	Status        string
 	StatusDetail  string
 	Demo          bool   // read-only for its own logins (ADR-0102)
+	NodeID        string // the node it lives on; "" is this server (ADR-0119)
 	DBServerID    string // the external MariaDB server its databases are on; "" is this server's own (ADR-0118)
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
 
 const accountColumns = `id, username, uid, COALESCE(owner_id, ''), package_id, primary_domain, email,
-	php_version, status, status_detail, created_at, updated_at, demo, db_server_id`
+	php_version, status, status_detail, created_at, updated_at, demo, db_server_id, node_id`
 
 func scanAccount(s scanner) (*Account, error) {
 	var (
@@ -50,7 +51,7 @@ func scanAccount(s scanner) (*Account, error) {
 		created, updated string
 	)
 	err := s.Scan(&a.ID, &a.Username, &a.UID, &a.OwnerID, &a.PackageID, &a.PrimaryDomain, &a.Email,
-		&a.PHPVersion, &a.Status, &a.StatusDetail, &created, &updated, &a.Demo, &a.DBServerID)
+		&a.PHPVersion, &a.Status, &a.StatusDetail, &created, &updated, &a.Demo, &a.DBServerID, &a.NodeID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -130,9 +131,9 @@ func InsertAccount(ctx context.Context, q querier, a *Account) error {
 	now := time.Now().UTC()
 	a.CreatedAt, a.UpdatedAt = now, now
 	_, err := q.ExecContext(ctx, `INSERT INTO accounts (id, username, uid, owner_id, package_id, primary_domain,
-		email, php_version, status, status_detail, created_at, updated_at, db_server_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		email, php_version, status, status_detail, created_at, updated_at, db_server_id, node_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.ID, a.Username, a.UID, nullIfEmpty(a.OwnerID), a.PackageID, a.PrimaryDomain, a.Email,
-		a.PHPVersion, a.Status, a.StatusDetail, FormatTime(now), FormatTime(now), a.DBServerID)
+		a.PHPVersion, a.Status, a.StatusDetail, FormatTime(now), FormatTime(now), a.DBServerID, a.NodeID)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}

@@ -51,6 +51,16 @@ type Agent struct {
 	// ManagedDirs are where FileWriteManaged may write. Empty means the
 	// built-in defaults (agent.DefaultManagedDirs).
 	ManagedDirs []string `toml:"managed_dirs"`
+	// Node makes this agent reachable over the network by the panel that manages it, with mutual TLS (ADR-0119). Empty Listen: no network listener.
+	Node AgentNode `toml:"node"`
+}
+
+// AgentNode is the network listener of a node's agent.
+type AgentNode struct {
+	Listen   string `toml:"listen"`    // host:port
+	Cert     string `toml:"cert"`      // the node's certificate
+	Key      string `toml:"key"`       // its key
+	ClientCA string `toml:"client_ca"` // the authority that signed the panel's certificate
 }
 
 // DB configures the panel database.

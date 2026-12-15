@@ -89,7 +89,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return err
 	}
 	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg, MySQL: my}
-	agentv1.RegisterAgentServiceServer(gs, &agentrpc.Server{
+	srv := &agentrpc.Server{
 		Services: agent.Services{
 			Registry: agent.NewServiceRegistry(agent.UbuntuServices()),
 			Manager:  agent.Systemctl{Run: runner},
@@ -139,10 +139,26 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Version:    version.Version,
 		Hostname:   hostname,
 		Log:        log,
-	})
+	}
+	agentv1.RegisterAgentServiceServer(gs, srv)
 
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() { errc <- gs.Serve(lis) }()
+	if n := cfg.Agent.Node; n.Listen != "" { // a node: the panel that manages it calls over the network, with its certificate
+		creds, err := agentrpc.NodeServerCreds(n.Cert, n.Key, n.ClientCA)
+		if err != nil {
+			return fmt.Errorf("agent.node: %w", err)
+		}
+		ns := grpc.NewServer(grpc.Creds(creds), grpc.UnaryInterceptor(agentrpc.NodeUnaryInterceptor(log)), grpc.StreamInterceptor(agentrpc.NodeStreamInterceptor(log)), grpc.MaxRecvMsgSize(16<<20))
+		agentv1.RegisterAgentServiceServer(ns, srv)
+		nl, err := net.Listen("tcp", n.Listen)
+		if err != nil {
+			return fmt.Errorf("agent.node.listen: %w", err)
+		}
+		go func() { errc <- ns.Serve(nl) }()
+		defer ns.Stop()
+		log.Info("xcp-agent listening for its panel", "address", n.Listen)
+	}
 	log.Info("xcp-agent listening", "socket", cfg.Agent.Socket, "api_user", cfg.Agent.APIUser, "version", version.Version)
 
 	select {
