@@ -50,7 +50,7 @@ var controllerOnly = map[string]bool{
 	"RootPasswordSet": true, "SSHSettingsSet": true, "SecurityState": true, "ServerReboot": true, "ServerStatus": true,
 	"ServiceAction": true, "ServiceLog": true, "ServiceStatus": true, "TimeSyncGet": true, "TimeSyncSet": true,
 	"TimezoneSet": true, "UserDirSet": true, "WAFLog": true, "WAFStatus": true, "WebFrontGet": true,
-	"WebFrontSet": true, "WebGlobalSet": true, "WebIncludeSet": true,
+	"WebFrontSet": true, "WebGlobalSet": true, "WebIncludeSet": true, "WebLogList": true, "WebLogRead": true,
 }
 
 // kind is how a method is routed.

@@ -30,6 +30,8 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	AgentService_Ping_FullMethodName                   = "/xcp.agent.v1.AgentService/Ping"
 	AgentService_ACMEChallengePut_FullMethodName       = "/xcp.agent.v1.AgentService/ACMEChallengePut"
+	AgentService_WebLogList_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogList"
+	AgentService_WebLogRead_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogRead"
 	AgentService_UserHelperTunnel_FullMethodName       = "/xcp.agent.v1.AgentService/UserHelperTunnel"
 	AgentService_ACMEChallengeRemove_FullMethodName    = "/xcp.agent.v1.AgentService/ACMEChallengeRemove"
 	AgentService_NodeCertInstall_FullMethodName        = "/xcp.agent.v1.AgentService/NodeCertInstall"
@@ -201,6 +203,9 @@ type AgentServiceClient interface {
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
 	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
 	ACMEChallengePut(ctx context.Context, in *ACMEChallengePutRequest, opts ...grpc.CallOption) (*ACMEChallengePutResponse, error)
+	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
+	WebLogList(ctx context.Context, in *WebLogListRequest, opts ...grpc.CallOption) (*WebLogListResponse, error)
+	WebLogRead(ctx context.Context, in *WebLogReadRequest, opts ...grpc.CallOption) (*WebLogReadResponse, error)
 	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
 	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
 	UserHelperTunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelMessage, TunnelMessage], error)
@@ -596,6 +601,26 @@ func (c *agentServiceClient) ACMEChallengePut(ctx context.Context, in *ACMEChall
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ACMEChallengePutResponse)
 	err := c.cc.Invoke(ctx, AgentService_ACMEChallengePut_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebLogList(ctx context.Context, in *WebLogListRequest, opts ...grpc.CallOption) (*WebLogListResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebLogListResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebLogList_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) WebLogRead(ctx context.Context, in *WebLogReadRequest, opts ...grpc.CallOption) (*WebLogReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WebLogReadResponse)
+	err := c.cc.Invoke(ctx, AgentService_WebLogRead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2223,6 +2248,9 @@ type AgentServiceServer interface {
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
 	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
 	ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error)
+	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
+	WebLogList(context.Context, *WebLogListRequest) (*WebLogListResponse, error)
+	WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error)
 	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
 	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
 	UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error
@@ -2609,6 +2637,12 @@ func (UnimplementedAgentServiceServer) Ping(context.Context, *PingRequest) (*Pin
 }
 func (UnimplementedAgentServiceServer) ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ACMEChallengePut not implemented")
+}
+func (UnimplementedAgentServiceServer) WebLogList(context.Context, *WebLogListRequest) (*WebLogListResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebLogList not implemented")
+}
+func (UnimplementedAgentServiceServer) WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method WebLogRead not implemented")
 }
 func (UnimplementedAgentServiceServer) UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error {
 	return status.Error(codes.Unimplemented, "method UserHelperTunnel not implemented")
@@ -3146,6 +3180,42 @@ func _AgentService_ACMEChallengePut_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).ACMEChallengePut(ctx, req.(*ACMEChallengePutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebLogList_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebLogListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebLogList(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebLogList_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebLogList(ctx, req.(*WebLogListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_WebLogRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(WebLogReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).WebLogRead(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_WebLogRead_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).WebLogRead(ctx, req.(*WebLogReadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6051,6 +6121,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ACMEChallengePut",
 			Handler:    _AgentService_ACMEChallengePut_Handler,
+		},
+		{
+			MethodName: "WebLogList",
+			Handler:    _AgentService_WebLogList_Handler,
+		},
+		{
+			MethodName: "WebLogRead",
+			Handler:    _AgentService_WebLogRead_Handler,
 		},
 		{
 			MethodName: "ACMEChallengeRemove",

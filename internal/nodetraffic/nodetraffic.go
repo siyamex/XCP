@@ -1,0 +1,151 @@
+// Package nodetraffic counts the web traffic of the accounts that live on nodes (ADR-0152). The controller's xcp-logd reads this server's access logs; a node's logs are
+// on the node, so once a minute the controller asks each online node's agent for the lines its access logs gained since the last time and adds them up the same way.
+package nodetraffic
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/logd"
+	"github.com/siyamex/XCP/internal/store"
+)
+
+// JobCount is the job that does one round.
+const JobCount = "nodes.traffic"
+
+// maxRounds bounds how many chunks of one file one round reads, so a node that was away for days is caught up over several rounds.
+const maxRounds = 16
+
+// Service counts nodes' traffic.
+type Service struct {
+	db    *store.DB
+	agent agentrpc.Client
+	log   *slog.Logger
+}
+
+// New returns the service; agent must be the node router.
+func New(db *store.DB, ag agentrpc.Client, log *slog.Logger) *Service {
+	return &Service{db: db, agent: ag, log: log}
+}
+
+// RegisterJobs adds the job handler.
+func (s *Service) RegisterJobs(w *jobs.Worker) {
+	w.Register(JobCount, 1, func(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (any, error) { return s.Count(ctx) })
+}
+
+// Schedule runs a round every minute.
+func (s *Service) Schedule(sched *jobs.Scheduler) error {
+	return sched.Every("* * * * *", JobCount, struct{}{})
+}
+
+// Result is what one round did.
+type Result struct {
+	Nodes  int      `json:"nodes"`
+	Lines  int      `json:"lines"`
+	Failed []string `json:"failed,omitempty"`
+}
+
+func key(node, file string) string { return "node:" + node + ":" + file }
+
+// Count does one round over every online node. A node that does not answer is noted and skipped; its offsets stay, so nothing is lost or counted twice.
+func (s *Service) Count(ctx context.Context) (Result, error) {
+	var res Result
+	nodes, err := s.db.Nodes(ctx)
+	if err != nil {
+		return res, err
+	}
+	for _, n := range nodes {
+		if n.Status != store.NodeOnline {
+			continue
+		}
+		res.Nodes++
+		lines, err := s.node(ctx, n)
+		res.Lines += lines
+		if err != nil {
+			res.Failed = append(res.Failed, n.Name+": "+err.Error())
+			s.log.Warn("counting a node's traffic", "node", n.Name, "err", err)
+		}
+	}
+	return res, nil
+}
+
+func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
+	nctx := store.WithNode(ctx, n.ID)
+	list, err := s.agent.WebLogList(nctx, &agentv1.WebLogListRequest{})
+	if err != nil {
+		return 0, err
+	}
+	offs, err := store.LogOffsets(ctx, s.db.R)
+	if err != nil {
+		return 0, err
+	}
+	_, ran := offs[key(n.ID, "init")] // the first time a node is looked at, its logs are only marked: its past is not counted (as xcp-logd does for this server)
+	sums := logd.Sums{}
+	var next []store.LogOffset
+	lines := 0
+	for _, name := range list.GetNames() {
+		k := key(n.ID, name)
+		o := offs[k]
+		for range maxRounds {
+			r, err := s.agent.WebLogRead(nctx, &agentv1.WebLogReadRequest{Name: name, Inode: o.Inode, Offset: o.Offset, FromEnd: !ran})
+			if err != nil {
+				return lines, fmt.Errorf("%s: %w", name, err)
+			}
+			for line := range bytes.Lines(r.GetData()) {
+				sums.AddWeb(bytes.TrimRight(line, "\r\n"))
+				lines++
+			}
+			more := len(r.GetData()) > 0 && (r.GetInode() != o.Inode || r.GetOffset() != o.Offset)
+			o = store.LogOffset{Source: k, Inode: r.GetInode(), Offset: r.GetOffset()}
+			if !more || !ran {
+				break
+			}
+		}
+		if o != offs[k] {
+			next = append(next, o)
+		}
+	}
+	if !ran {
+		next = append(next, store.LogOffset{Source: key(n.ID, "init")})
+	}
+	if len(next) == 0 && len(sums) == 0 {
+		return 0, nil
+	}
+	return lines, s.db.Tx(ctx, func(tx *sql.Tx) error {
+		accounts, err := store.DomainAccounts(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for k, c := range sums {
+			acct := accounts[k.Domain]
+			if acct == "" || !s.onNode(ctx, tx, acct, n.ID) {
+				continue // not a domain of an account of this node
+			}
+			if err := store.AddUsage(ctx, tx, acct, store.Usage{Domain: k.Domain, Day: k.Day, Web: c.Web}); err != nil {
+				return err
+			}
+		}
+		for _, o := range next {
+			if err := store.SetLogOffset(ctx, tx, o); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// onNode tells whether the account lives on the node: a log line of a domain that belongs to an account elsewhere (a stale vhost) is not counted for it.
+func (s *Service) onNode(ctx context.Context, tx *sql.Tx, accountID, nodeID string) bool {
+	var id string
+	if err := tx.QueryRowContext(ctx, `SELECT node_id FROM accounts WHERE id = ?`, accountID).Scan(&id); err != nil {
+		return false
+	}
+	return strings.EqualFold(id, nodeID)
+}

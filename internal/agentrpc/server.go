@@ -40,6 +40,7 @@ type Server struct {
 	Firewall     *agent.Firewall
 	NodeCerts    *NodeCerts // set on a node: where its certificate is (ADR-0121)
 	ChallengeDir string     // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
+	WebLogDir    string     // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
 	Version      string
 	Hostname     string
 	Log          *slog.Logger

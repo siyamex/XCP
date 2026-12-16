@@ -24,6 +24,12 @@ const MaxRead = 64 << 20
 // truncated and is read from the start. A file seen for the first time
 // (off.Inode 0) is read from the start, or only from now on with fromEnd.
 func ReadNew(path string, off Offset, fromEnd bool) ([]byte, Offset, error) {
+	return ReadNewLimit(path, off, fromEnd, MaxRead)
+}
+
+// ReadNewLimit is ReadNew returning at most limit bytes of the file (up to its last complete line); the offset says where to continue. Shortcut: the rest of a rotated file
+// (path.1) is also cut at limit, so after a very long pause some of its last lines can be lost.
+func ReadNewLimit(path string, off Offset, fromEnd bool, limit int64) ([]byte, Offset, error) {
 	fi, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, off, nil
@@ -41,7 +47,7 @@ func ReadNew(path string, off Offset, fromEnd bool) ([]byte, Offset, error) {
 	case ino != off.Inode:
 		if old, err := os.Stat(path + ".1"); err == nil && inode(old) == off.Inode {
 			// The old file ends here; a last line without a newline still counts.
-			b, _, err := readFrom(path+".1", off.Offset, true)
+			b, _, err := readFrom(path+".1", off.Offset, true, limit)
 			if err != nil {
 				return nil, off, err
 			}
@@ -51,7 +57,7 @@ func ReadNew(path string, off Offset, fromEnd bool) ([]byte, Offset, error) {
 	case fi.Size() < off.Offset:
 		off.Offset = 0
 	}
-	b, n, err := readFrom(path, off.Offset, false)
+	b, n, err := readFrom(path, off.Offset, false, limit)
 	if err != nil {
 		return out, off, err
 	}
@@ -61,7 +67,7 @@ func ReadNew(path string, off Offset, fromEnd bool) ([]byte, Offset, error) {
 
 // readFrom reads from offset to the end (at most MaxRead), up to the last
 // newline unless all is set. It returns the bytes it consumed.
-func readFrom(path string, offset int64, all bool) ([]byte, int64, error) {
+func readFrom(path string, offset int64, all bool, limit int64) ([]byte, int64, error) {
 	f, err := os.Open(path) //nolint:gosec // G304: log files of this server's services
 	if err != nil {
 		return nil, 0, err
@@ -70,7 +76,7 @@ func readFrom(path string, offset int64, all bool) ([]byte, int64, error) {
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return nil, 0, err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, MaxRead))
+	b, err := io.ReadAll(io.LimitReader(f, limit))
 	if err != nil {
 		return nil, 0, err
 	}

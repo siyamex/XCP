@@ -17,6 +17,9 @@ service AgentService {
   rpc Ping(PingRequest) returns (PingResponse);
   // HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
   rpc ACMEChallengePut(ACMEChallengePutRequest) returns (ACMEChallengePutResponse);
+  // The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
+  rpc WebLogList(WebLogListRequest) returns (WebLogListResponse);
+  rpc WebLogRead(WebLogReadRequest) returns (WebLogReadResponse);
   // One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
   // following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
   rpc UserHelperTunnel(stream TunnelMessage) returns (stream TunnelMessage);
@@ -532,6 +535,25 @@ message NodeCertInstallRequest {
 
 message NodeCertInstallResponse {
   int64 not_after_unix = 1;
+}
+
+message WebLogListRequest {}
+
+message WebLogListResponse {
+  repeated string names = 1; // file names of the *.access.log files
+}
+
+message WebLogReadRequest {
+  string name = 1;
+  uint64 inode = 2;   // where the caller got to: the file and the byte after the last line it read
+  int64 offset = 3;
+  bool from_end = 4;  // a file seen for the first time: only mark its end
+}
+
+message WebLogReadResponse {
+  bytes data = 1;     // complete lines, at most 2 MiB
+  uint64 inode = 2;   // where to continue from
+  int64 offset = 3;
 }
 
 message TunnelMessage {

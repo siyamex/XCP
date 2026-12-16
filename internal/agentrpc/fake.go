@@ -24,6 +24,7 @@ type Fake struct {
 	mu           sync.Mutex
 	acme         fakeChallenges
 	helper       fakeHelper
+	weblogs      fakeWebLogs
 	calls        []string
 	files        map[string]fakeFile
 	states       map[string]string // unit -> active state

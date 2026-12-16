@@ -59,6 +59,7 @@ import (
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/nodes"
+	"github.com/siyamex/XCP/internal/nodetraffic"
 	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
@@ -311,6 +312,7 @@ func serve(args []string) error {
 	})
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
 	als.Store = storefront.AlertCounts
+	nodeTraffic := nodetraffic.New(a.DB, agent, a.Log)
 	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
 		return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
 	})
@@ -412,6 +414,7 @@ func serve(args []string) error {
 	apps.RegisterJobs(worker)
 	installer.RegisterJobs(worker)
 	storefront.RegisterJobs(worker)
+	nodeTraffic.RegisterJobs(worker)
 	wps.RegisterJobs(worker)
 	imps.RegisterJobs(worker)
 	trs.RegisterJobs(worker)
@@ -437,6 +440,9 @@ func serve(args []string) error {
 	}()
 	sched := jobs.NewScheduler(queue, a.Log)
 	if err := storefront.Schedule(sched); err != nil {
+		return err
+	}
+	if err := nodeTraffic.Schedule(sched); err != nil {
 		return err
 	}
 	if err := zs.Schedule(sched); err != nil {
