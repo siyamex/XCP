@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,13 +118,19 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 	if t, err := store.ParseTime(until); err == nil && t.After(from) {
 		from = t // paying early does not lose the days left
 	}
-	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+	var to string
+	_ = s.db.R.QueryRowContext(ctx, `SELECT email FROM subscriptions WHERE account_id = ?`, accountID).Scan(&to)
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = 'active' WHERE account_id = ?`, store.FormatTime(addCycle(from, cycle)), accountID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '' WHERE id = ?`, Active, orderID)
 		return err
 	})
+	if err == nil {
+		s.notify(ctx, to, "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
+	}
+	return err
 }
 
 // renewalsJob suspends the accounts that are past their paid time and the grace days.
@@ -164,11 +171,57 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 			}
 		default:
 			_, err = s.db.W.ExecContext(ctx, `UPDATE subscriptions SET state = 'suspended' WHERE account_id = ?`, id)
+			var to string
+			_ = s.db.R.QueryRowContext(ctx, `SELECT email FROM subscriptions WHERE account_id = ?`, id).Scan(&to)
+			s.notify(ctx, to, "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
 			done++
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	return map[string]int{"suspended": done}, nil
+	reminded, err := s.remind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"suspended": done, "reminded": reminded}, nil
+}
+
+// renewHint is the sentence about renewing in an email; "" for a package that is paid once.
+func (s *Service) renewHint(ctx context.Context, cycle string) string {
+	if cycle == "once" || cycle == "" {
+		return ""
+	}
+	return "\nThis hosting renews every " + strings.TrimSuffix(cycle, "ly") + ". Renew at " + s.storeURL(ctx) + " with your username and this email address.\n"
+}
+
+// remind writes once per period to customers whose paid time ends within a week.
+func (s *Service) remind(ctx context.Context) (int, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, paid_until, cycle FROM subscriptions
+		WHERE state = 'active' AND paid_until < ? AND reminded <> paid_until`, store.FormatTime(s.now().AddDate(0, 0, 7)))
+	if err != nil {
+		return 0, err
+	}
+	type due struct{ id, user, email, pkg, until, cycle string }
+	var list []due
+	for rows.Next() {
+		var d due
+		if err := rows.Scan(&d.id, &d.user, &d.email, &d.pkg, &d.until, &d.cycle); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		list = append(list, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, d := range list {
+		t, _ := store.ParseTime(d.until)
+		s.notify(ctx, d.email, "Your hosting renews soon", "Your "+d.pkg+" hosting ("+d.user+") is paid until "+t.Format("2 January 2006")+".\n\nPay the next period at "+s.storeURL(ctx)+" with your username and this email address. If it is not paid "+strconv.Itoa(graceDays)+" days after that date, the account is suspended until it is.\n")
+		if _, err := s.db.W.ExecContext(ctx, `UPDATE subscriptions SET reminded = ? WHERE account_id = ?`, d.until, d.id); err != nil {
+			return 0, err
+		}
+	}
+	return len(list), nil
 }

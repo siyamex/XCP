@@ -452,3 +452,62 @@ func TestRenewalsSuspendAndRenewLifts(t *testing.T) {
 		t.Fatal("the subscription of a removed account stayed")
 	}
 }
+
+func TestCustomerEmails(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	var mu sync.Mutex
+	var subjects []string
+	r.s.UseMail(func(_ context.Context, to, subject, body string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if to != "hal@example.com" || body == "" {
+			t.Errorf("mail to %q: %q", to, body)
+		}
+		subjects = append(subjects, subject)
+		return errors.New("a mail problem must not matter")
+	})
+	got := func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), subjects...) }
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "hal")
+	if err := r.hook(completed("evt_h1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	if g := got(); len(g) != 1 || g[0] != "Your hosting is ready" {
+		t.Fatalf("after the order: %v", g)
+	}
+	until, _ := r.subscription("ACC1")
+	run := func(at time.Time) {
+		r.s.now = func() time.Time { return at }
+		if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(until.AddDate(0, 0, -10))
+	run(until.AddDate(0, 0, -5))
+	run(until.AddDate(0, 0, -4)) // one reminder for the period, not one a day
+	if g := got(); len(g) != 2 || g[1] != "Your hosting renews soon" {
+		t.Fatalf("reminders: %v", g)
+	}
+	run(until.AddDate(0, 0, graceDays+1))
+	if g := got(); len(g) != 3 || g[2] != "Your hosting was suspended" {
+		t.Fatalf("suspension: %v", g)
+	}
+	res, err := r.s.Renew(ctx, auth.Client{}, RenewInput{Username: "hal", Email: "hal@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.hook(completed("evt_h2", res.ID, "cs_2", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	if g := got(); len(g) != 4 || g[3] != "Renewal received" {
+		t.Fatalf("renewal: %v", g)
+	}
+}

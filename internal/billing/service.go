@@ -60,6 +60,7 @@ type Service struct {
 	log   *slog.Logger
 	hc    *http.Client
 	api   string
+	mail  func(ctx context.Context, to, subject, body string) error // nil: no emails
 	now   func() time.Time
 }
 
@@ -72,6 +73,27 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 		db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
 		hc: &http.Client{Timeout: 20 * time.Second},
 	}
+}
+
+// UseMail sets how customers are written to: welcome, reminder before the end, suspension, thanks for a renewal.
+func (s *Service) UseMail(f func(ctx context.Context, to, subject, body string) error) { s.mail = f }
+
+// notify sends one email and never fails the caller: a mail problem must not undo a payment or a suspension.
+func (s *Service) notify(ctx context.Context, to, subject, body string) {
+	if s.mail == nil || to == "" {
+		return
+	}
+	if err := s.mail(ctx, to, subject, body); err != nil {
+		s.log.Warn("store: email not sent", "subject", subject, "error", err)
+	}
+}
+
+// storeURL is the public store page, "" until the address is saved.
+func (s *Service) storeURL(ctx context.Context) string {
+	if _, _, site, err := s.secrets(ctx); err == nil && site != "" {
+		return site + "/store"
+	}
+	return ""
 }
 
 // RegisterJobs adds the job handler.
@@ -668,6 +690,9 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)))
 		return err
 	})
+	if err == nil {
+		s.notify(ctx, o.Email, "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
+	}
 	return map[string]string{"account_id": a.ID}, err
 }
 

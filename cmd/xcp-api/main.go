@@ -309,6 +309,9 @@ func serve(args []string) error {
 		lsts.PurgeAccount(ctx, a.ID)
 	})
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
+	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
+		return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
+	})
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
 	dnsprov := dnsprovider.NewService(a.DB, a.Audit, queue, a.Box)
 	dbup := dbupgrade.NewService(a.DB, a.Audit, queue, agent)
