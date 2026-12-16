@@ -344,6 +344,7 @@ func (x *NodeCertInstallResponse) GetNotAfterUnix() int64 {
 
 type WebLogListRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"` // empty: the web access logs; "ftp": the FTP transfer log
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -376,6 +377,13 @@ func (x *WebLogListRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use WebLogListRequest.ProtoReflect.Descriptor instead.
 func (*WebLogListRequest) Descriptor() ([]byte, []int) {
 	return file_xcp_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *WebLogListRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
 }
 
 type WebLogListResponse struct {
@@ -428,6 +436,7 @@ type WebLogReadRequest struct {
 	Inode         uint64                 `protobuf:"varint,2,opt,name=inode,proto3" json:"inode,omitempty"` // where the caller got to: the file and the byte after the last line it read
 	Offset        int64                  `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
 	FromEnd       bool                   `protobuf:"varint,4,opt,name=from_end,json=fromEnd,proto3" json:"from_end,omitempty"` // a file seen for the first time: only mark its end
+	Source        string                 `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`                   // as in WebLogListRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -488,6 +497,13 @@ func (x *WebLogReadRequest) GetFromEnd() bool {
 		return x.FromEnd
 	}
 	return false
+}
+
+func (x *WebLogReadRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
 }
 
 type WebLogReadResponse struct {
@@ -21454,15 +21470,17 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x04cert\x18\x01 \x01(\tR\x04cert\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"?\n" +
 	"\x17NodeCertInstallResponse\x12$\n" +
-	"\x0enot_after_unix\x18\x01 \x01(\x03R\fnotAfterUnix\"\x13\n" +
-	"\x11WebLogListRequest\"*\n" +
+	"\x0enot_after_unix\x18\x01 \x01(\x03R\fnotAfterUnix\"+\n" +
+	"\x11WebLogListRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\"*\n" +
 	"\x12WebLogListResponse\x12\x14\n" +
-	"\x05names\x18\x01 \x03(\tR\x05names\"p\n" +
+	"\x05names\x18\x01 \x03(\tR\x05names\"\x88\x01\n" +
 	"\x11WebLogReadRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05inode\x18\x02 \x01(\x04R\x05inode\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x03R\x06offset\x12\x19\n" +
-	"\bfrom_end\x18\x04 \x01(\bR\afromEnd\"V\n" +
+	"\bfrom_end\x18\x04 \x01(\bR\afromEnd\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\"V\n" +
 	"\x12WebLogReadResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x14\n" +
 	"\x05inode\x18\x02 \x01(\x04R\x05inode\x12\x16\n" +

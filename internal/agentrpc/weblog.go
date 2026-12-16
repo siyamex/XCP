@@ -2,9 +2,11 @@ package agentrpc
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -23,6 +25,16 @@ const weblogChunk = 2 << 20
 
 var weblogNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.access\.log$`)
 
+// ftpLogName is the one FTP log a caller may ask for, under this name; the file is where Pure-FTPd writes its transfer log.
+const ftpLogName = "xferlog"
+
+func (s *Server) ftpLog() string {
+	if s.FTPLog != "" {
+		return s.FTPLog
+	}
+	return logd.FTPLog
+}
+
 func (s *Server) webLogDir() string {
 	if s.WebLogDir != "" {
 		return s.WebLogDir
@@ -31,7 +43,17 @@ func (s *Server) webLogDir() string {
 }
 
 // WebLogList implements agentv1.AgentServiceServer.
-func (s *Server) WebLogList(context.Context, *agentv1.WebLogListRequest) (*agentv1.WebLogListResponse, error) {
+func (s *Server) WebLogList(_ context.Context, req *agentv1.WebLogListRequest) (*agentv1.WebLogListResponse, error) {
+	if req.GetSource() == "ftp" {
+		out := &agentv1.WebLogListResponse{}
+		if _, err := os.Stat(s.ftpLog()); err == nil {
+			out.Names = []string{ftpLogName}
+		}
+		return out, nil
+	}
+	if req.GetSource() != "" {
+		return nil, status.Error(codes.InvalidArgument, "a source: empty or ftp")
+	}
 	files, err := filepath.Glob(filepath.Join(s.webLogDir(), "*.access.log"))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -48,6 +70,13 @@ func (s *Server) WebLogList(context.Context, *agentv1.WebLogListRequest) (*agent
 
 // WebLogRead implements agentv1.AgentServiceServer: the complete lines one access log gained since the caller's offset.
 func (s *Server) WebLogRead(_ context.Context, req *agentv1.WebLogReadRequest) (*agentv1.WebLogReadResponse, error) {
+	if req.GetSource() == "ftp" && req.GetName() == ftpLogName && req.GetOffset() >= 0 {
+		b, off, err := logd.ReadNewLimit(s.ftpLog(), logd.Offset{Inode: req.GetInode(), Offset: req.GetOffset()}, req.GetFromEnd(), weblogChunk)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		return &agentv1.WebLogReadResponse{Data: b, Inode: off.Inode, Offset: off.Offset}, nil
+	}
 	if !weblogNameRe.MatchString(req.GetName()) || req.GetOffset() < 0 {
 		return nil, status.Error(codes.InvalidArgument, "a log file name of the web server")
 	}
@@ -75,12 +104,14 @@ func (f *Fake) SetWebLog(name, content string) {
 }
 
 // WebLogList implements Client for tests.
-func (f *Fake) WebLogList(context.Context, *agentv1.WebLogListRequest, ...grpc.CallOption) (*agentv1.WebLogListResponse, error) {
+func (f *Fake) WebLogList(_ context.Context, req *agentv1.WebLogListRequest, _ ...grpc.CallOption) (*agentv1.WebLogListResponse, error) {
 	f.weblogs.mu.Lock()
 	defer f.weblogs.mu.Unlock()
 	out := &agentv1.WebLogListResponse{}
 	for n := range f.weblogs.files {
-		out.Names = append(out.Names, n)
+		if strings.HasPrefix(n, "ftp:") == (req.GetSource() == "ftp") {
+			out.Names = append(out.Names, strings.TrimPrefix(n, "ftp:"))
+		}
 	}
 	slices.Sort(out.Names)
 	return out, nil
@@ -90,7 +121,11 @@ func (f *Fake) WebLogList(context.Context, *agentv1.WebLogListRequest, ...grpc.C
 func (f *Fake) WebLogRead(_ context.Context, req *agentv1.WebLogReadRequest, _ ...grpc.CallOption) (*agentv1.WebLogReadResponse, error) {
 	f.weblogs.mu.Lock()
 	defer f.weblogs.mu.Unlock()
-	c, ok := f.weblogs.files[req.GetName()]
+	key := req.GetName()
+	if req.GetSource() == "ftp" {
+		key = "ftp:" + key
+	}
+	c, ok := f.weblogs.files[key]
 	if !ok {
 		return &agentv1.WebLogReadResponse{Inode: req.GetInode(), Offset: req.GetOffset()}, nil
 	}
@@ -117,3 +152,6 @@ func (f *Fake) cut(c string, from int64) *agentv1.WebLogReadResponse {
 	}
 	return &agentv1.WebLogReadResponse{Data: []byte(rest[:end]), Inode: 1, Offset: from + int64(end)}
 }
+
+// SetFTPLog makes the Fake serve content as the FTP transfer log.
+func (f *Fake) SetFTPLog(content string) { f.SetWebLog("ftp:xferlog", content) }

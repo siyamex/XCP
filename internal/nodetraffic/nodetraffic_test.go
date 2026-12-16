@@ -31,6 +31,10 @@ func (f *flaky) WebLogList(ctx context.Context, in *agentv1.WebLogListRequest, o
 	return f.Fake.WebLogList(ctx, in, o...)
 }
 
+func ftp(login string, n int) string {
+	return fmt.Sprintf("Mon Nov  2 10:00:00 2026 1 192.0.2.5 %d /home/x/file b _ i r %s ftp 0 * c\n", n, login)
+}
+
 func line(host string, bytes int) string {
 	return fmt.Sprintf("%s:443 192.0.2.1 - - [02/Nov/2026:10:00:00 +0000] \"GET / HTTP/1.1\" 200 %d \"-\" \"agent\"\n", host, bytes)
 }
@@ -84,7 +88,16 @@ func TestTrafficOfNodeAccounts(t *testing.T) {
 		}
 		return sum
 	}
+	usedFTP := func(acct string) int64 {
+		us, _ := store.AccountUsage(ctx, db.R, acct, "2000-01-01", "2100-01-01")
+		var sum int64
+		for _, u := range us {
+			sum += u.FTP
+		}
+		return sum
+	}
 	fake.SetWebLog("shop.example.access.log", line("shop.example", 1000)+line("shop.example", 1000)) // before it was looked at
+	fake.SetFTPLog(ftp("alice@shop.example", 7777))
 	// the first look only marks the logs
 	res, err := s.Count(ctx)
 	if err != nil || res.Nodes != 2 || res.Lines != 0 || len(res.Failed) != 1 {
@@ -114,6 +127,17 @@ func TestTrafficOfNodeAccounts(t *testing.T) {
 	}
 	if got := used("A1"); got != 750 {
 		t.Fatalf("the finished line: %d bytes, want 750", got)
+	}
+	// FTP transfers of the node are counted from its transfer log, for the account of the domain in the login
+	fake.SetFTPLog(ftp("alice@shop.example", 7777) + ftp("alice@shop.example", 2048) + ftp("bob@local.example", 99))
+	if _, err := s.Count(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := usedFTP("A1"); got != 2048 {
+		t.Fatalf("FTP bytes %d, want 2048 (the transfer before the first look is not counted)", got)
+	}
+	if usedFTP("A2") != 0 {
+		t.Fatal("an FTP transfer of an account on this server was counted from a node")
 	}
 	// a node that does not answer keeps its place: when it is back, its traffic is counted
 	if used("A3") != 0 {

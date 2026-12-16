@@ -537,7 +537,9 @@ message NodeCertInstallResponse {
   int64 not_after_unix = 1;
 }
 
-message WebLogListRequest {}
+message WebLogListRequest {
+  string source = 1; // empty: the web access logs; "ftp": the FTP transfer log
+}
 
 message WebLogListResponse {
   repeated string names = 1; // file names of the *.access.log files
@@ -548,6 +550,7 @@ message WebLogReadRequest {
   uint64 inode = 2;   // where the caller got to: the file and the byte after the last line it read
   int64 offset = 3;
   bool from_end = 4;  // a file seen for the first time: only mark its end
+  string source = 5;  // as in WebLogListRequest
 }
 
 message WebLogReadResponse {

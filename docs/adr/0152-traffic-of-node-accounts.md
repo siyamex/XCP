@@ -24,3 +24,10 @@ statistics showed nothing). Now, once a minute, a job in xcp-api (`nodes.traffic
 - A rotated log's old part is read only up to one chunk (a very long pause can lose the last lines of the old file).
 - Tested with a fake agent (the first look marks, new lines are counted once over several rounds, a line without its newline waits, a domain of an account elsewhere is not counted, a failing node is noted
   and the other counted) and with the real agent code on a temporary folder (chunks of at most 2 MiB that add up to the whole file, other file names refused). Not tried on a real node.
+
+## Addendum: FTP bytes
+
+The same two calls take a `source`: empty for the web access logs, `ftp` for Pure-FTPd's transfer log (`/var/log/pure-ftpd/xferlog`, one file, only that name). The round now counts a
+node's FTP transfers for the account of the domain in the login (`user@domain`), with the same offsets, first-look marking and failure handling; a node that does not know the `ftp`
+source (an older agent) still has its web traffic counted. Shortcut: the transfer log's times are read in the controller's time zone, so a node in another zone can put a transfer
+on the neighbouring day near midnight. Mail bytes, delivery tracking, brute-force detection and visitor statistics of node accounts are still not collected. Unit-tested with the fake agent.

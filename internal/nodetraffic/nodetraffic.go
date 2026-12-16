@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
@@ -78,10 +79,6 @@ func (s *Service) Count(ctx context.Context) (Result, error) {
 
 func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 	nctx := store.WithNode(ctx, n.ID)
-	list, err := s.agent.WebLogList(nctx, &agentv1.WebLogListRequest{})
-	if err != nil {
-		return 0, err
-	}
 	offs, err := store.LogOffsets(ctx, s.db.R)
 	if err != nil {
 		return 0, err
@@ -90,26 +87,45 @@ func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 	sums := logd.Sums{}
 	var next []store.LogOffset
 	lines := 0
-	for _, name := range list.GetNames() {
-		k := key(n.ID, name)
-		o := offs[k]
-		for range maxRounds {
-			r, err := s.agent.WebLogRead(nctx, &agentv1.WebLogReadRequest{Name: name, Inode: o.Inode, Offset: o.Offset, FromEnd: !ran})
-			if err != nil {
-				return lines, fmt.Errorf("%s: %w", name, err)
+	// The web access logs, and the FTP transfer log (its times are read in this server's zone: shortcut, a node in another zone counts a transfer on the wrong day near midnight).
+	for _, src := range []struct {
+		source string
+		add    func([]byte)
+	}{
+		{"", func(l []byte) { sums.AddWeb(l) }},
+		{"ftp", func(l []byte) { sums.AddFTP(l, time.Local) }},
+	} {
+		list, err := s.agent.WebLogList(nctx, &agentv1.WebLogListRequest{Source: src.source})
+		if err != nil {
+			if src.source != "" {
+				continue // an older node without the FTP log: its web traffic is still counted
 			}
-			for line := range bytes.Lines(r.GetData()) {
-				sums.AddWeb(bytes.TrimRight(line, "\r\n"))
-				lines++
-			}
-			more := len(r.GetData()) > 0 && (r.GetInode() != o.Inode || r.GetOffset() != o.Offset)
-			o = store.LogOffset{Source: k, Inode: r.GetInode(), Offset: r.GetOffset()}
-			if !more || !ran {
-				break
-			}
+			return 0, err
 		}
-		if o != offs[k] {
-			next = append(next, o)
+		for _, name := range list.GetNames() {
+			k := key(n.ID, name)
+			if src.source != "" {
+				k = key(n.ID, src.source+":"+name)
+			}
+			o := offs[k]
+			for range maxRounds {
+				r, err := s.agent.WebLogRead(nctx, &agentv1.WebLogReadRequest{Name: name, Source: src.source, Inode: o.Inode, Offset: o.Offset, FromEnd: !ran})
+				if err != nil {
+					return lines, fmt.Errorf("%s: %w", name, err)
+				}
+				for line := range bytes.Lines(r.GetData()) {
+					src.add(bytes.TrimRight(line, "\r\n"))
+					lines++
+				}
+				more := len(r.GetData()) > 0 && (r.GetInode() != o.Inode || r.GetOffset() != o.Offset)
+				o = store.LogOffset{Source: k, Inode: r.GetInode(), Offset: r.GetOffset()}
+				if !more || !ran {
+					break
+				}
+			}
+			if o != offs[k] {
+				next = append(next, o)
+			}
 		}
 	}
 	if !ran {
@@ -128,7 +144,7 @@ func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 			if acct == "" || !s.onNode(ctx, tx, acct, n.ID) {
 				continue // not a domain of an account of this node
 			}
-			if err := store.AddUsage(ctx, tx, acct, store.Usage{Domain: k.Domain, Day: k.Day, Web: c.Web}); err != nil {
+			if err := store.AddUsage(ctx, tx, acct, store.Usage{Domain: k.Domain, Day: k.Day, Web: c.Web, FTP: c.FTP}); err != nil {
 				return err
 			}
 		}
