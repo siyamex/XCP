@@ -376,14 +376,15 @@ type Order struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	PaidAt      *time.Time `json:"paid_at,omitempty"`
 	Refunded    bool       `json:"refunded"`
+	Disputed    bool       `json:"disputed"` // the customer disputed the payment with their bank
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, disputed_at IS NOT NULL`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
 	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded); err != nil {
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.Disputed); err != nil {
 		return o, err
 	}
 	var err error
@@ -644,6 +645,10 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 				Currency          string `json:"currency"`
 				ClientReferenceID string `json:"client_reference_id"`
 				PaymentIntent     string `json:"payment_intent"`
+				Amount            int64  `json:"amount"`
+				AmountRefunded    int64  `json:"amount_refunded"`
+				Refunded          bool   `json:"refunded"`
+				Reason            string `json:"reason"`
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -663,8 +668,48 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 			}
 			return nil
 		}
+	case "charge.refunded": // a refund made here or in the Stripe dashboard
+		return s.onPayment(ctx, c, raw.ID, o.PaymentIntent, "store.refund_seen", func(tx *sql.Tx, id string) error {
+			if o.Refunded {
+				_, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = COALESCE(refunded_at, ?) WHERE id = ?`, store.FormatTime(s.now()), id)
+				return err
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE orders SET detail = ? WHERE id = ?`, fmt.Sprintf("Partly refunded at Stripe: %d of %d", o.AmountRefunded, o.Amount), id)
+			return err
+		})
+	case "charge.dispute.created": // the customer disputed the payment with their bank
+		return s.onPayment(ctx, c, raw.ID, o.PaymentIntent, "store.dispute", func(tx *sql.Tx, id string) error {
+			_, err := tx.ExecContext(ctx, `UPDATE orders SET disputed_at = COALESCE(disputed_at, ?), detail = ? WHERE id = ?`, store.FormatTime(s.now()), "Disputed at Stripe ("+o.Reason+"): answer it in the Stripe dashboard", id)
+			return err
+		})
 	}
 	return nil // other events: nothing to do, and Stripe must not keep retrying them
+}
+
+// onPayment applies an event about a payment to the order that holds that payment, once per event id. An unknown payment is not ours and changes nothing.
+func (s *Service) onPayment(ctx context.Context, c auth.Client, eventID, paymentIntent, action string, apply func(tx *sql.Tx, orderID string) error) error {
+	if paymentIntent == "" {
+		return nil
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, eventID, store.FormatTime(s.now()))
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return nil // seen before
+		}
+		var id string
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM orders WHERE payment_intent = ?`, paymentIntent).Scan(&id); errors.Is(err, sql.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := apply(tx, id); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, system, action, id, map[string]any{"stripe_event": eventID}))
+	})
 }
 
 // ---- the account ----

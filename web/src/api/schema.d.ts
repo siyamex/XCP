@@ -1876,7 +1876,7 @@ export interface paths {
         };
         /**
          * The store at a glance (admin only)
-         * @description ADR-0142. Revenue is paid and not refunded orders (a refund through Stripe from this panel is counted; one made in the Stripe dashboard is not seen), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered.
+         * @description ADR-0142. Revenue is paid and not refunded orders (a refund, made here or in the Stripe dashboard, is not counted), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered.
          */
         get: operations["getBillingSummary"];
         put?: never;
@@ -9136,6 +9136,7 @@ export interface components {
             due_soon: number;
             needs_attention: number;
             awaiting_registration: number;
+            disputes: number;
         };
         StoreMoney: {
             /** Format: int64 */
@@ -9170,6 +9171,8 @@ export interface components {
             /** Format: date-time */
             paid_at?: string;
             refunded?: boolean;
+            /** @description The customer disputed the payment with their bank (seen from Stripe's signed event). */
+            disputed?: boolean;
         };
         BillingSettings: {
             stripe_key_set: boolean;

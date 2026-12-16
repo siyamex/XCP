@@ -2229,6 +2229,8 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "sumDisputes": "Disputed payments",
+    "disputed": "Disputed",
     "pageHelp": "The words on the public store page. Empty fields keep the page's own text; with a terms address, the order form says that ordering accepts them.",
     "pageTitle": "Store heading",
     "pageIntro": "A few words under the heading",
@@ -2273,7 +2275,7 @@
     "title": "Store and billing",
     "intro": "Sell hosting packages to visitors of the public store at {{path}}: a visitor picks a package, pays at Stripe and gets an account. Only packages you put on sale are shown. A package can be billed once, monthly or yearly: a renewing account is suspended three days after its paid time ends, until its owner pays the renewal on the store page. Receipts carry the seller and tax you set below. Domains can be sold too (set their prices below); they are registered by hand after the payment.",
     "stripe": "Stripe",
-    "stripeHelp": "Keys are kept encrypted and never shown again. In the Stripe dashboard add a webhook endpoint at {{url}} for the event checkout.session.completed and paste its signing secret here.",
+    "stripeHelp": "Keys are kept encrypted and never shown again. In the Stripe dashboard add a webhook endpoint at {{url}} for the event checkout.session.completed, charge.refunded and charge.dispute.created and paste its signing secret here.",
     "saved": "Stripe is set up.",
     "siteUrl": "Address of this panel",
     "secretKey": "Secret key",

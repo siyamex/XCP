@@ -1185,3 +1185,75 @@ func TestStorePageWords(t *testing.T) {
 		t.Fatalf("%+v", g.Page)
 	}
 }
+
+func TestStripeRefundAndDisputeEvents(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	pay := func(user, ev, pi string) OrderResult {
+		o := r.order("PBIG", user)
+		sess := fmt.Sprintf("cs_%d", len(r.forms))
+		body := fmt.Sprintf(`{"id":%q,"type":"checkout.session.completed","data":{"object":{"id":%q,"payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":%q}}}`, ev, sess, o.ID, pi)
+		if err := r.hook(body); err != nil {
+			t.Fatal(err)
+		}
+		r.waitStatus(o.ID, Active)
+		return o
+	}
+	charge := func(ev, typ, pi string, extra string) string {
+		return fmt.Sprintf(`{"id":%q,"type":%q,"data":{"object":{"id":"ch_1","payment_intent":%q,"amount":500%s}}}`, ev, typ, pi, extra)
+	}
+	view := func(id string) Order {
+		os, _ := r.s.Orders(ctx, r.admin)
+		for _, o := range os {
+			if o.ID == id {
+				return o
+			}
+		}
+		t.Fatalf("no order %s", id)
+		return Order{}
+	}
+	a := pay("gus", "evt_r1", "pi_a")
+	b := pay("hal2", "evt_r2", "pi_b")
+	d := pay("ivo", "evt_r3", "pi_d")
+	// a refund made in the Stripe dashboard shows up here, once
+	full := charge("evt_c1", "charge.refunded", "pi_a", `,"amount_refunded":500,"refunded":true`)
+	for range 2 {
+		if err := r.hook(full); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !view(a.ID).Refunded {
+		t.Fatal("a full refund in Stripe was not seen")
+	}
+	if r.s.Refund(ctx, auth.Client{}, r.admin, a.ID) == nil {
+		t.Fatal("refunded again")
+	}
+	// a partial refund is only noted
+	if err := r.hook(charge("evt_c2", "charge.refunded", "pi_b", `,"amount_refunded":200,"refunded":false`)); err != nil {
+		t.Fatal(err)
+	}
+	if o := view(b.ID); o.Refunded || !strings.Contains(o.Detail, "200 of 500") {
+		t.Fatalf("%+v", o)
+	}
+	// a dispute is flagged and counted
+	if err := r.hook(charge("evt_c3", "charge.dispute.created", "pi_d", `,"reason":"fraudulent"`)); err != nil {
+		t.Fatal(err)
+	}
+	if o := view(d.ID); !o.Disputed || !strings.Contains(o.Detail, "fraudulent") || o.Status != Active {
+		t.Fatalf("%+v", o)
+	}
+	if sm, _ := r.s.Summary(ctx, r.admin); sm.Disputes != 1 || len(sm.Revenue) != 1 || sm.Revenue[0].AmountMinor != 1000 {
+		t.Fatalf("%+v", sm)
+	}
+	// a payment that is not ours, one with no intent, and a bad signature change nothing
+	if err := r.hook(charge("evt_c4", "charge.dispute.created", "pi_unknown", "")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.hook(charge("evt_c5", "charge.refunded", "", "")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.Webhook(ctx, auth.Client{}, []byte(full), "t=1,v1=00"); err == nil {
+		t.Fatal("an unsigned refund event was accepted")
+	}
+}

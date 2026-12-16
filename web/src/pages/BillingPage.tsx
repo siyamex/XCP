@@ -132,7 +132,7 @@ function OrdersCard() {
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3">{o.package}{o.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
-      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.disputed && <span className="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
@@ -291,6 +291,7 @@ function SummaryCard() {
       {tile(t("billing.sumDue"), s.due_soon)}
       {tile(t("billing.sumAttention"), s.needs_attention, s.needs_attention > 0)}
       {tile(t("billing.sumRegister"), s.awaiting_registration, s.awaiting_registration > 0)}
+      {tile(t("billing.sumDisputes"), s.disputes, s.disputes > 0)}
     </div>
   );
 }

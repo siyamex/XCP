@@ -647,6 +647,7 @@ type Summary struct {
 	DueSoon              int     `json:"due_soon"` // active subscriptions that end within 7 days and were not cancelled
 	NeedsAttention       int     `json:"needs_attention"`
 	AwaitingRegistration int     `json:"awaiting_registration"` // paid domain orders
+	Disputes             int     `json:"disputes"`              // orders whose payment was disputed and not refunded
 }
 
 // Money is an amount with its currency.
@@ -696,6 +697,7 @@ func (s *Service) Summary(ctx context.Context, p *auth.Principal) (Summary, erro
 	q(&out.DueSoon, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND cancelled = 0 AND paid_until < ?`, store.FormatTime(now.AddDate(0, 0, 7)))
 	q(&out.NeedsAttention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
 	q(&out.AwaitingRegistration, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
+	q(&out.Disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL`)
 	return out, err
 }
 

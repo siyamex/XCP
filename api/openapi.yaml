@@ -2105,7 +2105,7 @@ paths:
     get:
       tags: [server]
       summary: The store at a glance (admin only)
-      description: "ADR-0142. Revenue is paid and not refunded orders (a refund through Stripe from this panel is counted; one made in the Stripe dashboard is not seen), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered."
+      description: "ADR-0142. Revenue is paid and not refunded orders (a refund, made here or in the Stripe dashboard, is not counted), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered."
       operationId: getBillingSummary
       security: [{ sessionCookie: [] }]
       responses:
@@ -10325,7 +10325,7 @@ components:
         currency: { type: string }
     BillingSummary:
       type: object
-      required: [revenue, revenue_month, active_subscriptions, suspended_subscriptions, due_soon, needs_attention, awaiting_registration]
+      required: [revenue, revenue_month, active_subscriptions, suspended_subscriptions, due_soon, needs_attention, awaiting_registration, disputes]
       properties:
         revenue: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
         revenue_month: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
@@ -10334,6 +10334,7 @@ components:
         due_soon: { type: integer }
         needs_attention: { type: integer }
         awaiting_registration: { type: integer }
+        disputes: { type: integer }
     StoreMoney:
       type: object
       required: [amount_minor, currency]
@@ -10366,6 +10367,7 @@ components:
         created_at: { type: string, format: date-time }
         paid_at: { type: string, format: date-time }
         refunded: { type: boolean }
+        disputed: { type: boolean, description: "The customer disputed the payment with their bank (seen from Stripe's signed event)." }
     BillingSettings:
       type: object
       required: [stripe_key_set, stripe_webhook_set, site_url, seller, page]
