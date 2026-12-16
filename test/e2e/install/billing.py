@@ -84,6 +84,7 @@ try:
             wait_job(t["job_id"])
 
     api("PUT", f"/billing/prices/{pkg}", {"price_minor": 0, "currency": "usd", "for_sale": False, "blurb": ""})  # a run that was cut short may have left it on sale
+    api("DELETE", "/billing/domain-prices/com")  # likewise
     visitor = Session()
     st, pl = visitor.call("GET", "/store/plans")
     check(st == 200 and pl["items"] == [], "a visitor sees nothing before a package is put on sale", f"{st} {pl}")
@@ -153,6 +154,26 @@ try:
     check(second[0] > first[0] and second[1] == "active", "the paid time was extended by a month, once", f"{first} {second}")
     st, ords = api("GET", "/billing/orders")
     check(any(x["id"] == renewal and x["status"] == "active" and x["kind"] == "renewal" for x in ords["items"]), "the renewal order is active", "")
+    # receipts, the seller block, and the customer's own plan page
+    st, rc = visitor.call("GET", f"/store/orders/{oid}/receipt")
+    check(st == 200 and rc["number"] >= 1 and rc["amount_minor"] == 500 and rc["kind"] == "new" and rc["domain"] == DOMAIN, "the paid order has a numbered receipt", f"{st} {rc}")
+    st, rc2 = visitor.call("GET", f"/store/orders/{renewal}/receipt")
+    check(st == 200 and rc2["kind"] == "renewal" and rc2["number"] > rc["number"], "the renewal has the next receipt number", f"{st} {rc2}")
+    st, b = cust.call("GET", "/me/billing")
+    check(st == 200 and b["subscription"]["username"] == USER and b["subscription"]["state"] == "active" and len(b["receipts"]) >= 2, "the customer sees their subscription and receipts", f"{st} {str(b)[:300]}")
+    check(adm.call("GET", "/me/billing")[0] == 403, "an admin has no customer billing page", "")
+    check(cust.call("POST", "/me/billing/cancel")[0] == 204 and cust.call("GET", "/me/billing")[1]["subscription"]["cancelled"], "the customer cancels at the end of the period", "")
+    check(cust.call("POST", "/me/billing/resume")[0] == 204 and not cust.call("GET", "/me/billing")[1]["subscription"]["cancelled"], "and takes it back", "")
+    st, my = cust.call("POST", "/me/billing/renew")
+    check(st == 201 and my["checkout_url"].startswith("https://checkout.example/"), "the customer renews from their own page", f"{st} {my}")
+    st, sub = adm.call("GET", "/billing/subscriptions")
+    check(st == 200 and any(x["username"] == USER for x in sub["items"]), "the admin lists the renewing accounts", "")
+    st, r = adm.call("PUT", "/billing/domain-prices/com", {"price_minor": 1200, "currency": "usd", "enabled": True})
+    check(st == 200 and r["tld"] == "com", "the admin prices an ending", f"{st} {r}")
+    check(adm.call("PUT", "/billing/domain-prices/notatld", {"price_minor": 1, "currency": "usd", "enabled": True})[0] == 400, "an ending that is not real is refused", "")
+    st, r = visitor.call("GET", "/store/domains/search?name=www.example.com")
+    check(st == 400, "a name that is not directly under its ending cannot be searched", f"{st}")
+    adm.call("DELETE", "/billing/domain-prices/com")
 finally:
     try:
         if adm:
