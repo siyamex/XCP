@@ -1,0 +1,33 @@
+# Joomla (USR-APP-01, ADR-0125). The archive is the full package from the project's GitHub release (https); its SHA-256 was computed from the
+# download. Installed with Joomla's own command line installer; the two passwords come on standard input, when it asks for them.
+id: joomla
+name: Joomla
+category: Blogs and websites
+tags: [cms, website, content]
+version: "6.2.2"
+php_min: "8.3"
+description: "A flexible content management system for websites, blogs and portals, with users, menus, extensions and templates."
+homepage: https://www.joomla.org/
+archive:
+  url: https://github.com/joomla/joomla-cms/releases/download/6.2.2/Joomla_6.2.2-Stable-Full_Package.tar.gz
+  sha256: b8987dfdef77427af23f5133670d847411f922fceefac24154a191905fb32283
+  strip: 0
+database: mysql
+inputs:
+  - name: site_name
+    label: Site name
+    default: My Joomla site
+    pattern: '^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$'
+  - name: admin_user
+    label: Admin username
+    default: admin
+    pattern: '^[A-Za-z0-9_.-]{3,30}$'
+  - name: admin_password
+    label: Admin password
+    secret: true
+  - name: admin_email
+    label: Admin email
+    pattern: email
+install:
+  - argv: [php, installation/joomla.php, install, "--site-name={{site_name}}", "--admin-user={{admin_user}}", "--admin-username={{admin_user}}", "--admin-email={{admin_email}}", --db-type=mysqli, --db-host=localhost, "--db-user={{db.user}}", "--db-name={{db.name}}", --db-prefix=jml_]
+    stdin: "{{admin_password}}\n{{db.password}}"

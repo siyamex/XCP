@@ -1,0 +1,41 @@
+# MediaWiki (USR-APP-01, ADR-0125). The archive is the release tarball from releases.wikimedia.org (https); its SHA-256 was computed from the
+# download (the project signs releases with GPG and publishes no checksum). Installed with the maintenance script; passwords go through files
+# that are removed at once.
+id: mediawiki
+name: MediaWiki
+category: Wikis and knowledge bases
+tags: [wiki, documentation, knowledge base]
+version: "1.47.1"
+php_min: "8.2"
+description: "The wiki software behind Wikipedia: pages, history, categories, users and permissions."
+homepage: https://www.mediawiki.org/
+archive:
+  url: https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.1.tar.gz
+  sha256: 70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e
+  strip: 1
+database: mysql
+inputs:
+  - name: wiki_name
+    label: Wiki name
+    default: My wiki
+    pattern: '^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$'
+    positional: true
+  - name: admin_user
+    label: Admin username
+    default: Admin
+    pattern: '^[A-Za-z][A-Za-z0-9_-]{2,30}$'
+    positional: true
+  - name: admin_password
+    label: Admin password
+    secret: true
+install:
+  - write:
+      path: .xcp-install/dbpass
+      content: "{{db.password}}"
+      mode: "0600"
+  - write:
+      path: .xcp-install/adminpass
+      content: "{{admin_password}}"
+      mode: "0600"
+  - argv: [php, maintenance/run.php, install, --dbtype=mysql, --dbserver=localhost, "--dbname={{db.name}}", "--dbuser={{db.user}}", --dbpassfile=.xcp-install/dbpass, --passfile=.xcp-install/adminpass, "--server={{origin}}", "--scriptpath={{urlpath}}", --lang=en, "{{wiki_name}}", "{{admin_user}}"]
+  - argv: [php, -r, 'unlink(".xcp-install/dbpass"); unlink(".xcp-install/adminpass"); rmdir(".xcp-install");']

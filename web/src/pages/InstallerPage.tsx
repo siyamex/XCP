@@ -41,6 +41,12 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
   const [jobId, setJobId] = useState<string>();
   const [chosen, setChosen] = useState<Recipe>();
   const catalog = useQuery({ queryKey: ["app-catalog"], queryFn: () => unwrap(api.GET("/app-catalog")) });
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const all = catalog.data?.items ?? [];
+  const categories = [...new Set(all.map((r) => r.category))].sort();
+  const q = search.trim().toLowerCase();
+  const shown = all.filter((r) => (!category || r.category === category) && (!q || [r.name, r.description, ...(r.tags ?? [])].some((s) => s.toLowerCase().includes(q))));
   const installs = useQuery({
     queryKey: key, retry: false,
     queryFn: () => unwrap(api.GET("/accounts/{id}/app-installs", { params: { path: { id: accountId } } })),
@@ -52,15 +58,37 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
     <>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("installer.intro")}</p>
       <JobNotice jobId={jobId} onDone={refresh} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {catalog.data?.items.map((r) => (
-          <Card key={r.id} className={cn("space-y-2", chosen?.id === r.id && "ring-2 ring-blue-500")}>
-            <CardTitle>{r.name} <span className="text-sm font-normal text-slate-500">{r.version}</span></CardTitle>
-            <p className="text-sm text-slate-500">{r.description}</p>
-            <Button variant="secondary" onClick={() => setChosen(r)}>{t("installer.install")}</Button>
-          </Card>
-        ))}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-full max-w-xs">
+          <Field id="app-search" label={t("installer.search")}>
+            <Input id="app-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("installer.searchHint")} />
+          </Field>
+        </div>
+        <div className="w-full max-w-xs">
+          <Field id="app-category" label={t("installer.category")}>
+            <select id="app-category" className={selectClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">{t("installer.allCategories")}</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+        </div>
       </div>
+      {shown.length === 0 && catalog.data && <p className="text-sm text-slate-500">{t("installer.noMatch")}</p>}
+      {categories.filter((c) => shown.some((r) => r.category === c)).map((c) => (
+        <section key={c} className="space-y-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{c}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.filter((r) => r.category === c).map((r) => (
+              <Card key={r.id} className={cn("space-y-2", chosen?.id === r.id && "ring-2 ring-blue-500")}>
+                <CardTitle>{r.name} <span className="text-sm font-normal text-slate-500">{r.version}</span></CardTitle>
+                <p className="text-sm text-slate-500">{r.description}</p>
+                {r.php_min && <p className="text-xs text-slate-500">{t("installer.phpMin", { v: r.php_min })}</p>}
+                <Button variant="secondary" onClick={() => setChosen(r)}>{t("installer.install")}</Button>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ))}
       <ErrorAlert error={catalog.error} />
       {chosen && <InstallForm accountId={accountId} recipe={chosen} onStarted={(r) => { setChosen(undefined); started(r); }} />}
       <Card className="overflow-x-auto p-0">

@@ -16,7 +16,7 @@ import (
 func protoSteps(steps []agent.RecipeStep) []*agentv1.RecipeStep {
 	out := make([]*agentv1.RecipeStep, 0, len(steps))
 	for _, s := range steps {
-		out = append(out, &agentv1.RecipeStep{Argv: s.Argv, Stdin: s.Stdin})
+		out = append(out, &agentv1.RecipeStep{Argv: s.Argv, Stdin: s.Stdin, WritePath: s.WritePath, WriteContent: s.WriteContent, WriteMode: s.WriteMode})
 	}
 	return out
 }

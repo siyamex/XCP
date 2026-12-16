@@ -11195,7 +11195,7 @@ components:
 
     AppRecipe:
       type: object
-      required: [id, name, version, description, homepage, database, inputs, can_update]
+      required: [id, name, version, description, homepage, database, category, tags, inputs, can_update]
       properties:
         id: { type: string }
         name: { type: string }
@@ -11203,6 +11203,9 @@ components:
         description: { type: string }
         homepage: { type: string }
         database: { type: string, description: "mysql, or empty when the app needs none" }
+        category: { type: string }
+        tags: { type: array, items: { type: string } }
+        php_min: { type: string, description: "The least PHP version the app runs on, like 8.1; empty when any will do" }
         can_update: { type: boolean }
         inputs:
           type: array

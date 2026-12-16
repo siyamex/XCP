@@ -21,7 +21,7 @@ func RecipeFrom(req *agentv1.RecipeRunRequest) agent.RecipeRun {
 		r.Archive = &agent.RecipeArchive{URL: a.GetUrl(), SHA256: a.GetSha256(), Strip: int(a.GetStrip())}
 	}
 	for _, st := range req.GetSteps() {
-		r.Steps = append(r.Steps, agent.RecipeStep{Argv: st.GetArgv(), Stdin: st.GetStdin()})
+		r.Steps = append(r.Steps, agent.RecipeStep{Argv: st.GetArgv(), Stdin: st.GetStdin(), WritePath: st.GetWritePath(), WriteContent: st.GetWriteContent(), WriteMode: st.GetWriteMode()})
 	}
 	return r
 }

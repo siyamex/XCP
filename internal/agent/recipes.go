@@ -30,10 +30,14 @@ const (
 	PHPPath           = "/usr/bin/php"
 	FindPath          = "/usr/bin/find"
 	TarPath           = "/usr/bin/tar"
+	InstallPath       = "/usr/bin/install"
+	DDPath            = "/usr/bin/dd"
+	ChmodPath         = "/usr/bin/chmod"
 	RecipeMaxArchive  = 512 << 20
 	RecipeMaxSteps    = 20
 	RecipeMaxArgs     = 64
 	RecipeMaxArg      = 4096
+	RecipeMaxFile     = 64 << 10
 	RecipeStepTime    = 15 * time.Minute
 	recipeDownloadMax = 20 * time.Minute
 )
@@ -52,6 +56,10 @@ type RecipeArchive struct {
 type RecipeStep struct {
 	Argv  []string
 	Stdin string // secrets go here, never on the command line
+	// A step that writes a file instead (ADR-0125): the path is relative to the folder; the content may hold secrets and is never logged.
+	WritePath    string
+	WriteContent string
+	WriteMode    uint32
 }
 
 // RecipeRun is an install, update or version check in a folder.
@@ -96,6 +104,18 @@ func CheckRecipeSteps(steps []RecipeStep) error {
 		return invalid("at most %d steps", RecipeMaxSteps)
 	}
 	for i, s := range steps {
+		if s.WritePath != "" {
+			if len(s.Argv) != 0 || s.Stdin != "" || len(s.WriteContent) > RecipeMaxFile || strings.ContainsRune(s.WriteContent, 0) {
+				return invalid("step %d: a file to write has no command, and a content of at most %d bytes", i+1, RecipeMaxFile)
+			}
+			if err := checkAppPath(s.WritePath, "file"); err != nil {
+				return invalid("step %d: %v", i+1, err)
+			}
+			if m := s.WriteMode; m != 0o600 && m != 0o640 && m != 0o644 {
+				return invalid("step %d: a file mode of 0600, 0640 or 0644", i+1)
+			}
+			continue
+		}
 		if len(s.Argv) == 0 || len(s.Argv) > RecipeMaxArgs {
 			return invalid("step %d: 1 to %d arguments", i+1, RecipeMaxArgs)
 		}
@@ -275,6 +295,19 @@ func (a *Accounts) RunRecipe(ctx context.Context, r RecipeRun) (RecipeResult, er
 		log.WriteString("unpacked " + path.Base(r.Archive.URL) + "\n")
 	}
 	for i, s := range r.Steps {
+		if s.WritePath != "" {
+			code, output, err := a.writeRecipeFile(ctx, r, s)
+			if err != nil {
+				return out, err
+			}
+			log.WriteString("write " + s.WritePath + "\n")
+			if code != 0 {
+				out.FailedStep, out.ExitCode = i+1, code
+				log.WriteString(output)
+				break
+			}
+			continue
+		}
 		bin := RecipeTools[s.Argv[0]]
 		if _, err := os.Stat(bin); err != nil {
 			return out, fmt.Errorf("%w: %s", ErrNotInstalled, bin)
@@ -314,4 +347,21 @@ func (a *Accounts) ClearFolder(ctx context.Context, username, folder string) err
 		return fmt.Errorf("empty ~/%s: %s", folder, strings.TrimSpace(res.Output))
 	}
 	return nil
+}
+
+// writeRecipeFile writes a file of a recipe as the account: its folder is made, dd takes the content on standard input (so it is on no command
+// line and in no log) and chmod sets the mode. It returns the exit code of the first command that failed.
+func (a *Accounts) writeRecipeFile(ctx context.Context, r RecipeRun, s RecipeStep) (int, string, error) {
+	if dir := path.Dir(s.WritePath); dir != "." {
+		res, err := a.runAsUserStdin(ctx, r.Username, r.Folder, []string{InstallPath, "-d", "--", dir}, nil, RecipeStepTime)
+		if err != nil || res.ExitCode != 0 {
+			return res.ExitCode, res.Output, err
+		}
+	}
+	res, err := a.runAsUserStdin(ctx, r.Username, r.Folder, []string{DDPath, "of=" + s.WritePath, "status=none"}, strings.NewReader(s.WriteContent), RecipeStepTime)
+	if err != nil || res.ExitCode != 0 {
+		return res.ExitCode, res.Output, err
+	}
+	res, err = a.runAsUserStdin(ctx, r.Username, r.Folder, []string{ChmodPath, strconv.FormatUint(uint64(s.WriteMode), 8), "--", s.WritePath}, nil, RecipeStepTime)
+	return res.ExitCode, res.Output, err
 }

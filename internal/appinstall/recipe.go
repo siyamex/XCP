@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -19,18 +20,21 @@ var recipeFiles embed.FS
 
 // Recipe is a reviewed app recipe (ADR-0060).
 type Recipe struct {
-	ID          string  `yaml:"id" json:"id"`
-	Name        string  `yaml:"name" json:"name"`
-	Version     string  `yaml:"version" json:"version"`
-	Description string  `yaml:"description" json:"description"`
-	Homepage    string  `yaml:"homepage" json:"homepage"`
-	Archive     Archive `yaml:"archive" json:"-"`
-	Database    string  `yaml:"database" json:"database"` // "mysql" or ""
-	Inputs      []Input `yaml:"inputs" json:"inputs"`
-	Install     []Step  `yaml:"install" json:"-"`
-	Update      []Step  `yaml:"update" json:"-"`
-	VersionCmd  []Step  `yaml:"version_check" json:"-"`
-	CanUpdate   bool    `yaml:"-" json:"can_update"`
+	ID          string   `yaml:"id" json:"id"`
+	Name        string   `yaml:"name" json:"name"`
+	Version     string   `yaml:"version" json:"version"`
+	Description string   `yaml:"description" json:"description"`
+	Homepage    string   `yaml:"homepage" json:"homepage"`
+	Archive     Archive  `yaml:"archive" json:"-"`
+	Database    string   `yaml:"database" json:"database"` // "mysql" or ""
+	Category    string   `yaml:"category" json:"category"`
+	Tags        []string `yaml:"tags" json:"tags"`
+	PHPMin      string   `yaml:"php_min" json:"php_min,omitempty"` // the least PHP version the app runs on, "8.1"
+	Inputs      []Input  `yaml:"inputs" json:"inputs"`
+	Install     []Step   `yaml:"install" json:"-"`
+	Update      []Step   `yaml:"update" json:"-"`
+	VersionCmd  []Step   `yaml:"version_check" json:"-"`
+	CanUpdate   bool     `yaml:"-" json:"can_update"`
 }
 
 // Archive is the pinned download.
@@ -47,13 +51,31 @@ type Input struct {
 	Default string `yaml:"default" json:"default,omitempty"`
 	Pattern string `yaml:"pattern" json:"-"` // a regular expression, or "email"
 	Secret  bool   `yaml:"secret" json:"secret"`
-	re      *regexp.Regexp
+	// Positional: the value is an argument that is not an option (it may not start with "-"), so a recipe may put it first in an argument.
+	Positional bool `yaml:"positional" json:"-"`
+	re         *regexp.Regexp
 }
 
 // Step is a command of a recipe; {{name}} fills a value into an argument.
 type Step struct {
-	Argv  []string `yaml:"argv"`
-	Stdin string   `yaml:"stdin"`
+	Argv  []string   `yaml:"argv"`
+	Stdin string     `yaml:"stdin"`
+	Write *FileWrite `yaml:"write"` // instead of argv: a file in the install folder (ADR-0125)
+}
+
+// FileWrite is a file a step writes as the account; {{name}} fills values into the content, secrets included (it is never logged).
+type FileWrite struct {
+	Path    string `yaml:"path"`
+	Content string `yaml:"content"`
+	Mode    string `yaml:"mode"` // 0600, 0640 or 0644
+}
+
+func (w *FileWrite) mode() uint32 {
+	m, err := strconv.ParseUint(w.Mode, 8, 32)
+	if err != nil {
+		return 0
+	}
+	return uint32(m)
 }
 
 var (
@@ -63,7 +85,11 @@ var (
 )
 
 // builtins are the values XCP fills; db.password is a secret.
-var builtins = map[string]bool{"db.name": false, "db.user": false, "db.password": true, "url": false}
+var builtins = map[string]bool{
+	"db.name": false, "db.user": false, "db.password": true, "url": false,
+	"origin": false, "urlpath": false, // the scheme and host of the site, and its folder as a path ("" or "/blog")
+	"rand.a": true, "rand.b": true, // 32 random characters each, for an app's secret keys
+}
 
 // MinSecret is the shortest secret input.
 const MinSecret = 10
@@ -83,6 +109,21 @@ func (r *Recipe) secret(name string) (known, secret bool) {
 func (r *Recipe) checkSteps(what string, steps []Step) error {
 	conv := make([]agent.RecipeStep, 0, len(steps))
 	for i, s := range steps {
+		if s.Write != nil {
+			if len(s.Argv) != 0 || s.Stdin != "" {
+				return fmt.Errorf("%s step %d: a step writes a file or runs a command, not both", what, i+1)
+			}
+			if m := templateRe.FindAllStringSubmatch(s.Write.Path, -1); len(m) > 0 {
+				return fmt.Errorf("%s step %d: the path of a file is fixed text", what, i+1)
+			}
+			for _, m := range templateRe.FindAllStringSubmatch(s.Write.Content, -1) {
+				if known, _ := r.secret(m[1]); !known {
+					return fmt.Errorf("%s step %d: unknown value {{%s}}", what, i+1, m[1])
+				}
+			}
+			conv = append(conv, agent.RecipeStep{WritePath: s.Write.Path, WriteContent: s.Write.Content, WriteMode: s.Write.mode()})
+			continue
+		}
 		conv = append(conv, agent.RecipeStep{Argv: s.Argv, Stdin: s.Stdin})
 		for j, a := range s.Argv {
 			for _, m := range templateRe.FindAllStringSubmatch(a, -1) {
@@ -92,7 +133,7 @@ func (r *Recipe) checkSteps(what string, steps []Step) error {
 					return fmt.Errorf("%s step %d: unknown value {{%s}}", what, i+1, m[1])
 				case secret:
 					return fmt.Errorf("%s step %d: the secret {{%s}} must go to stdin, not the command line", what, i+1, m[1])
-				case j == 0 || strings.HasPrefix(a, "{{"):
+				case j == 0 || (strings.HasPrefix(a, "{{") && !r.positional(m[1])):
 					return fmt.Errorf("%s step %d: argument %q must start with fixed text", what, i+1, a)
 				}
 			}
@@ -118,6 +159,12 @@ func (r *Recipe) check() error {
 	}
 	if r.Database != "" && r.Database != "mysql" {
 		return fmt.Errorf("recipe %s: database is mysql or empty", r.ID)
+	}
+	if r.PHPMin != "" && !versionRe.MatchString(r.PHPMin) {
+		return fmt.Errorf("recipe %s: php_min is like 8.1", r.ID)
+	}
+	if r.Category == "" || len(r.Category) > 40 || len(r.Tags) > 8 {
+		return fmt.Errorf("recipe %s: a category, and at most 8 tags", r.ID)
 	}
 	seen := map[string]bool{}
 	for i := range r.Inputs {
@@ -189,6 +236,8 @@ func (r *Recipe) checkInputs(in map[string]string) (map[string]string, string, e
 			v = i.Default
 		}
 		switch {
+		case i.Positional && strings.HasPrefix(v, "-"):
+			return nil, i.Name, fmt.Errorf("%s: may not start with a dash", i.Label)
 		case i.Secret:
 			if len(v) < MinSecret || len(v) > 200 || strings.ContainsAny(v, "\x00\r\n") {
 				return nil, i.Name, fmt.Errorf("%s: %d to 200 characters on one line", i.Label, MinSecret)
@@ -217,6 +266,10 @@ func fill(steps []Step, values map[string]string) []agent.RecipeStep {
 	}
 	out := make([]agent.RecipeStep, 0, len(steps))
 	for _, s := range steps {
+		if s.Write != nil {
+			out = append(out, agent.RecipeStep{WritePath: s.Write.Path, WriteContent: sub(s.Write.Content), WriteMode: s.Write.mode()})
+			continue
+		}
 		argv := make([]string, len(s.Argv))
 		for i, a := range s.Argv {
 			argv[i] = sub(a)
@@ -224,4 +277,31 @@ func fill(steps []Step, values map[string]string) []agent.RecipeStep {
 		out = append(out, agent.RecipeStep{Argv: argv, Stdin: sub(s.Stdin)})
 	}
 	return out
+}
+
+var versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+
+// phpAtLeast tells whether PHP version have ("8.3") is at least want ("8.1"). An empty have (the server's default) is taken to be enough.
+func phpAtLeast(have, want string) bool {
+	if have == "" || want == "" {
+		return true
+	}
+	var h1, h2, w1, w2 int
+	if _, err := fmt.Sscanf(have, "%d.%d", &h1, &h2); err != nil {
+		return true
+	}
+	if _, err := fmt.Sscanf(want, "%d.%d", &w1, &w2); err != nil {
+		return true
+	}
+	return h1 > w1 || (h1 == w1 && h2 >= w2)
+}
+
+// positional tells whether an input is declared to be a positional argument.
+func (r *Recipe) positional(name string) bool {
+	for _, in := range r.Inputs {
+		if in.Name == name {
+			return in.Positional
+		}
+	}
+	return false
 }

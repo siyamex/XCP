@@ -2128,6 +2128,10 @@ message RecipeArchive {
 message RecipeStep {
   repeated string argv = 1; // argv[0] names a tool: wp, php, composer
   string stdin = 2;         // secrets
+  // A step may write a file instead of running a tool (ADR-0125): relative to the install folder, as the account.
+  string write_path = 3;
+  string write_content = 4;  // may hold secrets: never logged
+  uint32 write_mode = 5;     // 0600, 0640 or 0644
 }
 
 message RecipeRunRequest {

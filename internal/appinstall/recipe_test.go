@@ -10,7 +10,11 @@ func TestRecipesLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rs) == 0 || rs[len(rs)-1].ID != "wordpress" || !rs[len(rs)-1].CanUpdate {
+	found := false
+	for _, r := range rs {
+		found = found || (r.ID == "wordpress" && r.CanUpdate)
+	}
+	if !found {
 		t.Fatalf("recipes: %+v", rs)
 	}
 }
@@ -18,7 +22,7 @@ func TestRecipesLoad(t *testing.T) {
 func TestRecipeChecks(t *testing.T) {
 	base := func() Recipe {
 		return Recipe{
-			ID: "x", Name: "X", Version: "1",
+			ID: "x", Name: "X", Version: "1", Category: "Test",
 			Archive: Archive{URL: "https://example.com/x.tar.gz", SHA256: strings.Repeat("a", 64)},
 			Inputs:  []Input{{Name: "title", Label: "T", Pattern: "^.{1,9}$"}, {Name: "pw", Label: "P", Secret: true}},
 			Install: []Step{{Argv: []string{"wp", "--title={{title}}"}, Stdin: "{{pw}}"}},
@@ -38,6 +42,18 @@ func TestRecipeChecks(t *testing.T) {
 		"http archive":               func(r *Recipe) { r.Archive.URL = "http://example.com/x.tar.gz" },
 		"no steps":                   func(r *Recipe) { r.Install = nil },
 		"input named db":             func(r *Recipe) { r.Inputs[0].Name = "dbx" },
+		"a file path with a value": func(r *Recipe) {
+			r.Install = []Step{{Write: &FileWrite{Path: "{{title}}", Content: "x", Mode: "0600"}}}
+		},
+		"a file and a command": func(r *Recipe) {
+			r.Install = []Step{{Argv: []string{"php"}, Write: &FileWrite{Path: "a.php", Content: "x", Mode: "0600"}}}
+		},
+		"a file mode of 0777":      func(r *Recipe) { r.Install = []Step{{Write: &FileWrite{Path: "a.php", Content: "x", Mode: "0777"}}} },
+		"a file out of the folder": func(r *Recipe) { r.Install = []Step{{Write: &FileWrite{Path: "../a.php", Content: "x", Mode: "0600"}}} },
+		"an unknown value in a file": func(r *Recipe) {
+			r.Install = []Step{{Write: &FileWrite{Path: "a.php", Content: "{{nope}}", Mode: "0600"}}}
+		},
+		"php_min that is no version": func(r *Recipe) { r.PHPMin = "eight" },
 	} {
 		r := base()
 		change(&r)
@@ -78,5 +94,32 @@ func TestInputsAndFill(t *testing.T) {
 	}
 	if steps[0].Stdin != "dbsecret" || steps[1].Stdin != "long enough pw" {
 		t.Fatalf("stdin: %q %q", steps[0].Stdin, steps[1].Stdin)
+	}
+}
+
+func TestAFileStepMayHoldSecrets(t *testing.T) {
+	r := Recipe{
+		ID: "x", Name: "X", Version: "1", Category: "Test", Database: "mysql",
+		Archive: Archive{URL: "https://example.com/x.tar.gz", SHA256: strings.Repeat("a", 64)},
+		Inputs:  []Input{{Name: "pw", Label: "P", Secret: true}},
+		Install: []Step{{Write: &FileWrite{Path: "config/db.php", Content: "<?php $pw='{{db.password}}'; $admin='{{pw}}';", Mode: "0600"}}},
+	}
+	if err := r.check(); err != nil {
+		t.Fatal(err)
+	}
+	got := fill(r.Install, map[string]string{"db.password": "dbsecret", "pw": "adminsecret"})
+	if len(got) != 1 || got[0].WritePath != "config/db.php" || got[0].WriteMode != 0o600 || !strings.Contains(got[0].WriteContent, "dbsecret") || !strings.Contains(got[0].WriteContent, "adminsecret") {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestPHPAtLeast(t *testing.T) {
+	for _, c := range []struct {
+		have, want string
+		ok         bool
+	}{{"8.3", "8.1", true}, {"8.1", "8.1", true}, {"7.4", "8.1", false}, {"", "8.1", true}, {"8.0", "", true}, {"10.0", "8.3", true}} {
+		if phpAtLeast(c.have, c.want) != c.ok {
+			t.Errorf("%s %s", c.have, c.want)
+		}
 	}
 }

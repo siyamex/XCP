@@ -9785,6 +9785,10 @@ export interface components {
             homepage: string;
             /** @description mysql, or empty when the app needs none */
             database: string;
+            category: string;
+            tags: string[];
+            /** @description The least PHP version the app runs on, like 8.1; empty when any will do */
+            php_min?: string;
             can_update: boolean;
             inputs: {
                 name: string;

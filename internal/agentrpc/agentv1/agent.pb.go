@@ -16152,9 +16152,13 @@ func (x *RecipeArchive) GetStrip() uint32 {
 }
 
 type RecipeStep struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Argv          []string               `protobuf:"bytes,1,rep,name=argv,proto3" json:"argv,omitempty"`   // argv[0] names a tool: wp, php, composer
-	Stdin         string                 `protobuf:"bytes,2,opt,name=stdin,proto3" json:"stdin,omitempty"` // secrets
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Argv  []string               `protobuf:"bytes,1,rep,name=argv,proto3" json:"argv,omitempty"`   // argv[0] names a tool: wp, php, composer
+	Stdin string                 `protobuf:"bytes,2,opt,name=stdin,proto3" json:"stdin,omitempty"` // secrets
+	// A step may write a file instead of running a tool (ADR-0125): relative to the install folder, as the account.
+	WritePath     string `protobuf:"bytes,3,opt,name=write_path,json=writePath,proto3" json:"write_path,omitempty"`
+	WriteContent  string `protobuf:"bytes,4,opt,name=write_content,json=writeContent,proto3" json:"write_content,omitempty"` // may hold secrets: never logged
+	WriteMode     uint32 `protobuf:"varint,5,opt,name=write_mode,json=writeMode,proto3" json:"write_mode,omitempty"`         // 0600, 0640 or 0644
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16201,6 +16205,27 @@ func (x *RecipeStep) GetStdin() string {
 		return x.Stdin
 	}
 	return ""
+}
+
+func (x *RecipeStep) GetWritePath() string {
+	if x != nil {
+		return x.WritePath
+	}
+	return ""
+}
+
+func (x *RecipeStep) GetWriteContent() string {
+	if x != nil {
+		return x.WriteContent
+	}
+	return ""
+}
+
+func (x *RecipeStep) GetWriteMode() uint32 {
+	if x != nil {
+		return x.WriteMode
+	}
+	return 0
 }
 
 type RecipeRunRequest struct {
@@ -22072,11 +22097,16 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\rRecipeArchive\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x14\n" +
-	"\x05strip\x18\x03 \x01(\rR\x05strip\"6\n" +
+	"\x05strip\x18\x03 \x01(\rR\x05strip\"\x99\x01\n" +
 	"\n" +
 	"RecipeStep\x12\x12\n" +
 	"\x04argv\x18\x01 \x03(\tR\x04argv\x12\x14\n" +
-	"\x05stdin\x18\x02 \x01(\tR\x05stdin\"\xad\x01\n" +
+	"\x05stdin\x18\x02 \x01(\tR\x05stdin\x12\x1d\n" +
+	"\n" +
+	"write_path\x18\x03 \x01(\tR\twritePath\x12#\n" +
+	"\rwrite_content\x18\x04 \x01(\tR\fwriteContent\x12\x1d\n" +
+	"\n" +
+	"write_mode\x18\x05 \x01(\rR\twriteMode\"\xad\x01\n" +
 	"\x10RecipeRunRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x125\n" +

@@ -233,6 +233,12 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	if r == nil {
 		return Install{}, badField("recipe", "no such app")
 	}
+	if !phpAtLeast(a.PHPVersion, r.PHPMin) {
+		return Install{}, apperr.NewConflict("php_too_old", r.Name+" needs PHP "+r.PHPMin+" or newer: the account uses PHP "+a.PHPVersion)
+	}
+	if r.Database == "mysql" && a.DBServerID != "" {
+		return Install{}, apperr.NewConflict("needs_local_database", r.Name+" connects to its database as localhost: move the account's databases to this server's own MariaDB first")
+	}
 	d, err := s.db.DomainByID(ctx, in.DomainID)
 	if err != nil || d.AccountID != a.ID {
 		return Install{}, badField("domain_id", "not a domain of this account")
@@ -254,6 +260,11 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 		scheme = "https"
 	}
 	values["url"] = scheme + "://" + strings.TrimSuffix(d.Name+"/"+sub, "/")
+	values["origin"] = scheme + "://" + d.Name
+	if sub != "" {
+		values["urlpath"] = "/" + sub
+	}
+	values["rand.a"], values["rand.b"] = randomString(32), randomString(32)
 	i := &store.AppInstall{ID: ids.New(), AccountID: a.ID, DomainID: d.ID, Recipe: r.ID, Folder: folder, URL: values["url"], Status: store.InstallInstalling}
 	if others, err := store.ListAppInstalls(ctx, s.db.R, a.ID); err == nil {
 		for _, o := range others {

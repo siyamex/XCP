@@ -78,3 +78,23 @@ func TestFetchArchive(t *testing.T) {
 		t.Fatalf("the cache keeps a bad download: %v", left)
 	}
 }
+
+func TestRecipeFileSteps(t *testing.T) {
+	ok := RecipeStep{WritePath: "config/db.php", WriteContent: "<?php", WriteMode: 0o600}
+	if err := CheckRecipeSteps([]RecipeStep{ok}); err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string]RecipeStep{
+		"out of the folder": {WritePath: "../x.php", WriteContent: "x", WriteMode: 0o600},
+		"absolute":          {WritePath: "/etc/passwd", WriteContent: "x", WriteMode: 0o600},
+		"world writable":    {WritePath: "a.php", WriteContent: "x", WriteMode: 0o666},
+		"with a command":    {WritePath: "a.php", Argv: []string{"php"}, WriteMode: 0o600},
+		"with stdin":        {WritePath: "a.php", Stdin: "x", WriteMode: 0o600},
+		"too big":           {WritePath: "a.php", WriteContent: strings.Repeat("x", RecipeMaxFile+1), WriteMode: 0o600},
+		"a NUL":             {WritePath: "a.php", WriteContent: "a\x00b", WriteMode: 0o600},
+	} {
+		if CheckRecipeSteps([]RecipeStep{s}) == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

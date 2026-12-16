@@ -1,0 +1,32 @@
+# phpMyAdmin (USR-APP-01, ADR-0125). The archive is the release from files.phpmyadmin.net; its SHA-256 is the one the project publishes
+# next to it (phpMyAdmin-5.2.3-all-languages.tar.gz.sha256). It signs in with the customer's own database logins.
+id: phpmyadmin
+name: phpMyAdmin
+category: Databases
+tags: [mysql, mariadb, admin]
+version: "5.2.3"
+php_min: "7.2"
+description: Manage MariaDB databases in the browser, with your own copy of phpMyAdmin.
+homepage: https://www.phpmyadmin.net/
+archive:
+  url: https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.tar.gz
+  sha256: 12ba1c425fa4071abbd4e7668c9ebdeac0b0755a467a6d6d5026122bb47c102b
+  strip: 1
+inputs: []
+install:
+  - write:
+      path: tmp/.keep
+      content: ""
+      mode: "0644"
+  - write:
+      path: config.inc.php
+      mode: "0640"
+      content: |
+        <?php
+        $cfg['blowfish_secret'] = '{{rand.a}}';
+        $cfg['TempDir'] = __DIR__ . '/tmp';
+        $i = 1;
+        $cfg['Servers'][$i]['auth_type'] = 'cookie';
+        $cfg['Servers'][$i]['host'] = 'localhost';
+        $cfg['Servers'][$i]['compress'] = false;
+        $cfg['Servers'][$i]['AllowNoPassword'] = false;

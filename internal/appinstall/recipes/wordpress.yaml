@@ -2,6 +2,9 @@
 # release tarball from wordpress.org, pinned by its SHA-256 (its SHA-1
 # matches the one wordpress.org publishes next to it).
 id: wordpress
+category: Blogs and websites
+tags: [blog, cms, website]
+php_min: "7.4"
 name: WordPress
 version: "7.1.5"
 description: The blog and website builder that runs a large part of the web.

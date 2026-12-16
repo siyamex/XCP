@@ -1,0 +1,33 @@
+# Roundcube Webmail (USR-APP-01, ADR-0125). The archive is the "complete" release from the project's GitHub release (https); its SHA-256 was
+# computed from the download. It is the 1.6 line: 1.7 must be served from its public_html folder, which an install folder cannot be. It reads and sends mail through the server it is installed on (localhost, IMAP 143 and SMTP 25 on the loopback).
+id: roundcube
+name: Roundcube Webmail
+category: Email
+tags: [webmail, email, imap]
+version: "1.6.22"
+php_min: "7.4"
+description: "A webmail client with an address book, folders, search and a clean, fast interface."
+homepage: https://roundcube.net/
+archive:
+  url: https://github.com/roundcube/roundcubemail/releases/download/1.6.22/roundcubemail-1.6.22-complete.tar.gz
+  sha256: 09bb4c7f0cf24039e28c73f349d5eb99a1297a423c886230fd8d4e32b091b1c2
+  strip: 1
+database: mysql
+inputs: []
+install:
+  - write:
+      path: config/config.inc.php
+      mode: "0640"
+      content: |
+        <?php
+        $config['db_dsnw'] = 'mysql://{{db.user}}:{{db.password}}@localhost/{{db.name}}';
+        $config['imap_host'] = 'localhost:143';
+        $config['smtp_host'] = 'localhost:25';
+        $config['smtp_user'] = '%u';
+        $config['smtp_pass'] = '%p';
+        $config['des_key'] = '{{rand.a}}';
+        $config['product_name'] = 'Roundcube Webmail';
+        $config['plugins'] = [];
+        $config['language'] = 'en_US';
+        $config['enable_installer'] = false;
+  - argv: [php, bin/initdb.sh, --dir=SQL]
