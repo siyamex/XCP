@@ -1,0 +1,51 @@
+# DokuWiki (USR-APP-01, ADR-0136): a wiki that keeps pages as files, no database. The release is the project's own GitHub release (.tgz); its SHA-256 was
+# computed from the download over https, the project does not publish one with it. The administrator is set up the way DokuWiki's own installer does
+# (conf/local.php, conf/acl.auth.php, conf/users.auth.php with a bcrypt hash made from the password on standard input), and install.php, which
+# would otherwise stay open, is removed.
+id: dokuwiki
+name: DokuWiki
+category: Wikis
+tags: [wiki, flat-file, documentation, no-database]
+version: "2026-07-14d"
+php_min: "8.2"
+description: "A simple wiki that keeps its pages as plain files. No database: easy to back up."
+homepage: https://www.dokuwiki.org/
+archive:
+  url: https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14d/dokuwiki-2026-07-14d.tgz
+  sha256: 7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1
+  strip: 1
+inputs:
+  - name: wiki_title
+    label: Wiki title
+    default: My wiki
+    pattern: '^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$'
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: '^[a-z][a-z0-9_]{2,29}$'
+  - name: admin_password
+    label: Administrator password
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - write:
+      path: conf/local.php
+      mode: "0644"
+      content: |
+        <?php
+        $conf['title'] = '{{wiki_title}}';
+        $conf['useacl'] = 1;
+        $conf['superuser'] = '@admin';
+        $conf['disableactions'] = 'register';
+  - write:
+      path: conf/acl.auth.php
+      mode: "0644"
+      content: |
+        # acl.auth.php: everyone reads, signed-in users edit and upload
+        *               @ALL          1
+        *               @user         8
+  - argv: [php, -r, 'umask(077); $p = trim(fgets(STDIN)); file_put_contents("conf/users.auth.php", "# users.auth.php\n{{admin_user}}:" . password_hash($p, PASSWORD_BCRYPT) . ":Administrator:{{admin_email}}:admin,user\n");']
+    stdin: "{{admin_password}}"
+  - argv: [php, -r, 'unlink("install.php");']

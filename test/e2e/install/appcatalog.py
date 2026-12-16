@@ -21,6 +21,7 @@ APPS = {
     "joomla": ({"site_name": "E2E Joomla", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Joomla"),
     "roundcube": ({}, "/", "Roundcube Webmail"),
     "grav": ({"site_title": "E2E Grav"}, "/", "__GRAV_CONFIG__"),  # a fresh Grav shows its first-run admin until the owner signs up
+    "dokuwiki": ({"wiki_title": "E2E Doku", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/doku.php?id=start", "E2E Doku"),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
 
@@ -72,6 +73,9 @@ for rid, (inputs, probe, marker) in APPS.items():
         check(all(os.stat(os.path.join(HOME, "public_html", f)).st_uid == uid for f in os.listdir(f"{HOME}/public_html")), f"{rid}: the files belong to the customer", "")
         leaked = subprocess.run(["grep", "-rIl", "--exclude-dir=vendor", "-e", ADMIN_PW, f"{HOME}/public_html"], capture_output=True, text=True).stdout.split()
         check(not leaked, f"{rid}: the admin password is in no file of the folder", str(leaked[:3]))
+        if rid == "dokuwiki":  # the administrator exists, with a hash and not the password
+            users = open(f"{HOME}/public_html/conf/users.auth.php").read()
+            check("boss:$2y$" in users and ADMIN_PW not in users and not os.path.exists(f"{HOME}/public_html/install.php"), "dokuwiki: the administrator has a bcrypt hash and install.php is gone", users[:120])
         st, items = u.call("GET", f"/accounts/{A}/app-installs")
         check(items["items"] and items["items"][0]["status"] == "ok", f"{rid}: listed as installed", str(items)[:200])
     st, r = u.call("DELETE", f"/app-installs/{inst['id']}")
