@@ -41,10 +41,11 @@ const (
 	KindQuota     = "quota"
 	KindBandwidth = "bandwidth"
 	KindUpdate    = "update_available"
+	KindStore     = "store" // orders that need a person, disputed payments, domains to register (ADR-0145)
 )
 
 // Kinds are all alert kinds, in the order the panel shows them.
-var Kinds = []string{KindService, KindDisk, KindLoad, KindMailQueue, KindSSL, KindBackup, KindBans, KindQuota, KindBandwidth, KindUpdate}
+var Kinds = []string{KindService, KindDisk, KindLoad, KindMailQueue, KindSSL, KindBackup, KindBans, KindQuota, KindBandwidth, KindUpdate, KindStore}
 
 // Severities.
 const (
@@ -115,6 +116,8 @@ type Service struct {
 	log    *slog.Logger
 	// Updates tells whether a newer XCP release is out (nil: not checked).
 	Updates func(ctx context.Context) (latest string, available bool, err error)
+	// Store counts what the store needs a person for (nil: no store).
+	Store func(ctx context.Context) (attention, disputes, domains int, err error)
 	// HTTP sends webhooks; TelegramAPI is Telegram's Bot API base.
 	HTTP        *http.Client
 	TelegramAPI string

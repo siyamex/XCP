@@ -9876,7 +9876,7 @@ export interface components {
         Alert: {
             id: string;
             /** @enum {string} */
-            kind: "service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available";
+            kind: "service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store";
             /** @description What it is about: a service, a mount, an account */
             key: string;
             /** @enum {string} */
@@ -9903,7 +9903,7 @@ export interface components {
             /** @description Automatic certificates this close to expiry were not renewed */
             ssl_days: number;
             bans_per_hour: number;
-            off: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available")[];
+            off: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store")[];
         };
         AlertContact: {
             id: string;
@@ -9932,7 +9932,7 @@ export interface components {
             token?: string;
             /** @description Telegram chat ID or @channel */
             chat?: string;
-            kinds?: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available")[];
+            kinds?: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store")[];
             enabled: boolean;
         };
         ServerIP: {

@@ -520,3 +520,36 @@ func TestAutoRestart(t *testing.T) {
 		t.Errorf("restarts: %+v %v", list, err)
 	}
 }
+
+func TestStoreAlerts(t *testing.T) {
+	e := newEnv(t)
+	attention, disputes, domains := 2, 0, 0
+	e.svc.Store = func(context.Context) (int, int, int, error) { return attention, disputes, domains, nil }
+	e.check(t)
+	e.check(t) // an alert opens when it is found twice in a row
+	open := e.open(t)
+	if a, ok := open["store/needs_attention"]; !ok || a.Severity != alerts.Warning || !strings.Contains(a.Subject, "2 store order") {
+		t.Fatalf("%+v", open)
+	}
+	if _, ok := open["store/disputes"]; ok {
+		t.Fatal("a dispute alert with none disputed")
+	}
+	disputes, domains = 1, 3
+	e.check(t)
+	e.check(t)
+	open = e.open(t)
+	if a := open["store/disputes"]; a.Severity != alerts.Critical {
+		t.Fatalf("%+v", a)
+	}
+	if _, ok := open["store/domains"]; !ok {
+		t.Fatal("no domains alert")
+	}
+	attention, disputes, domains = 0, 0, 0 // fixed: they resolve by themselves
+	e.check(t)
+	e.check(t)
+	for k := range e.open(t) {
+		if strings.HasPrefix(k, "store/") {
+			t.Fatalf("%s is still open", k)
+		}
+	}
+}

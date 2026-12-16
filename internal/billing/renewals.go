@@ -727,3 +727,16 @@ func (s *Service) StorePage(ctx context.Context) (Page, error) {
 	st, err := s.stored(ctx)
 	return st.Page, err
 }
+
+// AlertCounts is what the alerts check asks: the orders that need a person.
+func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains int, err error) {
+	q := func(dst *int, query string, args ...any) {
+		if err == nil {
+			err = s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)
+		}
+	}
+	q(&attention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
+	q(&disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL`)
+	q(&domains, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
+	return attention, disputes, domains, err
+}

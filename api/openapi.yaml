@@ -11072,7 +11072,7 @@ components:
       required: [id, kind, key, severity, subject, detail, opened_at, last_seen, resolved_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] }
+        kind: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] }
         key: { type: string, description: "What it is about: a service, a mount, an account" }
         severity: { type: string, enum: [warning, critical] }
         subject: { type: string }
@@ -11092,7 +11092,7 @@ components:
         mail_queue: { type: integer, minimum: 10, maximum: 500 }
         ssl_days: { type: integer, minimum: 1, maximum: 29, description: Automatic certificates this close to expiry were not renewed }
         bans_per_hour: { type: integer, minimum: 1, maximum: 1000 }
-        off: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] } }
+        off: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] } }
     AlertContact:
       type: object
       required: [id, name, channel, hint, kinds, enabled, created_at]
@@ -11116,7 +11116,7 @@ components:
         secret: { type: string, description: "webhook: key of the X-XCP-Signature HMAC-SHA256" }
         token: { type: string, description: "Telegram bot token" }
         chat: { type: string, description: "Telegram chat ID or @channel" }
-        kinds: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available] } }
+        kinds: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] } }
         enabled: { type: boolean }
     ServerIP:
       type: object

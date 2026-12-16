@@ -56,6 +56,9 @@ func (s *Service) checks() []check {
 	if s.Updates != nil {
 		out = append(out, check{KindUpdate, s.checkUpdate})
 	}
+	if s.Store != nil {
+		out = append(out, check{KindStore, s.checkStore})
+	}
 	return out
 }
 
@@ -418,4 +421,26 @@ func (s *Service) checkUpdate(ctx context.Context, _ *cycle, _ Settings) ([]Find
 		KindUpdate, latest, Warning, "XCP " + latest + " is available",
 		"A newer release of XCP is out: " + latest + ". The server settings page links to it.",
 	}}, nil
+}
+
+// checkStore opens an alert for each thing the store needs a person for: they resolve by themselves when the count is back to zero.
+func (s *Service) checkStore(ctx context.Context, _ *cycle, _ Settings) ([]Finding, error) {
+	attention, disputes, domains, err := s.Store(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	if attention > 0 {
+		out = append(out, Finding{KindStore, "needs_attention", Warning, fmt.Sprintf("%d store order(s) need attention", attention),
+			"A paid order could not be turned into an account, or a payment did not match its order. Open Store and billing, fix the cause and press Try again."})
+	}
+	if disputes > 0 {
+		out = append(out, Finding{KindStore, "disputes", Critical, fmt.Sprintf("%d disputed payment(s) in the store", disputes),
+			"A customer disputed a payment with their bank. Answer it in the Stripe dashboard before its deadline."})
+	}
+	if domains > 0 {
+		out = append(out, Finding{KindStore, "domains", Warning, fmt.Sprintf("%d paid domain order(s) wait to be registered", domains),
+			"Register the names at your registrar, then mark them registered in Store and billing."})
+	}
+	return out, nil
 }

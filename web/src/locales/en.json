@@ -2938,7 +2938,8 @@
       "brute_force": "Many bans",
       "quota": "Account disk full",
       "bandwidth": "Account traffic used up",
-      "update_available": "XCP update"
+      "update_available": "XCP update",
+      "store": "Store"
     },
     "channels": { "email": "Email", "webhook": "Webhook", "slack": "Slack", "discord": "Discord", "telegram": "Telegram" },
     "contacts": {

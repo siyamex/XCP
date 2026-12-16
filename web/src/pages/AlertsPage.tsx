@@ -15,7 +15,7 @@ type ContactInput = components["schemas"]["AlertContactInput"];
 type Channel = ContactInput["channel"];
 type Kind = NonNullable<ContactInput["kinds"]>[number];
 
-const kinds: Kind[] = ["service_down", "disk_full", "high_load", "mail_queue", "ssl_expiry", "backup_failure", "brute_force", "quota", "bandwidth", "update_available"];
+const kinds: Kind[] = ["service_down", "disk_full", "high_load", "mail_queue", "ssl_expiry", "backup_failure", "brute_force", "quota", "bandwidth", "update_available", "store"];
 const channels: Channel[] = ["email", "webhook", "slack", "discord", "telegram"];
 const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
