@@ -2229,6 +2229,10 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "pageHelp": "The words on the public store page. Empty fields keep the page's own text; with a terms address, the order form says that ordering accepts them.",
+    "pageTitle": "Store heading",
+    "pageIntro": "A few words under the heading",
+    "termsUrl": "Address of your terms",
     "registered": "Domain registered",
     "sumMonth": "Received this month",
     "sumAll": "Received in total",
@@ -2322,6 +2326,8 @@
     "open": "Open"
   },
   "store": {
+    "acceptTerms": "By ordering you accept the",
+    "terms": "terms",
     "domainTitle": "Find a domain",
     "search": "Search",
     "domainFree": "{{domain}} is free: {{price}} for the first year.",

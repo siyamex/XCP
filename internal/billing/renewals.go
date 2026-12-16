@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -696,4 +697,31 @@ func (s *Service) Summary(ctx context.Context, p *auth.Principal) (Summary, erro
 	q(&out.NeedsAttention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
 	q(&out.AwaitingRegistration, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
 	return out, err
+}
+
+// Page is the words on the public store page. Empty fields leave the page's own text.
+type Page struct {
+	Title    string `json:"title"`
+	Intro    string `json:"intro"`
+	TermsURL string `json:"terms_url"`
+}
+
+func cleanPage(p Page) (Page, error) {
+	p.Title, p.Intro, p.TermsURL = strings.TrimSpace(p.Title), strings.TrimSpace(p.Intro), strings.TrimSpace(p.TermsURL)
+	if len(p.Title) > 80 || len(p.Intro) > 600 {
+		return p, bad("page", "a title up to 80 and an introduction up to 600 characters")
+	}
+	if p.TermsURL != "" {
+		u, err := url.Parse(p.TermsURL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(p.TermsURL) > 300 {
+			return p, bad("page", "the address of your terms, such as https://example.com/terms")
+		}
+	}
+	return p, nil
+}
+
+// StorePage returns the words for the public page.
+func (s *Service) StorePage(ctx context.Context) (Page, error) {
+	st, err := s.stored(ctx)
+	return st.Page, err
 }

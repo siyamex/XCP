@@ -9142,6 +9142,14 @@ export interface components {
             amount_minor: number;
             currency: string;
         };
+        StorePageText: {
+            /** @description Heading of the public store page; empty keeps the default. */
+            title: string;
+            /** @description A few words under the heading; empty for none. */
+            intro: string;
+            /** @description Address of your terms; when set the order form says that ordering accepts them. */
+            terms_url: string;
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -9168,6 +9176,7 @@ export interface components {
             stripe_webhook_set: boolean;
             site_url: string;
             seller: components["schemas"]["StoreSeller"];
+            page: components["schemas"]["StorePageText"];
         };
         BillingSettingsInput: {
             stripe_key?: string;
@@ -9175,6 +9184,8 @@ export interface components {
             site_url: string;
             /** @description Left out: the saved one is kept. Each receipt keeps the seller block it was paid under. */
             seller?: components["schemas"]["StoreSeller"];
+            /** @description Left out: the saved words are kept. */
+            page?: components["schemas"]["StorePageText"];
         };
         BillingPriceInput: {
             /** Format: int64 */
@@ -14896,6 +14907,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["StorePlan"][];
+                        page: components["schemas"]["StorePageText"];
                     };
                 };
             };

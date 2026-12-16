@@ -247,6 +247,7 @@ type stored struct {
 	WebhookSealed []byte `json:"webhook"`
 	SiteURL       string `json:"site_url"`
 	Seller        Seller `json:"seller"`
+	Page          Page   `json:"page"`
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -255,6 +256,7 @@ type Settings struct {
 	WebhookSet bool   `json:"stripe_webhook_set"`
 	SiteURL    string `json:"site_url"`
 	Seller     Seller `json:"seller"`
+	Page       Page   `json:"page"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -263,6 +265,7 @@ type SettingsInput struct {
 	StripeWebhook string  `json:"stripe_webhook_secret"`
 	SiteURL       string  `json:"site_url"`
 	Seller        *Seller `json:"seller"` // nil keeps the saved one
+	Page          *Page   `json:"page"`   // nil keeps the saved one
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -280,7 +283,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller}, err
+	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page}, err
 }
 
 // SaveSettings stores the keys sealed.
@@ -314,6 +317,13 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 			return Settings{}, err
 		}
 		st.Seller = sl
+	}
+	if in.Page != nil {
+		pg, err := cleanPage(*in.Page)
+		if err != nil {
+			return Settings{}, err
+		}
+		st.Page = pg
 	}
 	if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutSetting(ctx, tx, settingKey, st); err != nil {

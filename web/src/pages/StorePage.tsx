@@ -16,13 +16,16 @@ type Plan = components["schemas"]["StorePlan"];
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
 export function StorePage() {
   const { t } = useTranslation();
+  const words = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
+  const page = words.data?.page;
   const params = new URLSearchParams(window.location.search);
   const orderId = params.get("order");
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
       <div className="flex items-center justify-between"><BrandMark /><Link to="/login" className="text-sm text-blue-700 hover:underline dark:text-blue-400">{t("store.signIn")}</Link></div>
-      <h1 className="text-3xl font-bold">{t("store.title")}</h1>
-      {orderId ? <Status id={orderId} canceled={params.get("canceled") === "1"} /> : <Shop />}
+      <h1 className="text-3xl font-bold">{page?.title || t("store.title")}</h1>
+      {page?.intro && <p className="text-slate-600 dark:text-slate-400">{page.intro}</p>}
+      {orderId ? <Status id={orderId} canceled={params.get("canceled") === "1"} /> : <Shop terms={page?.terms_url} />}
       <BrandFooter />
     </div>
   );
@@ -52,7 +55,7 @@ function Status({ id, canceled }: { id: string; canceled: boolean }) {
   );
 }
 
-function Shop() {
+function Shop({ terms }: { terms?: string }) {
   const { t } = useTranslation();
   const plans = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
   const [chosen, setChosen] = useState<Plan>();
@@ -74,14 +77,14 @@ function Shop() {
           </Card>
         ))}
       </div>
-      {chosen && <OrderForm plan={chosen} />}
+      {chosen && <OrderForm plan={chosen} terms={terms} />}
       <DomainCard />
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan }: { plan: Plan }) {
+function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -98,6 +101,7 @@ function OrderForm({ plan }: { plan: Plan }) {
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
         <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
+        {terms && <p className="text-xs text-slate-500 sm:col-span-2">{t("store.acceptTerms")} <a className="underline" href={terms} target="_blank" rel="noreferrer">{t("store.terms")}</a></p>}
         <div className="sm:col-span-2"><ErrorAlert error={order.error} /></div>
         <div><Button type="submit" disabled={order.isPending}>{plan.price_minor ? t("store.pay", { price: money(plan.price_minor, plan.currency) }) : t("store.create")}</Button></div>
       </form>

@@ -38,8 +38,9 @@ function SettingsCard() {
   const [hook, setHook] = useState("");
   const [site, setSite] = useState<string>();
   const [seller, setSeller] = useState<components["schemas"]["StoreSeller"]>();
+  const [page, setPage] = useState<components["schemas"]["StorePageText"]>();
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "", seller: seller ?? q.data?.seller } })),
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "", seller: seller ?? q.data?.seller, page: page ?? q.data?.page } })),
     onSuccess: () => { setKey(""); setHook(""); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (q.isPending) return <Spinner />;
@@ -63,6 +64,7 @@ function SettingsCard() {
           <Input id="b-hook" type="password" autoComplete="new-password" value={hook} placeholder={s.stripe_webhook_set ? t("billing.keep") : "whsec_..."} onChange={(e) => setHook(e.target.value)} />
         </Field>
         <SellerFields value={seller ?? s.seller} onChange={setSeller} />
+        <PageFields value={page ?? s.page} onChange={setPage} />
         <div className="sm:col-span-2"><ErrorAlert error={save.error} /></div>
         <div><Button type="submit" disabled={save.isPending}>{t("billing.save")}</Button></div>
       </form>
@@ -290,5 +292,21 @@ function SummaryCard() {
       {tile(t("billing.sumAttention"), s.needs_attention, s.needs_attention > 0)}
       {tile(t("billing.sumRegister"), s.awaiting_registration, s.awaiting_registration > 0)}
     </div>
+  );
+}
+
+type PageText = components["schemas"]["StorePageText"];
+
+/** The words on the public store page. */
+function PageFields({ value, onChange }: { value: PageText; onChange: (p: PageText) => void }) {
+  const { t } = useTranslation();
+  const set = (k: keyof PageText, v: string) => onChange({ ...value, [k]: v });
+  return (
+    <>
+      <p className="text-sm text-slate-500 sm:col-span-2">{t("billing.pageHelp")}</p>
+      <Field id="b-ptitle" label={t("billing.pageTitle")}><Input id="b-ptitle" maxLength={80} value={value.title} onChange={(e) => set("title", e.target.value)} /></Field>
+      <Field id="b-pterms" label={t("billing.termsUrl")}><Input id="b-pterms" type="url" maxLength={300} placeholder="https://example.com/terms" value={value.terms_url} onChange={(e) => set("terms_url", e.target.value)} /></Field>
+      <div className="sm:col-span-2"><Field id="b-pintro" label={t("billing.pageIntro")}><Input id="b-pintro" maxLength={600} value={value.intro} onChange={(e) => set("intro", e.target.value)} /></Field></div>
+    </>
   );
 }

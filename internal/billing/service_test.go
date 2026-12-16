@@ -1152,3 +1152,36 @@ func TestSummary(t *testing.T) {
 		t.Fatalf("%+v", sm)
 	}
 }
+
+func TestStorePageWords(t *testing.T) {
+	r := newRig(t)
+	ctx, c := context.Background(), auth.Client{}
+	save := func(pg *Page) error {
+		_, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Page: pg})
+		return err
+	}
+	if p, err := r.s.StorePage(ctx); err != nil || p != (Page{}) {
+		t.Fatalf("%+v %v", p, err)
+	}
+	for _, bad := range []Page{{Title: strings.Repeat("x", 81)}, {Intro: strings.Repeat("x", 601)}, {TermsURL: "javascript:alert(1)"}, {TermsURL: "ftp://x.example/t"}, {TermsURL: "https://"}} {
+		if err := save(&bad); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	want := Page{Title: "Acme Hosting", Intro: "Fast and friendly.", TermsURL: "https://acme.example/terms"}
+	if err := save(&want); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := r.s.StorePage(ctx); p != want {
+		t.Fatalf("%+v", p)
+	}
+	if err := save(nil); err != nil { // leaving it out keeps it
+		t.Fatal(err)
+	}
+	if p, _ := r.s.StorePage(ctx); p != want {
+		t.Fatalf("%+v", p)
+	}
+	if g, _ := r.s.GetSettings(ctx, r.admin); g.Page != want {
+		t.Fatalf("%+v", g.Page)
+	}
+}

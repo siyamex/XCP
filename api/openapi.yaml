@@ -1965,7 +1965,7 @@ paths:
       operationId: storePlans
       security: []
       responses:
-        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } } } } } } }
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" } } } } } }
   /store/orders:
     post:
       tags: [server]
@@ -10340,6 +10340,14 @@ components:
       properties:
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
+    StorePageText:
+      type: object
+      additionalProperties: false
+      required: [title, intro, terms_url]
+      properties:
+        title: { type: string, maxLength: 80, description: "Heading of the public store page; empty keeps the default." }
+        intro: { type: string, maxLength: 600, description: "A few words under the heading; empty for none." }
+        terms_url: { type: string, maxLength: 300, description: "Address of your terms; when set the order form says that ordering accepts them." }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]
@@ -10360,12 +10368,13 @@ components:
         refunded: { type: boolean }
     BillingSettings:
       type: object
-      required: [stripe_key_set, stripe_webhook_set, site_url, seller]
+      required: [stripe_key_set, stripe_webhook_set, site_url, seller, page]
       properties:
         stripe_key_set: { type: boolean }
         stripe_webhook_set: { type: boolean }
         site_url: { type: string }
         seller: { $ref: "#/components/schemas/StoreSeller" }
+        page: { $ref: "#/components/schemas/StorePageText" }
     BillingSettingsInput:
       type: object
       additionalProperties: false
@@ -10375,6 +10384,7 @@ components:
         stripe_webhook_secret: { type: string }
         site_url: { type: string }
         seller: { $ref: "#/components/schemas/StoreSeller", description: "Left out: the saved one is kept. Each receipt keeps the seller block it was paid under." }
+        page: { $ref: "#/components/schemas/StorePageText", description: "Left out: the saved words are kept." }
     BillingPriceInput:
       type: object
       additionalProperties: false
