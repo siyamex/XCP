@@ -54,6 +54,9 @@ linters:
       # Tests fail loudly on their own; these linters only add noise there.
       - path: _test\.go
         linters: [gosec, forbidigo, errcheck, bodyclose, errorlint]
+      # A development stand-in for Stripe: never installed, never exposed.
+      - path: test/devtools/
+        linters: [gosec]
       - path: internal/fsx/
         linters: [forbidigo]
       - path: internal/store/

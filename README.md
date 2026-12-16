@@ -270,6 +270,10 @@ curl http://127.0.0.1:2443/api/v1/health
 Then open <http://127.0.0.1:2443> for the web UI (build it first, below). The API is described
 in [api/openapi.yaml](api/openapi.yaml) and browsable in the panel under **API**.
 
+To try the store (`/store`) with paid plans and no Stripe keys, run `go run ./test/devtools/fakestripe` and start `xcp-api` with
+`XCP_STRIPE_API=http://127.0.0.1:9911`; in **Store and billing** save any `sk_...` key, the secret `whsec_fake` and the panel address. A checkout
+then opens a fake Stripe page whose Pay button sends the panel a correctly signed event.
+
 ### Web UI
 
 ```sh
