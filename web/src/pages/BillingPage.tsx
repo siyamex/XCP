@@ -86,7 +86,7 @@ function PriceRow({ plan }: { plan: Plan }) {
       <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
       <td className="px-4 py-3"><select aria-label={t("billing.cycle")} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", "monthly", "yearly"].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select></td>
       <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
-      <td className="px-4 py-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
+      <td className="px-4 py-3"><label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
       <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
     </tr>
   );

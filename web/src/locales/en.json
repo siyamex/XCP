@@ -2248,7 +2248,7 @@
     "cycles": { "once": "Once", "monthly": "Every month", "yearly": "Every year" },
     "renewal": "renewal",
     "title": "Store and billing",
-    "intro": "Sell hosting packages to visitors of the public store at {{path}}: a visitor picks a package, pays at Stripe and gets an account. Only packages you put on sale are shown. A package can be billed once, monthly or yearly: a renewing account is suspended three days after its paid time ends, until its owner pays the renewal on the store page. Invoices, tax and domain sales are not part of this yet.",
+    "intro": "Sell hosting packages to visitors of the public store at {{path}}: a visitor picks a package, pays at Stripe and gets an account. Only packages you put on sale are shown. A package can be billed once, monthly or yearly: a renewing account is suspended three days after its paid time ends, until its owner pays the renewal on the store page. Receipts carry the seller and tax you set below. Domain sales are not part of this yet.",
     "stripe": "Stripe",
     "stripeHelp": "Keys are kept encrypted and never shown again. In the Stripe dashboard add a webhook endpoint at {{url}} for the event checkout.session.completed and paste its signing secret here.",
     "saved": "Stripe is set up.",
