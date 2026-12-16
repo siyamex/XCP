@@ -60,6 +60,8 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Install end to end
+        env:
+          XCP_E2E_CATALOG: "1"
         run: sh test/e2e/install/run.sh
       - name: BIND driver end to end
         run: sh test/e2e/install/bind.sh
