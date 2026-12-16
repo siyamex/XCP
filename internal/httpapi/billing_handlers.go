@@ -1,0 +1,123 @@
+package httpapi
+
+import (
+	"io"
+	"net/http"
+
+	"github.com/siyamex/XCP/internal/billing"
+)
+
+// The storefront (ADR-0127): public pages for visitors, admin pages for prices, keys and orders.
+
+func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
+	pl, err := s.Billing.Catalogue(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": pl})
+	return nil
+}
+
+func (s *Server) storeOrder(w http.ResponseWriter, r *http.Request) error {
+	var in billing.OrderInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.Billing.Place(r.Context(), client(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, res)
+	return nil
+}
+
+func (s *Server) storeOrderStatus(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Billing.PublicStatus(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": st})
+	return nil
+}
+
+// storeWebhook reads the raw body: the signature is over exactly these bytes.
+func (s *Server) storeWebhook(w http.ResponseWriter, r *http.Request) error {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if err := s.Billing.Webhook(r.Context(), client(r), body, r.Header.Get("Stripe-Signature")); err != nil {
+		return newAPIError(http.StatusBadRequest, "bad_webhook", err.Error())
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) getBillingSettings(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.GetSettings(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putBillingSettings(w http.ResponseWriter, r *http.Request) error {
+	var in billing.SettingsInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.SaveSettings(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) listBillingPrices(w http.ResponseWriter, r *http.Request) error {
+	pl, err := s.Billing.Prices(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": pl})
+	return nil
+}
+
+func (s *Server) putBillingPrice(w http.ResponseWriter, r *http.Request) error {
+	var in billing.PriceInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.SetPrice(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) listBillingOrders(w http.ResponseWriter, r *http.Request) error {
+	os, err := s.Billing.Orders(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": os})
+	return nil
+}
+
+func (s *Server) markOrderPaid(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.MarkPaid(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) retryOrder(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.Retry(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

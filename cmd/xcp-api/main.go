@@ -32,6 +32,7 @@ import (
 	"github.com/siyamex/XCP/internal/apptools"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
+	"github.com/siyamex/XCP/internal/billing"
 	"github.com/siyamex/XCP/internal/branding"
 	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/config"
@@ -307,6 +308,7 @@ func serve(args []string) error {
 		whs.Emit(ctx, a, webhooks.EventTerminated, nil)
 		lsts.PurgeAccount(ctx, a.ID)
 	})
+	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
 	dnsprov := dnsprovider.NewService(a.DB, a.Audit, queue, a.Box)
 	dbup := dbupgrade.NewService(a.DB, a.Audit, queue, agent)
@@ -403,6 +405,7 @@ func serve(args []string) error {
 	gits.RegisterJobs(worker)
 	apps.RegisterJobs(worker)
 	installer.RegisterJobs(worker)
+	storefront.RegisterJobs(worker)
 	wps.RegisterJobs(worker)
 	imps.RegisterJobs(worker)
 	trs.RegisterJobs(worker)
@@ -481,7 +484,7 @@ func serve(args []string) error {
 	}
 
 	handler := httpapi.New(httpapi.Deps{
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Billing: storefront, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})

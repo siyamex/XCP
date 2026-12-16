@@ -1900,6 +1900,135 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /store/plans:
+    get:
+      tags: [server]
+      summary: The packages for sale (public)
+      description: "ADR-0127. No login. Only packages the admin put on sale."
+      operationId: storePlans
+      security: []
+      responses:
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } } } } } } }
+  /store/orders:
+    post:
+      tags: [server]
+      summary: Order a package (public)
+      description: "ADR-0127. Records the order and, for a package with a price, opens a Stripe Checkout page: send the visitor to checkout_url. The account is made only after Stripe's signed webhook (or the admin) says the order is paid. 409 payments_off when Stripe is not set up."
+      operationId: storeOrder
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderInput" } } }
+      responses:
+        "201": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}:
+    get:
+      tags: [server]
+      summary: Where an order stands (public)
+      description: "Only the status: awaiting_payment, paid or active. The id is unguessable and is all a visitor needs."
+      operationId: storeOrderStatus
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The status., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /store/stripe-webhook:
+    post:
+      tags: [server]
+      summary: Stripe's events (called by Stripe)
+      description: "ADR-0127. The body is checked against the Stripe-Signature header with the saved signing secret (HMAC-SHA256 over the raw body, five minutes of tolerance). A paid checkout.session.completed marks its order paid once; replays change nothing."
+      operationId: storeWebhook
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        "204": { description: Handled. }
+        "400": { $ref: "#/components/responses/Problem" }
+  /billing/settings:
+    get:
+      tags: [server]
+      summary: The storefront's Stripe settings (admin only)
+      description: "ADR-0127. Never returns the keys."
+      operationId: getBillingSettings
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: What is set., content: { application/json: { schema: { $ref: "#/components/schemas/BillingSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Save the Stripe keys and the store address
+      description: "The secret key (sk_...) and the webhook signing secret (whsec_...) are sealed at rest; an empty one keeps the saved one. site_url is the public address of this panel, where Stripe sends the customer back to /store."
+      operationId: putBillingSettings
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/BillingSettingsInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/BillingSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/prices:
+    get:
+      tags: [server]
+      summary: Every admin package with its price (admin only)
+      operationId: listBillingPrices
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/prices/{id}:
+    put:
+      tags: [server]
+      summary: Set a package's price and put it on sale or take it off
+      description: "Money is whole minor units (500 = 5.00). Only admin-owned packages can be sold."
+      operationId: putBillingPrice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/BillingPriceInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/StorePlan" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/orders:
+    get:
+      tags: [server]
+      summary: The newest orders (admin only)
+      operationId: listBillingOrders
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The orders., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreOrder" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/paid:
+    post:
+      tags: [server]
+      summary: Mark an unpaid order as paid (bank transfer, or Stripe's event never came)
+      description: "Queues the account, once. 409 when the order is not waiting for payment."
+      operationId: markOrderPaid
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/retry:
+    post:
+      tags: [server]
+      summary: Try again an order that needs attention
+      description: "After fixing the cause (a username or domain that was taken, a price that did not match). Counts the order as paid, so check Stripe first."
+      operationId: retryOrder
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /mofh:
     get:
       tags: [server]
@@ -9873,6 +10002,73 @@ components:
         created_at: { type: string, format: date-time }
         done_at: { type: string, format: date-time }
         payload: { type: object, additionalProperties: true, description: "What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data" }
+    StorePlan:
+      type: object
+      required: [package_id, name, price_minor, currency, for_sale, blurb]
+      properties:
+        package_id: { type: string }
+        name: { type: string }
+        price_minor: { type: integer, format: int64, description: "Whole minor units (cents)." }
+        currency: { type: string, description: "Three-letter lower-case code." }
+        for_sale: { type: boolean }
+        blurb: { type: string }
+    StoreOrderInput:
+      type: object
+      additionalProperties: false
+      required: [package_id, email, username, domain, password]
+      properties:
+        package_id: { type: string }
+        email: { type: string }
+        username: { type: string }
+        domain: { type: string }
+        password: { type: string, maxLength: 1024 }
+    StoreOrderResult:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [awaiting_payment, paid] }
+        checkout_url: { type: string }
+    StoreOrder:
+      type: object
+      required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]
+      properties:
+        id: { type: string }
+        package: { type: string }
+        email: { type: string }
+        username: { type: string }
+        domain: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        status: { type: string, enum: [awaiting_payment, paid, active, needs_attention] }
+        detail: { type: string }
+        account_id: { type: string }
+        created_at: { type: string, format: date-time }
+        paid_at: { type: string, format: date-time }
+    BillingSettings:
+      type: object
+      required: [stripe_key_set, stripe_webhook_set, site_url]
+      properties:
+        stripe_key_set: { type: boolean }
+        stripe_webhook_set: { type: boolean }
+        site_url: { type: string }
+    BillingSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [site_url]
+      properties:
+        stripe_key: { type: string }
+        stripe_webhook_secret: { type: string }
+        site_url: { type: string }
+    BillingPriceInput:
+      type: object
+      additionalProperties: false
+      required: [price_minor, currency, for_sale]
+      properties:
+        price_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        for_sale: { type: boolean }
+        blurb: { type: string, maxLength: 300 }
     MofhConnection:
       type: object
       required: [configured, insecure_tls]

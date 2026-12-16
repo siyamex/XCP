@@ -21,6 +21,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/backups"
+	"github.com/siyamex/XCP/internal/billing"
 	"github.com/siyamex/XCP/internal/branding"
 	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/cronjobs"
@@ -101,6 +102,7 @@ type Deps struct {
 	Support       *support.Service
 	Uptime        *uptime.Service
 	Mofh          *mofh.Service
+	Billing       *billing.Service
 	Webhooks      *webhooks.Service
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
@@ -211,6 +213,17 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.getSSO},
 		{method: "PUT", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.putSSO},
 		{method: "POST", path: "/api/v1/server/sso/test", access: authed, roles: adminOnly, h: s.testSSO},
+		{method: "GET", path: "/api/v1/store/plans", access: public, h: s.storePlans},
+		{method: "POST", path: "/api/v1/store/orders", access: public, h: s.storeOrder},
+		{method: "GET", path: "/api/v1/store/orders/{id}", access: public, h: s.storeOrderStatus},
+		{method: "POST", path: "/api/v1/store/stripe-webhook", access: public, h: s.storeWebhook},
+		{method: "GET", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.getBillingSettings},
+		{method: "PUT", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.putBillingSettings},
+		{method: "GET", path: "/api/v1/billing/prices", access: authed, roles: adminOnly, h: s.listBillingPrices},
+		{method: "PUT", path: "/api/v1/billing/prices/{id}", access: authed, roles: adminOnly, h: s.putBillingPrice},
+		{method: "GET", path: "/api/v1/billing/orders", access: authed, roles: adminOnly, h: s.listBillingOrders},
+		{method: "POST", path: "/api/v1/billing/orders/{id}/paid", access: authed, roles: adminOnly, h: s.markOrderPaid},
+		{method: "POST", path: "/api/v1/billing/orders/{id}/retry", access: authed, roles: adminOnly, h: s.retryOrder},
 		{method: "GET", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.getMofh},
 		{method: "PUT", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.putMofh},
 		{method: "DELETE", path: "/api/v1/mofh", access: authed, roles: adminOnly, h: s.deleteMofh},

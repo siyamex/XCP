@@ -1,0 +1,624 @@
+// Package billing is the storefront (ADR-0127): packages for sale, orders, Stripe Checkout and the account that a paid order becomes.
+package billing
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/siyamex/XCP/internal/accounts"
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/secretbox"
+	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
+)
+
+// Order statuses.
+const (
+	AwaitingPayment = "awaiting_payment"
+	Paid            = "paid"
+	Active          = "active"
+	NeedsAttention  = "needs_attention"
+)
+
+// JobProvision turns a paid order into an account.
+const JobProvision = "billing.provision"
+
+const (
+	settingKey = "billing.stripe"
+	secretAD   = "billing.stripe"
+	orderAD    = "billing.order"
+	// maxOpenOrders caps unpaid orders made in the last hour, so the public form cannot fill the database or Stripe.
+	maxOpenOrders = 200
+)
+
+// Provisioner makes accounts (accounts.Service).
+type Provisioner interface {
+	Create(ctx context.Context, c auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error)
+}
+
+// Service is the storefront.
+type Service struct {
+	db    *store.DB
+	audit *audit.Recorder
+	jobs  *jobs.Queue
+	box   *secretbox.Box
+	accts Provisioner
+	log   *slog.Logger
+	hc    *http.Client
+	api   string
+	now   func() time.Time
+}
+
+// NewService returns the storefront; api is Stripe's address ("" for the real one).
+func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox.Box, accts Provisioner, api string, log *slog.Logger) *Service {
+	if api == "" {
+		api = StripeAPI
+	}
+	return &Service{db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
+		hc: &http.Client{Timeout: 20 * time.Second}}
+}
+
+// RegisterJobs adds the job handler.
+func (s *Service) RegisterJobs(w *jobs.Worker) { w.Register(JobProvision, 2, s.provisionJob) }
+
+var system = &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}
+
+func admin(p *auth.Principal) error {
+	if p == nil || p.Login.Role != store.RoleAdmin {
+		return apperr.ErrForbidden
+	}
+	return nil
+}
+
+func bad(field, msg string) error {
+	return &validate.Error{Field: field, Code: validate.CodeFormat, Message: msg}
+}
+
+func event(c auth.Client, p *auth.Principal, action, target string, d map[string]any) audit.Event {
+	return audit.Event{
+		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: action, Result: audit.ResultOK,
+		TargetType: "order", TargetID: target, Details: d,
+		ActorID: p.Login.ID, ImpersonatorID: p.Session.ImpersonatorID, Role: p.Login.Role,
+	}
+}
+
+// ---- prices ----
+
+// Plan is a package as the public store shows it.
+type Plan struct {
+	PackageID  string `json:"package_id"`
+	Name       string `json:"name"`
+	PriceMinor int64  `json:"price_minor"`
+	Currency   string `json:"currency"`
+	ForSale    bool   `json:"for_sale"`
+	Blurb      string `json:"blurb"`
+}
+
+func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
+	q := `SELECT p.id, p.name, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, '')
+		FROM packages p LEFT JOIN store_prices s ON s.package_id = p.id
+		WHERE COALESCE(p.owner_id, '') = '' AND (? = '' OR p.id = ?) AND (? = 0 OR s.for_sale = 1) ORDER BY p.name`
+	sale := 0
+	if onlyForSale {
+		sale = 1
+	}
+	rows, err := s.db.R.QueryContext(ctx, q, packageID, packageID, sale)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Plan{}
+	for rows.Next() {
+		var p Plan
+		if err := rows.Scan(&p.PackageID, &p.Name, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// Catalogue is what a visitor may buy.
+func (s *Service) Catalogue(ctx context.Context) ([]Plan, error) { return s.plans(ctx, true, "") }
+
+// Prices lists every admin package with its price, for the admin screen.
+func (s *Service) Prices(ctx context.Context, p *auth.Principal) ([]Plan, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	return s.plans(ctx, false, "")
+}
+
+// PriceInput sets one package's price.
+type PriceInput struct {
+	PriceMinor int64  `json:"price_minor"`
+	Currency   string `json:"currency"`
+	ForSale    bool   `json:"for_sale"`
+	Blurb      string `json:"blurb"`
+}
+
+// SetPrice puts an admin-owned package on sale, or takes it off.
+func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal, packageID string, in PriceInput) (Plan, error) {
+	if err := admin(p); err != nil {
+		return Plan{}, err
+	}
+	cur := strings.ToLower(strings.TrimSpace(in.Currency))
+	switch {
+	case in.PriceMinor < 0 || in.PriceMinor > 100_000_000:
+		return Plan{}, bad("price_minor", "price must be between 0 and 1000000.00")
+	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
+		return Plan{}, bad("currency", "currency must be a three-letter code such as usd")
+	case len(in.Blurb) > 300:
+		return Plan{}, bad("blurb", "at most 300 characters")
+	}
+	if pl, err := s.plans(ctx, false, packageID); err != nil {
+		return Plan{}, err
+	} else if len(pl) == 0 {
+		return Plan{}, store.ErrNotFound
+	}
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO store_prices (package_id, price_minor, currency, for_sale, blurb) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(package_id) DO UPDATE SET price_minor = excluded.price_minor, currency = excluded.currency, for_sale = excluded.for_sale, blurb = excluded.blurb`,
+			packageID, in.PriceMinor, cur, in.ForSale, strings.TrimSpace(in.Blurb)); err != nil {
+			return err
+		}
+		e := event(c, p, "store.price", packageID, map[string]any{"price_minor": in.PriceMinor, "currency": cur, "for_sale": in.ForSale})
+		e.TargetType = "package"
+		return s.audit.RecordTx(ctx, tx, e)
+	})
+	if err != nil {
+		return Plan{}, err
+	}
+	pl, err := s.plans(ctx, false, packageID)
+	return pl[0], err
+}
+
+// ---- Stripe settings ----
+
+type stored struct {
+	KeySealed     []byte `json:"key"`
+	WebhookSealed []byte `json:"webhook"`
+	SiteURL       string `json:"site_url"`
+}
+
+// Settings is what the admin sees: never the secrets.
+type Settings struct {
+	KeySet     bool   `json:"stripe_key_set"`
+	WebhookSet bool   `json:"stripe_webhook_set"`
+	SiteURL    string `json:"site_url"`
+}
+
+// SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
+type SettingsInput struct {
+	StripeKey     string `json:"stripe_key"`
+	StripeWebhook string `json:"stripe_webhook_secret"`
+	SiteURL       string `json:"site_url"`
+}
+
+func (s *Service) stored(ctx context.Context) (stored, error) {
+	var st stored
+	err := s.db.GetSetting(ctx, settingKey, &st)
+	if errors.Is(err, store.ErrNotFound) {
+		return st, nil
+	}
+	return st, err
+}
+
+// GetSettings reports what is set.
+func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings, error) {
+	if err := admin(p); err != nil {
+		return Settings{}, err
+	}
+	st, err := s.stored(ctx)
+	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL}, err
+}
+
+// SaveSettings stores the keys sealed.
+func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Principal, in SettingsInput) (Settings, error) {
+	if err := admin(p); err != nil {
+		return Settings{}, err
+	}
+	st, err := s.stored(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
+	if k := strings.TrimSpace(in.StripeKey); k != "" {
+		if !strings.HasPrefix(k, "sk_") && !strings.HasPrefix(k, "rk_") {
+			return Settings{}, bad("stripe_key", "a Stripe secret key starts with sk_ (or rk_ for a restricted key)")
+		}
+		st.KeySealed = s.box.Seal([]byte(k), []byte(secretAD))
+	}
+	if w := strings.TrimSpace(in.StripeWebhook); w != "" {
+		if !strings.HasPrefix(w, "whsec_") {
+			return Settings{}, bad("stripe_webhook_secret", "a webhook signing secret starts with whsec_")
+		}
+		st.WebhookSealed = s.box.Seal([]byte(w), []byte(secretAD))
+	}
+	if u, err := url.Parse(strings.TrimSpace(in.SiteURL)); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		return Settings{}, bad("site_url", "the address of the store page, such as https://panel.example.com")
+	} else {
+		st.SiteURL = strings.TrimRight(u.String(), "/")
+	}
+	if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.PutSetting(ctx, tx, settingKey, st); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.settings", "stripe", map[string]any{"site_url": st.SiteURL}))
+	}); err != nil {
+		return Settings{}, err
+	}
+	return s.GetSettings(ctx, p)
+}
+
+func (s *Service) secrets(ctx context.Context) (key, webhook, site string, err error) {
+	st, err := s.stored(ctx)
+	if err != nil {
+		return "", "", "", err
+	}
+	if len(st.KeySealed) > 0 {
+		b, err := s.box.Open(st.KeySealed, []byte(secretAD))
+		if err != nil {
+			return "", "", "", err
+		}
+		key = string(b)
+	}
+	if len(st.WebhookSealed) > 0 {
+		b, err := s.box.Open(st.WebhookSealed, []byte(secretAD))
+		if err != nil {
+			return "", "", "", err
+		}
+		webhook = string(b)
+	}
+	return key, webhook, st.SiteURL, nil
+}
+
+// ---- orders ----
+
+// Order is an order as the admin sees it.
+type Order struct {
+	ID          string     `json:"id"`
+	PackageName string     `json:"package"`
+	Email       string     `json:"email"`
+	Username    string     `json:"username"`
+	Domain      string     `json:"domain"`
+	AmountMinor int64      `json:"amount_minor"`
+	Currency    string     `json:"currency"`
+	Status      string     `json:"status"`
+	Detail      string     `json:"detail"`
+	AccountID   string     `json:"account_id,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	PaidAt      *time.Time `json:"paid_at,omitempty"`
+}
+
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, '')`
+
+func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
+	var o Order
+	var created, paid string
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid); err != nil {
+		return o, err
+	}
+	var err error
+	if o.CreatedAt, err = store.ParseTime(created); err != nil {
+		return o, err
+	}
+	if paid != "" {
+		t, err := store.ParseTime(paid)
+		if err != nil {
+			return o, err
+		}
+		o.PaidAt = &t
+	}
+	return o, nil
+}
+
+// Orders lists the newest orders.
+func (s *Service) Orders(ctx context.Context, p *auth.Principal) ([]Order, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT `+orderColumns+` FROM orders ORDER BY created_at DESC, id LIMIT 500`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Order{}
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// OrderInput is what a visitor sends to buy a package.
+type OrderInput struct {
+	PackageID string `json:"package_id"`
+	Email     string `json:"email"`
+	Username  string `json:"username"`
+	Domain    string `json:"domain"`
+	Password  string `json:"password"`
+}
+
+// OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
+type OrderResult struct {
+	ID          string `json:"id"`
+	Status      string `json:"status"`
+	CheckoutURL string `json:"checkout_url,omitempty"`
+}
+
+// Place records an order and, for a package with a price, opens a Stripe Checkout page for it.
+func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (OrderResult, error) {
+	email, err := validate.Email(in.Email)
+	if err != nil {
+		return OrderResult{}, validate.WithField(err, "email")
+	}
+	username := strings.ToLower(strings.TrimSpace(in.Username))
+	if err := validate.Username(username); err != nil {
+		return OrderResult{}, validate.WithField(err, "username")
+	}
+	domain, err := validate.Domain(in.Domain)
+	if err != nil {
+		return OrderResult{}, validate.WithField(err, "domain")
+	}
+	if err := validate.Password(in.Password); err != nil {
+		return OrderResult{}, validate.WithField(err, "password")
+	}
+	pl, err := s.plans(ctx, true, in.PackageID)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	if len(pl) == 0 {
+		return OrderResult{}, bad("package_id", "this package is not for sale")
+	}
+	plan := pl[0]
+	if taken, err := store.UsernameTaken(ctx, s.db.R, username); err != nil {
+		return OrderResult{}, err
+	} else if taken {
+		return OrderResult{}, apperr.NewConflict("username_taken", "this username is already used")
+	}
+	if _, err := s.db.DomainByName(ctx, domain); err == nil {
+		return OrderResult{}, apperr.NewConflict("domain_taken", "another account already uses this domain")
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return OrderResult{}, err
+	}
+	key, _, site, err := s.secrets(ctx)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	if plan.PriceMinor > 0 && (key == "" || site == "") {
+		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
+	}
+	var open int
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND created_at > ?`, AwaitingPayment,
+		store.FormatTime(s.now().Add(-time.Hour))).Scan(&open); err != nil {
+		return OrderResult{}, err
+	}
+	if open >= maxOpenOrders {
+		return OrderResult{}, apperr.NewConflict("busy", "too many orders are open right now; try again later")
+	}
+	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: plan.PriceMinor, Currency: plan.Currency, Status: AwaitingPayment}
+	now := store.FormatTime(s.now())
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email}))
+	})
+	if err != nil {
+		return OrderResult{}, err
+	}
+	if plan.PriceMinor == 0 {
+		if err := s.markPaid(ctx, c, system, o.ID, "", "", 0, ""); err != nil {
+			return OrderResult{}, err
+		}
+		return OrderResult{ID: o.ID, Status: Paid}, nil
+	}
+	id, addr, err := newCheckout(ctx, s.hc, s.api, key, session{
+		OrderID: o.ID, Email: email, Name: plan.Name + " hosting", Currency: o.Currency, Amount: o.AmountMinor,
+		Success: site + "/store?order=" + o.ID + "&paid=1", Cancel: site + "/store?order=" + o.ID + "&canceled=1",
+	})
+	if err != nil {
+		s.log.Warn("stripe checkout", "order", o.ID, "error", err)
+		_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ? AND status = ?`, NeedsAttention, "Stripe: "+err.Error(), o.ID, AwaitingPayment)
+		return OrderResult{}, apperr.NewConflict("payments_failed", "the payment page could not be opened; try again later")
+	}
+	if _, err := s.db.W.ExecContext(ctx, `UPDATE orders SET stripe_session = ? WHERE id = ?`, id, o.ID); err != nil {
+		return OrderResult{}, err
+	}
+	return OrderResult{ID: o.ID, Status: AwaitingPayment, CheckoutURL: addr}, nil
+}
+
+// PublicStatus is all a visitor learns about an order from its id.
+func (s *Service) PublicStatus(ctx context.Context, id string) (string, error) {
+	var st string
+	err := s.db.R.QueryRowContext(ctx, `SELECT status FROM orders WHERE id = ?`, id).Scan(&st)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", store.ErrNotFound
+	}
+	if st == NeedsAttention {
+		st = Paid // the visitor has nothing to do about it; the admin does
+	}
+	return st, err
+}
+
+// markPaid moves an order from awaiting_payment to paid and queues its account, once: a replayed event or a second click changes nothing.
+// A Stripe event is remembered by id in the same transaction.
+func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal, orderID, eventID, session string, amount int64, currency string) error {
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if eventID != "" {
+			r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, eventID, store.FormatTime(s.now()))
+			if err != nil {
+				return err
+			}
+			if n, _ := r.RowsAffected(); n == 0 {
+				return nil // seen before
+			}
+		}
+		var o Order
+		var sess string
+		if err := tx.QueryRowContext(ctx, `SELECT amount_minor, currency, status, stripe_session FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess); errors.Is(err, sql.ErrNoRows) {
+			return nil // not ours
+		} else if err != nil {
+			return err
+		}
+		if o.Status != AwaitingPayment {
+			return nil
+		}
+		if eventID != "" && (sess != session || amount != o.AmountMinor || !strings.EqualFold(currency, o.Currency)) {
+			// Paid, but not what was asked for: a person must look.
+			_, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ?`, NeedsAttention,
+				fmt.Sprintf("Stripe reported %d %s on session %s; the order is %d %s", amount, currency, session, o.AmountMinor, o.Currency), orderID)
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), orderID); err != nil {
+			return err
+		}
+		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
+			jobs.EnqueueOptions{LockKey: "order:" + orderID, Unique: true, MaxAttempts: 3, CreatedBy: "system"}); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.paid", orderID, map[string]any{"stripe_event": eventID}))
+	})
+}
+
+// MarkPaid is the admin saying the money arrived (bank transfer, or Stripe's event never came).
+func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	var st string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT status FROM orders WHERE id = ?`, id).Scan(&st); errors.Is(err, sql.ErrNoRows) {
+		return store.ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if st != AwaitingPayment {
+		return apperr.NewConflict("not_awaiting_payment", "this order is not waiting for payment")
+	}
+	return s.markPaid(ctx, c, p, id, "", "", 0, "")
+}
+
+// Retry queues a needs_attention order again, after the admin fixed what was wrong (a taken name, say).
+func (s *Service) Retry(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '', paid_at = COALESCE(paid_at, ?) WHERE id = ? AND status = ?`, Paid, store.FormatTime(s.now()), id, NeedsAttention)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return apperr.NewConflict("not_retryable", "only an order that needs attention can be retried")
+		}
+		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": id}, jobs.EnqueueOptions{LockKey: "order:" + id, Unique: true, MaxAttempts: 3, CreatedBy: p.Login.ID}); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.retry", id, nil))
+	})
+}
+
+// ---- Stripe webhook ----
+
+// Webhook handles one event from Stripe. body is the exact bytes received.
+func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, header string) error {
+	_, secret, _, err := s.secrets(ctx)
+	if err != nil {
+		return err
+	}
+	if err := verifySignature(secret, body, header, s.now()); err != nil {
+		return err
+	}
+	var raw struct {
+		ID, Type string
+		Data     struct {
+			Object struct {
+				ID                string `json:"id"`
+				PaymentStatus     string `json:"payment_status"`
+				AmountTotal       int64  `json:"amount_total"`
+				Currency          string `json:"currency"`
+				ClientReferenceID string `json:"client_reference_id"`
+			} `json:"object"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil || raw.ID == "" {
+		return errors.New("bad event")
+	}
+	o := raw.Data.Object
+	switch raw.Type {
+	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
+		if o.PaymentStatus == "paid" && o.ClientReferenceID != "" {
+			return s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency)
+		}
+	}
+	return nil // other events: nothing to do, and Stripe must not keep retrying them
+}
+
+// ---- the account ----
+
+func (s *Service) attention(ctx context.Context, id, why string) error {
+	_, err := s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ? AND status = ?`, NeedsAttention, why, id, Paid)
+	return err
+}
+
+func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
+	var in struct {
+		OrderID string `json:"order_id"`
+	}
+	if err := json.Unmarshal(j.Payload, &in); err != nil || in.OrderID == "" {
+		return nil, jobs.Permanent(fmt.Errorf("bad job payload: %s", j.Payload))
+	}
+	var o struct {
+		PackageID, Email, Username, Domain, Status string
+		Sealed                                     []byte
+	}
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, email, username, domain, status, COALESCE(password_sealed, x'') FROM orders WHERE id = ?`, in.OrderID).
+		Scan(&o.PackageID, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Sealed); err != nil {
+		return nil, jobs.Permanent(err)
+	}
+	if o.Status != Paid {
+		return "nothing to do", nil
+	}
+	pw, err := s.box.Open(o.Sealed, []byte(orderAD+in.OrderID))
+	if err != nil {
+		return nil, jobs.Permanent(s.attentionErr(ctx, in.OrderID, "the password could not be read"))
+	}
+	a, err := s.accts.Create(ctx, auth.Client{RequestID: "order-" + in.OrderID}, system, accounts.CreateInput{
+		Username: o.Username, Domain: o.Domain, PackageID: o.PackageID, Email: o.Email, Password: string(pw),
+	})
+	if err != nil {
+		var conflict *apperr.Conflict
+		var inv *validate.Error
+		if errors.As(err, &conflict) || errors.As(err, &inv) {
+			return nil, jobs.Permanent(s.attentionErr(ctx, in.OrderID, "the account could not be made: "+err.Error()))
+		}
+		return nil, err // temporary: tried again
+	}
+	r.Logf("order %s became account %s", in.OrderID, a.ID)
+	_, err = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID)
+	return map[string]string{"account_id": a.ID}, err
+}
+
+func (s *Service) attentionErr(ctx context.Context, id, why string) error {
+	if err := s.attention(ctx, id, why); err != nil {
+		s.log.Error("store: marking an order", "order", id, "error", err)
+	}
+	return errors.New(why)
+}

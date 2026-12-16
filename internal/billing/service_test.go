@@ -1,0 +1,332 @@
+package billing
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/siyamex/XCP/internal/accounts"
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/audit"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/secretbox"
+	"github.com/siyamex/XCP/internal/store"
+)
+
+const whsec = "whsec_testsecret"
+
+type fakeAccts struct {
+	mu    sync.Mutex
+	made  []accounts.CreateInput
+	fail  error
+	nextN int
+}
+
+func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.Login.Role != store.RoleAdmin {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	if f.fail != nil {
+		return accounts.Account{}, f.fail
+	}
+	f.made = append(f.made, in)
+	f.nextN++
+	return accounts.Account{ID: "ACC" + strconv.Itoa(f.nextN)}, nil
+}
+
+func (f *fakeAccts) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.made) }
+
+type rig struct {
+	t      *testing.T
+	s      *Service
+	db     *store.DB
+	accts  *fakeAccts
+	stripe *httptest.Server
+	forms  []map[string][]string
+	idem   []string
+	admin  *auth.Principal
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SaveFeatureList(ctx, tx, &store.FeatureList{ID: "F", Name: "F", Features: []string{"web"}}, true); err != nil {
+			return err
+		}
+		for _, id := range []string{"PBIG", "PFREE", "PHIDDEN"} {
+			if err := store.SavePackage(ctx, tx, &store.Package{ID: id, Name: id, FeatureListID: "F", Limits: []byte("{}")}, true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &rig{t: t, db: db, accts: &fakeAccts{}, admin: &auth.Principal{Login: &store.Login{ID: "A", Role: store.RoleAdmin}, Session: &store.Session{}}}
+	r.stripe = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		_ = req.ParseForm()
+		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || req.URL.Path != "/v1/checkout/sessions" {
+			http.Error(w, `{"error":{"message":"no"}}`, http.StatusUnauthorized)
+			return
+		}
+		r.forms = append(r.forms, req.PostForm)
+		r.idem = append(r.idem, req.Header.Get("Idempotency-Key"))
+		fmt.Fprintf(w, `{"id":"cs_%d","url":"https://pay.example/c/%d"}`, len(r.forms), len(r.forms))
+	}))
+	t.Cleanup(r.stripe.Close)
+	q := jobs.NewQueue(db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	r.s = NewService(db, audit.NewRecorder(db), q, box, r.accts, r.stripe.URL, log)
+	w := jobs.NewWorker(q, "test", log)
+	w.Poll = 10 * time.Millisecond
+	r.s.RegisterJobs(w)
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { _ = w.Run(runCtx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	return r
+}
+
+func (r *rig) configure() {
+	r.t.Helper()
+	ctx, c := context.Background(), auth.Client{}
+	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{StripeKey: "sk_test_abc", StripeWebhook: whsec, SiteURL: "https://panel.example.com/"}); err != nil {
+		r.t.Fatal(err)
+	}
+	for id, pr := range map[string]PriceInput{
+		"PBIG": {PriceMinor: 500, Currency: "USD", ForSale: true, Blurb: "big"}, "PFREE": {Currency: "usd", ForSale: true}, "PHIDDEN": {PriceMinor: 100, Currency: "usd"},
+	} {
+		if _, err := r.s.SetPrice(ctx, c, r.admin, id, pr); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+}
+
+func (r *rig) order(pkg, user string) OrderResult {
+	r.t.Helper()
+	res, err := r.s.Place(context.Background(), auth.Client{}, OrderInput{PackageID: pkg, Email: user + "@example.com", Username: user, Domain: user + ".example.com", Password: "a long enough password 1"})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return res
+}
+
+func (r *rig) status(id string) (st, detail string) {
+	r.t.Helper()
+	if err := r.db.R.QueryRow(`SELECT status, detail FROM orders WHERE id = ?`, id).Scan(&st, &detail); err != nil {
+		r.t.Fatal(err)
+	}
+	return st, detail
+}
+
+func (r *rig) waitStatus(id, want string) {
+	r.t.Helper()
+	for range 300 {
+		if st, _ := r.status(id); st == want {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	st, d := r.status(id)
+	r.t.Fatalf("order %s is %s (%s), want %s", id, st, d, want)
+}
+
+func sign(body string, at time.Time) string {
+	ts := strconv.FormatInt(at.Unix(), 10)
+	m := hmac.New(sha256.New, []byte(whsec))
+	m.Write([]byte(ts + "." + body))
+	return "t=" + ts + ",v1=" + hex.EncodeToString(m.Sum(nil))
+}
+
+func completed(evID, orderID, session string, amount int, cur string) string {
+	return fmt.Sprintf(`{"id":%q,"type":"checkout.session.completed","data":{"object":{"id":%q,"payment_status":"paid","amount_total":%d,"currency":%q,"client_reference_id":%q}}}`, evID, session, amount, cur, orderID)
+}
+
+func (r *rig) hook(body string) error {
+	return r.s.Webhook(context.Background(), auth.Client{}, []byte(body), sign(body, time.Now()))
+}
+
+func TestPaidOrderBecomesOneAccount(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	o := r.order("PBIG", "alice")
+	if o.Status != AwaitingPayment || o.CheckoutURL != "https://pay.example/c/1" {
+		t.Fatalf("order: %+v", o)
+	}
+	f := r.forms[0]
+	if f["line_items[0][price_data][unit_amount]"][0] != "500" || f["line_items[0][price_data][currency]"][0] != "usd" ||
+		f["client_reference_id"][0] != o.ID || f["success_url"][0] != "https://panel.example.com/store?order="+o.ID+"&paid=1" || r.idem[0] != "order-"+o.ID {
+		t.Fatalf("form sent to Stripe: %v %v", f, r.idem)
+	}
+	if st, _ := r.s.PublicStatus(context.Background(), o.ID); st != AwaitingPayment || r.accts.count() != 0 {
+		t.Fatal("an unpaid order must not make an account")
+	}
+	body := completed("evt_1", o.ID, "cs_1", 500, "usd")
+	// The event must be signed by Stripe's secret, and fresh.
+	if err := r.s.Webhook(context.Background(), auth.Client{}, []byte(body), "t=1,v1=00"); err == nil {
+		t.Fatal("an unsigned event was accepted")
+	}
+	if err := r.s.Webhook(context.Background(), auth.Client{}, []byte(body), sign(body, time.Now().Add(-time.Hour))); err == nil {
+		t.Fatal("an old event was accepted")
+	}
+	if err := r.s.Webhook(context.Background(), auth.Client{}, []byte(body+" "), sign(body, time.Now())); err == nil {
+		t.Fatal("a changed body was accepted")
+	}
+	for range 3 { // Stripe retries; a second delivery of the same event, and a different event for the same order
+		if err := r.hook(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.hook(completed("evt_2", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	if n := r.accts.count(); n != 1 {
+		t.Fatalf("%d accounts for one payment", n)
+	}
+	in := r.accts.made[0]
+	if in.Username != "alice" || in.Domain != "alice.example.com" || in.PackageID != "PBIG" || in.Password != "a long enough password 1" || in.Email != "alice@example.com" {
+		t.Fatalf("account input: %+v", in)
+	}
+	var sealed []byte
+	var acc string
+	if err := r.db.R.QueryRow(`SELECT password_sealed, account_id FROM orders WHERE id = ?`, o.ID).Scan(&sealed, &acc); err != nil || sealed != nil || acc != "ACC1" {
+		t.Fatalf("after: %v %v %v", sealed, acc, err)
+	}
+}
+
+func TestWrongAmountNeedsAPerson(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	o := r.order("PBIG", "bob")
+	if err := r.hook(completed("evt_9", o.ID, "cs_1", 1, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	if st, d := r.status(o.ID); st != NeedsAttention || d == "" {
+		t.Fatalf("%s %q", st, d)
+	}
+	o2 := r.order("PBIG", "carol") // a payment for another session than the one made for the order
+	if err := r.hook(completed("evt_10", o2.ID, "cs_other", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := r.status(o2.ID); st != NeedsAttention || r.accts.count() != 0 {
+		t.Fatal("a payment for another session made an account")
+	}
+}
+
+func TestTakenNameNeedsAttentionThenRetry(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	o := r.order("PBIG", "dave")
+	r.accts.fail = apperr.NewConflict("domain_taken", "another account already uses this domain")
+	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, NeedsAttention)
+	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID); err == nil {
+		t.Fatal("a second mark-as-paid was accepted")
+	}
+	r.accts.mu.Lock()
+	r.accts.fail = nil
+	r.accts.mu.Unlock()
+	if err := r.s.Retry(context.Background(), auth.Client{}, r.admin, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+}
+
+func TestFreePlanAndRefusals(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	in := OrderInput{PackageID: "PBIG", Email: "e@example.com", Username: "erin", Domain: "erin.example.com", Password: "a long enough password 1"}
+	if _, err := r.s.Place(ctx, auth.Client{}, in); err == nil {
+		t.Fatal("an order for a package that is not for sale was accepted")
+	}
+	r.configure()
+	var c *apperr.Conflict
+	if _, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PHIDDEN", Email: "e@example.com", Username: "erin", Domain: "erin.example.com", Password: "a long enough password 1"}); err == nil {
+		t.Fatal("a hidden package was sold")
+	}
+	free := in
+	free.PackageID = "PFREE"
+	res, err := r.s.Place(ctx, auth.Client{}, free)
+	if err != nil || res.CheckoutURL != "" || len(r.forms) != 0 {
+		t.Fatalf("free order: %+v %v, stripe calls %d", res, err, len(r.forms))
+	}
+	r.waitStatus(res.ID, Active)
+	for _, bad := range []OrderInput{
+		{PackageID: "PBIG", Email: "nope", Username: "x1", Domain: "x1.example.com", Password: "a long enough password 1"},
+		{PackageID: "PBIG", Email: "a@example.com", Username: "x1", Domain: "x1.example.com", Password: "short"},
+		{PackageID: "PBIG", Email: "a@example.com", Username: "Bad Name", Domain: "x1.example.com", Password: "a long enough password 1"},
+	} {
+		if _, err := r.s.Place(ctx, auth.Client{}, bad); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	// the name is taken by an account
+	if err := r.db.Tx(ctx, func(tx *sql.Tx) error {
+		return store.InsertAccount(ctx, tx, &store.Account{ID: "T", Username: "taken", UID: 10009, PackageID: "PBIG", PrimaryDomain: "t.example.com", Status: store.AccountActive})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in.PackageID, in.Username = "PBIG", "taken"
+	if _, err := r.s.Place(ctx, auth.Client{}, in); !errors.As(err, &c) {
+		t.Fatalf("a taken username: %v", err)
+	}
+	// only an admin sets prices, and only for admin-owned packages that exist
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, user, "PBIG", PriceInput{Currency: "usd"}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "nope", PriceInput{Currency: "usd"}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{Currency: "dollars"}); err == nil {
+		t.Fatal("a bad currency was accepted")
+	}
+}
+
+func TestPaymentsOffWithoutKeys(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PBIG", Email: "e@example.com", Username: "fay", Domain: "fay.example.com", Password: "a long enough password 1"})
+	var c *apperr.Conflict
+	if !errors.As(err, &c) || c.Code != "payments_off" {
+		t.Fatalf("%v", err)
+	}
+	g, _ := r.s.GetSettings(ctx, r.admin)
+	if g.KeySet || g.WebhookSet {
+		t.Fatalf("%+v", g)
+	}
+	if err := r.s.Webhook(ctx, auth.Client{}, []byte("{}"), sign("{}", time.Now())); err == nil {
+		t.Fatal("a webhook was accepted with no secret set")
+	}
+}
