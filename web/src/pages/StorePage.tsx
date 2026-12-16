@@ -67,6 +67,9 @@ function Shop() {
             <CardTitle>{p.name}</CardTitle>
             <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}{p.cycle !== "once" && <span className="text-sm font-normal text-slate-500"> {t(`store.per.${p.cycle}`)}</span>}</p>
             <p className="text-sm text-slate-500">{p.blurb}</p>
+            <ul className="space-y-0.5 text-sm">
+              {Object.entries(p.limits).map(([k, v]) => <li key={k}>{t(`store.limit.${k}`, { value: v == null ? t("store.unlimited") : k.endsWith("_mb") ? fmtMB(v) : v })}</li>)}
+            </ul>
             <Button onClick={() => setChosen(p)}>{t("store.order")}</Button>
           </Card>
         ))}
@@ -141,3 +144,5 @@ function Receipt({ id }: { id: string }) {
     </div>
   );
 }
+
+const fmtMB = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${mb} MB`);

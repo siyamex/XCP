@@ -647,3 +647,19 @@ func TestReceiptKeepsTheSellerAndTaxOfThatDay(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCatalogueShowsWhatThePackageGives(t *testing.T) {
+	l := showLimits(`{"disk_mb": 5120, "mailboxes": null, "databases": 3}`)
+	if l["disk_mb"] == nil || *l["disk_mb"] != 5120 || l["mailboxes"] != nil || *l["databases"] != 3 || len(l) != 6 {
+		t.Fatalf("%v", l)
+	}
+	if l := showLimits("not json"); len(l) != 6 || l["disk_mb"] != nil {
+		t.Fatal("a broken limits column must show as unlimited, not fail")
+	}
+	r := newRig(t)
+	r.configure()
+	pl, err := r.s.Catalogue(context.Background())
+	if err != nil || len(pl) == 0 || len(pl[0].Limits) != 6 {
+		t.Fatalf("%+v %v", pl, err)
+	}
+}

@@ -8790,6 +8790,10 @@ export interface components {
             blurb: string;
             /** @enum {string} */
             cycle: "once" | "monthly" | "yearly";
+            /** @description disk_mb, bandwidth_mb, addon_domains, mailboxes, databases, ftp_accounts: a number, or null for unlimited. */
+            limits: {
+                [key: string]: number | null;
+            };
         };
         StoreOrderInput: {
             package_id: string;

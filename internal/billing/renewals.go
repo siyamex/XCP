@@ -13,6 +13,7 @@ import (
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
 )
@@ -396,4 +397,14 @@ func (s *Service) sellerJSON(ctx context.Context) string {
 	}
 	b, _ := json.Marshal(st.Seller)
 	return string(b)
+}
+
+// showLimits picks what a visitor wants to see of a package's limits; a missing number is unlimited.
+func showLimits(raw string) map[string]*int64 {
+	var l plans.Limits
+	_ = json.Unmarshal([]byte(raw), &l)
+	return map[string]*int64{
+		"disk_mb": l.DiskMB, "bandwidth_mb": l.BandwidthMB, "addon_domains": l.AddonDomains, "mailboxes": l.Mailboxes,
+		"databases": l.Databases, "ftp_accounts": l.FTPAccounts,
+	}
 }

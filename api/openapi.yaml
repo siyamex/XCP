@@ -10065,7 +10065,7 @@ components:
         payload: { type: object, additionalProperties: true, description: "What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data" }
     StorePlan:
       type: object
-      required: [package_id, name, price_minor, currency, for_sale, blurb, cycle]
+      required: [package_id, name, price_minor, currency, for_sale, blurb, cycle, limits]
       properties:
         package_id: { type: string }
         name: { type: string }
@@ -10074,6 +10074,7 @@ components:
         for_sale: { type: boolean }
         blurb: { type: string }
         cycle: { type: string, enum: [once, monthly, yearly] }
+        limits: { type: object, additionalProperties: { type: integer, format: int64, nullable: true }, description: "disk_mb, bandwidth_mb, addon_domains, mailboxes, databases, ftp_accounts: a number, or null for unlimited." }
     StoreOrderInput:
       type: object
       additionalProperties: false

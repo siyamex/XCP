@@ -139,17 +139,18 @@ func event(c auth.Client, p *auth.Principal, action, target string, d map[string
 
 // Plan is a package as the public store shows it.
 type Plan struct {
-	PackageID  string `json:"package_id"`
-	Name       string `json:"name"`
-	PriceMinor int64  `json:"price_minor"`
-	Currency   string `json:"currency"`
-	ForSale    bool   `json:"for_sale"`
-	Cycle      string `json:"cycle"` // once, monthly or yearly
-	Blurb      string `json:"blurb"`
+	PackageID  string            `json:"package_id"`
+	Name       string            `json:"name"`
+	PriceMinor int64             `json:"price_minor"`
+	Currency   string            `json:"currency"`
+	ForSale    bool              `json:"for_sale"`
+	Cycle      string            `json:"cycle"`  // once, monthly or yearly
+	Limits     map[string]*int64 `json:"limits"` // what the package gives: a number, or null for unlimited
+	Blurb      string            `json:"blurb"`
 }
 
 func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
-	q := `SELECT p.id, p.name, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once')
+	q := `SELECT p.id, p.name, p.limits, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once')
 		FROM packages p LEFT JOIN store_prices s ON s.package_id = p.id
 		WHERE COALESCE(p.owner_id, '') = '' AND (? = '' OR p.id = ?) AND (? = 0 OR s.for_sale = 1) ORDER BY p.name`
 	sale := 0
@@ -164,9 +165,11 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 	out := []Plan{}
 	for rows.Next() {
 		var p Plan
-		if err := rows.Scan(&p.PackageID, &p.Name, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle); err != nil {
+		var lim string
+		if err := rows.Scan(&p.PackageID, &p.Name, &lim, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle); err != nil {
 			return nil, err
 		}
+		p.Limits = showLimits(lim)
 		out = append(out, p)
 	}
 	return out, rows.Err()

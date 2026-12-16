@@ -2278,6 +2278,8 @@
     "noOrders": "No orders yet."
   },
   "store": {
+    "unlimited": "Unlimited",
+    "limit": { "disk_mb": "{{value}} disk space", "bandwidth_mb": "{{value}} traffic a month", "addon_domains": "{{value}} extra domains", "mailboxes": "{{value}} mailboxes", "databases": "{{value}} databases", "ftp_accounts": "{{value}} FTP accounts" },
     "taxIncluded": "Includes {{name}} {{rate}}%: {{tax}} (net {{net}})",
     "receipt": "Receipt no. {{n}}",
     "print": "Print",
