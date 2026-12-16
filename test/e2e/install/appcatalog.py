@@ -10,7 +10,7 @@ from xcpe2e import Session, admin, check, finish
 admin_session = admin()
 api, wait_job = admin_session.call, admin_session.wait_job
 PW = "catalog test password 1234"
-ADMIN_PW = "app admin pass 98765"
+ADMIN_PW = "appadminpass98765"
 USER, DOMAIN = "cat1", "cat1.xcp.test"
 HOME = f"/home/{USER}"
 
