@@ -38,6 +38,7 @@ type Server struct {
 	HostConfig *agent.HostConfig
 	MailQueue  *agent.MailQueue
 	Firewall   *agent.Firewall
+	NodeCerts  *NodeCerts // set on a node: where its certificate is (ADR-0121)
 	Version    string
 	Hostname   string
 	Log        *slog.Logger

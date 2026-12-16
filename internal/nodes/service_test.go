@@ -59,6 +59,13 @@ func newSvcEnv(t *testing.T) *svcEnv {
 // serveBundle runs a node's agent listener with the files of a bundle, on a free port of 127.0.0.1, with the version it says.
 func serveBundle(t *testing.T, b *Bundle, version string) (addr string, stop func()) {
 	t.Helper()
+	addr, stop, _ = serveBundleFiles(t, b, version)
+	return addr, stop
+}
+
+// serveBundleFiles is serveBundle that also says where the node keeps its certificate, and takes a new one.
+func serveBundleFiles(t *testing.T, b *Bundle, version string) (addr string, stop func(), certFile string) {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name, c string) string {
 		p := filepath.Join(dir, name)
@@ -67,19 +74,20 @@ func serveBundle(t *testing.T, b *Bundle, version string) (addr string, stop fun
 		}
 		return p
 	}
-	creds, err := agentrpc.NodeServerCreds(write("c.pem", b.Cert), write("k.pem", b.Key), write("ca.pem", b.CA))
+	cf, kf, caf := write("c.pem", b.Cert), write("k.pem", b.Key), write("ca.pem", b.CA)
+	creds, err := agentrpc.NodeServerCreds(cf, kf, caf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	gs := grpc.NewServer(grpc.Creds(creds), grpc.UnaryInterceptor(agentrpc.NodeUnaryInterceptor(log)))
-	agentv1.RegisterAgentServiceServer(gs, &agentrpc.Server{Version: version, Hostname: "node-host", Log: log})
+	agentv1.RegisterAgentServiceServer(gs, &agentrpc.Server{Version: version, Hostname: "node-host", Log: log, NodeCerts: &agentrpc.NodeCerts{Cert: cf, Key: kf, CA: caf}})
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	go func() { _ = gs.Serve(lis) }()
-	return lis.Addr().String(), gs.Stop
+	return lis.Addr().String(), gs.Stop, cf
 }
 
 func TestCreateMakesTheAuthorityAndAOneTimeBundle(t *testing.T) {
@@ -258,4 +266,48 @@ func TestCheckFindsOnlineOfflineAndRefused(t *testing.T) {
 		t.Error(err)
 	}
 	_ = time.Second
+}
+
+func TestRenewReplacesCertificatesNearTheirEnd(t *testing.T) {
+	e := newSvcEnv(t)
+	n, b, err := e.svc.Create(ctx, client, e.admin, Input{Name: "Old", Address: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, stop, certFile := serveBundleFiles(t, b, "test-1")
+	defer stop()
+	_, port, _ := net.SplitHostPort(addr)
+	if _, err := e.svc.Update(ctx, client, e.admin, n.ID, Input{Name: "Old", Address: "127.0.0.1:" + port}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.svc.CheckOne(ctx, e.admin, n.ID); err != nil || got.Status != store.NodeOnline {
+		t.Fatalf("online: %+v %v", got, err)
+	}
+	was, _ := os.ReadFile(certFile)
+	clientWas, _ := e.db.NodePKI(ctx)
+	if err := e.svc.Renew(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(certFile); string(now) != string(was) {
+		t.Error("a certificate with a year to go was replaced")
+	}
+	e.svc.RenewBefore = 400 * 24 * time.Hour // as if the year were nearly over
+	if err := e.svc.Renew(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(certFile); string(now) == string(was) {
+		t.Error("the node's certificate was not replaced")
+	}
+	if p, _ := e.db.NodePKI(ctx); p.ClientCert == clientWas.ClientCert {
+		t.Error("the panel's certificate was not replaced")
+	}
+	// Both are good: the node still answers the panel, with no restart.
+	if got, err := e.svc.CheckOne(ctx, e.admin, n.ID); err != nil || got.Status != store.NodeOnline {
+		t.Errorf("after the renewal: %+v %v", got, err)
+	}
+	var renewed int
+	_ = e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action IN ('node.cert.renew', 'node.client_cert.renew')`).Scan(&renewed)
+	if renewed != 2 {
+		t.Errorf("audit entries: %d", renewed)
+	}
 }

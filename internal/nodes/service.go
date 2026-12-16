@@ -18,6 +18,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/peer"
 
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/apperr"
@@ -46,9 +47,12 @@ type Service struct {
 	Log     *slog.Logger
 	Version string // the panel's; a node of another version is refused
 	Now     func() time.Time
+	// RenewBefore is how long before a certificate ends it is replaced; 0: 30 days.
+	RenewBefore time.Duration
 
 	mu     sync.Mutex
 	conns  map[string]*conn
+	ends   map[string]time.Time // when each node's certificate ends, as seen at the last look
 	active struct {
 		at time.Time
 		v  bool
@@ -470,9 +474,11 @@ func (s *Service) Check(ctx context.Context, n store.Node) {
 	if err == nil {
 		cctx, cancel := context.WithTimeout(ctx, pingTimeout)
 		var r *agentv1.PingResponse
-		r, err = agentv1.NewAgentServiceClient(cc).Ping(cctx, &agentv1.PingRequest{})
+		var pr peer.Peer
+		r, err = agentv1.NewAgentServiceClient(cc).Ping(cctx, &agentv1.PingRequest{}, grpc.Peer(&pr))
 		cancel()
 		if err == nil {
+			s.seenCert(n.ID, &pr)
 			t := s.Now().UTC()
 			seen, version, host, status = &t, r.GetVersion(), r.GetHostname(), store.NodeOnline
 			if s.Version != "" && version != s.Version {
@@ -545,9 +551,13 @@ const JobCheck = "nodes.check"
 // RegisterJobs registers the health job.
 func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobCheck, 1, func(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (any, error) { return nil, s.CheckAll(ctx) })
+	s.RegisterRenew(w)
 }
 
 // Schedule runs the health job every minute.
 func (s *Service) Schedule(sched *jobs.Scheduler) error {
-	return sched.Every("* * * * *", JobCheck, struct{}{})
+	if err := sched.Every("* * * * *", JobCheck, struct{}{}); err != nil {
+		return err
+	}
+	return sched.Every("17 3 * * *", JobRenew, struct{}{})
 }

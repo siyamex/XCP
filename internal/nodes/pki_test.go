@@ -172,3 +172,40 @@ func TestNodeCertificateForAName(t *testing.T) {
 }
 
 func insecureCreds() credentials.TransportCredentials { return insecure.NewCredentials() }
+
+// A node takes only a server certificate of the panel's authority for a new one: a wrong push cannot lock the panel out.
+func TestNodeCertInstallRefusals(t *testing.T) {
+	now := time.Now()
+	ca, _ := NewCA(now)
+	other, _ := NewCA(now)
+	dir := t.TempDir()
+	w := func(n, c string) string {
+		p := filepath.Join(dir, n)
+		if err := os.WriteFile(p, []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	nc := &agentrpc.NodeCerts{Cert: w("c.pem", "x"), Key: w("k.pem", "x"), CA: w("ca.pem", ca.Cert)}
+	good, _ := IssueNode(ca, now, "127.0.0.1")
+	foreign, _ := IssueNode(other, now, "127.0.0.1")
+	client, _ := IssueController(ca, now)
+	old, _ := IssueNode(ca, now.Add(-3*365*24*time.Hour), "127.0.0.1")
+	for what, k := range map[string]Keys{"another authority": foreign, "a client certificate": client, "an expired one": old} {
+		if _, err := nc.Install(k.Cert, k.Key); err == nil {
+			t.Errorf("%s was accepted", what)
+		}
+	}
+	if _, err := nc.Install(good.Cert, foreign.Key); err == nil {
+		t.Error("a certificate with another key was accepted")
+	}
+	if b, _ := os.ReadFile(nc.Cert); string(b) != "x" {
+		t.Error("a refused certificate was written")
+	}
+	if _, err := nc.Install(good.Cert, good.Key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&agentrpc.NodeCerts{}).Install(good.Cert, good.Key); err == nil {
+		t.Error("an agent that is not a node took a certificate")
+	}
+}

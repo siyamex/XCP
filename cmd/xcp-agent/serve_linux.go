@@ -150,6 +150,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			return fmt.Errorf("agent.node: %w", err)
 		}
 		ns := grpc.NewServer(grpc.Creds(creds), grpc.UnaryInterceptor(agentrpc.NodeUnaryInterceptor(log)), grpc.StreamInterceptor(agentrpc.NodeStreamInterceptor(log)), grpc.MaxRecvMsgSize(16<<20))
+		srv.NodeCerts = &agentrpc.NodeCerts{Cert: n.Cert, Key: n.Key, CA: n.ClientCA}
 		agentv1.RegisterAgentServiceServer(ns, srv)
 		nl, err := net.Listen("tcp", n.Listen)
 		if err != nil {

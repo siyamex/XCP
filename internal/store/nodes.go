@@ -161,3 +161,8 @@ func NodeFrom(ctx context.Context) (id string, ok bool) {
 	id, ok = ctx.Value(nodeKey{}).(string)
 	return id, ok
 }
+
+// UpdateNodeClient replaces the certificate and (sealed) key the panel dials nodes with.
+func UpdateNodeClient(ctx context.Context, q querier, cert, sealedKey string) error {
+	return execOne(ctx, q, `UPDATE node_pki SET client_cert = ?, client_key = ? WHERE id = 1`, cert, sealedKey)
+}

@@ -29,6 +29,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AgentService_Ping_FullMethodName                   = "/xcp.agent.v1.AgentService/Ping"
+	AgentService_NodeCertInstall_FullMethodName        = "/xcp.agent.v1.AgentService/NodeCertInstall"
 	AgentService_ServiceStatus_FullMethodName          = "/xcp.agent.v1.AgentService/ServiceStatus"
 	AgentService_ServiceAction_FullMethodName          = "/xcp.agent.v1.AgentService/ServiceAction"
 	AgentService_FileWriteManaged_FullMethodName       = "/xcp.agent.v1.AgentService/FileWriteManaged"
@@ -195,6 +196,9 @@ const (
 type AgentServiceClient interface {
 	// Ping reports that the agent is up, and its version.
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
+	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
+	// certificate the panel's authority signed for server use.
+	NodeCertInstall(ctx context.Context, in *NodeCertInstallRequest, opts ...grpc.CallOption) (*NodeCertInstallResponse, error)
 	// ServiceStatus reports the state of a managed service.
 	ServiceStatus(ctx context.Context, in *ServiceStatusRequest, opts ...grpc.CallOption) (*ServiceStatusResponse, error)
 	// ServiceAction starts, stops, restarts or reloads a managed service.
@@ -573,6 +577,16 @@ func (c *agentServiceClient) Ping(ctx context.Context, in *PingRequest, opts ...
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PingResponse)
 	err := c.cc.Invoke(ctx, AgentService_Ping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) NodeCertInstall(ctx context.Context, in *NodeCertInstallRequest, opts ...grpc.CallOption) (*NodeCertInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(NodeCertInstallResponse)
+	err := c.cc.Invoke(ctx, AgentService_NodeCertInstall_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2165,6 +2179,9 @@ func (c *agentServiceClient) FirewallApply(ctx context.Context, in *FirewallAppl
 type AgentServiceServer interface {
 	// Ping reports that the agent is up, and its version.
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
+	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
+	// certificate the panel's authority signed for server use.
+	NodeCertInstall(context.Context, *NodeCertInstallRequest) (*NodeCertInstallResponse, error)
 	// ServiceStatus reports the state of a managed service.
 	ServiceStatus(context.Context, *ServiceStatusRequest) (*ServiceStatusResponse, error)
 	// ServiceAction starts, stops, restarts or reloads a managed service.
@@ -2541,6 +2558,9 @@ type UnimplementedAgentServiceServer struct{}
 
 func (UnimplementedAgentServiceServer) Ping(context.Context, *PingRequest) (*PingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedAgentServiceServer) NodeCertInstall(context.Context, *NodeCertInstallRequest) (*NodeCertInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method NodeCertInstall not implemented")
 }
 func (UnimplementedAgentServiceServer) ServiceStatus(context.Context, *ServiceStatusRequest) (*ServiceStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ServiceStatus not implemented")
@@ -3051,6 +3071,24 @@ func _AgentService_Ping_Handler(srv interface{}, ctx context.Context, dec func(i
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).Ping(ctx, req.(*PingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_NodeCertInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NodeCertInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).NodeCertInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_NodeCertInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).NodeCertInstall(ctx, req.(*NodeCertInstallRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5909,6 +5947,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _AgentService_Ping_Handler,
+		},
+		{
+			MethodName: "NodeCertInstall",
+			Handler:    _AgentService_NodeCertInstall_Handler,
 		},
 		{
 			MethodName: "ServiceStatus",

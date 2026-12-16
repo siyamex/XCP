@@ -33,7 +33,8 @@ var accountKeyed = map[string][]string{
 // controllerOnly is the agent's server-wide calls: the web server's and the mail server's settings, DNS zones, the firewall, MariaDB's own
 // settings, the host's time, resolvers and updates, services, the import folder, hooks. They act on the server the panel runs on.
 var controllerOnly = map[string]bool{
-	"ApacheStatus": true, "AppRuntimes": true, "BackupCreateSystem": true, "BackupRemoteTest": true, "ClamAVStatus": true,
+	"NodeCertInstall": true,
+	"ApacheStatus":    true, "AppRuntimes": true, "BackupCreateSystem": true, "BackupRemoteTest": true, "ClamAVStatus": true,
 	"CompilerAccessSet": true, "ConfigOverrideGet": true, "ConfigOverrideList": true, "ConfigOverrideSet": true, "DNSSECKeys": true,
 	"DNSZoneApply": true, "DNSZoneDelete": true, "DNSZoneList": true, "FTPSessionKill": true, "FTPSessions": true,
 	"FileRemoveManaged": true, "FileWriteManaged": true, "FirewallApply": true, "HookList": true, "HookRun": true,
