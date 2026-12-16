@@ -8832,6 +8832,23 @@ export interface components {
             /** Format: int64 */
             amount_minor: number;
             currency: string;
+            seller: components["schemas"]["StoreSeller"];
+            /**
+             * Format: int64
+             * @description The part of amount_minor that is tax, rounded; 0 without a rate.
+             */
+            tax_minor: number;
+            /** Format: int64 */
+            net_minor: number;
+        };
+        StoreSeller: {
+            name: string;
+            address: string;
+            tax_id: string;
+            /** @description VAT, GST, ... Required when the rate is above 0. */
+            tax_name: string;
+            /** @description The rate in basis points (2000 = 20%). Prices already include it. */
+            tax_bp: number;
         };
         StoreOrder: {
             id: string;
@@ -8857,11 +8874,14 @@ export interface components {
             stripe_key_set: boolean;
             stripe_webhook_set: boolean;
             site_url: string;
+            seller: components["schemas"]["StoreSeller"];
         };
         BillingSettingsInput: {
             stripe_key?: string;
             stripe_webhook_secret?: string;
             site_url: string;
+            /** @description Left out: the saved one is kept. Each receipt keeps the seller block it was paid under. */
+            seller?: components["schemas"]["StoreSeller"];
         };
         BillingPriceInput: {
             /** Format: int64 */

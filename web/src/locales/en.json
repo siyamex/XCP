@@ -2228,6 +2228,12 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "sellerHelp": "Shown on every receipt as it is when the order is paid; a later change does not alter old receipts. Prices already include the tax: a rate of 20 on a price of 5.00 shows 0.83 of it as tax.",
+    "sellerName": "Seller name",
+    "taxId": "Tax number",
+    "sellerAddress": "Seller address",
+    "taxName": "Tax name",
+    "taxRate": "Tax rate (%)",
     "subscriptions": "Renewing accounts",
     "paidUntil": "Paid until",
     "subStates": { "active": "Active", "suspended": "Suspended for non-payment" },
@@ -2272,6 +2278,7 @@
     "noOrders": "No orders yet."
   },
   "store": {
+    "taxIncluded": "Includes {{name}} {{rate}}%: {{tax}} (net {{net}})",
     "receipt": "Receipt no. {{n}}",
     "print": "Print",
     "per": { "monthly": "per month", "yearly": "per year" },

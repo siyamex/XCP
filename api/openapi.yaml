@@ -10106,7 +10106,7 @@ components:
         state: { type: string, enum: [active, suspended] }
     StoreReceipt:
       type: object
-      required: [number, date, kind, package, email, amount_minor, currency]
+      required: [number, date, kind, package, email, amount_minor, currency, seller, tax_minor, net_minor]
       properties:
         number: { type: integer, format: int64 }
         date: { type: string, format: date-time }
@@ -10116,6 +10116,19 @@ components:
         email: { type: string }
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
+        seller: { $ref: "#/components/schemas/StoreSeller" }
+        tax_minor: { type: integer, format: int64, description: "The part of amount_minor that is tax, rounded; 0 without a rate." }
+        net_minor: { type: integer, format: int64 }
+    StoreSeller:
+      type: object
+      additionalProperties: false
+      required: [name, address, tax_id, tax_name, tax_bp]
+      properties:
+        name: { type: string, maxLength: 120 }
+        address: { type: string, maxLength: 400 }
+        tax_id: { type: string, maxLength: 60 }
+        tax_name: { type: string, maxLength: 20, description: "VAT, GST, ... Required when the rate is above 0." }
+        tax_bp: { type: integer, minimum: 0, maximum: 10000, description: "The rate in basis points (2000 = 20%). Prices already include it." }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]
@@ -10135,11 +10148,12 @@ components:
         paid_at: { type: string, format: date-time }
     BillingSettings:
       type: object
-      required: [stripe_key_set, stripe_webhook_set, site_url]
+      required: [stripe_key_set, stripe_webhook_set, site_url, seller]
       properties:
         stripe_key_set: { type: boolean }
         stripe_webhook_set: { type: boolean }
         site_url: { type: string }
+        seller: { $ref: "#/components/schemas/StoreSeller" }
     BillingSettingsInput:
       type: object
       additionalProperties: false
@@ -10148,6 +10162,7 @@ components:
         stripe_key: { type: string }
         stripe_webhook_secret: { type: string }
         site_url: { type: string }
+        seller: { $ref: "#/components/schemas/StoreSeller", description: "Left out: the saved one is kept. Each receipt keeps the seller block it was paid under." }
     BillingPriceInput:
       type: object
       additionalProperties: false

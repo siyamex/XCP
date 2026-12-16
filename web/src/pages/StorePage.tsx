@@ -134,7 +134,9 @@ function Receipt({ id }: { id: string }) {
       <div className="font-semibold">{t("store.receipt", { n: r.number })}</div>
       <div>{fmtDate(r.date)} · {r.email}</div>
       <div>{r.package}{r.domain ? ` · ${r.domain}` : ""}{r.kind === "renewal" ? ` (${t("billing.renewal")})` : ""}</div>
+      {r.seller.name && <div className="text-slate-500">{r.seller.name}{r.seller.address ? `, ` : ""}{r.seller.tax_id ? ` · ` : ""}</div>}
       <div className="font-medium">{money(r.amount_minor, r.currency)}</div>
+      {r.tax_minor > 0 && <div className="text-slate-500">{t("store.taxIncluded", { tax: money(r.tax_minor, r.currency), name: r.seller.tax_name, rate: r.seller.tax_bp / 100, net: money(r.net_minor, r.currency) })}</div>}
       <Button type="button" variant="ghost" onClick={() => window.print()}>{t("store.print")}</Button>
     </div>
   );

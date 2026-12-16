@@ -239,6 +239,7 @@ type stored struct {
 	KeySealed     []byte `json:"key"`
 	WebhookSealed []byte `json:"webhook"`
 	SiteURL       string `json:"site_url"`
+	Seller        Seller `json:"seller"`
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -246,13 +247,15 @@ type Settings struct {
 	KeySet     bool   `json:"stripe_key_set"`
 	WebhookSet bool   `json:"stripe_webhook_set"`
 	SiteURL    string `json:"site_url"`
+	Seller     Seller `json:"seller"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
 type SettingsInput struct {
-	StripeKey     string `json:"stripe_key"`
-	StripeWebhook string `json:"stripe_webhook_secret"`
-	SiteURL       string `json:"site_url"`
+	StripeKey     string  `json:"stripe_key"`
+	StripeWebhook string  `json:"stripe_webhook_secret"`
+	SiteURL       string  `json:"site_url"`
+	Seller        *Seller `json:"seller"` // nil keeps the saved one
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -270,7 +273,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL}, err
+	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller}, err
 }
 
 // SaveSettings stores the keys sealed.
@@ -298,6 +301,13 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		return Settings{}, bad("site_url", "the address of the store page, such as https://panel.example.com")
 	}
 	st.SiteURL = strings.TrimRight(strings.TrimSpace(in.SiteURL), "/")
+	if in.Seller != nil {
+		sl, err := cleanSeller(*in.Seller)
+		if err != nil {
+			return Settings{}, err
+		}
+		st.Seller = sl
+	}
 	if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutSetting(ctx, tx, settingKey, st); err != nil {
 			return err
@@ -547,7 +557,7 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 				fmt.Sprintf("Stripe reported %d %s on session %s; the order is %d %s", amount, currency, session, o.AmountMinor, o.Currency), orderID)
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders) WHERE id = ?`, Paid, store.FormatTime(s.now()), orderID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders), seller = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), s.sellerJSON(ctx), orderID); err != nil {
 			return err
 		}
 		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
@@ -581,7 +591,7 @@ func (s *Service) Retry(ctx context.Context, c auth.Client, p *auth.Principal, i
 		return err
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '', paid_at = COALESCE(paid_at, ?), invoice_no = COALESCE(invoice_no, (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders)) WHERE id = ? AND status = ?`, Paid, store.FormatTime(s.now()), id, NeedsAttention)
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '', paid_at = COALESCE(paid_at, ?), invoice_no = COALESCE(invoice_no, (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders)), seller = CASE WHEN seller = '' THEN ? ELSE seller END WHERE id = ? AND status = ?`, Paid, store.FormatTime(s.now()), s.sellerJSON(ctx), id, NeedsAttention)
 		if err != nil {
 			return err
 		}

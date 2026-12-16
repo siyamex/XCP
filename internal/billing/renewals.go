@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -336,20 +337,63 @@ type Receipt struct {
 	Email       string    `json:"email"`
 	AmountMinor int64     `json:"amount_minor"`
 	Currency    string    `json:"currency"`
+	Seller      Seller    `json:"seller"`
+	TaxMinor    int64     `json:"tax_minor"` // the part of the amount that is tax; 0 when the seller charges none
+	NetMinor    int64     `json:"net_minor"`
 }
 
 // Receipt returns the receipt of a paid order; the order id is the secret, as for its status.
 func (s *Service) Receipt(ctx context.Context, id string) (Receipt, error) {
 	var x Receipt
-	var paid string
-	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
-		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency)
+	var paid, sj string
+	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency, seller FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
+		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, store.ErrNotFound
 	}
 	if err != nil {
 		return x, err
 	}
+	if sj != "" {
+		_ = json.Unmarshal([]byte(sj), &x.Seller)
+	}
+	bp := int64(x.Seller.TaxBP)
+	x.TaxMinor = (x.AmountMinor*bp + (10000+bp)/2) / (10000 + bp) // the price includes tax; rounded to the nearest minor unit
+	x.NetMinor = x.AmountMinor - x.TaxMinor
 	x.Date, err = store.ParseTime(paid)
 	return x, err
+}
+
+// Seller is who the receipt is from and the tax the prices include.
+type Seller struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	TaxID   string `json:"tax_id"`
+	TaxName string `json:"tax_name"` // VAT, GST, ...
+	TaxBP   int    `json:"tax_bp"`   // the rate in basis points: 2000 = 20%. Prices include it.
+}
+
+func cleanSeller(x Seller) (Seller, error) {
+	x.Name, x.Address, x.TaxID, x.TaxName = strings.TrimSpace(x.Name), strings.TrimSpace(x.Address), strings.TrimSpace(x.TaxID), strings.TrimSpace(x.TaxName)
+	switch {
+	case len(x.Name) > 120 || len(x.TaxID) > 60 || len(x.TaxName) > 20:
+		return x, bad("seller", "name up to 120, tax number up to 60 and tax name up to 20 characters")
+	case len(x.Address) > 400:
+		return x, bad("seller", "address up to 400 characters")
+	case x.TaxBP < 0 || x.TaxBP > 10000:
+		return x, bad("seller", "the tax rate is 0 to 100 percent")
+	case x.TaxBP > 0 && x.TaxName == "":
+		return x, bad("seller", "name the tax (VAT, GST, ...)")
+	}
+	return x, nil
+}
+
+// sellerJSON is the seller block as it is now, for the order being paid.
+func (s *Service) sellerJSON(ctx context.Context) string {
+	st, err := s.stored(ctx)
+	if err != nil {
+		return ""
+	}
+	b, _ := json.Marshal(st.Seller)
+	return string(b)
 }

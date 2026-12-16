@@ -34,8 +34,9 @@ function SettingsCard() {
   const [key, setKey] = useState("");
   const [hook, setHook] = useState("");
   const [site, setSite] = useState<string>();
+  const [seller, setSeller] = useState<components["schemas"]["StoreSeller"]>();
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "" } })),
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "", seller: seller ?? q.data?.seller } })),
     onSuccess: () => { setKey(""); setHook(""); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (q.isPending) return <Spinner />;
@@ -58,6 +59,7 @@ function SettingsCard() {
         <Field id="b-hook" label={t("billing.webhookSecret")}>
           <Input id="b-hook" type="password" autoComplete="new-password" value={hook} placeholder={s.stripe_webhook_set ? t("billing.keep") : "whsec_..."} onChange={(e) => setHook(e.target.value)} />
         </Field>
+        <SellerFields value={seller ?? s.seller} onChange={setSeller} />
         <div className="sm:col-span-2"><ErrorAlert error={save.error} /></div>
         <div><Button type="submit" disabled={save.isPending}>{t("billing.save")}</Button></div>
       </form>
@@ -189,5 +191,25 @@ function SubscriptionsCard() {
         </table>
       )}
     </Card>
+  );
+}
+
+type Seller = components["schemas"]["StoreSeller"];
+
+/** Who the receipts are from, and the tax the prices already include. */
+function SellerFields({ value, onChange }: { value: Seller; onChange: (s: Seller) => void }) {
+  const { t } = useTranslation();
+  const set = (k: keyof Seller, v: string | number) => onChange({ ...value, [k]: v });
+  return (
+    <>
+      <p className="text-sm text-slate-500 sm:col-span-2">{t("billing.sellerHelp")}</p>
+      <Field id="b-sname" label={t("billing.sellerName")}><Input id="b-sname" maxLength={120} value={value.name} onChange={(e) => set("name", e.target.value)} /></Field>
+      <Field id="b-staxid" label={t("billing.taxId")}><Input id="b-staxid" maxLength={60} value={value.tax_id} onChange={(e) => set("tax_id", e.target.value)} /></Field>
+      <Field id="b-saddr" label={t("billing.sellerAddress")}><Input id="b-saddr" maxLength={400} value={value.address} onChange={(e) => set("address", e.target.value)} /></Field>
+      <div className="flex gap-2">
+        <Field id="b-staxname" label={t("billing.taxName")}><Input id="b-staxname" maxLength={20} placeholder="VAT" value={value.tax_name} onChange={(e) => set("tax_name", e.target.value)} /></Field>
+        <Field id="b-staxrate" label={t("billing.taxRate")}><Input id="b-staxrate" inputMode="decimal" value={String(value.tax_bp / 100)} onChange={(e) => set("tax_bp", Math.round((parseFloat(e.target.value) || 0) * 100))} /></Field>
+      </div>
+    </>
   );
 }

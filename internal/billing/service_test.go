@@ -606,3 +606,44 @@ func TestReceiptsAreNumbered(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReceiptKeepsTheSellerAndTaxOfThatDay(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	save := func(sl Seller) {
+		if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Seller: &sl}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []Seller{{TaxBP: 2000}, {TaxBP: 20000, TaxName: "VAT"}, {Name: string(make([]byte, 200))}} {
+		if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Seller: &bad}); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	save(Seller{Name: "Acme Hosting", Address: "1 Main St", TaxID: "XX123", TaxName: "VAT", TaxBP: 2000})
+	a := r.order("PBIG", "lee")
+	if err := r.hook(completed("evt_l1", a.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	save(Seller{Name: "Other Name", TaxName: "GST", TaxBP: 500}) // later changes must not touch the paid order
+	x, err := r.s.Receipt(ctx, a.ID)
+	if err != nil || x.Seller.Name != "Acme Hosting" || x.TaxMinor != 83 || x.NetMinor != 417 || x.AmountMinor != 500 { // 500 includes 20%: 83.33 tax
+		t.Fatalf("%+v %v", x, err)
+	}
+	b := r.order("PBIG", "mo")
+	if err := r.hook(completed("evt_l2", b.ID, "cs_2", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	if y, _ := r.s.Receipt(ctx, b.ID); y.Seller.Name != "Other Name" || y.TaxMinor != 24 {
+		t.Fatalf("%+v", y)
+	}
+	g, _ := r.s.GetSettings(ctx, r.admin)
+	if g.Seller.Name != "Other Name" {
+		t.Fatal("the saved seller is not shown")
+	}
+	save(Seller{}) // saving without a seller block keeps the saved one
+	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+}
