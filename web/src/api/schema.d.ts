@@ -1716,6 +1716,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The renewing accounts, the soonest to end first (admin only)
+         * @description ADR-0130.
+         */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move the end of the paid time
+         * @description id is the account id. A suspended account is let back in when the new date is ahead. The date must be within one year back and ten years ahead.
+         */
+        put: operations["putSubscription"];
+        post?: never;
+        /**
+         * Stop renewing an account
+         * @description The account stays as it is (suspended or not) and is never suspended for non-payment again. The customer can no longer renew it here.
+         */
+        delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/orders": {
         parameters: {
             query?: never;
@@ -8740,6 +8784,21 @@ export interface components {
             status: "awaiting_payment" | "paid";
             checkout_url?: string;
         };
+        StoreSubscription: {
+            account_id: string;
+            username: string;
+            email: string;
+            package: string;
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+            /** @enum {string} */
+            cycle: "monthly" | "yearly";
+            /** Format: date-time */
+            paid_until: string;
+            /** @enum {string} */
+            state: "active" | "suspended";
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -14580,6 +14639,81 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreSubscription"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    paid_until: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

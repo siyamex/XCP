@@ -2228,6 +2228,13 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "subscriptions": "Renewing accounts",
+    "paidUntil": "Paid until",
+    "subStates": { "active": "Active", "suspended": "Suspended for non-payment" },
+    "cancelSub": "Stop renewing",
+    "confirmMove": "Set the paid time of {{user}} to end on {{date}}? A suspended account is switched on again if the date is ahead.",
+    "confirmCancel": "Stop renewing {{user}}? The account stays as it is and is never suspended for non-payment again.",
+    "noSubs": "No renewing accounts yet.",
     "cycle": "Billed",
     "cycles": { "once": "Once", "monthly": "Every month", "yearly": "Every year" },
     "renewal": "renewal",

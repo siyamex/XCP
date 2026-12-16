@@ -3,6 +3,7 @@ package httpapi
 import (
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/siyamex/XCP/internal/billing"
 )
@@ -132,5 +133,36 @@ func (s *Server) storeRenew(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusCreated, res)
+	return nil
+}
+
+func (s *Server) listSubscriptions(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Subscriptions(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) putSubscription(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		PaidUntil time.Time `json:"paid_until"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Billing.SetPaidUntil(r.Context(), client(r), principal(r), r.PathValue("id"), in.PaidUntil); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) deleteSubscription(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.CancelSubscription(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

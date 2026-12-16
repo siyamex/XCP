@@ -61,6 +61,7 @@ type Service struct {
 	hc    *http.Client
 	api   string
 	mail  func(ctx context.Context, to, subject, body string) error // nil: no emails
+	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
 	now   func() time.Time
 }
 
@@ -71,7 +72,8 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 	}
 	return &Service{
 		db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
-		hc: &http.Client{Timeout: 20 * time.Second},
+		hc:  &http.Client{Timeout: 20 * time.Second},
+		lim: auth.NewLimiter(20, 10*time.Minute, 10*time.Minute),
 	}
 }
 
@@ -409,6 +411,9 @@ type OrderResult struct {
 
 // Place records an order and, for a package with a price, opens a Stripe Checkout page for it.
 func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (OrderResult, error) {
+	if err := s.limit(c); err != nil {
+		return OrderResult{}, err
+	}
 	email, err := validate.Email(in.Email)
 	if err != nil {
 		return OrderResult{}, validate.WithField(err, "email")

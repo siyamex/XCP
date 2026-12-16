@@ -43,6 +43,9 @@ type RenewInput struct {
 // Renew opens a payment for the next period. It works for a suspended account too (its owner cannot sign in), so it is public and asks for the
 // username and the order's email; a wrong pair gets the same answer as an unknown username.
 func (s *Service) Renew(ctx context.Context, c auth.Client, in RenewInput) (OrderResult, error) {
+	if err := s.limit(c); err != nil {
+		return OrderResult{}, err
+	}
 	user, email := strings.ToLower(strings.TrimSpace(in.Username)), strings.ToLower(strings.TrimSpace(in.Email))
 	var sub struct {
 		AccountID, Name, Currency, Cycle string
@@ -224,4 +227,101 @@ func (s *Service) remind(ctx context.Context) (int, error) {
 		}
 	}
 	return len(list), nil
+}
+
+// limit allows 20 order or renewal requests per client address in ten minutes (the public form, so guessing usernames and emails is slow too).
+func (s *Service) limit(c auth.Client) error {
+	if ok, wait := s.lim.Allowed(c.IP); !ok {
+		return &auth.RateLimitedError{RetryAfter: wait}
+	}
+	s.lim.Fail(c.IP)
+	return nil
+}
+
+// Subscription is one renewing account as the admin sees it.
+type Subscription struct {
+	AccountID   string    `json:"account_id"`
+	Username    string    `json:"username"`
+	Email       string    `json:"email"`
+	Package     string    `json:"package"`
+	AmountMinor int64     `json:"amount_minor"`
+	Currency    string    `json:"currency"`
+	Cycle       string    `json:"cycle"`
+	PaidUntil   time.Time `json:"paid_until"`
+	State       string    `json:"state"`
+}
+
+// Subscriptions lists them, the soonest to end first.
+func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subscription, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state FROM subscriptions ORDER BY paid_until, username`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Subscription{}
+	for rows.Next() {
+		var x Subscription
+		var until string
+		if err := rows.Scan(&x.AccountID, &x.Username, &x.Email, &x.Package, &x.AmountMinor, &x.Currency, &x.Cycle, &until, &x.State); err != nil {
+			return nil, err
+		}
+		if x.PaidUntil, err = store.ParseTime(until); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// SetPaidUntil moves the end of the paid time (a gift, a bank transfer for longer, a mistake). A suspended account is let back in when the new
+// date is in the future.
+func (s *Service) SetPaidUntil(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, until time.Time) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	if until.Before(s.now().AddDate(-1, 0, 0)) || until.After(s.now().AddDate(10, 0, 0)) {
+		return bad("paid_until", "a date from one year ago to ten years ahead")
+	}
+	var state string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT state FROM subscriptions WHERE account_id = ?`, accountID).Scan(&state); errors.Is(err, sql.ErrNoRows) {
+		return store.ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if state == "suspended" && until.After(s.now()) {
+		if _, err := s.accts.Unsuspend(ctx, c, p, accountID); err != nil {
+			return err
+		}
+		state = "active"
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = ? WHERE account_id = ?`, store.FormatTime(until), state, accountID); err != nil {
+			return err
+		}
+		e := event(c, p, "store.paid_until", accountID, map[string]any{"paid_until": until})
+		e.TargetType = "subscription"
+		return s.audit.RecordTx(ctx, tx, e)
+	})
+}
+
+// CancelSubscription ends the renewing: the account stays as it is and is never suspended for non-payment again. It does not suspend or remove it.
+func (s *Service) CancelSubscription(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE account_id = ?`, accountID)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return store.ErrNotFound
+		}
+		e := event(c, p, "store.cancel", accountID, nil)
+		e.TargetType = "subscription"
+		return s.audit.RecordTx(ctx, tx, e)
+	})
 }

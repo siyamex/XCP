@@ -113,7 +113,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{t: t, db: db, accts: &fakeAccts{}, admin: &auth.Principal{Login: &store.Login{ID: "A", Role: store.RoleAdmin}, Session: &store.Session{}}}
+	r := &rig{t: t, db: db, accts: &fakeAccts{}, admin: &auth.Principal{Login: &store.Login{ID: "ADM", Role: store.RoleAdmin}, Session: &store.Session{}}}
 	r.stripe = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		_ = req.ParseForm()
 		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || req.URL.Path != "/v1/checkout/sessions" {
@@ -509,5 +509,71 @@ func TestCustomerEmails(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if g := got(); len(g) != 4 || g[3] != "Renewal received" {
 		t.Fatalf("renewal: %v", g)
+	}
+}
+
+func TestPublicFormsAreRateLimited(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	var rl *auth.RateLimitedError
+	for i := range 25 {
+		_, err := r.s.Renew(ctx, auth.Client{IP: "203.0.113.9"}, RenewInput{Username: "x", Email: "x@example.com"})
+		if limited := errors.As(err, &rl); limited != (i >= 20) {
+			t.Fatalf("request %d: limited=%v err=%v", i+1, limited, err)
+		}
+	}
+	if _, err := r.s.Renew(ctx, auth.Client{IP: "203.0.113.10"}, RenewInput{Username: "x", Email: "x@example.com"}); errors.As(err, &rl) {
+		t.Fatal("another address was limited")
+	}
+}
+
+func TestAdminManagesSubscriptions(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "yearly"}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "ivy")
+	if err := r.hook(completed("evt_i1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	list, err := r.s.Subscriptions(ctx, r.admin)
+	if err != nil || len(list) != 1 || list[0].Username != "ivy" || list[0].Cycle != "yearly" {
+		t.Fatalf("%+v %v", list, err)
+	}
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if _, err := r.s.Subscriptions(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := r.s.SetPaidUntil(ctx, c, user, "ACC1", time.Now()); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := r.s.SetPaidUntil(ctx, c, r.admin, "ACC1", time.Now().AddDate(30, 0, 0)); err == nil {
+		t.Fatal("a date thirty years ahead was accepted")
+	}
+	if err := r.s.SetPaidUntil(ctx, c, r.admin, "nope", time.Now().AddDate(0, 1, 0)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+	// suspended, then given more time: let back in
+	if _, err := r.db.W.Exec(`UPDATE subscriptions SET state = 'suspended'`); err != nil {
+		t.Fatal(err)
+	}
+	want := time.Now().AddDate(0, 2, 0).UTC().Truncate(time.Second)
+	if err := r.s.SetPaidUntil(ctx, c, r.admin, "ACC1", want); err != nil {
+		t.Fatal(err)
+	}
+	if until, st := r.subscription("ACC1"); st != "active" || !until.Truncate(time.Second).Equal(want) || len(r.accts.lifted) != 1 {
+		t.Fatalf("%v %s %v", until, st, r.accts.lifted)
+	}
+	if err := r.s.CancelSubscription(ctx, c, r.admin, "ACC1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.CancelSubscription(ctx, c, r.admin, "ACC1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+	if _, err := r.s.Renew(ctx, c, RenewInput{Username: "ivy", Email: "ivy@example.com"}); err == nil {
+		t.Fatal("a cancelled subscription was renewed")
 	}
 }

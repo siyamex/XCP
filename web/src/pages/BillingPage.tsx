@@ -21,6 +21,7 @@ export function BillingPage() {
       <p className="text-sm text-slate-500">{t("billing.intro", { path: "/store" })}</p>
       <SettingsCard />
       <PricesCard />
+      <SubscriptionsCard />
       <OrdersCard />
     </div>
   );
@@ -141,6 +142,49 @@ function OrdersCard() {
           <tbody>
             {q.data.items.map(row)}
             {q.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+type Sub = components["schemas"]["StoreSubscription"];
+
+function SubscriptionsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-subs"], queryFn: () => unwrap(api.GET("/billing/subscriptions")), retry: false });
+  const done = () => void qc.invalidateQueries({ queryKey: ["billing-subs"] });
+  const move = useMutation({
+    mutationFn: (v: { id: string; until: string }) => unwrap(api.PUT("/billing/subscriptions/{id}", { params: { path: { id: v.id } }, body: { paid_until: new Date(`${v.until}T23:59:59Z`).toISOString() } })),
+    onSuccess: done,
+  });
+  const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/billing/subscriptions/{id}", { params: { path: { id } } })), onSuccess: done });
+  const row = (s: Sub) => (
+    <tr key={s.account_id} className="border-t border-slate-100 align-top dark:border-slate-800">
+      <td className="px-4 py-3">{s.username}<div className="text-xs text-slate-500">{s.email}</div></td>
+      <td className="px-4 py-3">{s.package}<div className="text-xs text-slate-500">{money(s.amount_minor, s.currency)} · {t(`billing.cycles.${s.cycle}`)}</div></td>
+      <td className="px-4 py-3">
+        <input type="date" aria-label={t("billing.paidUntil")} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+          defaultValue={s.paid_until.slice(0, 10)} onChange={(e) => e.target.value && window.confirm(t("billing.confirmMove", { user: s.username, date: e.target.value })) && move.mutate({ id: s.account_id, until: e.target.value })} />
+      </td>
+      <td className="px-4 py-3">{t(`billing.subStates.${s.state}`)}</td>
+      <td className="px-4 py-3 text-right"><Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button></td>
+    </tr>
+  );
+  return (
+    <Card className="overflow-x-auto p-0">
+      <div className="px-4 pt-4"><CardTitle>{t("billing.subscriptions")}</CardTitle></div>
+      <div className="px-4"><ErrorAlert error={move.error ?? cancel.error} /></div>
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>{["billing.customer", "billing.package", "billing.paidUntil", "billing.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {q.data.items.map(row)}
+            {q.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noSubs")}</td></tr>}
           </tbody>
         </table>
       )}

@@ -2008,6 +2008,43 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /billing/subscriptions:
+    get:
+      tags: [server]
+      summary: The renewing accounts, the soonest to end first (admin only)
+      description: "ADR-0130."
+      operationId: listSubscriptions
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The subscriptions., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreSubscription" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/subscriptions/{id}:
+    put:
+      tags: [server]
+      summary: Move the end of the paid time
+      description: "id is the account id. A suspended account is let back in when the new date is ahead. The date must be within one year back and ten years ahead."
+      operationId: putSubscription
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [paid_until], properties: { paid_until: { type: string, format: date-time } } } } }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Stop renewing an account
+      description: "The account stays as it is (suspended or not) and is never suspended for non-payment again. The customer can no longer renew it here."
+      operationId: deleteSubscription
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Cancelled. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /billing/orders:
     get:
       tags: [server]
@@ -10043,6 +10080,19 @@ components:
         id: { type: string }
         status: { type: string, enum: [awaiting_payment, paid] }
         checkout_url: { type: string }
+    StoreSubscription:
+      type: object
+      required: [account_id, username, email, package, amount_minor, currency, cycle, paid_until, state]
+      properties:
+        account_id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        package: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        cycle: { type: string, enum: [monthly, yearly] }
+        paid_until: { type: string, format: date-time }
+        state: { type: string, enum: [active, suspended] }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]
