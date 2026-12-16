@@ -72,6 +72,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	gs := grpc.NewServer(
 		grpc.Creds(agentrpc.PeerCredentials(allowedUIDs)),
 		grpc.UnaryInterceptor(agentrpc.ServerInterceptor(log, allowedUIDs)),
+		grpc.StreamInterceptor(agentrpc.ServerStreamInterceptor(log, allowedUIDs)),
 		grpc.MaxRecvMsgSize(16<<20), // the firewall's country networks
 	)
 	crons := &agent.Cron{

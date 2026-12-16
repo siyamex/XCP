@@ -60,3 +60,22 @@ func ServerInterceptor(log *slog.Logger, allowedUIDs []uint32) grpc.UnaryServerI
 		return resp, err
 	}
 }
+
+// ServerStreamInterceptor is ServerInterceptor for streams.
+func ServerStreamInterceptor(log *slog.Logger, allowedUIDs []uint32) grpc.StreamServerInterceptor {
+	return func(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+		p, ok := peer.FromContext(ss.Context())
+		if !ok {
+			return status.Error(codes.PermissionDenied, "no peer information")
+		}
+		pc, ok := p.AuthInfo.(PeerCreds)
+		if !ok || !slices.Contains(allowedUIDs, pc.UID) {
+			log.Warn("agent stream refused", "method", info.FullMethod, "peer", fmt.Sprintf("%v", p.AuthInfo))
+			return status.Error(codes.PermissionDenied, "caller not allowed")
+		}
+		start := time.Now()
+		err := handler(srv, ss)
+		log.Info("agent stream", "method", info.FullMethod, "uid", pc.UID, "pid", pc.PID, "code", status.Code(err).String(), "duration", time.Since(start))
+		return err
+	}
+}

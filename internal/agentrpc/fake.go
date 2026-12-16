@@ -23,6 +23,7 @@ import (
 type Fake struct {
 	mu           sync.Mutex
 	acme         fakeChallenges
+	helper       fakeHelper
 	calls        []string
 	files        map[string]fakeFile
 	states       map[string]string // unit -> active state

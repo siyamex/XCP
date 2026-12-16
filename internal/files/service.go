@@ -64,9 +64,6 @@ func (s *Service) Access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
-	if gerr := apperr.NotOnNode(a.NodeID, "the file manager"); gerr != nil {
-		return nil, gerr
-	}
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {
@@ -101,13 +98,18 @@ func (s *Service) ForAccount(a *store.Account, actorID string) *Account {
 	}}
 }
 
-func (s *Service) client(username string) *userfs.Client {
+func (s *Service) client(username, node string) *userfs.Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.clients[username]
+	key := username + "@" + node
+	c, ok := s.clients[key]
 	if !ok {
-		c = userfs.NewClient(s.Socket(username))
-		s.clients[username] = c
+		if node != "" { // the home is on a node: the request goes through its agent (ADR-0148)
+			c = userfs.NewClientTransport(&agentrpc.TunnelTransport{Agent: s.agent, Username: username})
+		} else {
+			c = userfs.NewClient(s.Socket(username))
+		}
+		s.clients[key] = c
 	}
 	return c
 }
@@ -123,12 +125,12 @@ func noHelper(err error) bool {
 // stream sends a request to the account's helper, starting the helper's
 // socket through the agent first if it is not there.
 func (s *Service) stream(ctx context.Context, a *Account, method, path string, q url.Values, in any) (*http.Response, error) {
-	if err := apperr.NotOnNode(a.NodeID, "the file manager"); err != nil { // the helper that reaches the home is on this server (ADR-0119)
-		return nil, err
+	if a.NodeID != "" { // the router sends the stream to this node
+		ctx = store.WithNode(ctx, a.NodeID)
 	}
-	c := s.client(a.Username)
+	c := s.client(a.Username, a.NodeID)
 	resp, err := c.Stream(ctx, method, path, q, in)
-	if noHelper(err) {
+	if a.NodeID == "" && noHelper(err) {
 		if _, serr := s.agent.UserHelperStart(ctx, &agentv1.UserHelperStartRequest{Username: a.Username}); serr != nil {
 			return nil, serr
 		}

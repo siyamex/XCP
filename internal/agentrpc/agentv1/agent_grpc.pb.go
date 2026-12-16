@@ -30,6 +30,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	AgentService_Ping_FullMethodName                   = "/xcp.agent.v1.AgentService/Ping"
 	AgentService_ACMEChallengePut_FullMethodName       = "/xcp.agent.v1.AgentService/ACMEChallengePut"
+	AgentService_UserHelperTunnel_FullMethodName       = "/xcp.agent.v1.AgentService/UserHelperTunnel"
 	AgentService_ACMEChallengeRemove_FullMethodName    = "/xcp.agent.v1.AgentService/ACMEChallengeRemove"
 	AgentService_NodeCertInstall_FullMethodName        = "/xcp.agent.v1.AgentService/NodeCertInstall"
 	AgentService_ServiceStatus_FullMethodName          = "/xcp.agent.v1.AgentService/ServiceStatus"
@@ -200,6 +201,9 @@ type AgentServiceClient interface {
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
 	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
 	ACMEChallengePut(ctx context.Context, in *ACMEChallengePutRequest, opts ...grpc.CallOption) (*ACMEChallengePutResponse, error)
+	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
+	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
+	UserHelperTunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelMessage, TunnelMessage], error)
 	ACMEChallengeRemove(ctx context.Context, in *ACMEChallengeRemoveRequest, opts ...grpc.CallOption) (*ACMEChallengeRemoveResponse, error)
 	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
 	// certificate the panel's authority signed for server use.
@@ -597,6 +601,19 @@ func (c *agentServiceClient) ACMEChallengePut(ctx context.Context, in *ACMEChall
 	}
 	return out, nil
 }
+
+func (c *agentServiceClient) UserHelperTunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelMessage, TunnelMessage], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[0], AgentService_UserHelperTunnel_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[TunnelMessage, TunnelMessage]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_UserHelperTunnelClient = grpc.BidiStreamingClient[TunnelMessage, TunnelMessage]
 
 func (c *agentServiceClient) ACMEChallengeRemove(ctx context.Context, in *ACMEChallengeRemoveRequest, opts ...grpc.CallOption) (*ACMEChallengeRemoveResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -2206,6 +2223,9 @@ type AgentServiceServer interface {
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
 	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
 	ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error)
+	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
+	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
+	UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error
 	ACMEChallengeRemove(context.Context, *ACMEChallengeRemoveRequest) (*ACMEChallengeRemoveResponse, error)
 	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
 	// certificate the panel's authority signed for server use.
@@ -2589,6 +2609,9 @@ func (UnimplementedAgentServiceServer) Ping(context.Context, *PingRequest) (*Pin
 }
 func (UnimplementedAgentServiceServer) ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ACMEChallengePut not implemented")
+}
+func (UnimplementedAgentServiceServer) UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error {
+	return status.Error(codes.Unimplemented, "method UserHelperTunnel not implemented")
 }
 func (UnimplementedAgentServiceServer) ACMEChallengeRemove(context.Context, *ACMEChallengeRemoveRequest) (*ACMEChallengeRemoveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ACMEChallengeRemove not implemented")
@@ -3126,6 +3149,13 @@ func _AgentService_ACMEChallengePut_Handler(srv interface{}, ctx context.Context
 	}
 	return interceptor(ctx, in, info, handler)
 }
+
+func _AgentService_UserHelperTunnel_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(AgentServiceServer).UserHelperTunnel(&grpc.GenericServerStream[TunnelMessage, TunnelMessage]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_UserHelperTunnelServer = grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]
 
 func _AgentService_ACMEChallengeRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ACMEChallengeRemoveRequest)
@@ -6663,6 +6693,13 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AgentService_FirewallApply_Handler,
 		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "UserHelperTunnel",
+			Handler:       _AgentService_UserHelperTunnel_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+	},
 	Metadata: "xcp/agent/v1/agent.proto",
 }

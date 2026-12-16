@@ -17,6 +17,9 @@ service AgentService {
   rpc Ping(PingRequest) returns (PingResponse);
   // HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
   rpc ACMEChallengePut(ACMEChallengePutRequest) returns (ACMEChallengePutResponse);
+  // One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
+  // following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
+  rpc UserHelperTunnel(stream TunnelMessage) returns (stream TunnelMessage);
   rpc ACMEChallengeRemove(ACMEChallengeRemoveRequest) returns (ACMEChallengeRemoveResponse);
 
   // NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
@@ -529,6 +532,16 @@ message NodeCertInstallRequest {
 
 message NodeCertInstallResponse {
   int64 not_after_unix = 1;
+}
+
+message TunnelMessage {
+  string username = 1;               // first request message: whose helper
+  string method = 2;                 // first request message
+  string path = 3;                   // first request message
+  string query = 4;                  // first request message, already encoded
+  map<string, string> headers = 5;   // first reply message: the helper's response headers
+  int32 status = 6;                  // first reply message
+  bytes data = 7;                    // body bytes, either way
 }
 
 message ACMEChallengePutRequest {

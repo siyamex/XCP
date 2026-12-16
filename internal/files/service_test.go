@@ -153,6 +153,52 @@ func TestFiles(t *testing.T) {
 	if tx, err := svc.ReadText(ctx, acc, ".htaccess", ""); err != nil || tx.Content != "Options -Indexes\n" {
 		t.Fatalf("text: %+v %v", tx, err)
 	}
+	// An account on a node: the same calls go through the node's agent as a tunnel to its helper (ADR-0148).
+	nodeHome := t.TempDir()
+	nfs, err := userfs.Open(nodeHome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { nfs.Close() })
+	fake.SetHelper(userfs.Handler(nfs, func() {}))
+	if err := store.InsertNode(ctx, db.W, &store.Node{ID: "N1", Name: "node1", Address: "10.0.0.2:2444"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetAccountNode(ctx, db.W, b.ID, "N1"); err != nil {
+		t.Fatal(err)
+	}
+	nacc, err := svc.Access(ctx, admin, b.ID)
+	if err != nil {
+		t.Fatalf("the file manager of an account on a node: %v", err)
+	}
+	big := strings.Repeat("0123456789abcdef", 20_000) // 320 KB: more than one chunk each way
+	if _, err := svc.Upload(ctx, client, nacc, "public_html/big.txt", false, strings.NewReader(big)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(nodeHome, "public_html", "big.txt")); string(got) != big {
+		t.Fatalf("the upload reached the node's home with %d bytes, want %d", len(got), len(big))
+	}
+	if _, err := os.Stat(filepath.Join(home, "public_html", "big.txt")); err == nil {
+		t.Fatal("a node account's file was written on this server")
+	}
+	nresp, err := svc.Download(ctx, client, nacc, "public_html/big.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nbody, _ := io.ReadAll(nresp.Body)
+	nresp.Body.Close()
+	if string(nbody) != big || nresp.ContentLength != int64(len(big)) {
+		t.Fatalf("downloaded %d bytes (length %d)", len(nbody), nresp.ContentLength)
+	}
+	if l, err := svc.List(ctx, nacc, "public_html"); err != nil || len(l.Items) != 1 || l.Items[0].Name != "big.txt" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if _, err := svc.List(ctx, nacc, "../.."); !field(err, "path") {
+		t.Errorf("leaving the home through the tunnel: %v", err)
+	}
+	if _, err := svc.List(ctx, nacc, "nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("missing folder through the tunnel: %v", err)
+	}
 	if _, err := accts.Suspend(ctx, client, admin, a.ID, "test"); err != nil {
 		t.Fatal(err)
 	}

@@ -244,6 +244,11 @@ type Client struct {
 	hc *http.Client
 }
 
+// NewClientTransport returns a client that sends its requests through rt (the agent of the node that holds the home).
+func NewClientTransport(rt http.RoundTripper) *Client {
+	return &Client{hc: &http.Client{Transport: rt}}
+}
+
 // NewClient returns a client for the helper listening on socket.
 func NewClient(socket string) *Client {
 	tr := &http.Transport{
