@@ -18,30 +18,31 @@ import (
 type Server struct {
 	agentv1.UnimplementedAgentServiceServer
 
-	Services   agent.Services
-	Files      *agent.Files
-	Accounts   *agent.Accounts
-	Web        *agent.Web
-	DNS        agent.DNSDriver
-	HostCert   *agent.HostCert
-	MySQL      *agent.MySQL
-	Overrides  *agent.Overrides
-	Hooks      *agent.Hooks
-	Trees      *agent.TreeCopier
-	PostgreSQL *agent.PostgreSQL
-	Mail       *agent.Mail
-	FTP        *agent.FTP
-	Cron       *agent.Cron
-	Backups    *agent.Backups
-	Remote     *agent.Remote
-	HostInfo   *agent.HostInfo
-	HostConfig *agent.HostConfig
-	MailQueue  *agent.MailQueue
-	Firewall   *agent.Firewall
-	NodeCerts  *NodeCerts // set on a node: where its certificate is (ADR-0121)
-	Version    string
-	Hostname   string
-	Log        *slog.Logger
+	Services     agent.Services
+	Files        *agent.Files
+	Accounts     *agent.Accounts
+	Web          *agent.Web
+	DNS          agent.DNSDriver
+	HostCert     *agent.HostCert
+	MySQL        *agent.MySQL
+	Overrides    *agent.Overrides
+	Hooks        *agent.Hooks
+	Trees        *agent.TreeCopier
+	PostgreSQL   *agent.PostgreSQL
+	Mail         *agent.Mail
+	FTP          *agent.FTP
+	Cron         *agent.Cron
+	Backups      *agent.Backups
+	Remote       *agent.Remote
+	HostInfo     *agent.HostInfo
+	HostConfig   *agent.HostConfig
+	MailQueue    *agent.MailQueue
+	Firewall     *agent.Firewall
+	NodeCerts    *NodeCerts // set on a node: where its certificate is (ADR-0121)
+	ChallengeDir string     // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
+	Version      string
+	Hostname     string
+	Log          *slog.Logger
 }
 
 // Ping implements agentv1.AgentServiceServer.

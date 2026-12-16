@@ -20,6 +20,8 @@ import (
 
 	"golang.org/x/crypto/acme"
 
+	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -77,6 +79,7 @@ type acmeIssuer struct {
 	client       *acme.Client
 	challengeDir string
 	dns          dnsSolver // DNS-01 for wildcards; nil: none
+	agent        agentrpc.Client
 }
 
 // newACMEIssuer registers (or finds) the ACME account of the settings.
@@ -116,7 +119,7 @@ func (s *Service) newACMEIssuer(ctx context.Context, set Settings) (issuer, erro
 	if _, err := c.Register(rctx, acct, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return nil, fmt.Errorf("ACME account at %s: %w", dir, err)
 	}
-	return &acmeIssuer{client: c, challengeDir: s.challengeDir, dns: s.zones}, nil
+	return &acmeIssuer{client: c, challengeDir: s.challengeDir, dns: s.zones, agent: s.agent}, nil
 }
 
 // tokenRe is the base64url alphabet of ACME tokens; anything else could
@@ -227,6 +230,9 @@ func (a *acmeIssuer) validate(ctx context.Context, z *acme.Authorization) error 
 	if err != nil {
 		return err
 	}
+	if node, _ := store.NodeFrom(ctx); node != "" {
+		return a.validateOnNode(ctx, ch, body, z.URI) // the domain is served by a node: the answer must be there
+	}
 	// Not fsx: it needs openat2, which xcp-api's sandbox (RestrictSUIDSGID)
 	// blocks. The folder belongs to xcp-api's own user, so nobody else can
 	// plant links in it, and os.Root keeps the token inside it. The answer
@@ -248,5 +254,19 @@ func (a *acmeIssuer) validate(ctx context.Context, z *acme.Authorization) error 
 		return err
 	}
 	_, err = a.client.WaitAuthorization(ctx, z.URI)
+	return err
+}
+
+// validateOnNode publishes the HTTP-01 answer through the node's agent (the router sends it to the node the context names), asks the CA to look, and takes
+// it away again.
+func (a *acmeIssuer) validateOnNode(ctx context.Context, ch *acme.Challenge, body, authURI string) error {
+	if _, err := a.agent.ACMEChallengePut(ctx, &agentv1.ACMEChallengePutRequest{Username: "acme", Token: ch.Token, Body: body}); err != nil {
+		return fmt.Errorf("publish the challenge on the node: %w", err)
+	}
+	defer a.agent.ACMEChallengeRemove(context.WithoutCancel(ctx), &agentv1.ACMEChallengeRemoveRequest{Username: "acme", Token: ch.Token}) //nolint:errcheck // best effort; the token is useless afterwards
+	if _, err := a.client.Accept(ctx, ch); err != nil {
+		return err
+	}
+	_, err := a.client.WaitAuthorization(ctx, authURI)
 	return err
 }

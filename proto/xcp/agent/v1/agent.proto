@@ -15,6 +15,9 @@ option go_package = "github.com/siyamex/XCP/internal/agentrpc/agentv1;agentv1";
 service AgentService {
   // Ping reports that the agent is up, and its version.
   rpc Ping(PingRequest) returns (PingResponse);
+  // HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
+  rpc ACMEChallengePut(ACMEChallengePutRequest) returns (ACMEChallengePutResponse);
+  rpc ACMEChallengeRemove(ACMEChallengeRemoveRequest) returns (ACMEChallengeRemoveResponse);
 
   // NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
   // certificate the panel's authority signed for server use.
@@ -527,6 +530,21 @@ message NodeCertInstallRequest {
 message NodeCertInstallResponse {
   int64 not_after_unix = 1;
 }
+
+message ACMEChallengePutRequest {
+  string username = 1; // routes the call to the account's node
+  string token = 2;
+  string body = 3;
+}
+
+message ACMEChallengePutResponse {}
+
+message ACMEChallengeRemoveRequest {
+  string username = 1;
+  string token = 2;
+}
+
+message ACMEChallengeRemoveResponse {}
 
 message PingRequest {}
 

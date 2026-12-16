@@ -131,7 +131,17 @@ func (s *Service) account(ctx context.Context, r jobs.Reporter, a *store.Account
 	getIssuer func() (issuer, error), res *result,
 ) (bool, error) {
 	if a.NodeID != "" {
-		return false, nil // the answers to the CA's challenge are written here, and the node serves the domain (ADR-0119)
+		// The node serves the domain: it must point to the node, and the answer to the CA's challenge is published there (ADR-0147).
+		n, err := s.db.NodeByID(ctx, a.NodeID)
+		if err != nil {
+			return false, err
+		}
+		if n.PublicIP == "" {
+			r.Logf("account %s is on node %s, which has no public address: AutoSSL skips it", a.Username, n.Name)
+			return false, nil
+		}
+		ours = []string{n.PublicIP}
+		ctx = store.WithNode(ctx, a.NodeID)
 	}
 	ds, err := s.db.ListDomains(ctx, a.ID)
 	if err != nil {

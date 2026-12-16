@@ -22,6 +22,7 @@ import (
 // real agent, records every call, and never touches the system.
 type Fake struct {
 	mu           sync.Mutex
+	acme         fakeChallenges
 	calls        []string
 	files        map[string]fakeFile
 	states       map[string]string // unit -> active state

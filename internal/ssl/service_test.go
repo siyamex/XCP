@@ -48,7 +48,8 @@ type testCA struct {
 	cert   *x509.Certificate
 	mu     sync.Mutex
 	issued [][]string
-	fail   string // names containing this fail
+	fail   string   // names containing this fail
+	nodes  []string // "names@node" of every issue
 }
 
 func newTestCA(t *testing.T) *testCA {
@@ -93,9 +94,11 @@ func (ca *testCA) issuedNames() [][]string {
 	return slices.Clone(ca.issued)
 }
 
-func (ca *testCA) Issue(_ context.Context, names []string, key crypto.Signer) (string, error) {
+func (ca *testCA) Issue(ctx context.Context, names []string, key crypto.Signer) (string, error) {
 	ca.mu.Lock()
 	defer ca.mu.Unlock()
+	n, _ := store.NodeFrom(ctx)
+	ca.nodes = append(ca.nodes, strings.Join(names, " ")+"@"+n)
 	if ca.fail != "" && strings.Contains(strings.Join(names, " "), ca.fail) {
 		return "", errors.New("urn:ietf:params:acme:error:unauthorized: invalid response from the server")
 	}
@@ -126,6 +129,7 @@ type env struct {
 	ca    *testCA
 	admin *auth.Principal
 	pkgID string
+	hosts zones.StaticHosts
 }
 
 func newEnv(t *testing.T) *env {
@@ -185,7 +189,7 @@ func newEnv(t *testing.T) *env {
 	done := make(chan struct{})
 	go func() { w.Run(runCtx); close(done) }()
 	t.Cleanup(func() { stop(); <-done })
-	return &env{svc: svc, doms: doms, accts: accts, plans: pl, db: db, q: q, fake: fake, ca: ca, admin: admin, pkgID: pkgs[0].ID}
+	return &env{svc: svc, doms: doms, accts: accts, plans: pl, db: db, q: q, fake: fake, ca: ca, admin: admin, pkgID: pkgs[0].ID, hosts: hosts}
 }
 
 func (e *env) waitJob(t *testing.T, id string) *jobs.Job {
@@ -537,5 +541,33 @@ func TestPanelHostCertificates(t *testing.T) {
 	}
 	if _, err := e.svc.PanelHostTLS(ctx, "bob.example"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("the old name still has one: %v", err)
+	}
+}
+
+func TestAutoSSLOnANode(t *testing.T) {
+	e := newEnv(t)
+	e.hosts["nodeshop.net"] = []string{"203.0.113.50"} // the node's address
+	a, _ := e.account(t, "alice", "example.com")
+	if _, err := e.doms.Add(ctx, client, e.admin, a.ID, domains.AddInput{Kind: store.DomainAddon, Name: "nodeshop.net"}); err != nil {
+		t.Fatal(err)
+	}
+	n := &store.Node{ID: "N1", Name: "node1", Address: "10.0.0.2:2444", PublicIP: "203.0.113.50"}
+	if err := store.InsertNode(ctx, e.db.W, n); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetAccountNode(ctx, e.db.W, a.ID, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.run(t, e.admin, a.ID)
+	got := strings.Join(e.ca.nodes, "; ")
+	if !strings.Contains(got, "nodeshop.net@N1") {
+		t.Fatalf("a domain on a node must be issued with the node in the context: %q", got)
+	}
+	if strings.Contains(got, "example.com") {
+		t.Fatalf("example.com points to the controller, not the node: %q", got)
+	}
+	st := e.ssl(t, e.admin, a.ID)
+	if st["nodeshop.net"].Certificate == nil || st["example.com"].Status != store.SSLSkipped || !strings.Contains(st["example.com"].Detail, "203.0.113.50") {
+		t.Fatalf("%+v", st)
 	}
 }

@@ -29,6 +29,8 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AgentService_Ping_FullMethodName                   = "/xcp.agent.v1.AgentService/Ping"
+	AgentService_ACMEChallengePut_FullMethodName       = "/xcp.agent.v1.AgentService/ACMEChallengePut"
+	AgentService_ACMEChallengeRemove_FullMethodName    = "/xcp.agent.v1.AgentService/ACMEChallengeRemove"
 	AgentService_NodeCertInstall_FullMethodName        = "/xcp.agent.v1.AgentService/NodeCertInstall"
 	AgentService_ServiceStatus_FullMethodName          = "/xcp.agent.v1.AgentService/ServiceStatus"
 	AgentService_ServiceAction_FullMethodName          = "/xcp.agent.v1.AgentService/ServiceAction"
@@ -196,6 +198,9 @@ const (
 type AgentServiceClient interface {
 	// Ping reports that the agent is up, and its version.
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
+	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
+	ACMEChallengePut(ctx context.Context, in *ACMEChallengePutRequest, opts ...grpc.CallOption) (*ACMEChallengePutResponse, error)
+	ACMEChallengeRemove(ctx context.Context, in *ACMEChallengeRemoveRequest, opts ...grpc.CallOption) (*ACMEChallengeRemoveResponse, error)
 	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
 	// certificate the panel's authority signed for server use.
 	NodeCertInstall(ctx context.Context, in *NodeCertInstallRequest, opts ...grpc.CallOption) (*NodeCertInstallResponse, error)
@@ -577,6 +582,26 @@ func (c *agentServiceClient) Ping(ctx context.Context, in *PingRequest, opts ...
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PingResponse)
 	err := c.cc.Invoke(ctx, AgentService_Ping_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ACMEChallengePut(ctx context.Context, in *ACMEChallengePutRequest, opts ...grpc.CallOption) (*ACMEChallengePutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ACMEChallengePutResponse)
+	err := c.cc.Invoke(ctx, AgentService_ACMEChallengePut_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ACMEChallengeRemove(ctx context.Context, in *ACMEChallengeRemoveRequest, opts ...grpc.CallOption) (*ACMEChallengeRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ACMEChallengeRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_ACMEChallengeRemove_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2179,6 +2204,9 @@ func (c *agentServiceClient) FirewallApply(ctx context.Context, in *FirewallAppl
 type AgentServiceServer interface {
 	// Ping reports that the agent is up, and its version.
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
+	// HTTP-01 answers for a certificate of a domain served by this machine (ADR-0147): the controller asks the account's node to publish one.
+	ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error)
+	ACMEChallengeRemove(context.Context, *ACMEChallengeRemoveRequest) (*ACMEChallengeRemoveResponse, error)
 	// NodeCertInstall replaces the certificate a node serves its agent with (ADR-0121). Only a node that listens for its panel takes it, and only a
 	// certificate the panel's authority signed for server use.
 	NodeCertInstall(context.Context, *NodeCertInstallRequest) (*NodeCertInstallResponse, error)
@@ -2558,6 +2586,12 @@ type UnimplementedAgentServiceServer struct{}
 
 func (UnimplementedAgentServiceServer) Ping(context.Context, *PingRequest) (*PingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedAgentServiceServer) ACMEChallengePut(context.Context, *ACMEChallengePutRequest) (*ACMEChallengePutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ACMEChallengePut not implemented")
+}
+func (UnimplementedAgentServiceServer) ACMEChallengeRemove(context.Context, *ACMEChallengeRemoveRequest) (*ACMEChallengeRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ACMEChallengeRemove not implemented")
 }
 func (UnimplementedAgentServiceServer) NodeCertInstall(context.Context, *NodeCertInstallRequest) (*NodeCertInstallResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method NodeCertInstall not implemented")
@@ -3071,6 +3105,42 @@ func _AgentService_Ping_Handler(srv interface{}, ctx context.Context, dec func(i
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).Ping(ctx, req.(*PingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ACMEChallengePut_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ACMEChallengePutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ACMEChallengePut(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ACMEChallengePut_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ACMEChallengePut(ctx, req.(*ACMEChallengePutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ACMEChallengeRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ACMEChallengeRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ACMEChallengeRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ACMEChallengeRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ACMEChallengeRemove(ctx, req.(*ACMEChallengeRemoveRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -5947,6 +6017,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _AgentService_Ping_Handler,
+		},
+		{
+			MethodName: "ACMEChallengePut",
+			Handler:    _AgentService_ACMEChallengePut_Handler,
+		},
+		{
+			MethodName: "ACMEChallengeRemove",
+			Handler:    _AgentService_ACMEChallengeRemove_Handler,
 		},
 		{
 			MethodName: "NodeCertInstall",
