@@ -2231,6 +2231,18 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/dispute-cleared:
+    post:
+      tags: [server]
+      summary: Clear an order's dispute flag
+      description: "ADR-0144. After the dispute was dealt with in the Stripe dashboard (won, lost or withdrawn). Removes the flag and its note; the order, account and subscription are not touched. 409 not_disputed when there is no flag."
+      operationId: clearDispute
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Cleared. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/orders/{id}/retry:
     post:
       tags: [server]

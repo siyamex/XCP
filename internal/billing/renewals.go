@@ -740,3 +740,20 @@ func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains
 	q(&domains, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
 	return attention, disputes, domains, err
 }
+
+// ClearDispute is the admin saying the dispute is dealt with (won, lost or withdrawn): the flag and its note go.
+func (s *Service) ClearDispute(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET disputed_at = NULL, detail = '' WHERE id = ? AND disputed_at IS NOT NULL`, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return apperr.NewConflict("not_disputed", "this order has no dispute flag")
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.dispute_cleared", id, nil))
+	})
+}

@@ -2229,6 +2229,8 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "clearDispute": "Clear dispute",
+    "confirmClear": "Is the dispute dealt with in the Stripe dashboard? The flag and its note go; nothing else changes.",
     "sumDisputes": "Disputed payments",
     "disputed": "Disputed",
     "pageHelp": "The words on the public store page. Empty fields keep the page's own text; with a terms address, the order form says that ordering accepts them.",

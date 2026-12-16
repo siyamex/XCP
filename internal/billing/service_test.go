@@ -1257,3 +1257,33 @@ func TestStripeRefundAndDisputeEvents(t *testing.T) {
 		t.Fatal("an unsigned refund event was accepted")
 	}
 }
+
+func TestClearDispute(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	o := r.order("PBIG", "jan")
+	body := fmt.Sprintf(`{"id":"evt_x1","type":"checkout.session.completed","data":{"object":{"id":"cs_1","payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_j"}}}`, o.ID)
+	if err := r.hook(body); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	var cf *apperr.Conflict
+	if err := r.s.ClearDispute(ctx, c, r.admin, o.ID); !errors.As(err, &cf) || cf.Code != "not_disputed" {
+		t.Fatalf("%v", err)
+	}
+	if err := r.hook(`{"id":"evt_x2","type":"charge.dispute.created","data":{"object":{"id":"du_1","payment_intent":"pi_j","reason":"fraudulent"}}}`); err != nil {
+		t.Fatal(err)
+	}
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if err := r.s.ClearDispute(ctx, c, user, o.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := r.s.ClearDispute(ctx, c, r.admin, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	os, _ := r.s.Orders(ctx, r.admin)
+	if os[0].Disputed || os[0].Detail != "" || os[0].Status != Active {
+		t.Fatalf("%+v", os[0])
+	}
+}

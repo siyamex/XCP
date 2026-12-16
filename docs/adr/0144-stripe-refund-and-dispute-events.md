@@ -16,3 +16,8 @@ Add the two events to the webhook endpoint in the Stripe dashboard (the settings
 
 Not done: a dispute that is won or lost (`charge.dispute.closed`) is not followed, so the flag stays until the admin deals with it by hand (there is no clear button yet);
 an `amount` refunded in several partial steps adds nothing up. Unit-tested against signed fake events; not run against Stripe.
+
+## Addendum: clearing the flag
+
+`POST /billing/orders/{id}/dispute-cleared` and a "Clear dispute" button on the order remove the flag and its note once the admin has dealt with the dispute in the Stripe
+dashboard (409 `not_disputed` when there is none). Audited; nothing else changes. The outcome (won or lost) is still not recorded.

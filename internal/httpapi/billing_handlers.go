@@ -305,3 +305,11 @@ func (s *Server) billingSummary(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+func (s *Server) clearDispute(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.ClearDispute(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
