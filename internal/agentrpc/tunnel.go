@@ -21,7 +21,13 @@ import (
 const tunnelChunk = 64 << 10
 
 // tunnelReplyHeaders are the helper's response headers worth carrying back.
-var tunnelReplyHeaders = []string{"Content-Type", "Content-Length", "Content-Disposition", "X-Entry-Name", "Last-Modified"}
+var tunnelReplyHeaders = []string{"Content-Type", "Content-Length", "Content-Disposition", "X-Entry-Name", "Last-Modified", "Upgrade", "Connection", "Sec-WebSocket-Accept", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions"}
+
+// tunnelRequestHeaders are the request headers of a WebSocket upgrade (the terminal); no other request header is carried.
+var tunnelRequestHeaders = []string{"Upgrade", "Connection", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions"}
+
+// terminalPath is the one path that is the account's terminal helper, not its file helper.
+const terminalPath = "/v1/terminal"
 
 // UserHelperTunnel implements agentv1.AgentServiceServer: it makes one HTTP request to the account's file helper (xcp-userd, as the account) and streams
 // the answer back. It is how the controller's file manager reaches a home that is on this machine (ADR-0148). Only the helper's socket of an account of
@@ -35,8 +41,12 @@ func (s *Server) UserHelperTunnel(stream grpc.BidiStreamingServer[agentv1.Tunnel
 	if err := checkTunnelHead(head); err != nil {
 		return err
 	}
-	if err := s.Accounts.StartUserHelper(ctx, head.GetUsername(), false); err != nil {
+	terminal := head.GetPath() == terminalPath
+	if err := s.Accounts.StartUserHelper(ctx, head.GetUsername(), terminal); err != nil {
 		return s.toStatus(err)
+	}
+	if terminal {
+		return serveTunnel(ctx, stream, head, agent.UserTerminalSocket(head.GetUsername()))
 	}
 	return serveTunnel(ctx, stream, head, agent.UserHelperSocket(head.GetUsername()))
 }
@@ -88,6 +98,13 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
+	upgrade := false
+	for _, k := range tunnelRequestHeaders {
+		if v := head.GetHeaders()[k]; v != "" {
+			req.Header.Set(k, v)
+			upgrade = upgrade || k == "Upgrade"
+		}
+	}
 	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
 	}, DisableKeepAlives: true}
@@ -105,6 +122,9 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 	}
 	if err := stream.Send(&agentv1.TunnelMessage{Status: int32(res.StatusCode), Headers: hdr}); err != nil { //nolint:gosec // G115: an HTTP status
 		return err
+	}
+	if rw, ok := res.Body.(io.ReadWriteCloser); ok && upgrade && res.StatusCode == http.StatusSwitchingProtocols {
+		return pumpUpgraded(stream, rw)
 	}
 	buf := make([]byte, tunnelChunk)
 	for {
@@ -138,32 +158,45 @@ func (t *TunnelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	head := &agentv1.TunnelMessage{Username: t.Username, Method: req.Method, Path: req.URL.EscapedPath(), Query: req.URL.RawQuery}
+	upgrade := req.Header.Get("Upgrade") != ""
+	if upgrade {
+		head.Headers = map[string]string{}
+		for _, k := range tunnelRequestHeaders {
+			if v := req.Header.Get(k); v != "" {
+				head.Headers[k] = v
+			}
+		}
+	}
 	if err := st.Send(head); err != nil {
 		return nil, err
 	}
 	sendDone := make(chan error, 1)
-	go func() {
-		defer close(sendDone)
-		if req.Body != nil {
-			buf := make([]byte, tunnelChunk)
-			for {
-				n, rerr := req.Body.Read(buf)
-				if n > 0 {
-					if err := st.Send(&agentv1.TunnelMessage{Data: append([]byte(nil), buf[:n]...)}); err != nil {
-						sendDone <- err
-						return
+	if upgrade { // the stream stays open both ways: the connection is the WebSocket
+		close(sendDone)
+	} else {
+		go func() {
+			defer close(sendDone)
+			if req.Body != nil {
+				buf := make([]byte, tunnelChunk)
+				for {
+					n, rerr := req.Body.Read(buf)
+					if n > 0 {
+						if err := st.Send(&agentv1.TunnelMessage{Data: append([]byte(nil), buf[:n]...)}); err != nil {
+							sendDone <- err
+							return
+						}
 					}
-				}
-				if rerr != nil {
-					if !errors.Is(rerr, io.EOF) {
-						sendDone <- rerr
+					if rerr != nil {
+						if !errors.Is(rerr, io.EOF) {
+							sendDone <- rerr
+						}
+						break
 					}
-					break
 				}
 			}
-		}
-		_ = st.CloseSend()
-	}()
+			_ = st.CloseSend()
+		}()
+	}
 	first, err := st.Recv()
 	if err != nil {
 		select {
@@ -178,6 +211,9 @@ func (t *TunnelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	res := &http.Response{
 		StatusCode: int(first.GetStatus()), Status: http.StatusText(int(first.GetStatus())), Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
 		Header: http.Header{}, Request: req, Body: &tunnelBody{st: st},
+	}
+	if upgrade && first.GetStatus() == http.StatusSwitchingProtocols {
+		res.Body = &tunnelConn{tunnelBody{st: st}}
 	}
 	for k, v := range first.GetHeaders() {
 		res.Header.Set(k, v)
@@ -338,6 +374,50 @@ func (w *tunnelWriter) Write(p []byte) (int, error) {
 	for off := 0; off < len(p); off += tunnelChunk {
 		end := min(off+tunnelChunk, len(p))
 		w.out <- &agentv1.TunnelMessage{Data: append([]byte(nil), p[off:end]...)}
+	}
+	return len(p), nil
+}
+
+// pumpUpgraded relays an upgraded connection (the terminal's WebSocket) between the stream and the helper until either side ends.
+func pumpUpgraded(stream grpc.BidiStreamingServer[agentv1.TunnelMessage, agentv1.TunnelMessage], rw io.ReadWriteCloser) error {
+	defer rw.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			m, err := stream.Recv()
+			if err != nil {
+				_ = rw.Close()
+				return
+			}
+			if _, err := rw.Write(m.GetData()); err != nil {
+				return
+			}
+		}
+	}()
+	buf := make([]byte, tunnelChunk)
+	for {
+		n, err := rw.Read(buf)
+		if n > 0 {
+			if serr := stream.Send(&agentv1.TunnelMessage{Data: append([]byte(nil), buf[:n]...)}); serr != nil {
+				return serr
+			}
+		}
+		if err != nil {
+			return nil // the helper closed it
+		}
+	}
+}
+
+// tunnelConn is the body of a 101 response: the upgraded connection, which a WebSocket client reads and writes.
+type tunnelConn struct{ tunnelBody }
+
+func (c *tunnelConn) Write(p []byte) (int, error) {
+	for off := 0; off < len(p); off += tunnelChunk {
+		end := min(off+tunnelChunk, len(p))
+		if err := c.st.Send(&agentv1.TunnelMessage{Data: append([]byte(nil), p[off:end]...)}); err != nil {
+			return off, err
+		}
 	}
 	return len(p), nil
 }

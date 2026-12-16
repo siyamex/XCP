@@ -68,9 +68,6 @@ func (s *Service) Access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
-	if gerr := apperr.NotOnNode(a.NodeID, "the terminal"); gerr != nil {
-		return nil, gerr
-	}
 	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
 	if err != nil {
 		return nil, err
@@ -127,6 +124,13 @@ func (s *Service) Open(ctx context.Context, c auth.Client, p *auth.Principal, ac
 	if err != nil {
 		return nil, err
 	}
+	if a.NodeID != "" { // the shell is on the node: its terminal helper is reached through the node's agent (ADR-0149)
+		conn, err := s.dialNode(store.WithNode(ctx, a.NodeID), a.Username, cols, rows)
+		if err != nil {
+			return nil, err
+		}
+		return s.opened(ctx, c, p, a, conn)
+	}
 	conn, err := s.dial(ctx, a.Username, cols, rows)
 	if noHelper(err) {
 		if _, serr := s.agent.UserHelperStart(ctx, &agentv1.UserHelperStartRequest{Username: a.Username, Terminal: true}); serr != nil {
@@ -137,7 +141,12 @@ func (s *Service) Open(ctx context.Context, c auth.Client, p *auth.Principal, ac
 	if err != nil {
 		return nil, err
 	}
-	sess := &Session{Helper: conn, Account: a, opened: time.Now(), s: s, event: event(c, p, "terminal.open", a, map[string]any{"username": a.Username})}
+	return s.opened(ctx, c, p, a, conn)
+}
+
+// opened records the terminal being opened and returns its session.
+func (s *Service) opened(ctx context.Context, c auth.Client, p *auth.Principal, a *store.Account, conn *websocket.Conn) (*Session, error) {
+	sess := &Session{Helper: conn, Account: a, opened: time.Now(), s: s, event: event(c, p, "terminal.open", a, map[string]any{"username": a.Username, "node": a.NodeID})}
 	if err := s.audit.Record(ctx, sess.event); err != nil {
 		_ = conn.CloseNow()
 		return nil, err
@@ -177,6 +186,15 @@ func (s *Service) dialSocket(ctx context.Context, socket string, cols, rows int)
 		},
 		ResponseHeaderTimeout: 15 * time.Second,
 	}}
+	return dialWith(ctx, hc, cols, rows)
+}
+
+// dialNode opens the terminal of an account on a node through the node's agent; ctx names the node.
+func (s *Service) dialNode(ctx context.Context, username string, cols, rows int) (*websocket.Conn, error) {
+	return dialWith(ctx, &http.Client{Transport: &agentrpc.TunnelTransport{Agent: s.agent, Username: username}}, cols, rows)
+}
+
+func dialWith(ctx context.Context, hc *http.Client, cols, rows int) (*websocket.Conn, error) {
 	q := url.Values{"cols": {strconv.Itoa(cols)}, "rows": {strconv.Itoa(rows)}}
 	// On success the response's body is the WebSocket's connection.
 	conn, resp, err := websocket.Dial(ctx, "ws://xcp-term/v1/terminal?"+q.Encode(), &websocket.DialOptions{HTTPClient: hc}) //nolint:bodyclose // see above; closed below on failure
