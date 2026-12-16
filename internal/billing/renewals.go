@@ -325,3 +325,31 @@ func (s *Service) CancelSubscription(ctx context.Context, c auth.Client, p *auth
 		return s.audit.RecordTx(ctx, tx, e)
 	})
 }
+
+// Receipt is what a customer may keep: proof of one payment. There is no tax line (see ADR-0131).
+type Receipt struct {
+	Number      int64     `json:"number"`
+	Date        time.Time `json:"date"`
+	Kind        string    `json:"kind"`
+	Package     string    `json:"package"`
+	Domain      string    `json:"domain,omitempty"`
+	Email       string    `json:"email"`
+	AmountMinor int64     `json:"amount_minor"`
+	Currency    string    `json:"currency"`
+}
+
+// Receipt returns the receipt of a paid order; the order id is the secret, as for its status.
+func (s *Service) Receipt(ctx context.Context, id string) (Receipt, error) {
+	var x Receipt
+	var paid string
+	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
+		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency)
+	if errors.Is(err, sql.ErrNoRows) {
+		return x, store.ErrNotFound
+	}
+	if err != nil {
+		return x, err
+	}
+	x.Date, err = store.ParseTime(paid)
+	return x, err
+}

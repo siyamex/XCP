@@ -1615,6 +1615,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/orders/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The receipt of a paid order (public)
+         * @description ADR-0131. The order id is the secret. 404 until the order is paid. No tax is shown: the store does not compute any.
+         */
+        get: operations["storeReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/renew": {
         parameters: {
             query?: never;
@@ -8799,6 +8819,20 @@ export interface components {
             /** @enum {string} */
             state: "active" | "suspended";
         };
+        StoreReceipt: {
+            /** Format: int64 */
+            number: number;
+            /** Format: date-time */
+            date: string;
+            /** @enum {string} */
+            kind: "new" | "renewal";
+            package: string;
+            domain?: string;
+            email: string;
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -14488,6 +14522,29 @@ export interface operations {
                     "application/json": {
                         status: string;
                     };
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    storeReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreReceipt"];
                 };
             };
             404: components["responses"]["Problem"];

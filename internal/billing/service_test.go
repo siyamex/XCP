@@ -577,3 +577,32 @@ func TestAdminManagesSubscriptions(t *testing.T) {
 		t.Fatal("a cancelled subscription was renewed")
 	}
 }
+
+func TestReceiptsAreNumbered(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	a, b := r.order("PBIG", "jo"), r.order("PBIG", "kim")
+	if _, err := r.s.Receipt(ctx, a.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("an unpaid order has a receipt: %v", err)
+	}
+	if err := r.hook(completed("evt_j1", b.ID, "cs_2", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.hook(completed("evt_j2", b.ID, "cs_2", 500, "usd")); err != nil { // a replay keeps its number
+		t.Fatal(err)
+	}
+	if err := r.hook(completed("evt_j3", a.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	rb, err := r.s.Receipt(ctx, b.ID)
+	if err != nil || rb.Number != 1 || rb.AmountMinor != 500 || rb.Email != "kim@example.com" || rb.Package != "PBIG" || rb.Kind != "new" {
+		t.Fatalf("%+v %v", rb, err)
+	}
+	if ra, err := r.s.Receipt(ctx, a.ID); err != nil || ra.Number != 2 {
+		t.Fatalf("%+v %v", ra, err)
+	}
+	if _, err := r.s.Receipt(ctx, "nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+}

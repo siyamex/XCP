@@ -1934,6 +1934,17 @@ paths:
       responses:
         "200": { description: The status., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/receipt:
+    get:
+      tags: [server]
+      summary: The receipt of a paid order (public)
+      description: "ADR-0131. The order id is the secret. 404 until the order is paid. No tax is shown: the store does not compute any."
+      operationId: storeReceipt
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The receipt., content: { application/json: { schema: { $ref: "#/components/schemas/StoreReceipt" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
   /store/renew:
     post:
       tags: [server]
@@ -10093,6 +10104,18 @@ components:
         cycle: { type: string, enum: [monthly, yearly] }
         paid_until: { type: string, format: date-time }
         state: { type: string, enum: [active, suspended] }
+    StoreReceipt:
+      type: object
+      required: [number, date, kind, package, email, amount_minor, currency]
+      properties:
+        number: { type: integer, format: int64 }
+        date: { type: string, format: date-time }
+        kind: { type: string, enum: [new, renewal] }
+        package: { type: string }
+        domain: { type: string }
+        email: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]

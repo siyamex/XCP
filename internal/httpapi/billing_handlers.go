@@ -166,3 +166,12 @@ func (s *Server) deleteSubscription(w http.ResponseWriter, r *http.Request) erro
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) storeReceipt(w http.ResponseWriter, r *http.Request) error {
+	x, err := s.Billing.Receipt(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, x)
+	return nil
+}

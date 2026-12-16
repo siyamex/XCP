@@ -8,6 +8,7 @@ import { BrandFooter, BrandMark } from "../branding";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
+import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 
 type Plan = components["schemas"]["StorePlan"];
@@ -41,8 +42,9 @@ function Status({ id, canceled }: { id: string; canceled: boolean }) {
     <Card className="space-y-3">
       {st === "active" ? <>
         <CardTitle>{t("store.ready")}</CardTitle><p>{t("store.readyHelp")}</p>
+        <Receipt id={id} />
         <Link to="/login"><Button>{t("store.signIn")}</Button></Link>
-      </> : st === "paid" ? <><CardTitle>{t("store.setting")}</CardTitle><p>{t("store.settingHelp")}</p></>
+      </> : st === "paid" ? <><CardTitle>{t("store.setting")}</CardTitle><p>{t("store.settingHelp")}</p><Receipt id={id} /></>
         : canceled ? <><CardTitle>{t("store.canceled")}</CardTitle><Link to="/store"><Button variant="secondary">{t("store.back")}</Button></Link></>
         : st === "awaiting_payment" ? <><CardTitle>{t("store.waiting")}</CardTitle><p>{t("store.waitingHelp")}</p></>
         : <ErrorAlert error={q.error} />}
@@ -118,5 +120,22 @@ function RenewCard() {
         <div><Button type="submit" variant="secondary" disabled={renew.isPending}>{t("store.renew")}</Button></div>
       </form>
     </Card>
+  );
+}
+
+/** The receipt of a paid order, printable. */
+function Receipt({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["store-receipt", id], retry: false, queryFn: () => unwrap(api.GET("/store/orders/{id}/receipt", { params: { path: { id } } })) });
+  if (!q.data) return null;
+  const r = q.data;
+  return (
+    <div className="space-y-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
+      <div className="font-semibold">{t("store.receipt", { n: r.number })}</div>
+      <div>{fmtDate(r.date)} · {r.email}</div>
+      <div>{r.package}{r.domain ? ` · ${r.domain}` : ""}{r.kind === "renewal" ? ` (${t("billing.renewal")})` : ""}</div>
+      <div className="font-medium">{money(r.amount_minor, r.currency)}</div>
+      <Button type="button" variant="ghost" onClick={() => window.print()}>{t("store.print")}</Button>
+    </div>
   );
 }

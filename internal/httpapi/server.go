@@ -217,6 +217,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/store/orders", access: public, h: s.storeOrder},
 		{method: "GET", path: "/api/v1/store/orders/{id}", access: public, h: s.storeOrderStatus},
 		{method: "POST", path: "/api/v1/store/renew", access: public, h: s.storeRenew},
+		{method: "GET", path: "/api/v1/store/orders/{id}/receipt", access: public, h: s.storeReceipt},
 		{method: "POST", path: "/api/v1/store/stripe-webhook", access: public, h: s.storeWebhook},
 		{method: "GET", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.getBillingSettings},
 		{method: "PUT", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.putBillingSettings},

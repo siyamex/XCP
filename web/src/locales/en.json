@@ -2272,6 +2272,8 @@
     "noOrders": "No orders yet."
   },
   "store": {
+    "receipt": "Receipt no. {{n}}",
+    "print": "Print",
     "per": { "monthly": "per month", "yearly": "per year" },
     "renewTitle": "Renew your hosting",
     "renewHelp": "Enter your username and the email you ordered with. This also works when your account is suspended for a missing payment; paying lifts the suspension.",
