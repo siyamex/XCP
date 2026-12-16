@@ -2002,6 +2002,79 @@ paths:
       responses:
         "200": { description: The receipt., content: { application/json: { schema: { $ref: "#/components/schemas/StoreReceipt" } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /store/domains/search:
+    get:
+      tags: [server]
+      summary: Is a domain free, and what does it cost here (public)
+      description: "ADR-0141. Asks the public RDAP registries (no registrar account needed). available is null when the registry could not be asked; orderable is true only when the ending is sold here and the name is free. Counts against the same per-address limit as the order forms."
+      operationId: searchDomain
+      security: []
+      parameters: [{ name: name, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The answer., content: { application/json: { schema: { $ref: "#/components/schemas/DomainSearchResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /store/domain-orders:
+    post:
+      tags: [server]
+      summary: Buy a domain for some years (public)
+      description: "ADR-0141. Opens a Stripe Checkout like a hosting order. The domain is registered by hand at the owner's registrar after the payment: the order stays paid until the admin marks it registered, and the customer is written to at both steps. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked."
+      operationId: orderDomain
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 } } } } }
+      responses:
+        "201": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /billing/domain-prices:
+    get:
+      tags: [server]
+      summary: The price of each ending sold (admin only)
+      operationId: listDomainPrices
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The prices., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DomainPrice" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/domain-prices/{tld}:
+    put:
+      tags: [server]
+      summary: Sell an ending (com, co.uk) at a price for one year
+      operationId: putDomainPrice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: tld, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [price_minor, currency, enabled], properties: { price_minor: { type: integer, format: int64 }, currency: { type: string }, enabled: { type: boolean } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/DomainPrice" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Stop selling an ending
+      operationId: deleteDomainPrice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: tld, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/registered:
+    post:
+      tags: [server]
+      summary: Mark a paid domain order as registered
+      description: "After registering the name at the registrar. The order turns active and the customer gets a mail. 409 not_paid for an order that is not a paid, unregistered domain order."
+      operationId: markDomainRegistered
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Marked. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /store/renew:
     post:
       tags: [server]
@@ -10184,7 +10257,7 @@ components:
       properties:
         number: { type: integer, format: int64 }
         date: { type: string, format: date-time }
-        kind: { type: string, enum: [new, renewal] }
+        kind: { type: string, enum: [new, renewal, domain] }
         package: { type: string }
         domain: { type: string }
         email: { type: string }
@@ -10217,11 +10290,29 @@ components:
               order_id: { type: string }
               number: { type: integer, format: int64 }
               date: { type: string, format: date-time }
-              kind: { type: string, enum: [new, renewal] }
+              kind: { type: string, enum: [new, renewal, domain] }
               package: { type: string }
               amount_minor: { type: integer, format: int64 }
               currency: { type: string }
               refunded: { type: boolean }
+    DomainPrice:
+      type: object
+      required: [tld, price_minor, currency, enabled]
+      properties:
+        tld: { type: string }
+        price_minor: { type: integer, format: int64, description: "For one year." }
+        currency: { type: string }
+        enabled: { type: boolean }
+    DomainSearchResult:
+      type: object
+      required: [domain, tld, available, orderable, price_minor, currency]
+      properties:
+        domain: { type: string }
+        tld: { type: string }
+        available: { type: boolean, nullable: true }
+        orderable: { type: boolean }
+        price_minor: { type: integer, format: int64 }
+        currency: { type: string }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]
@@ -10234,7 +10325,7 @@ components:
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
         status: { type: string, enum: [awaiting_payment, paid, active, needs_attention] }
-        kind: { type: string, enum: [new, renewal] }
+        kind: { type: string, enum: [new, renewal, domain] }
         detail: { type: string }
         account_id: { type: string }
         created_at: { type: string, format: date-time }

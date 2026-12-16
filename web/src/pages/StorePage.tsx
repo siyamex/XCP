@@ -75,6 +75,7 @@ function Shop() {
         ))}
       </div>
       {chosen && <OrderForm plan={chosen} />}
+      <DomainCard />
       <RenewCard />
     </>
   );
@@ -148,3 +149,46 @@ function Receipt({ id }: { id: string }) {
 const fmtMB = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
 
 const LIMIT_ORDER = ["disk_mb", "bandwidth_mb", "mailboxes", "databases", "addon_domains", "ftp_accounts"];
+
+/** Domain search: asks the public registries, and sells the endings the admin priced (ADR-0141). */
+function DomainCard() {
+  const { t } = useTranslation();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [years, setYears] = useState(1);
+  const search = useMutation({ mutationFn: () => unwrap(api.GET("/store/domains/search", { params: { query: { name } } })) });
+  const buy = useMutation({
+    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years } })),
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+  });
+  const r = search.data;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("store.domainTitle")}</CardTitle>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
+        <div className="w-full max-w-sm"><Field id="d-name" label={t("store.domain")}><Input id="d-name" required placeholder="example.com" value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
+        <Button type="submit" variant="secondary" disabled={search.isPending}>{t("store.search")}</Button>
+      </form>
+      <ErrorAlert error={search.error} />
+      {r && (
+        <div className="space-y-2">
+          {r.available === null ? <Alert kind="info">{t("store.domainUnknown", { domain: r.domain })}</Alert>
+            : r.available ? (r.orderable ? <Alert kind="info">{t("store.domainFree", { domain: r.domain, price: money(r.price_minor, r.currency) })}</Alert> : <Alert kind="info">{t("store.domainFreeNotSold", { tld: r.tld })}</Alert>)
+              : <Alert kind="error">{t("store.domainTaken", { domain: r.domain })}</Alert>}
+          {r.orderable && (
+            <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); buy.mutate(); }}>
+              <Field id="d-email" label={t("store.email")}><Input id="d-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+              <Field id="d-years" label={t("store.years")}>
+                <select id="d-years" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={years} onChange={(e) => setYears(Number(e.target.value))}>
+                  {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </Field>
+              <div className="flex items-end"><Button type="submit" disabled={buy.isPending}>{t("store.pay", { price: money(r.price_minor * years, r.currency) })}</Button></div>
+              <div className="sm:col-span-3"><ErrorAlert error={buy.error} /></div>
+            </form>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}

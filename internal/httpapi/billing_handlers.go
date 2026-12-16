@@ -231,3 +231,64 @@ func (s *Server) setMyPlan(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) searchDomain(w http.ResponseWriter, r *http.Request) error {
+	res, err := s.Billing.SearchDomain(r.Context(), client(r), r.URL.Query().Get("name"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}
+
+func (s *Server) orderDomain(w http.ResponseWriter, r *http.Request) error {
+	var in billing.DomainOrderInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.Billing.PlaceDomain(r.Context(), client(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, res)
+	return nil
+}
+
+func (s *Server) listDomainPrices(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.DomainPrices(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) putDomainPrice(w http.ResponseWriter, r *http.Request) error {
+	var in billing.DomainPrice
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	in.TLD = r.PathValue("tld")
+	v, err := s.Billing.SetDomainPrice(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) deleteDomainPrice(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteDomainPrice(r.Context(), client(r), principal(r), r.PathValue("tld")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) markDomainRegistered(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.MarkRegistered(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

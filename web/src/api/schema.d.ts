@@ -1732,6 +1732,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/domains/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is a domain free, and what does it cost here (public)
+         * @description ADR-0141. Asks the public RDAP registries (no registrar account needed). available is null when the registry could not be asked; orderable is true only when the ending is sold here and the name is free. Counts against the same per-address limit as the order forms.
+         */
+        get: operations["searchDomain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/domain-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy a domain for some years (public)
+         * @description ADR-0141. Opens a Stripe Checkout like a hosting order. The domain is registered by hand at the owner's registrar after the payment: the order stays paid until the admin marks it registered, and the customer is written to at both steps. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked.
+         */
+        post: operations["orderDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/domain-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The price of each ending sold (admin only) */
+        get: operations["listDomainPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/domain-prices/{tld}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sell an ending (com, co.uk) at a price for one year */
+        put: operations["putDomainPrice"];
+        post?: never;
+        /** Stop selling an ending */
+        delete: operations["deleteDomainPrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/{id}/registered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a paid domain order as registered
+         * @description After registering the name at the registrar. The order turns active and the customer gets a mail. 409 not_paid for an order that is not a paid, unregistered domain order.
+         */
+        post: operations["markDomainRegistered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/renew": {
         parameters: {
             query?: never;
@@ -8952,7 +9047,7 @@ export interface components {
             /** Format: date-time */
             date: string;
             /** @enum {string} */
-            kind: "new" | "renewal";
+            kind: "new" | "renewal" | "domain";
             package: string;
             domain?: string;
             email: string;
@@ -8986,13 +9081,32 @@ export interface components {
                 /** Format: date-time */
                 date: string;
                 /** @enum {string} */
-                kind: "new" | "renewal";
+                kind: "new" | "renewal" | "domain";
                 package: string;
                 /** Format: int64 */
                 amount_minor: number;
                 currency: string;
                 refunded: boolean;
             }[];
+        };
+        DomainPrice: {
+            tld: string;
+            /**
+             * Format: int64
+             * @description For one year.
+             */
+            price_minor: number;
+            currency: string;
+            enabled: boolean;
+        };
+        DomainSearchResult: {
+            domain: string;
+            tld: string;
+            available: boolean | null;
+            orderable: boolean;
+            /** Format: int64 */
+            price_minor: number;
+            currency: string;
         };
         StoreOrder: {
             id: string;
@@ -9006,7 +9120,7 @@ export interface components {
             /** @enum {string} */
             status: "awaiting_payment" | "paid" | "active" | "needs_attention";
             /** @enum {string} */
-            kind?: "new" | "renewal";
+            kind?: "new" | "renewal" | "domain";
             detail: string;
             account_id?: string;
             /** Format: date-time */
@@ -14825,6 +14939,162 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    searchDomain: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainSearchResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    orderDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain: string;
+                    email: string;
+                    years?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listDomainPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DomainPrice"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putDomainPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tld: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    price_minor: number;
+                    currency: string;
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainPrice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteDomainPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tld: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    markDomainRegistered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     storeRenew: {

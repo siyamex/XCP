@@ -22,6 +22,7 @@ export function BillingPage() {
       <SettingsCard />
       <PricesCard />
       <SubscriptionsCard />
+      <DomainPricesCard />
       <OrdersCard />
     </div>
   );
@@ -120,6 +121,7 @@ function OrdersCard() {
   const done = () => void qc.invalidateQueries({ queryKey: ["billing-orders"] });
   const paid = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id } } })), onSuccess: done });
   const retry = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/retry", { params: { path: { id } } })), onSuccess: done });
+  const registered = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/registered", { params: { path: { id } } })), onSuccess: done });
   const refund = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id } } })), onSuccess: done });
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
@@ -130,6 +132,7 @@ function OrdersCard() {
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
+        {o.kind === "domain" && o.status === "paid" && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
         {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate(o.id)}>{t("billing.refund")}</Button>}
       </td>
     </tr>
@@ -137,7 +140,7 @@ function OrdersCard() {
   return (
     <Card className="overflow-x-auto p-0">
       <div className="px-4 pt-4"><CardTitle>{t("billing.orders")}</CardTitle></div>
-      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error} /></div>
+      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error ?? registered.error} /></div>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
@@ -213,5 +216,51 @@ function SellerFields({ value, onChange }: { value: Seller; onChange: (s: Seller
         <Field id="b-staxrate" label={t("billing.taxRate")}><Input id="b-staxrate" inputMode="decimal" value={String(value.tax_bp / 100)} onChange={(e) => set("tax_bp", Math.round((parseFloat(e.target.value) || 0) * 100))} /></Field>
       </div>
     </>
+  );
+}
+
+type DomainPrice = components["schemas"]["DomainPrice"];
+
+/** The endings sold in the store, with a price for one year. The domain itself is registered by hand after the payment. */
+function DomainPricesCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-domain-prices"], queryFn: () => unwrap(api.GET("/billing/domain-prices")), retry: false });
+  const [f, setF] = useState({ tld: "", price: "10.00", currency: "usd" });
+  const done = () => void qc.invalidateQueries({ queryKey: ["billing-domain-prices"] });
+  const put = useMutation({
+    mutationFn: (d: DomainPrice) => unwrap(api.PUT("/billing/domain-prices/{tld}", { params: { path: { tld: d.tld } }, body: { price_minor: d.price_minor, currency: d.currency, enabled: d.enabled } })),
+    onSuccess: () => { setF({ ...f, tld: "" }); done(); },
+  });
+  const del = useMutation({ mutationFn: (tld: string) => unwrap(api.DELETE("/billing/domain-prices/{tld}", { params: { path: { tld } } })), onSuccess: done });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("billing.domains")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("billing.domainsHelp")}</p>
+      <ErrorAlert error={put.error ?? del.error} />
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <tbody>
+            {q.data.items.map((d) => (
+              <tr key={d.tld} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-2 font-medium">.{d.tld}</td>
+                <td className="py-2">{money(d.price_minor, d.currency)} {t("billing.perYear")}</td>
+                <td className="py-2">
+                  <label className="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={d.enabled} onChange={(e) => put.mutate({ ...d, enabled: e.target.checked })} />{t("billing.forSale")}</label>
+                </td>
+                <td className="py-2 text-right"><Button variant="ghost" disabled={del.isPending} onClick={() => window.confirm(t("billing.confirmDeleteTld", { tld: d.tld })) && del.mutate(d.tld)}>{t("billing.remove")}</Button></td>
+              </tr>
+            ))}
+            {q.data.items.length === 0 && <tr><td className="py-3 text-slate-500">{t("billing.noDomains")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); put.mutate({ tld: f.tld, price_minor: Math.round(parseFloat(f.price || "0") * 100), currency: f.currency, enabled: true }); }}>
+        <Field id="dp-tld" label={t("billing.tld")}><Input id="dp-tld" required placeholder="com" className="w-32" value={f.tld} onChange={(e) => setF({ ...f, tld: e.target.value })} /></Field>
+        <Field id="dp-price" label={t("billing.price")}><Input id="dp-price" inputMode="decimal" className="w-28" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
+        <Field id="dp-cur" label={t("billing.currency")}><Input id="dp-cur" maxLength={3} className="w-20" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toLowerCase() })} /></Field>
+        <Button type="submit" disabled={put.isPending}>{t("billing.addTld")}</Button>
+      </form>
+    </Card>
   );
 }

@@ -963,3 +963,149 @@ func TestPlanChangeAtRenewal(t *testing.T) {
 		t.Fatal("not cleared")
 	}
 }
+
+func newRDAP(t *testing.T) *rdap {
+	t.Helper()
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch {
+		case req.URL.Path == "/dns.json":
+			fmt.Fprintf(w, `{"services":[[["com","uk"],["%s/rdap/"]]]}`, srv.URL)
+		case req.URL.Path == "/rdap/domain/taken.com":
+			fmt.Fprint(w, `{"ldhName":"taken.com"}`)
+		case req.URL.Path == "/rdap/domain/error.com":
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+		case strings.HasPrefix(req.URL.Path, "/rdap/domain/"):
+			http.NotFound(w, req) // not registered
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return &rdap{hc: srv.Client(), bootURL: srv.URL + "/dns.json", insecure: true}
+}
+
+func TestSellingDomains(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	r.s.rdap = newRDAP(t)
+	ctx, c := context.Background(), auth.Client{}
+	var mu sync.Mutex
+	var subjects []string
+	r.s.UseMail(func(_ context.Context, to, subject, _ string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		subjects = append(subjects, to+"|"+subject)
+		return nil
+	})
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if _, err := r.s.SetDomainPrice(ctx, c, user, DomainPrice{TLD: "com", PriceMinor: 1200, Currency: "usd", Enabled: true}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	for _, bad := range []DomainPrice{{TLD: "notatld", PriceMinor: 1, Currency: "usd"}, {TLD: "com", PriceMinor: -1, Currency: "usd"}, {TLD: "com", PriceMinor: 1, Currency: "dollars"}, {TLD: "blogspot.com", PriceMinor: 1, Currency: "usd"}} {
+		if _, err := r.s.SetDomainPrice(ctx, c, r.admin, bad); err == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	if _, err := r.s.SetDomainPrice(ctx, c, r.admin, DomainPrice{TLD: ".COM", PriceMinor: 1200, Currency: "USD", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.SetDomainPrice(ctx, c, r.admin, DomainPrice{TLD: "co.uk", PriceMinor: 900, Currency: "gbp", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	// searching
+	free, err := r.s.SearchDomain(ctx, c, "Free.com")
+	if err != nil || free.Domain != "free.com" || !free.Orderable || free.PriceMinor != 1200 || free.Available == nil || !*free.Available {
+		t.Fatalf("%+v %v", free, err)
+	}
+	if taken, _ := r.s.SearchDomain(ctx, c, "taken.com"); taken.Orderable || taken.Available == nil || *taken.Available {
+		t.Fatalf("%+v", taken)
+	}
+	if unk, _ := r.s.SearchDomain(ctx, c, "error.com"); unk.Orderable || unk.Available != nil {
+		t.Fatalf("a registry that cannot answer must not sell: %+v", unk)
+	}
+	if other, _ := r.s.SearchDomain(ctx, c, "free.org"); other.Orderable || other.PriceMinor != 0 {
+		t.Fatalf("a TLD with no price: %+v", other)
+	}
+	for _, bad := range []string{"www.free.com", "com", "not a domain", ""} {
+		if _, err := r.s.SearchDomain(ctx, c, bad); err == nil {
+			t.Fatalf("searched %q", bad)
+		}
+	}
+	// ordering
+	in := DomainOrderInput{Domain: "free.com", Email: "dee@example.com", Years: 2}
+	var cf *apperr.Conflict
+	if _, err := r.s.PlaceDomain(ctx, c, DomainOrderInput{Domain: "taken.com", Email: "dee@example.com"}); !errors.As(err, &cf) || cf.Code != "domain_unavailable" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := r.s.PlaceDomain(ctx, c, DomainOrderInput{Domain: "free.org", Email: "dee@example.com"}); err == nil {
+		t.Fatal("a TLD that is not sold was ordered")
+	}
+	if _, err := r.s.PlaceDomain(ctx, c, DomainOrderInput{Domain: "free.com", Email: "dee@example.com", Years: 11}); err == nil {
+		t.Fatal("eleven years")
+	}
+	o, err := r.s.PlaceDomain(ctx, c, in)
+	if err != nil || o.CheckoutURL == "" || r.forms[len(r.forms)-1]["line_items[0][price_data][unit_amount]"][0] != "2400" {
+		t.Fatalf("%+v %v %v", o, err, r.forms)
+	}
+	if _, err := r.s.PlaceDomain(ctx, auth.Client{IP: "other"}, in); !errors.As(err, &cf) || cf.Code != "domain_unavailable" {
+		t.Fatalf("a second buyer of the same name: %v", err)
+	}
+	if err := r.hook(completed("evt_d1", o.ID, "cs_1", 2400, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if st, _ := r.status(o.ID); st != Paid {
+		t.Fatalf("a paid domain order must wait for the registration, not turn active: %s", st)
+	}
+	if r.accts.count() != 0 {
+		t.Fatal("a domain order made an account")
+	}
+	if err := r.s.MarkRegistered(ctx, c, user, o.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := r.s.MarkRegistered(ctx, c, r.admin, "nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+	if err := r.s.MarkRegistered(ctx, c, r.admin, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.MarkRegistered(ctx, c, r.admin, o.ID); !errors.As(err, &cf) || cf.Code != "not_paid" {
+		t.Fatalf("%v", err)
+	}
+	if st, _ := r.status(o.ID); st != Active {
+		t.Fatal(st)
+	}
+	mu.Lock()
+	got := append([]string(nil), subjects...)
+	mu.Unlock()
+	if len(got) != 2 || got[0] != "dee@example.com|Payment received for free.com" || got[1] != "dee@example.com|Your domain free.com is registered" {
+		t.Fatalf("mails: %v", got)
+	}
+	if rc, err := r.s.Receipt(ctx, o.ID); err != nil || rc.Kind != "domain" || rc.Domain != "free.com" || rc.AmountMinor != 2400 {
+		t.Fatalf("%+v %v", rc, err)
+	}
+	// the registered name is not for sale again
+	if _, err := r.s.PlaceDomain(ctx, auth.Client{IP: "x"}, in); !errors.As(err, &cf) {
+		t.Fatalf("%v", err)
+	}
+	// delete a price
+	if err := r.s.DeleteDomainPrice(ctx, c, r.admin, "co.uk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.DeleteDomainPrice(ctx, c, r.admin, "co.uk"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
+func TestRDAPRefusesLocalServers(t *testing.T) {
+	r := &rdap{}
+	for _, b := range []string{"http://rdap.example.com/", "https://127.0.0.1/rdap/", "https://localhost/", "https://rdap.internal/", "https://[::1]/", "ftp://x.example.com"} {
+		if r.okBase(b) {
+			t.Errorf("accepted %s", b)
+		}
+	}
+	if !r.okBase("https://rdap.verisign.com/com/v1/") {
+		t.Error("a normal registry was refused")
+	}
+}

@@ -64,6 +64,7 @@ type Service struct {
 	api   string
 	mail  func(ctx context.Context, to, subject, body string) error // nil: no emails
 	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
+	rdap  *rdap
 	now   func() time.Time
 }
 
@@ -74,8 +75,9 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 	}
 	return &Service{
 		db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
-		hc:  &http.Client{Timeout: 20 * time.Second},
-		lim: auth.NewLimiter(20, 10*time.Minute, 10*time.Minute),
+		hc:   &http.Client{Timeout: 20 * time.Second},
+		lim:  auth.NewLimiter(20, 10*time.Minute, 10*time.Minute),
+		rdap: &rdap{hc: &http.Client{Timeout: 8 * time.Second}, bootURL: rdapBootstrap},
 	}
 }
 
@@ -681,6 +683,10 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	}
 	if o.Status != Paid {
 		return "nothing to do", nil
+	}
+	if o.Kind == "domain" { // registered by hand at the registrar: the order stays "paid" until the admin marks it registered
+		s.notify(ctx, o.Email, "Payment received for "+o.Domain, "We received your payment for the domain "+o.Domain+" and are registering it. You will get another email when it is done.\n")
+		return "waiting for the registration", nil
 	}
 	owner, err := s.owner(ctx)
 	if err != nil {
