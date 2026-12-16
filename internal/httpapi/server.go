@@ -230,6 +230,7 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/me/billing/plan", access: authed, roles: []string{store.RoleUser}, h: s.setMyPlan},
 		{method: "POST", path: "/api/v1/me/billing/cancel", access: authed, roles: []string{store.RoleUser}, h: s.cancelMine},
 		{method: "POST", path: "/api/v1/me/billing/resume", access: authed, roles: []string{store.RoleUser}, h: s.resumeMine},
+		{method: "GET", path: "/api/v1/billing/summary", access: authed, roles: adminOnly, h: s.billingSummary},
 		{method: "GET", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.getBillingSettings},
 		{method: "PUT", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.putBillingSettings},
 		{method: "GET", path: "/api/v1/billing/prices", access: authed, roles: adminOnly, h: s.listBillingPrices},

@@ -292,3 +292,12 @@ func (s *Server) markDomainRegistered(w http.ResponseWriter, r *http.Request) er
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) billingSummary(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Summary(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

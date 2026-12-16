@@ -2229,6 +2229,14 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "registered": "Domain registered",
+    "sumMonth": "Received this month",
+    "sumAll": "Received in total",
+    "sumActive": "Renewing accounts",
+    "sumSuspended": "Suspended for non-payment",
+    "sumDue": "Ending within 7 days",
+    "sumAttention": "Orders needing attention",
+    "sumRegister": "Domains to register",
     "domains": "Domains for sale",
     "domainsHelp": "Visitors can search a name on the store page (asked of the public registries) and buy it for a year or more. After the payment the order waits here: register the name at your registrar, then mark it registered, and the customer is written to.",
     "perYear": "per year",

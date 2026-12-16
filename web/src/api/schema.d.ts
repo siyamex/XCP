@@ -1867,6 +1867,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store at a glance (admin only)
+         * @description ADR-0142. Revenue is paid and not refunded orders (a refund through Stripe from this panel is counted; one made in the Stripe dashboard is not seen), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered.
+         */
+        get: operations["getBillingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/settings": {
         parameters: {
             query?: never;
@@ -9108,6 +9128,20 @@ export interface components {
             price_minor: number;
             currency: string;
         };
+        BillingSummary: {
+            revenue: components["schemas"]["StoreMoney"][];
+            revenue_month: components["schemas"]["StoreMoney"][];
+            active_subscriptions: number;
+            suspended_subscriptions: number;
+            due_soon: number;
+            needs_attention: number;
+            awaiting_registration: number;
+        };
+        StoreMoney: {
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -15146,6 +15180,27 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Problem"];
+        };
+    };
+    getBillingSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getBillingSettings: {

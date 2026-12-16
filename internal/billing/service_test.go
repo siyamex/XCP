@@ -1109,3 +1109,46 @@ func TestRDAPRefusesLocalServers(t *testing.T) {
 		t.Error("a normal registry was refused")
 	}
 }
+
+func TestSummary(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if _, err := r.s.Summary(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	empty, err := r.s.Summary(ctx, r.admin)
+	if err != nil || len(empty.Revenue) != 0 || empty.ActiveSubscriptions != 0 {
+		t.Fatalf("%+v %v", empty, err)
+	}
+	a, b, d := r.order("PBIG", "ann"), r.order("PBIG", "ben"), r.order("PBIG", "cat")
+	body := func(id, ev, sess string, pi string) string {
+		return fmt.Sprintf(`{"id":%q,"type":"checkout.session.completed","data":{"object":{"id":%q,"payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":%q}}}`, ev, sess, id, pi)
+	}
+	for i, o := range []OrderResult{a, b} {
+		if err := r.hook(body(o.ID, fmt.Sprintf("evt_s%d", i), fmt.Sprintf("cs_%d", i+1), fmt.Sprintf("pi_%d", i))); err != nil {
+			t.Fatal(err)
+		}
+		r.waitStatus(o.ID, Active)
+	}
+	if err := r.hook(completed("evt_s9", d.ID, "cs_wrong", 500, "usd")); err != nil { // wrong session: needs a person
+		t.Fatal(err)
+	}
+	if err := r.s.Refund(ctx, c, r.admin, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	sm, err := r.s.Summary(ctx, r.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sm.Revenue) != 1 || sm.Revenue[0] != (Money{AmountMinor: 500, Currency: "usd"}) || len(sm.RevenueThisMonth) != 1 || sm.RevenueThisMonth[0].AmountMinor != 500 {
+		t.Fatalf("a refunded order must not count: %+v", sm)
+	}
+	if sm.ActiveSubscriptions != 2 || sm.NeedsAttention != 1 || sm.DueSoon != 0 || sm.SuspendedSubs != 0 || sm.AwaitingRegistration != 0 {
+		t.Fatalf("%+v", sm)
+	}
+}

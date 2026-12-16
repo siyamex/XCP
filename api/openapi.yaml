@@ -2101,6 +2101,16 @@ paths:
       responses:
         "204": { description: Handled. }
         "400": { $ref: "#/components/responses/Problem" }
+  /billing/summary:
+    get:
+      tags: [server]
+      summary: The store at a glance (admin only)
+      description: "ADR-0142. Revenue is paid and not refunded orders (a refund through Stripe from this panel is counted; one made in the Stripe dashboard is not seen), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered."
+      operationId: getBillingSummary
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The summary., content: { application/json: { schema: { $ref: "#/components/schemas/BillingSummary" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/settings:
     get:
       tags: [server]
@@ -10312,6 +10322,23 @@ components:
         available: { type: boolean, nullable: true }
         orderable: { type: boolean }
         price_minor: { type: integer, format: int64 }
+        currency: { type: string }
+    BillingSummary:
+      type: object
+      required: [revenue, revenue_month, active_subscriptions, suspended_subscriptions, due_soon, needs_attention, awaiting_registration]
+      properties:
+        revenue: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
+        revenue_month: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
+        active_subscriptions: { type: integer }
+        suspended_subscriptions: { type: integer }
+        due_soon: { type: integer }
+        needs_attention: { type: integer }
+        awaiting_registration: { type: integer }
+    StoreMoney:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor: { type: integer, format: int64 }
         currency: { type: string }
     StoreOrder:
       type: object

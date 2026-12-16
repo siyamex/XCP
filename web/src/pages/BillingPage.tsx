@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
+import { cn } from "../lib/cn";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -19,6 +20,7 @@ export function BillingPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("billing.title")}</h1>
       <p className="text-sm text-slate-500">{t("billing.intro", { path: "/store" })}</p>
+      <SummaryCard />
       <SettingsCard />
       <PricesCard />
       <SubscriptionsCard />
@@ -128,7 +130,7 @@ function OrdersCard() {
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3">{o.package}{o.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
-      <td className="px-4 py-3">{t(`billing.statuses.${o.status}`)}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
@@ -262,5 +264,31 @@ function DomainPricesCard() {
         <Button type="submit" disabled={put.isPending}>{t("billing.addTld")}</Button>
       </form>
     </Card>
+  );
+}
+
+/** The store at a glance: what came in and what needs a look. */
+function SummaryCard() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["billing-summary"], queryFn: () => unwrap(api.GET("/billing/summary")), retry: false, refetchInterval: 15000 });
+  if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
+  const s = q.data;
+  const sum = (l: { amount_minor: number; currency: string }[]) => (l.length ? l.map((m) => money(m.amount_minor, m.currency)).join(" · ") : "-");
+  const tile = (label: string, value: string | number, warn = false) => (
+    <div className={cn("rounded-md border p-3", warn ? "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-800")}>
+      <div className="text-xs text-slate-500">{label}</div>
+      <div className="text-lg font-semibold">{value}</div>
+    </div>
+  );
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {tile(t("billing.sumMonth"), sum(s.revenue_month))}
+      {tile(t("billing.sumAll"), sum(s.revenue))}
+      {tile(t("billing.sumActive"), s.active_subscriptions)}
+      {tile(t("billing.sumSuspended"), s.suspended_subscriptions, s.suspended_subscriptions > 0)}
+      {tile(t("billing.sumDue"), s.due_soon)}
+      {tile(t("billing.sumAttention"), s.needs_attention, s.needs_attention > 0)}
+      {tile(t("billing.sumRegister"), s.awaiting_registration, s.awaiting_registration > 0)}
+    </div>
   );
 }

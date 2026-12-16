@@ -636,3 +636,64 @@ func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Princ
 		return s.audit.RecordTx(ctx, tx, e)
 	})
 }
+
+// Summary is the admin's overview of the store.
+type Summary struct {
+	Revenue              []Money `json:"revenue"`       // paid and not refunded, all time, by currency
+	RevenueThisMonth     []Money `json:"revenue_month"` // since the first of this month (UTC)
+	ActiveSubscriptions  int     `json:"active_subscriptions"`
+	SuspendedSubs        int     `json:"suspended_subscriptions"`
+	DueSoon              int     `json:"due_soon"` // active subscriptions that end within 7 days and were not cancelled
+	NeedsAttention       int     `json:"needs_attention"`
+	AwaitingRegistration int     `json:"awaiting_registration"` // paid domain orders
+}
+
+// Money is an amount with its currency.
+type Money struct {
+	AmountMinor int64  `json:"amount_minor"`
+	Currency    string `json:"currency"`
+}
+
+func (s *Service) revenue(ctx context.Context, since string) ([]Money, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, SUM(amount_minor) FROM orders WHERE invoice_no IS NOT NULL AND refunded_at IS NULL AND paid_at >= ? GROUP BY currency ORDER BY currency`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Money{}
+	for rows.Next() {
+		var m Money
+		if err := rows.Scan(&m.Currency, &m.AmountMinor); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// Summary counts what the admin needs to look at, and what came in.
+func (s *Service) Summary(ctx context.Context, p *auth.Principal) (Summary, error) {
+	var out Summary
+	if err := admin(p); err != nil {
+		return out, err
+	}
+	now := s.now().UTC()
+	var err error
+	if out.Revenue, err = s.revenue(ctx, ""); err != nil {
+		return out, err
+	}
+	if out.RevenueThisMonth, err = s.revenue(ctx, store.FormatTime(time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC))); err != nil {
+		return out, err
+	}
+	q := func(dst *int, query string, args ...any) {
+		if err == nil {
+			err = s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)
+		}
+	}
+	q(&out.ActiveSubscriptions, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active'`)
+	q(&out.SuspendedSubs, `SELECT COUNT(*) FROM subscriptions WHERE state = 'suspended'`)
+	q(&out.DueSoon, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND cancelled = 0 AND paid_until < ?`, store.FormatTime(now.AddDate(0, 0, 7)))
+	q(&out.NeedsAttention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
+	q(&out.AwaitingRegistration, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
+	return out, err
+}
