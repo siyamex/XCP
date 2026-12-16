@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"path"
 	"strings"
 	"time"
@@ -60,6 +61,10 @@ func NewService(db *store.DB, rec *audit.Recorder, pl *plans.Service, q *jobs.Qu
 	rs, err := LoadRecipes()
 	if err != nil {
 		return nil, err
+	}
+	rs, bad := AddDropIns(rs, DropInDir)
+	for _, e := range bad {
+		slog.Warn("recipe skipped", "error", e)
 	}
 	return &Service{db: db, audit: rec, plans: pl, jobs: q, agent: ag, box: box, dbs: dbs, recipes: rs}, nil
 }

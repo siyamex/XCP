@@ -1,6 +1,8 @@
 package appinstall
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -121,5 +123,35 @@ func TestPHPAtLeast(t *testing.T) {
 		if phpAtLeast(c.have, c.want) != c.ok {
 			t.Errorf("%s %s", c.have, c.want)
 		}
+	}
+}
+
+func TestDropInRecipes(t *testing.T) {
+	built, err := LoadRecipes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	good, err := os.ReadFile("recipes/phpmyadmin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := strings.NewReplacer("id: phpmyadmin", "id: mine", "name: phpMyAdmin", "name: Mine").Replace(string(good))
+	for name, body := range map[string]string{
+		"mine.yaml":       mine,
+		"phpmyadmin.yaml": string(good), // id taken
+		"broken.yaml":     "id: broken\nbogus: 1\n",
+		"wrongname.yaml":  mine,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, bad := AddDropIns(built, dir)
+	if len(rs) != len(built)+1 || len(bad) != 3 {
+		t.Fatalf("recipes %d (built-in %d), skipped %v", len(rs), len(built), bad)
+	}
+	if rs2, bad := AddDropIns(built, filepath.Join(dir, "none")); len(rs2) != len(built) || bad != nil {
+		t.Fatal("a missing folder must add nothing")
 	}
 }

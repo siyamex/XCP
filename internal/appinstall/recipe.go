@@ -4,6 +4,8 @@ import (
 	"embed"
 	"fmt"
 	"net/mail"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -196,6 +198,26 @@ func (r *Recipe) check() error {
 	return nil
 }
 
+// DropInDir is where an admin adds recipes of their own: one <id>.yaml
+// each, checked like the built-in ones.
+const DropInDir = "/etc/xcp/recipes.d"
+
+func parseRecipe(name string, b []byte) (*Recipe, error) {
+	var r Recipe
+	dec := yaml.NewDecoder(strings.NewReader(string(b)))
+	dec.KnownFields(true)
+	if err := dec.Decode(&r); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := r.check(); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if strings.TrimSuffix(name, ".yaml") != r.ID {
+		return nil, fmt.Errorf("%s: the file must be named after the id %s", name, r.ID)
+	}
+	return &r, nil
+}
+
 // LoadRecipes reads and checks the embedded recipes, by name.
 func LoadRecipes() ([]*Recipe, error) {
 	ents, err := recipeFiles.ReadDir("recipes")
@@ -208,22 +230,44 @@ func LoadRecipes() ([]*Recipe, error) {
 		if err != nil {
 			return nil, err
 		}
-		var r Recipe
-		dec := yaml.NewDecoder(strings.NewReader(string(b)))
-		dec.KnownFields(true)
-		if err := dec.Decode(&r); err != nil {
-			return nil, fmt.Errorf("%s: %w", e.Name(), err)
-		}
-		if err := r.check(); err != nil {
+		r, err := parseRecipe(e.Name(), b)
+		if err != nil {
 			return nil, err
 		}
-		if strings.TrimSuffix(e.Name(), ".yaml") != r.ID {
-			return nil, fmt.Errorf("%s: the file must be named after the id %s", e.Name(), r.ID)
-		}
-		out = append(out, &r)
+		out = append(out, r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+// AddDropIns adds the recipes found in dir to rs. A bad file or an id
+// already taken is skipped and reported, so one typo cannot stop the panel.
+func AddDropIns(rs []*Recipe, dir string) ([]*Recipe, []error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return rs, nil // no folder, no extra recipes
+	}
+	var bad []error
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		var r *Recipe
+		if err == nil {
+			r, err = parseRecipe(e.Name(), b)
+		}
+		if err == nil && slices.ContainsFunc(rs, func(x *Recipe) bool { return x.ID == r.ID }) {
+			err = fmt.Errorf("%s: id %s is already in the catalogue", e.Name(), r.ID)
+		}
+		if err != nil {
+			bad = append(bad, err)
+			continue
+		}
+		rs = append(rs, r)
+	}
+	sort.Slice(rs, func(i, j int) bool { return rs[i].Name < rs[j].Name })
+	return rs, bad
 }
 
 // checkInputs validates what the form sent, filling defaults; it returns
