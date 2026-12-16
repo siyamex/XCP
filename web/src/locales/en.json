@@ -1778,6 +1778,7 @@
     "confirmReplace": "Replace {{from}} with {{to}} everywhere in the site's database? Take a backup first: this cannot be undone."
   },
   "installer": {
+    "phpExt": "Needs the PHP extensions: {{list}}",
     "search": "Search apps",
     "searchHint": "WordPress, wiki, webmail...",
     "category": "Category",

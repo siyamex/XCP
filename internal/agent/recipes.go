@@ -89,8 +89,8 @@ func CheckRecipeArchive(a RecipeArchive) error {
 	if !sha256Re.MatchString(a.SHA256) {
 		return invalid("archive %q: a SHA-256 of 64 hex digits", a.URL)
 	}
-	if !strings.HasSuffix(u.Path, ".tar.gz") && !strings.HasSuffix(u.Path, ".tgz") {
-		return invalid("archive %q: a .tar.gz", a.URL)
+	if archiveKind(u.Path) == "" {
+		return invalid("archive %q: a .tar.gz, .tar.bz2 or .zip", a.URL)
 	}
 	if a.Strip < 0 || a.Strip > 3 {
 		return invalid("archive strip %d: 0 to 3", a.Strip)
@@ -277,14 +277,16 @@ func (a *Accounts) RunRecipe(ctx context.Context, r RecipeRun) (RecipeResult, er
 		if err != nil {
 			return out, err
 		}
-		f, err := os.Open(file)
+		u, _ := url.Parse(r.Archive.URL) // checked above
+		f, gunzip, err := plainTar(file, archiveKind(u.Path))
 		if err != nil {
 			return out, err
 		}
-		res, err := a.runAsUserStdin(ctx, r.Username, r.Folder, []string{
-			TarPath, "--extract", "--gzip", "--file=-", "--no-same-owner", "--no-same-permissions",
-			"--strip-components=" + strconv.Itoa(r.Archive.Strip),
-		}, f, RecipeStepTime)
+		argv := []string{TarPath, "--extract", "--file=-", "--no-same-owner", "--no-same-permissions", "--strip-components=" + strconv.Itoa(r.Archive.Strip)}
+		if gunzip {
+			argv = append(argv, "--gzip")
+		}
+		res, err := a.runAsUserStdin(ctx, r.Username, r.Folder, argv, f, RecipeStepTime)
 		f.Close()
 		if err != nil {
 			return out, err

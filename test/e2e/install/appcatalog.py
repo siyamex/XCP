@@ -20,6 +20,7 @@ APPS = {
     "mediawiki": ({"wiki_name": "E2E Wiki", "admin_user": "Boss", "admin_password": ADMIN_PW}, "/index.php?title=Main_Page", "E2E Wiki"),
     "joomla": ({"site_name": "E2E Joomla", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Joomla"),
     "roundcube": ({}, "/", "Roundcube Webmail"),
+    "grav": ({"site_title": "E2E Grav"}, "/", "__GRAV_CONFIG__"),  # a fresh Grav shows its first-run admin until the owner signs up
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
 

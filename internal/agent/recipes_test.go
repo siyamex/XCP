@@ -17,9 +17,14 @@ func TestCheckRecipe(t *testing.T) {
 	if err := CheckRecipeArchive(good); err != nil {
 		t.Fatal(err)
 	}
+	for _, u := range []string{"https://x.example/a.zip", "https://x.example/a.tar.bz2", "https://x.example/a.tgz"} {
+		if err := CheckRecipeArchive(RecipeArchive{URL: u, SHA256: good.SHA256}); err != nil {
+			t.Errorf("%s: %v", u, err)
+		}
+	}
 	for name, a := range map[string]RecipeArchive{
 		"http":      {URL: "http://wordpress.org/w.tar.gz", SHA256: good.SHA256},
-		"zip":       {URL: "https://wordpress.org/w.zip", SHA256: good.SHA256},
+		"rar":       {URL: "https://wordpress.org/w.rar", SHA256: good.SHA256},
 		"short sum": {URL: good.URL, SHA256: "abc"},
 		"userinfo":  {URL: "https://u:p@example.com/w.tar.gz", SHA256: good.SHA256},
 		"strip":     {URL: good.URL, SHA256: good.SHA256, Strip: 9},

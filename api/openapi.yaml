@@ -11521,6 +11521,7 @@ components:
         category: { type: string }
         tags: { type: array, items: { type: string } }
         php_min: { type: string, description: "The least PHP version the app runs on, like 8.1; empty when any will do" }
+        php_ext: { type: array, items: { type: string }, description: "PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise" }
         can_update: { type: boolean }
         inputs:
           type: array

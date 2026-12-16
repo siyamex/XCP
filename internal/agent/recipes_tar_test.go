@@ -4,9 +4,11 @@ package agent
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,5 +73,127 @@ func TestHostileArchiveStaysInTheFolder(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dest, "hard")); err == nil && strings.Contains(string(b), "root:") {
 		t.Error("a hard link to /etc/passwd was made")
+	}
+}
+
+// extract runs the agent's tar over a plain tar stream (the form zip and bzip2 archives are handed to it in) and returns what it said.
+func extract(t *testing.T, dest string, in io.Reader) string {
+	t.Helper()
+	run, err := execx.NewRunner(TarPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ := run.Run(context.Background(), execx.Cmd{Path: TarPath, Args: []string{"--extract", "--file=-", "--no-same-owner", "--no-same-permissions", "--strip-components=1"}, Dir: dest, Stdin: in})
+	return string(res.Stderr)
+}
+
+func writeZip(t *testing.T, build func(w *zip.Writer)) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "a.zip")
+	f, err := os.Create(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	build(zw)
+	if err := zw.Close(); err != nil || f.Close() != nil {
+		t.Fatal("writing the zip")
+	}
+	return p
+}
+
+func TestZipIsUnpackedByTheSameTar(t *testing.T) {
+	if _, err := os.Stat(TarPath); err != nil {
+		t.Skip("no tar")
+	}
+	root := t.TempDir()
+	dest, outside := filepath.Join(root, "site"), filepath.Join(root, "outside")
+	for _, d := range []string{dest, outside} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := func(w *zip.Writer, name, body string, mode os.FileMode) {
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		h.SetMode(mode)
+		fw, err := w.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fw.Write([]byte(body))
+	}
+	p := writeZip(t, func(w *zip.Writer) {
+		_, _ = w.Create("app/")
+		_, _ = w.Create("app/sub/")
+		file(w, "app/index.php", "<?php echo 1;", 0o666|os.ModeSetuid) // world-writable and setuid in the zip: neither may survive
+		file(w, "app/sub/run.sh", "#!/bin/sh", 0o755)
+		file(w, "app/../../outside/dotdot.txt", "bad", 0o644)
+		file(w, "/abs-"+outside+"/x.txt", "bad", 0o644)
+	})
+	f, gunzip, err := plainTar(p, kindZip)
+	if err != nil || gunzip {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	msg := extract(t, dest, f)
+	t.Logf("tar: %s", strings.TrimSpace(msg))
+	fi, err := os.Stat(filepath.Join(dest, "index.php"))
+	if err != nil || fi.Mode()&0o022 != 0 || fi.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 {
+		t.Fatalf("index.php: %v %v", fi, err)
+	}
+	if fi, err := os.Stat(filepath.Join(dest, "sub", "run.sh")); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Fatalf("run.sh: %v %v", fi, err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Errorf("a member escaped: %v", entries)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "dotdot.txt")); err == nil {
+		t.Error("a .. member was written")
+	}
+}
+
+func TestZipRefusesLinksAndBombs(t *testing.T) {
+	link := writeZip(t, func(w *zip.Writer) {
+		h := &zip.FileHeader{Name: "app/link"}
+		h.SetMode(os.ModeSymlink | 0o777)
+		fw, _ := w.CreateHeader(h)
+		_, _ = fw.Write([]byte("/etc"))
+	})
+	if rc, _, err := plainTar(link, kindZip); err != nil {
+		t.Fatal(err)
+	} else if _, err := io.Copy(io.Discard, rc); err == nil || !strings.Contains(err.Error(), "link") {
+		t.Fatalf("a symlink in a zip: %v", err)
+	}
+	bomb := writeZip(t, func(w *zip.Writer) {
+		h := &zip.FileHeader{Name: "app/big", Method: zip.Deflate}
+		fw, _ := w.CreateHeader(h)
+		zeros := make([]byte, 1<<20)
+		for range 2100 { // 2.05 GiB of zeros, a few MB of zip
+			_, _ = fw.Write(zeros)
+		}
+	})
+	if rc, _, err := plainTar(bomb, kindZip); err != nil {
+		t.Fatal(err)
+	} else if _, err := io.Copy(io.Discard, rc); err == nil || !strings.Contains(err.Error(), "unpacks to") {
+		t.Fatalf("a zip bomb: %v", err)
+	}
+	if _, _, err := plainTar(filepath.Join(t.TempDir(), "missing.zip"), kindZip); err == nil {
+		t.Fatal("a missing file")
+	}
+}
+
+func TestBzip2IsUnpacked(t *testing.T) {
+	if _, err := os.Stat(TarPath); err != nil {
+		t.Skip("no tar")
+	}
+	f, gunzip, err := plainTar(filepath.Join("testdata", "app.tar.bz2"), kindTarBz2) // made with: tar -cjf app.tar.bz2 app (app/a.txt holds "hi")
+	if err != nil || gunzip {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	dest := t.TempDir()
+	extract(t, dest, f)
+	if b, err := os.ReadFile(filepath.Join(dest, "a.txt")); err != nil || string(b) != "hi" {
+		t.Fatalf("%q %v", b, err)
 	}
 }

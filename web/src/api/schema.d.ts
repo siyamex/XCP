@@ -10215,6 +10215,8 @@ export interface components {
             tags: string[];
             /** @description The least PHP version the app runs on, like 8.1; empty when any will do */
             php_min?: string;
+            /** @description PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise */
+            php_ext?: string[];
             can_update: boolean;
             inputs: {
                 name: string;

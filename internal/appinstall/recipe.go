@@ -32,6 +32,7 @@ type Recipe struct {
 	Category    string   `yaml:"category" json:"category"`
 	Tags        []string `yaml:"tags" json:"tags"`
 	PHPMin      string   `yaml:"php_min" json:"php_min,omitempty"` // the least PHP version the app runs on, "8.1"
+	PHPExt      []string `yaml:"php_ext" json:"php_ext,omitempty"` // PHP extensions the app needs and the server must have loaded, "gd"
 	Inputs      []Input  `yaml:"inputs" json:"inputs"`
 	Install     []Step   `yaml:"install" json:"-"`
 	Update      []Step   `yaml:"update" json:"-"`
@@ -164,6 +165,14 @@ func (r *Recipe) check() error {
 	}
 	if r.PHPMin != "" && !versionRe.MatchString(r.PHPMin) {
 		return fmt.Errorf("recipe %s: php_min is like 8.1", r.ID)
+	}
+	if len(r.PHPExt) > 10 {
+		return fmt.Errorf("recipe %s: at most 10 php_ext", r.ID)
+	}
+	for _, e := range r.PHPExt {
+		if !phpExtRe.MatchString(e) {
+			return fmt.Errorf("recipe %s: php_ext %q", r.ID, e)
+		}
 	}
 	if r.Category == "" || len(r.Category) > 40 || len(r.Tags) > 8 {
 		return fmt.Errorf("recipe %s: a category, and at most 8 tags", r.ID)
@@ -323,7 +332,10 @@ func fill(steps []Step, values map[string]string) []agent.RecipeStep {
 	return out
 }
 
-var versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+var (
+	versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+	phpExtRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{1,24}$`)
+)
 
 // phpAtLeast tells whether PHP version have ("8.3") is at least want ("8.1"). An empty have (the server's default) is taken to be enough.
 func phpAtLeast(have, want string) bool {

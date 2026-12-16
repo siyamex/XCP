@@ -11,10 +11,12 @@ import (
 	"errors"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
@@ -241,6 +243,9 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	if !phpAtLeast(a.PHPVersion, r.PHPMin) {
 		return Install{}, apperr.NewConflict("php_too_old", r.Name+" needs PHP "+r.PHPMin+" or newer: the account uses PHP "+a.PHPVersion)
 	}
+	if err := s.needExtensions(ctx, a.PHPVersion, r); err != nil {
+		return Install{}, err
+	}
 	if r.Database == "mysql" && a.DBServerID != "" {
 		return Install{}, apperr.NewConflict("needs_local_database", r.Name+" connects to its database as localhost: move the account's databases to this server's own MariaDB first")
 	}
@@ -397,4 +402,40 @@ func (s *Service) Remove(ctx context.Context, c auth.Client, p *auth.Principal, 
 		return s.audit.RecordTx(ctx, tx, event(c, p, "app.remove", a.ID, i.ID, map[string]any{"recipe": i.Recipe, "folder": i.Folder}))
 	})
 	return jobID, err
+}
+
+// needExtensions refuses an app when the server's PHP, for the account's version, has not loaded an extension the app needs. It asks the controller's PHP
+// (shortcut: an account on another node is judged by this server's PHP; nodes get the same packages from the installer, and an app that then lacks one fails
+// in its own check, not silently).
+func (s *Service) needExtensions(ctx context.Context, version string, r *Recipe) error {
+	if len(r.PHPExt) == 0 {
+		return nil
+	}
+	res, err := s.agent.PHPExtensionList(ctx, &agentv1.PHPExtensionListRequest{})
+	if err != nil {
+		return err
+	}
+	var set *agentv1.PHPExtensionSet
+	for _, v := range res.GetVersions() {
+		if v.GetVersion() == version || set == nil {
+			set = v
+		}
+	}
+	var missing, installed []string
+	for _, e := range r.PHPExt {
+		switch {
+		case set != nil && slices.Contains(set.GetEnabled(), e):
+		case set != nil && slices.Contains(set.GetAvailable(), e):
+			installed = append(installed, e)
+		default:
+			missing = append(missing, e)
+		}
+	}
+	switch {
+	case len(missing) > 0:
+		return apperr.NewConflict("php_extension_missing", r.Name+" needs the PHP extension "+strings.Join(missing, ", ")+", which is not installed on this server (the administrator can install it, for example the package php-"+missing[0]+")")
+	case len(installed) > 0:
+		return apperr.NewConflict("php_extension_off", r.Name+" needs the PHP extension "+strings.Join(installed, ", ")+": it is installed but switched off; switch it on under PHP extensions")
+	}
+	return nil
 }

@@ -1,10 +1,15 @@
 package appinstall
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/apperr"
 )
 
 func TestRecipesLoad(t *testing.T) {
@@ -153,5 +158,42 @@ func TestDropInRecipes(t *testing.T) {
 	}
 	if rs2, bad := AddDropIns(built, filepath.Join(dir, "none")); len(rs2) != len(built) || bad != nil {
 		t.Fatal("a missing folder must add nothing")
+	}
+}
+
+func TestNeedExtensions(t *testing.T) {
+	s := &Service{agent: agentrpc.NewFake()} // the fake's PHP 8.3 has gd and zip loaded, imagick installed but off
+	ctx := context.Background()
+	ok := &Recipe{Name: "App", PHPExt: []string{"gd", "zip"}}
+	if err := s.needExtensions(ctx, "8.3", ok); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.needExtensions(ctx, "8.3", &Recipe{Name: "App"}); err != nil {
+		t.Fatal("no extension needed must always pass")
+	}
+	var c *apperr.Conflict
+	if err := s.needExtensions(ctx, "8.3", &Recipe{Name: "App", PHPExt: []string{"gd", "nope"}}); !errors.As(err, &c) || c.Code != "php_extension_missing" || !strings.Contains(c.Message, "nope") || strings.Contains(c.Message, "gd,") {
+		t.Fatalf("%v", err)
+	}
+	if err := s.needExtensions(ctx, "8.3", &Recipe{Name: "App", PHPExt: []string{"imagick"}}); !errors.As(err, &c) || c.Code != "php_extension_off" {
+		t.Fatalf("%v", err)
+	}
+	if err := (&Recipe{}).check(); err == nil {
+		t.Fatal("an empty recipe passed")
+	}
+	bad := func() Recipe {
+		r := Recipe{ID: "x", Name: "X", Version: "1", Category: "T", Archive: Archive{URL: "https://example.com/x.zip", SHA256: strings.Repeat("a", 64)}, Install: []Step{{Write: &FileWrite{Path: "a", Content: "b", Mode: "0644"}}}}
+		return r
+	}
+	good := bad()
+	if err := good.check(); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []string{"G D", "../x", "", "1gd"} {
+		r := bad()
+		r.PHPExt = []string{e}
+		if r.check() == nil {
+			t.Errorf("php_ext %q accepted", e)
+		}
 	}
 }

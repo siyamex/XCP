@@ -274,7 +274,7 @@ func (s *LinuxSystem) InstallDatabaseServer(ctx context.Context) (bool, error) {
 		}); err != nil {
 			return false, fmt.Errorf("apt-get update: %w", err)
 		}
-		pkgs := []string{"mariadb-server", "php-mysql", "php-mbstring", "php-xml"}
+		pkgs := []string{"mariadb-server", "php-mysql", "php-mbstring", "php-xml", "php-gd", "php-zip", "php-curl", "php-intl"}
 		if _, err := s.run.Run(ctx, execx.Cmd{
 			Path: aptGetPath, Args: append(append(lock, "install", "-y", "-q", "--no-install-recommends"), pkgs...),
 			Env: env, Timeout: 30 * time.Minute,

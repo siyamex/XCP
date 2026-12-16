@@ -20,6 +20,6 @@ func (s *Server) PHPExtensionList(_ context.Context, _ *agentv1.PHPExtensionList
 // PHPExtensionList implements Client: PHP 8.3 with a few extensions.
 func (f *Fake) PHPExtensionList(context.Context, *agentv1.PHPExtensionListRequest, ...grpc.CallOption) (*agentv1.PHPExtensionListResponse, error) {
 	return &agentv1.PHPExtensionListResponse{Versions: []*agentv1.PHPExtensionSet{
-		{Version: "8.3", Enabled: []string{"calendar", "exif", "opcache", "xml"}, Available: []string{"imagick", "redis"}},
+		{Version: "8.3", Enabled: []string{"calendar", "exif", "gd", "opcache", "xml", "zip"}, Available: []string{"imagick", "redis"}},
 	}}, nil
 }

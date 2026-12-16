@@ -1,0 +1,27 @@
+# Grav (USR-APP-01, ADR-0135): a flat-file CMS, no database. The release is the "grav-admin" zip from the project's GitHub release (the first
+# zip recipe); its SHA-256 was computed from the download over https, the project does not publish one. The administrator account is made
+# by the owner on the first visit to /admin, so no password is set or kept here.
+id: grav
+name: Grav
+category: Content
+tags: [cms, flat-file, blog, no-database]
+version: "2.2.45"
+php_min: "8.3"
+php_ext: [gd, zip]
+description: "A fast flat-file CMS with an admin panel. No database: pages are files."
+homepage: https://getgrav.org/
+archive:
+  url: https://github.com/getgrav/grav/releases/download/2.2.45/grav-admin-v2.2.45.zip
+  sha256: 1bf319a02ecf005adaa6d995908bef31d046729ed0114b60b6e77a7b40653bd9
+  strip: 1
+inputs:
+  - name: site_title
+    label: Site title
+    default: My Grav site
+    pattern: "^[A-Za-z0-9 .,-]{1,60}$"
+install:
+  - write:
+      path: user/config/site.yaml
+      mode: "0644"
+      content: |
+        title: '{{site_title}}'

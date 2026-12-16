@@ -83,6 +83,7 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
                 <CardTitle>{r.name} <span className="text-sm font-normal text-slate-500">{r.version}</span></CardTitle>
                 <p className="text-sm text-slate-500">{r.description}</p>
                 {r.php_min && <p className="text-xs text-slate-500">{t("installer.phpMin", { v: r.php_min })}</p>}
+                {(r.php_ext?.length ?? 0) > 0 && <p className="text-xs text-slate-500">{t("installer.phpExt", { list: r.php_ext?.join(", ") })}</p>}
                 <Button variant="secondary" onClick={() => setChosen(r)}>{t("installer.install")}</Button>
               </Card>
             ))}
