@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/store"
 )
@@ -43,15 +43,10 @@ func (s *Service) Usage(ctx context.Context, p *auth.Principal, minPercent int64
 	}
 	// Disk use is measured by the agent every few minutes; without it the
 	// list still shows traffic.
-	disk := map[string]int64{}
+	disk, at := agentrpc.AccountDisk(ctx, s.agent, nodeIDs(list))
 	measured := ""
-	if st, err := s.agent.ServerStatus(ctx, &agentv1.ServerStatusRequest{}); err == nil {
-		for _, a := range st.GetAccounts() {
-			disk[a.GetUsername()] = a.GetBytes()
-		}
-		if t := st.GetAccountsAtUnix(); t > 0 {
-			measured = time.Unix(t, 0).UTC().Format(time.RFC3339)
-		}
+	if at > 0 {
+		measured = time.Unix(at, 0).UTC().Format(time.RFC3339)
 	}
 	now := time.Now().UTC()
 	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
@@ -112,4 +107,15 @@ func peak(r UsageRow) int64 {
 		}
 	}
 	return m
+}
+
+// nodeIDs are the nodes the accounts live on, each once.
+func nodeIDs(list []store.Account) []string {
+	var out []string
+	for i := range list {
+		if n := list[i].NodeID; n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

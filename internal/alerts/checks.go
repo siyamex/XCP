@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/backups"
 	"github.com/siyamex/XCP/internal/store"
@@ -336,18 +337,20 @@ func (s *Service) checkBans(ctx context.Context, _ *cycle, set Settings) ([]Find
 
 // checkQuota finds active accounts at or over their package's disk space.
 func (s *Service) checkQuota(ctx context.Context, c *cycle, _ Settings) ([]Finding, error) {
-	st, err := c.server(ctx)
-	if err != nil {
-		return nil, err
-	}
-	used := map[string]int64{}
-	for _, a := range st.GetAccounts() {
-		used[a.GetUsername()] = a.GetBytes()
-	}
 	accts, err := s.db.ListAccounts(ctx, store.AccountFilter{OwnerID: "*"})
 	if err != nil {
 		return nil, err
 	}
+	var nodes []string
+	for _, a := range accts {
+		if a.NodeID != "" && !slices.Contains(nodes, a.NodeID) {
+			nodes = append(nodes, a.NodeID)
+		}
+	}
+	if _, err := c.server(ctx); err != nil { // no measure at all: the check fails and leaves its alerts alone
+		return nil, err
+	}
+	used, _ := agentrpc.AccountDisk(ctx, s.agent, nodes)
 	var out []Finding
 	for _, a := range accts {
 		if a.Status != store.AccountActive || s.plans == nil {
