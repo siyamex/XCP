@@ -884,7 +884,7 @@ func (s *Server) guard(r *http.Request, rt route) (*http.Request, error) {
 	if bearer, ok := bearerToken(r); ok && rt.access == authed {
 		return s.guardToken(r, rt, bearer, unsafe)
 	}
-	if unsafe && !sameOrigin(r) && !(rt.access == public && rt.crossSite) {
+	if unsafe && !sameOrigin(r) && (rt.access != public || !rt.crossSite) {
 		return r, errCrossOrigin
 	}
 	if rt.access == public {
