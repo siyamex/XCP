@@ -1985,6 +1985,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/nodes/sync-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push the web server, TLS and PHP settings to every online node (admin only)
+         * @description ADR-0151. Reads this server's Apache settings, TLS profile and per-version PHP settings and sends them to each online node (a node that fails does not stop the others). The same push happens by itself when one of those settings is changed. The firewall, host name, time, resolvers and the global include are not pushed.
+         */
+        post: operations["syncNodeConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/summary": {
         parameters: {
             query?: never;
@@ -9321,6 +9341,12 @@ export interface components {
             /** @description Address of your terms; when set the order form says that ordering accepts them. */
             terms_url: string;
         };
+        NodeSyncResult: {
+            node: string;
+            ok: boolean;
+            detail: string;
+            pushed: string[];
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -15532,6 +15558,29 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Problem"];
+        };
+    };
+    syncNodeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened on each node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["NodeSyncResult"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getBillingSummary: {

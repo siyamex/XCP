@@ -29,6 +29,7 @@ export function NodesPage() {
   const reissue = useMutation({ mutationFn: (n: Node) => unwrap(api.POST("/server/nodes/{id}/bundle", { params: { path: { id: n.id } } })).then((b) => ({ node: n.name, b })), onSuccess: (r) => setBundle(r) });
   const check = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/server/nodes/{id}/check", { params: { path: { id } } })), onSuccess: refresh });
   const remove = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/server/nodes/{id}", { params: { path: { id } } })), onSuccess: refresh });
+  const sync = useMutation({ mutationFn: () => unwrap(api.POST("/server/nodes/sync-config")) });
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const download = () => {
     if (!bundle) return;
@@ -45,6 +46,16 @@ export function NodesPage() {
       <h1 className="text-2xl font-bold">{t("nodes.title")}</h1>
       <p className="text-sm text-slate-500">{t("nodes.intro")}</p>
       <Alert kind="info">{t("nodes.limits")}</Alert>
+      <Card className="space-y-2">
+        <CardTitle>{t("nodes.syncTitle")}</CardTitle>
+        <p className="text-sm text-slate-500">{t("nodes.syncHelp")}</p>
+        <ErrorAlert error={sync.error} />
+        {sync.data?.items.map((n) => (
+          <Alert key={n.node} kind={n.ok ? "info" : "error"}>{n.node}: {n.ok ? n.pushed.join(", ") : n.detail}</Alert>
+        ))}
+        {sync.data && sync.data.items.length === 0 && <Alert kind="info">{t("nodes.syncNone")}</Alert>}
+        <div><Button variant="secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{t("nodes.syncNow")}</Button></div>
+      </Card>
       {bundle && (
         <Card className="space-y-2">
           <CardTitle>{t("nodes.bundleTitle", { name: bundle.node })}</CardTitle>

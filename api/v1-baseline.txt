@@ -419,6 +419,7 @@ POST /server/mysql/map/repair repairMissingDatabases 200
 POST /server/mysql/processes/{id}/kill killMySQLProcess 204
 POST /server/mysql/upgrade startDBUpgrade 202
 POST /server/nodes createNode 201
+POST /server/nodes/sync-config syncNodeConfig 200
 POST /server/nodes/{id}/bundle reissueNode 200
 POST /server/nodes/{id}/check checkNode 200
 POST /server/plugins installPlugin 200,201

@@ -73,5 +73,6 @@ func (s *Service) SetTLS(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err := s.audit.Record(ctx, event(c, p, "server.tls", "", map[string]any{"settings": in})); err != nil {
 		return TLS{}, err
 	}
+	s.syncAfterChange(ctx, "tls")
 	return in, nil
 }

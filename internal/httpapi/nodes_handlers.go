@@ -70,3 +70,12 @@ func (s *Server) checkNode(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, n)
 	return nil
 }
+
+func (s *Server) syncNodeConfig(w http.ResponseWriter, r *http.Request) error {
+	res, err := s.Settings.SyncNodes(r.Context(), client(r), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": res})
+	return nil
+}

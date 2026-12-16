@@ -120,6 +120,7 @@ func (s *Service) SetWeb(ctx context.Context, c auth.Client, p *auth.Principal, 
 			return WebGlobal{}, err
 		}
 	}
+	s.syncAfterChange(ctx, "web")
 	return in, nil
 }
 

@@ -73,6 +73,7 @@ func (s *Service) SetPHPIni(ctx context.Context, c auth.Client, p *auth.Principa
 	}
 	if res.GetChanged() {
 		_ = s.audit.Record(ctx, event(c, p, "server.php_ini", "php"+version, map[string]any{"version": version, "values": values}))
+		s.syncAfterChange(ctx, "php "+version)
 	}
 	return s.PHPIni(ctx, p, version)
 }

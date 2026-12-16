@@ -2177,6 +2177,16 @@ paths:
       responses:
         "204": { description: Handled. }
         "400": { $ref: "#/components/responses/Problem" }
+  /server/nodes/sync-config:
+    post:
+      tags: [server]
+      summary: Push the web server, TLS and PHP settings to every online node (admin only)
+      description: "ADR-0151. Reads this server's Apache settings, TLS profile and per-version PHP settings and sends them to each online node (a node that fails does not stop the others). The same push happens by itself when one of those settings is changed. The firewall, host name, time, resolvers and the global include are not pushed."
+      operationId: syncNodeConfig
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200": { description: What happened on each node., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/NodeSyncResult" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/summary:
     get:
       tags: [server]
@@ -10472,6 +10482,14 @@ components:
         title: { type: string, maxLength: 80, description: "Heading of the public store page; empty keeps the default." }
         intro: { type: string, maxLength: 600, description: "A few words under the heading; empty for none." }
         terms_url: { type: string, maxLength: 300, description: "Address of your terms; when set the order form says that ordering accepts them." }
+    NodeSyncResult:
+      type: object
+      required: [node, ok, detail, pushed]
+      properties:
+        node: { type: string }
+        ok: { type: boolean }
+        detail: { type: string }
+        pushed: { type: array, items: { type: string } }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]

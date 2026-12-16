@@ -2690,6 +2690,10 @@
     "testOk": "Connected: MariaDB {{version}}."
   },
   "nodes": {
+    "syncTitle": "Settings on the nodes",
+    "syncHelp": "The web server, TLS and PHP settings of this server follow to every online node when you change them. Press the button to push them again, for example after a node was away. The firewall, host name, time and resolvers are not pushed.",
+    "syncNow": "Push the settings now",
+    "syncNone": "No node is online.",
     "title": "Nodes",
     "intro": "Other servers that accounts may live on. The panel calls each node's agent over mutual TLS (the node takes calls from this panel's certificate only), and every call about an account goes to the node it was made on. An account stays on its node.",
     "limits": "First stage. A node holds an account's websites, PHP, databases, cron jobs, FTP, backups and Git deployments. Not yet for an account on a node: the file manager, Web Disk, the terminal, email (mailboxes, calendars, mailing lists), certificates (AutoSSL) and phpMyAdmin. DNS stays on this server, with the node's public address in the account's records.",
