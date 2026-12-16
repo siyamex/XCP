@@ -2282,6 +2282,12 @@
     "noOrders": "No orders yet."
   },
   "myPlan": {
+    "changeTitle": "Change plan",
+    "changeHelp": "The change happens at your next renewal, which is then charged at the new plan's price. Nothing changes or is charged now.",
+    "queued": "From the next renewal: {{plan}}.",
+    "undo": "Keep my current plan",
+    "choose": "Choose a plan",
+    "change": "Change at renewal",
     "cancel": "Cancel at the end of the period",
     "keep": "Keep my plan",
     "ends": "You cancelled: your hosting runs until {{date}}, then it is suspended. No more payments are asked.",

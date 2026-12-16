@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/siyamex/XCP/internal/accounts"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/ids"
@@ -80,17 +81,23 @@ func (s *Service) RenewMine(ctx context.Context, c auth.Client, p *auth.Principa
 type subRow struct {
 	AccountID, Username, Email, Name, Currency, Cycle string
 	Amount                                            int64
+	PackageID, NextPackageID                          string
 }
 
 func (s *Service) subscriptionWhere(ctx context.Context, where string, args ...any) (subRow, error) {
 	var sub subRow
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor FROM subscriptions WHERE `+where, args...).
-		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount)
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor, package_id, next_package_id FROM subscriptions WHERE `+where, args...).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount, &sub.PackageID, &sub.NextPackageID)
 	return sub, err
 }
 
 // startRenewal records a renewal order for the subscription and opens its payment.
 func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (OrderResult, error) {
+	if sub.NextPackageID != "" { // the customer chose another package from this renewal on: it is charged at that package's price
+		if pl, err := s.plans(ctx, true, sub.NextPackageID); err == nil && len(pl) == 1 && pl[0].Cycle != "once" {
+			sub.PackageID, sub.Name, sub.Amount, sub.Currency, sub.Cycle = pl[0].PackageID, pl[0].Name, pl[0].PriceMinor, pl[0].Currency, pl[0].Cycle
+		}
+	}
 	key, _, site, err := s.secrets(ctx)
 	if err != nil {
 		return OrderResult{}, err
@@ -108,7 +115,7 @@ func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (
 	id := ids.New()
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id)
-			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?)`, id, sub.Name, sub.Email, sub.Username, sub.Amount, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID); err != nil {
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, sub.Amount, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": sub.Amount}))
@@ -155,8 +162,8 @@ func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, er
 	}
 	var sub Subscription
 	var until string
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
-		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State, &sub.Cancelled)
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State, &sub.Cancelled, &sub.PackageID, &sub.NextPackageID)
 	switch {
 	case err == nil:
 		if sub.PaidUntil, err = store.ParseTime(until); err != nil {
@@ -188,12 +195,18 @@ func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, er
 
 // renewed adds a period to the subscription and lets a suspended account back in, once: the order turns active in the same transaction.
 func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, accountID string, r jobs.Reporter) error {
-	var cycle, state, until string
-	err := s.db.R.QueryRowContext(ctx, `SELECT cycle, state, paid_until FROM subscriptions WHERE account_id = ?`, accountID).Scan(&cycle, &state, &until)
+	var state, until, curPackage string
+	err := s.db.R.QueryRowContext(ctx, `SELECT state, paid_until, package_id FROM subscriptions WHERE account_id = ?`, accountID).Scan(&state, &until, &curPackage)
 	if errors.Is(err, sql.ErrNoRows) {
 		return jobs.Permanent(s.attentionErr(ctx, orderID, "the subscription is gone (the account was removed?)"))
 	}
 	if err != nil {
+		return err
+	}
+	// What was paid for decides the next period: its cycle and price, and its package when the customer chose another one.
+	var pkg, name, cycle, cur string
+	var amount int64
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, cycle, amount_minor, currency FROM orders WHERE id = ?`, orderID).Scan(&pkg, &name, &cycle, &amount, &cur); err != nil {
 		return err
 	}
 	if state == "suspended" {
@@ -213,16 +226,73 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 	var to string
 	_ = s.db.R.QueryRowContext(ctx, `SELECT email FROM subscriptions WHERE account_id = ?`, accountID).Scan(&to)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = 'active', cancelled = 0 WHERE account_id = ?`, store.FormatTime(addCycle(from, cycle)), accountID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = 'active', cancelled = 0, cycle = ?, amount_minor = ?, currency = ?, package_name = ?,
+			package_id = CASE WHEN ? <> '' THEN ? ELSE package_id END, next_package_id = '' WHERE account_id = ?`,
+			store.FormatTime(addCycle(from, cycle)), cycle, amount, cur, name, pkg, pkg, accountID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '' WHERE id = ?`, Active, orderID)
 		return err
 	})
-	if err == nil {
-		s.notify(ctx, to, "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
+	if err != nil {
+		return err
 	}
-	return err
+	if pkg != "" && pkg != curPackage { // the paid-for package differs: move the account to it, the period is paid either way
+		if why := s.movePackage(ctx, owner, accountID, pkg); why != "" {
+			r.Logf("the package change failed: %s", why)
+			_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET detail = ? WHERE id = ?`, "Paid and renewed, but the account could not be moved to the new package: "+why, orderID)
+		}
+	}
+	s.notify(ctx, to, "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
+	return nil
+}
+
+// movePackage puts the account on another package, keeping its email and PHP version; it returns why it could not, or "".
+func (s *Service) movePackage(ctx context.Context, owner *auth.Principal, accountID, pkg string) string {
+	cur, err := s.accts.Get(ctx, owner, accountID)
+	if err != nil {
+		return err.Error()
+	}
+	if _, err := s.accts.Update(ctx, auth.Client{RequestID: "renewal"}, owner, accountID, accounts.UpdateInput{PackageID: pkg, Email: cur.Email, PHPVersion: cur.PHPVersion}); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// SetNextPlan lets a signed-in customer choose the package they move to at the next renewal ("" takes the choice back). Nothing changes now: no
+// proration, no extra charge; the renewal is charged at the new package's price and the account moves when it is paid.
+func (s *Service) SetNextPlan(ctx context.Context, c auth.Client, p *auth.Principal, packageID string) error {
+	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
+		return apperr.ErrForbidden
+	}
+	var cur string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).Scan(&cur); errors.Is(err, sql.ErrNoRows) {
+		return apperr.NewConflict("no_subscription", "this account does not renew: there is nothing to change")
+	} else if err != nil {
+		return err
+	}
+	if packageID != "" {
+		pl, err := s.plans(ctx, true, packageID)
+		if err != nil {
+			return err
+		}
+		switch {
+		case len(pl) == 0:
+			return bad("package_id", "this package is not for sale")
+		case pl[0].Cycle == "once":
+			return bad("package_id", "this package is paid once and cannot be moved to")
+		case packageID == cur:
+			packageID = "" // choosing the package it is on is the same as no change
+		}
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET next_package_id = ? WHERE account_id = ?`, packageID, p.Login.AccountID); err != nil {
+			return err
+		}
+		e := event(c, p, "store.next_plan", p.Login.AccountID, map[string]any{"package_id": packageID})
+		e.TargetType = "subscription"
+		return s.audit.RecordTx(ctx, tx, e)
+	})
 }
 
 // renewalsJob suspends the accounts that are past their paid time and the grace days.
@@ -334,16 +404,18 @@ func (s *Service) limit(c auth.Client) error {
 
 // Subscription is one renewing account as the admin sees it.
 type Subscription struct {
-	AccountID   string    `json:"account_id"`
-	Username    string    `json:"username"`
-	Email       string    `json:"email"`
-	Package     string    `json:"package"`
-	AmountMinor int64     `json:"amount_minor"`
-	Currency    string    `json:"currency"`
-	Cycle       string    `json:"cycle"`
-	PaidUntil   time.Time `json:"paid_until"`
-	State       string    `json:"state"`
-	Cancelled   bool      `json:"cancelled"` // stops at the end of the paid time, with no grace days
+	AccountID     string    `json:"account_id"`
+	Username      string    `json:"username"`
+	Email         string    `json:"email"`
+	Package       string    `json:"package"`
+	AmountMinor   int64     `json:"amount_minor"`
+	Currency      string    `json:"currency"`
+	Cycle         string    `json:"cycle"`
+	PaidUntil     time.Time `json:"paid_until"`
+	State         string    `json:"state"`
+	Cancelled     bool      `json:"cancelled"` // stops at the end of the paid time, with no grace days
+	PackageID     string    `json:"package_id"`
+	NextPackageID string    `json:"next_package_id"` // the package the customer chose for the next renewal, or empty
 }
 
 // Subscriptions lists them, the soonest to end first.
@@ -351,7 +423,7 @@ func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subsc
 	if err := admin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled FROM subscriptions ORDER BY paid_until, username`)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id FROM subscriptions ORDER BY paid_until, username`)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +432,7 @@ func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subsc
 	for rows.Next() {
 		var x Subscription
 		var until string
-		if err := rows.Scan(&x.AccountID, &x.Username, &x.Email, &x.Package, &x.AmountMinor, &x.Currency, &x.Cycle, &until, &x.State, &x.Cancelled); err != nil {
+		if err := rows.Scan(&x.AccountID, &x.Username, &x.Email, &x.Package, &x.AmountMinor, &x.Currency, &x.Cycle, &until, &x.State, &x.Cancelled, &x.PackageID, &x.NextPackageID); err != nil {
 			return nil, err
 		}
 		if x.PaidUntil, err = store.ParseTime(until); err != nil {

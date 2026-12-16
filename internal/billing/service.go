@@ -48,6 +48,8 @@ type Provisioner interface {
 	Create(ctx context.Context, c auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error)
 	Suspend(ctx context.Context, c auth.Client, p *auth.Principal, id, reason string) (accounts.Account, error)
 	Unsuspend(ctx context.Context, c auth.Client, p *auth.Principal, id string) (accounts.Account, error)
+	Get(ctx context.Context, p *auth.Principal, id string) (accounts.Account, error)
+	Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, in accounts.UpdateInput) (accounts.Account, error)
 }
 
 // Service is the storefront.
@@ -713,8 +715,8 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		if _, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE username = ? AND account_id <> ?`, o.Username, a.ID); err != nil { // left by an account of that name that was removed
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)))
+		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, package_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)), o.PackageID)
 		return err
 	})
 	if err == nil {

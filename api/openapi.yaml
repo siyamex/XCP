@@ -1921,6 +1921,21 @@ paths:
         "201": { description: The renewal order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/plan:
+    put:
+      tags: [server]
+      summary: Choose the package to move to at the next renewal
+      description: "ADR-0140. Nothing changes now and nothing extra is charged: the next renewal is charged at that package's price and cycle, and the account moves to it when that payment arrives. An empty package_id (or the package it is on) takes the choice back. 400 for a package that is not for sale or is paid once; 409 no_subscription."
+      operationId: setMyPlan
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string } } } } }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /me/billing/cancel:
     post:
       tags: [server]
@@ -10149,7 +10164,7 @@ components:
         checkout_url: { type: string }
     StoreSubscription:
       type: object
-      required: [account_id, username, email, package, amount_minor, currency, cycle, paid_until, state, cancelled]
+      required: [account_id, username, email, package, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id]
       properties:
         account_id: { type: string }
         username: { type: string }
@@ -10161,6 +10176,8 @@ components:
         paid_until: { type: string, format: date-time }
         state: { type: string, enum: [active, suspended] }
         cancelled: { type: boolean, description: "The customer stopped it: it ends with the paid time, with no grace days." }
+        package_id: { type: string, description: "The package the account is sold on." }
+        next_package_id: { type: string, description: "The package chosen for the next renewal; empty for none." }
     StoreReceipt:
       type: object
       required: [number, date, kind, package, email, amount_minor, currency, seller, tax_minor, net_minor]

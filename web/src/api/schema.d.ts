@@ -1595,6 +1595,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the package to move to at the next renewal
+         * @description ADR-0140. Nothing changes now and nothing extra is charged: the next renewal is charged at that package's price and cycle, and the account moves to it when that payment arrives. An empty package_id (or the package it is on) takes the choice back. 400 for a package that is not for sale or is paid once; 409 no_subscription.
+         */
+        put: operations["setMyPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/cancel": {
         parameters: {
             query?: never;
@@ -8921,6 +8941,10 @@ export interface components {
             state: "active" | "suspended";
             /** @description The customer stopped it: it ends with the paid time, with no grace days. */
             cancelled: boolean;
+            /** @description The package the account is sold on. */
+            package_id: string;
+            /** @description The package chosen for the next renewal; empty for none. */
+            next_package_id: string;
         };
         StoreReceipt: {
             /** Format: int64 */
@@ -14636,6 +14660,33 @@ export interface operations {
                     "application/json": components["schemas"]["StoreOrderResult"];
                 };
             };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setMyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    package_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };

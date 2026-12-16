@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -36,6 +37,8 @@ type fakeAccts struct {
 	suspendErr        error
 	suspended, lifted []string
 	nextN             int
+	updateErr         error
+	updated           []accounts.UpdateInput
 }
 
 func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error) {
@@ -72,6 +75,26 @@ func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principa
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	f.lifted = append(f.lifted, id)
+	return accounts.Account{ID: id}, nil
+}
+
+func (f *fakeAccts) Get(_ context.Context, p *auth.Principal, id string) (accounts.Account, error) {
+	if p.Login.ID != "ADM" {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	return accounts.Account{ID: id, Email: "keep@example.com", PHPVersion: "8.3"}, nil
+}
+
+func (f *fakeAccts) Update(_ context.Context, _ auth.Client, p *auth.Principal, id string, in accounts.UpdateInput) (accounts.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.Login.ID != "ADM" {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	if f.updateErr != nil {
+		return accounts.Account{}, f.updateErr
+	}
+	f.updated = append(f.updated, in)
 	return accounts.Account{ID: id}, nil
 }
 
@@ -847,5 +870,96 @@ func TestCancelAtTheEndOfThePaidTime(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if b, _ := r2.s.Billing(ctx, m2); b.Subscription.Cancelled {
 		t.Fatal("a renewal must clear the cancellation")
+	}
+}
+
+func TestPlanChangeAtRenewal(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	// PBIG is 5.00 monthly; PHIDDEN becomes a 12.00 yearly plan; PFREE stays paid once.
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PHIDDEN", PriceInput{PriceMinor: 1200, Currency: "usd", ForSale: true, Cycle: "yearly"}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "zed")
+	if err := r.hook(completed("evt_z1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	mine := &auth.Principal{Login: &store.Login{ID: "L1", Role: store.RoleUser, AccountID: "ACC1"}, Session: &store.Session{}}
+	for _, p := range []*auth.Principal{r.admin, nil, {Login: &store.Login{Role: store.RoleSubuser, AccountID: "ACC1"}, Session: &store.Session{}}} {
+		if err := r.s.SetNextPlan(ctx, c, p, "PHIDDEN"); !errors.Is(err, apperr.ErrForbidden) {
+			t.Fatalf("%v", err)
+		}
+	}
+	if err := r.s.SetNextPlan(ctx, c, mine, "PFREE"); err == nil {
+		t.Fatal("a package paid once was accepted")
+	}
+	if err := r.s.SetNextPlan(ctx, c, mine, "nope"); err == nil {
+		t.Fatal("a package that is not for sale was accepted")
+	}
+	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.s.Billing(ctx, mine); b.Subscription.NextPackageID != "PHIDDEN" || b.Subscription.PackageID != "PBIG" {
+		t.Fatalf("%+v", b.Subscription)
+	}
+	until, _ := r.subscription("ACC1")
+	res, err := r.s.RenewMine(ctx, c, mine) // charged at the new package's price
+	if err != nil || r.forms[len(r.forms)-1]["line_items[0][price_data][unit_amount]"][0] != "1200" {
+		t.Fatalf("%v %v", err, r.forms[len(r.forms)-1])
+	}
+	if len(r.accts.updated) != 0 {
+		t.Fatal("the package changed before it was paid")
+	}
+	if err := r.hook(completed("evt_z2", res.ID, "cs_2", 1200, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	if len(r.accts.updated) != 1 || r.accts.updated[0].PackageID != "PHIDDEN" || r.accts.updated[0].Email != "keep@example.com" || r.accts.updated[0].PHPVersion != "8.3" {
+		t.Fatalf("the account was moved with %+v", r.accts.updated)
+	}
+	until2, _ := r.subscription("ACC1")
+	b, _ := r.s.Billing(ctx, mine)
+	sub := b.Subscription
+	if sub.PackageID != "PHIDDEN" || sub.NextPackageID != "" || sub.Cycle != "yearly" || sub.AmountMinor != 1200 || sub.Package != "PHIDDEN" || until2.Before(until.AddDate(0, 11, 0)) {
+		t.Fatalf("%+v until %v -> %v", sub, until, until2)
+	}
+	// Choosing the package it is on clears the choice; a move that fails is said on the order, and the period stays paid.
+	if err := r.s.SetNextPlan(ctx, c, mine, "PBIG"); err != nil {
+		t.Fatal(err)
+	}
+	r.accts.updateErr = apperr.NewConflict("php_not_allowed", "PHP 8.3 is not in this package")
+	res, err = r.s.RenewMine(ctx, c, mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.hook(completed("evt_z3", res.ID, "cs_3", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	os, _ := r.s.Orders(ctx, r.admin)
+	found := false
+	for _, x := range os {
+		if x.ID == res.ID {
+			found = strings.Contains(x.Detail, "could not be moved")
+		}
+	}
+	if !found {
+		t.Fatalf("no note on the order: %+v", os)
+	}
+	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN"); err != nil { // already on... the failed move left the subscription on PBIG: choosing PHIDDEN is a change
+		t.Fatal(err)
+	}
+	if err := r.s.SetNextPlan(ctx, c, mine, ""); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.s.Billing(ctx, mine); b.Subscription.NextPackageID != "" {
+		t.Fatal("not cleared")
 	}
 }

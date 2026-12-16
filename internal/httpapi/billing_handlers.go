@@ -217,3 +217,17 @@ func (s *Server) resumeMine(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) setMyPlan(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		PackageID string `json:"package_id"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Billing.SetNextPlan(r.Context(), client(r), principal(r), in.PackageID); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
