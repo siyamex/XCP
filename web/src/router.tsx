@@ -41,6 +41,8 @@ import { AdvisorPage } from "./pages/AdvisorPage";
 import { TicketsPage } from "./pages/TicketsPage";
 import { WebhooksPage } from "./pages/WebhooksPage";
 import { MofhPage } from "./pages/MofhPage";
+import { BillingPage } from "./pages/BillingPage";
+import { StorePage } from "./pages/StorePage";
 import { DnsClusterPage } from "./pages/DnsClusterPage";
 import { DnsProvidersPage } from "./pages/DnsProvidersPage";
 import { DbServersPage } from "./pages/DbServersPage";
@@ -62,6 +64,7 @@ const rootRoute = createRootRoute({ component: () => <><BrandingEffects /><Outle
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
 const supportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/support/$token", component: SupportRedeemPage });
+const storeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/store", component: StorePage });
 
 // Pathless layout: every child needs a logged-in user (AppLayout redirects otherwise).
 const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: AppLayout });
@@ -105,6 +108,7 @@ const advisorRoute = createRoute({ getParentRoute: () => appRoute, path: "/advis
 const resourcesRoute = createRoute({ getParentRoute: () => appRoute, path: "/resources", component: ResourcesPage });
 const resellerDnsTemplateRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns-template", component: ResellerDnsTemplatePage });
 const mofhRoute = createRoute({ getParentRoute: () => appRoute, path: "/mofh", component: MofhPage });
+const billingRoute = createRoute({ getParentRoute: () => appRoute, path: "/billing", component: BillingPage });
 const webhooksRoute = createRoute({ getParentRoute: () => appRoute, path: "/webhooks", component: WebhooksPage });
 const ticketsRoute = createRoute({ getParentRoute: () => appRoute, path: "/tickets", component: TicketsPage });
 const ssoRoute = createRoute({ getParentRoute: () => appRoute, path: "/sso", component: SsoPage });
@@ -130,11 +134,12 @@ const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sess
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  storeRoute,
   supportRoute,
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,
     accountsRoute, accountNewRoute, accountRoute, domainsRoute,
-    zonesRoute, dnsSettingsRoute, dnsProvidersRoute, pluginsRoute, pluginFrameRoute, dbServersRoute, nodesRoute, dnsClusterRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, redisRoute, malwareRoute, advisorRoute, resourcesRoute, resellerDnsTemplateRoute, staffRoute, ssoRoute, ticketsRoute, mofhRoute, webhooksRoute, teamRoute, ddnsRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
+    zonesRoute, dnsSettingsRoute, dnsProvidersRoute, pluginsRoute, pluginFrameRoute, dbServersRoute, nodesRoute, dnsClusterRoute, zoneRoute, sslRoute, databasesRoute, emailRoute, filesRoute, ftpRoute, cronRoute, sshRoute, statsRoute, backupsRoute, servicesRoute, rootTerminalRoute, devToolsRoute, gitRoute, appsRoute, installerRoute, wordpressRoute, importRoute, transferRoute, wafRoute, redisRoute, malwareRoute, advisorRoute, resourcesRoute, resellerDnsTemplateRoute, staffRoute, ssoRoute, ticketsRoute, mofhRoute, billingRoute, webhooksRoute, teamRoute, ddnsRoute, jobsRoute, sessionsRoute, messagesRoute, resellersRoute, firewallRoute, ipsRoute, alertsRoute, brandingRoute, usageRoute, auditRoute, apiDocsRoute, settingsRoute,
   ]),
 ]);
 

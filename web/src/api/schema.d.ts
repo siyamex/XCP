@@ -1555,6 +1555,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The packages for sale (public)
+         * @description ADR-0127. No login. Only packages the admin put on sale.
+         */
+        get: operations["storePlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order a package (public)
+         * @description ADR-0127. Records the order and, for a package with a price, opens a Stripe Checkout page: send the visitor to checkout_url. The account is made only after Stripe's signed webhook (or the admin) says the order is paid. 409 payments_off when Stripe is not set up.
+         */
+        post: operations["storeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where an order stands (public)
+         * @description Only the status: awaiting_payment, paid or active. The id is unguessable and is all a visitor needs.
+         */
+        get: operations["storeOrderStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/stripe-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stripe's events (called by Stripe)
+         * @description ADR-0127. The body is checked against the Stripe-Signature header with the saved signing secret (HMAC-SHA256 over the raw body, five minutes of tolerance). A paid checkout.session.completed marks its order paid once; replays change nothing.
+         */
+        post: operations["storeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The storefront's Stripe settings (admin only)
+         * @description ADR-0127. Never returns the keys.
+         */
+        get: operations["getBillingSettings"];
+        /**
+         * Save the Stripe keys and the store address
+         * @description The secret key (sk_...) and the webhook signing secret (whsec_...) are sealed at rest; an empty one keeps the saved one. site_url is the public address of this panel, where Stripe sends the customer back to /store.
+         */
+        put: operations["putBillingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every admin package with its price (admin only) */
+        get: operations["listBillingPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/prices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a package's price and put it on sale or take it off
+         * @description Money is whole minor units (500 = 5.00). Only admin-owned packages can be sold.
+         */
+        put: operations["putBillingPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest orders (admin only) */
+        get: operations["listBillingOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an unpaid order as paid (bank transfer, or Stripe's event never came)
+         * @description Queues the account, once. 409 when the order is not waiting for payment.
+         */
+        post: operations["markOrderPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try again an order that needs attention
+         * @description After fixing the cause (a username or domain that was taken, a price that did not match). Counts the order as paid, so check Stripe first.
+         */
+        post: operations["retryOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mofh": {
         parameters: {
             query?: never;
@@ -8494,6 +8692,67 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        StorePlan: {
+            package_id: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents).
+             */
+            price_minor: number;
+            /** @description Three-letter lower-case code. */
+            currency: string;
+            for_sale: boolean;
+            blurb: string;
+        };
+        StoreOrderInput: {
+            package_id: string;
+            email: string;
+            username: string;
+            domain: string;
+            password: string;
+        };
+        StoreOrderResult: {
+            id: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "paid";
+            checkout_url?: string;
+        };
+        StoreOrder: {
+            id: string;
+            package: string;
+            email: string;
+            username: string;
+            domain: string;
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "paid" | "active" | "needs_attention";
+            detail: string;
+            account_id?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            paid_at?: string;
+        };
+        BillingSettings: {
+            stripe_key_set: boolean;
+            stripe_webhook_set: boolean;
+            site_url: string;
+        };
+        BillingSettingsInput: {
+            stripe_key?: string;
+            stripe_webhook_secret?: string;
+            site_url: string;
+        };
+        BillingPriceInput: {
+            /** Format: int64 */
+            price_minor: number;
+            currency: string;
+            for_sale: boolean;
+            blurb?: string;
+        };
         MofhConnection: {
             configured: boolean;
             /** @description The start of the API user */
@@ -14071,6 +14330,269 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    storePlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StorePlan"][];
+                    };
+                };
+            };
+        };
+    };
+    storeOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreOrderInput"];
+            };
+        };
+        responses: {
+            /** @description The order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    storeOrderStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    storeWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Handled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+        };
+    };
+    getBillingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putBillingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listBillingPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StorePlan"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putBillingPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingPriceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorePlan"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listBillingOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreOrder"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    markOrderPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    retryOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getMofh: {

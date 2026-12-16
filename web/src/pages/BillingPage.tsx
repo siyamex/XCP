@@ -1,0 +1,147 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
+import { ErrorAlert } from "../components/ErrorAlert";
+import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDateTime } from "../lib/format";
+
+type Plan = components["schemas"]["StorePlan"];
+type Order = components["schemas"]["StoreOrder"];
+
+export const money = (minor: number, cur: string) => new Intl.NumberFormat(undefined, { style: "currency", currency: cur.toUpperCase() }).format(minor / 100);
+
+/** The storefront: Stripe keys, prices of the packages, and the orders (ADR-0127). */
+export function BillingPage() {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">{t("billing.title")}</h1>
+      <p className="text-sm text-slate-500">{t("billing.intro", { path: "/store" })}</p>
+      <SettingsCard />
+      <PricesCard />
+      <OrdersCard />
+    </div>
+  );
+}
+
+function SettingsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-settings"], queryFn: () => unwrap(api.GET("/billing/settings")), retry: false });
+  const [key, setKey] = useState("");
+  const [hook, setHook] = useState("");
+  const [site, setSite] = useState<string>();
+  const save = useMutation({
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "" } })),
+    onSuccess: () => { setKey(""); setHook(""); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+  });
+  if (q.isPending) return <Spinner />;
+  if (!q.data) return <ErrorAlert error={q.error} />;
+  const s = q.data;
+  const hookUrl = `${site ?? s.site_url ?? ""}/api/v1/store/stripe-webhook`;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("billing.stripe")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("billing.stripeHelp", { url: hookUrl })}</p>
+      {s.stripe_key_set && s.stripe_webhook_set && <Alert kind="info">{t("billing.saved")}</Alert>}
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <Field id="b-site" label={t("billing.siteUrl")}>
+          <Input id="b-site" required placeholder="https://panel.example.com" value={site ?? s.site_url} onChange={(e) => setSite(e.target.value)} />
+        </Field>
+        <span />
+        <Field id="b-key" label={t("billing.secretKey")}>
+          <Input id="b-key" type="password" autoComplete="new-password" value={key} placeholder={s.stripe_key_set ? t("billing.keep") : "sk_live_..."} onChange={(e) => setKey(e.target.value)} />
+        </Field>
+        <Field id="b-hook" label={t("billing.webhookSecret")}>
+          <Input id="b-hook" type="password" autoComplete="new-password" value={hook} placeholder={s.stripe_webhook_set ? t("billing.keep") : "whsec_..."} onChange={(e) => setHook(e.target.value)} />
+        </Field>
+        <div className="sm:col-span-2"><ErrorAlert error={save.error} /></div>
+        <div><Button type="submit" disabled={save.isPending}>{t("billing.save")}</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+function PriceRow({ plan }: { plan: Plan }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [price, setPrice] = useState((plan.price_minor / 100).toFixed(2));
+  const [cur, setCur] = useState(plan.currency);
+  const [sale, setSale] = useState(plan.for_sale);
+  const [blurb, setBlurb] = useState(plan.blurb);
+  const save = useMutation({
+    mutationFn: () => unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: Math.round(parseFloat(price || "0") * 100), currency: cur, for_sale: sale, blurb } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-prices"] }),
+  });
+  return (
+    <tr className="border-t border-slate-100 align-top dark:border-slate-800">
+      <td className="px-4 py-3 font-medium">{plan.name}</td>
+      <td className="px-4 py-3"><Input aria-label={t("billing.price")} className="w-24" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></td>
+      <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
+      <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
+      <td className="px-4 py-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
+      <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
+    </tr>
+  );
+}
+
+function PricesCard() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["billing-prices"], queryFn: () => unwrap(api.GET("/billing/prices")), retry: false });
+  return (
+    <Card className="overflow-x-auto p-0">
+      <div className="px-4 pt-4"><CardTitle>{t("billing.prices")}</CardTitle></div>
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>{["billing.package", "billing.price", "billing.currency", "billing.blurb", "billing.forSale", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale} plan={p} />)}
+            {q.data.items.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t("billing.noPackages")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+function OrdersCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-orders"], queryFn: () => unwrap(api.GET("/billing/orders")), retry: false, refetchInterval: 5000 });
+  const done = () => void qc.invalidateQueries({ queryKey: ["billing-orders"] });
+  const paid = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id } } })), onSuccess: done });
+  const retry = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/retry", { params: { path: { id } } })), onSuccess: done });
+  const row = (o: Order) => (
+    <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+      <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
+      <td className="px-4 py-3">{o.package}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
+      <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
+      <td className="px-4 py-3">{t(`billing.statuses.${o.status}`)}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="whitespace-nowrap px-4 py-3 text-right">
+        {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
+        {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
+      </td>
+    </tr>
+  );
+  return (
+    <Card className="overflow-x-auto p-0">
+      <div className="px-4 pt-4"><CardTitle>{t("billing.orders")}</CardTitle></div>
+      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error} /></div>
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>{["billing.when", "billing.package", "billing.customer", "billing.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {q.data.items.map(row)}
+            {q.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}

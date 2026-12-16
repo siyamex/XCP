@@ -66,14 +66,26 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 	if api == "" {
 		api = StripeAPI
 	}
-	return &Service{db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
-		hc: &http.Client{Timeout: 20 * time.Second}}
+	return &Service{
+		db: db, audit: rec, jobs: q, box: box, accts: accts, log: log, api: api, now: time.Now,
+		hc: &http.Client{Timeout: 20 * time.Second},
+	}
 }
 
 // RegisterJobs adds the job handler.
 func (s *Service) RegisterJobs(w *jobs.Worker) { w.Register(JobProvision, 2, s.provisionJob) }
 
 var system = &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}
+
+// owner is the oldest active admin: the account and its login need a real login as their creator (a foreign key), and "system" is not one.
+func (s *Service) owner(ctx context.Context) (*auth.Principal, error) {
+	var id string
+	err := s.db.R.QueryRowContext(ctx, `SELECT id FROM logins WHERE role = 'admin' AND status = 'active' ORDER BY created_at, id LIMIT 1`).Scan(&id)
+	if err != nil {
+		return nil, fmt.Errorf("no admin login to own the new account: %w", err)
+	}
+	return &auth.Principal{Login: &store.Login{ID: id, Role: store.RoleAdmin}, Session: &store.Session{}}, nil
+}
 
 func admin(p *auth.Principal) error {
 	if p == nil || p.Login.Role != store.RoleAdmin {
@@ -248,9 +260,8 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if u, err := url.Parse(strings.TrimSpace(in.SiteURL)); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
 		return Settings{}, bad("site_url", "the address of the store page, such as https://panel.example.com")
-	} else {
-		st.SiteURL = strings.TrimRight(u.String(), "/")
 	}
+	st.SiteURL = strings.TrimRight(strings.TrimSpace(in.SiteURL), "/")
 	if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.PutSetting(ctx, tx, settingKey, st); err != nil {
 			return err
@@ -600,7 +611,11 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	if err != nil {
 		return nil, jobs.Permanent(s.attentionErr(ctx, in.OrderID, "the password could not be read"))
 	}
-	a, err := s.accts.Create(ctx, auth.Client{RequestID: "order-" + in.OrderID}, system, accounts.CreateInput{
+	owner, err := s.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.accts.Create(ctx, auth.Client{RequestID: "order-" + in.OrderID}, owner, accounts.CreateInput{
 		Username: o.Username, Domain: o.Domain, PackageID: o.PackageID, Email: o.Email, Password: string(pw),
 	})
 	if err != nil {

@@ -39,7 +39,7 @@ type fakeAccts struct {
 func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.Role != store.RoleAdmin {
+	if p.Login.Role != store.RoleAdmin || p.Login.ID != "ADM" { // the owner must be a real admin login (a foreign key), not "system"
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	if f.fail != nil {
@@ -73,6 +73,9 @@ func newRig(t *testing.T) *rig {
 	t.Cleanup(func() { db.Close() })
 	err = db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.SaveFeatureList(ctx, tx, &store.FeatureList{ID: "F", Name: "F", Features: []string{"web"}}, true); err != nil {
+			return err
+		}
+		if err := store.CreateLogin(ctx, tx, &store.Login{ID: "ADM", Username: "root1", Role: store.RoleAdmin, PasswordHash: "x"}); err != nil {
 			return err
 		}
 		for _, id := range []string{"PBIG", "PFREE", "PHIDDEN"} {

@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, Cloud, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, Cloud, CreditCard, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, Puzzle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -193,6 +193,7 @@ const admin: ToolGroup[] = [
     key: "services", icon: Globe, color: "cyan", tools: [
       { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
       { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
+      { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
       { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
       { key: "dnsCluster", to: "/dns/cluster", icon: Network, color: "cyan", keywords: "secondary dns cluster axfr notify slave nameserver replicate powerdns bind" },
       { key: "dnsProviders", to: "/dns/providers", icon: Cloud, color: "orange", keywords: "cloudflare external dns provider backend mirror route53 secondary" },

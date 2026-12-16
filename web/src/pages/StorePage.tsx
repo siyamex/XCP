@@ -1,0 +1,99 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
+import { BrandFooter, BrandMark } from "../branding";
+import { ErrorAlert } from "../components/ErrorAlert";
+import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { generatePassword } from "../lib/password";
+import { money } from "./BillingPage";
+
+type Plan = components["schemas"]["StorePlan"];
+
+/** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
+export function StorePage() {
+  const { t } = useTranslation();
+  const params = new URLSearchParams(window.location.search);
+  const orderId = params.get("order");
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
+      <div className="flex items-center justify-between"><BrandMark /><Link to="/login" className="text-sm text-blue-700 hover:underline dark:text-blue-400">{t("store.signIn")}</Link></div>
+      <h1 className="text-3xl font-bold">{t("store.title")}</h1>
+      {orderId ? <Status id={orderId} canceled={params.get("canceled") === "1"} /> : <Shop />}
+      <BrandFooter />
+    </div>
+  );
+}
+
+/** After Stripe: only the webhook says paid, so the page waits for the order to become an account. */
+function Status({ id, canceled }: { id: string; canceled: boolean }) {
+  const { t } = useTranslation();
+  const q = useQuery({
+    queryKey: ["store-order", id], retry: false,
+    queryFn: () => unwrap(api.GET("/store/orders/{id}", { params: { path: { id } } })),
+    refetchInterval: (x) => (x.state.data?.status === "active" ? false : 3000),
+  });
+  if (q.isPending) return <Spinner />;
+  const st = q.data?.status;
+  return (
+    <Card className="space-y-3">
+      {st === "active" ? <>
+        <CardTitle>{t("store.ready")}</CardTitle><p>{t("store.readyHelp")}</p>
+        <Link to="/login"><Button>{t("store.signIn")}</Button></Link>
+      </> : st === "paid" ? <><CardTitle>{t("store.setting")}</CardTitle><p>{t("store.settingHelp")}</p></>
+        : canceled ? <><CardTitle>{t("store.canceled")}</CardTitle><Link to="/store"><Button variant="secondary">{t("store.back")}</Button></Link></>
+        : st === "awaiting_payment" ? <><CardTitle>{t("store.waiting")}</CardTitle><p>{t("store.waitingHelp")}</p></>
+        : <ErrorAlert error={q.error} />}
+    </Card>
+  );
+}
+
+function Shop() {
+  const { t } = useTranslation();
+  const plans = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
+  const [chosen, setChosen] = useState<Plan>();
+  if (plans.isPending) return <Spinner />;
+  if (!plans.data) return <ErrorAlert error={plans.error} />;
+  return (
+    <>
+      {plans.data.items.length === 0 && <Alert kind="info">{t("store.none")}</Alert>}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {plans.data.items.map((p) => (
+          <Card key={p.package_id} className="space-y-2">
+            <CardTitle>{p.name}</CardTitle>
+            <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}</p>
+            <p className="text-sm text-slate-500">{p.blurb}</p>
+            <Button onClick={() => setChosen(p)}>{t("store.order")}</Button>
+          </Card>
+        ))}
+      </div>
+      {chosen && <OrderForm plan={chosen} />}
+    </>
+  );
+}
+
+function OrderForm({ plan }: { plan: Plan }) {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const order = useMutation({
+    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f } })),
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+  });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("store.orderName", { name: plan.name })}</CardTitle>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); order.mutate(); }}>
+        <Field id="o-email" label={t("store.email")}><Input id="o-email" type="email" required autoComplete="email" value={f.email} onChange={set("email")} /></Field>
+        <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} /></Field>
+        <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
+        <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
+        <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
+        <div className="sm:col-span-2"><ErrorAlert error={order.error} /></div>
+        <div><Button type="submit" disabled={order.isPending}>{plan.price_minor ? t("store.pay", { price: money(plan.price_minor, plan.currency) }) : t("store.create")}</Button></div>
+      </form>
+    </Card>
+  );
+}
