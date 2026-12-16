@@ -1615,6 +1615,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay the next period of a subscription (public)
+         * @description ADR-0128. For a package sold monthly or yearly. Works while the account is suspended, so no login: the username and the email of the order are asked for. A wrong pair gets 409 no_subscription, the same as an unknown username. Returns a Stripe Checkout address; the period is added only when Stripe's signed event arrives.
+         */
+        post: operations["storeRenew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/stripe-webhook": {
         parameters: {
             query?: never;
@@ -8704,6 +8724,8 @@ export interface components {
             currency: string;
             for_sale: boolean;
             blurb: string;
+            /** @enum {string} */
+            cycle: "once" | "monthly" | "yearly";
         };
         StoreOrderInput: {
             package_id: string;
@@ -8729,6 +8751,8 @@ export interface components {
             currency: string;
             /** @enum {string} */
             status: "awaiting_payment" | "paid" | "active" | "needs_attention";
+            /** @enum {string} */
+            kind?: "new" | "renewal";
             detail: string;
             account_id?: string;
             /** Format: date-time */
@@ -8752,6 +8776,11 @@ export interface components {
             currency: string;
             for_sale: boolean;
             blurb?: string;
+            /**
+             * @description once (the default), monthly or yearly: a renewing package is suspended three days after its paid time ends until the renewal is paid.
+             * @enum {string}
+             */
+            cycle?: "once" | "monthly" | "yearly";
         };
         MofhConnection: {
             configured: boolean;
@@ -14403,6 +14432,34 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    storeRenew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The renewal order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            409: components["responses"]["Problem"];
         };
     };
     storeWebhook: {

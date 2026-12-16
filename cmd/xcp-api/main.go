@@ -430,6 +430,9 @@ func serve(args []string) error {
 		_ = worker.Run(ctx)
 	}()
 	sched := jobs.NewScheduler(queue, a.Log)
+	if err := storefront.Schedule(sched); err != nil {
+		return err
+	}
 	if err := zs.Schedule(sched); err != nil {
 		return err
 	}

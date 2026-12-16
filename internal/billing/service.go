@@ -46,6 +46,8 @@ const (
 // Provisioner makes accounts (accounts.Service).
 type Provisioner interface {
 	Create(ctx context.Context, c auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error)
+	Suspend(ctx context.Context, c auth.Client, p *auth.Principal, id, reason string) (accounts.Account, error)
+	Unsuspend(ctx context.Context, c auth.Client, p *auth.Principal, id string) (accounts.Account, error)
 }
 
 // Service is the storefront.
@@ -73,7 +75,10 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 }
 
 // RegisterJobs adds the job handler.
-func (s *Service) RegisterJobs(w *jobs.Worker) { w.Register(JobProvision, 2, s.provisionJob) }
+func (s *Service) RegisterJobs(w *jobs.Worker) {
+	w.Register(JobProvision, 2, s.provisionJob)
+	w.Register(JobRenewals, 1, s.renewalsJob)
+}
 
 var system = &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}
 
@@ -115,11 +120,12 @@ type Plan struct {
 	PriceMinor int64  `json:"price_minor"`
 	Currency   string `json:"currency"`
 	ForSale    bool   `json:"for_sale"`
+	Cycle      string `json:"cycle"` // once, monthly or yearly
 	Blurb      string `json:"blurb"`
 }
 
 func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
-	q := `SELECT p.id, p.name, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, '')
+	q := `SELECT p.id, p.name, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once')
 		FROM packages p LEFT JOIN store_prices s ON s.package_id = p.id
 		WHERE COALESCE(p.owner_id, '') = '' AND (? = '' OR p.id = ?) AND (? = 0 OR s.for_sale = 1) ORDER BY p.name`
 	sale := 0
@@ -134,7 +140,7 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 	out := []Plan{}
 	for rows.Next() {
 		var p Plan
-		if err := rows.Scan(&p.PackageID, &p.Name, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb); err != nil {
+		if err := rows.Scan(&p.PackageID, &p.Name, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -159,6 +165,7 @@ type PriceInput struct {
 	Currency   string `json:"currency"`
 	ForSale    bool   `json:"for_sale"`
 	Blurb      string `json:"blurb"`
+	Cycle      string `json:"cycle"` // once (default), monthly or yearly
 }
 
 // SetPrice puts an admin-owned package on sale, or takes it off.
@@ -167,11 +174,16 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 		return Plan{}, err
 	}
 	cur := strings.ToLower(strings.TrimSpace(in.Currency))
+	if in.Cycle == "" {
+		in.Cycle = "once"
+	}
 	switch {
 	case in.PriceMinor < 0 || in.PriceMinor > 100_000_000:
 		return Plan{}, bad("price_minor", "price must be between 0 and 1000000.00")
 	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
 		return Plan{}, bad("currency", "currency must be a three-letter code such as usd")
+	case in.Cycle != "once" && in.Cycle != "monthly" && in.Cycle != "yearly":
+		return Plan{}, bad("cycle", "once, monthly or yearly")
 	case len(in.Blurb) > 300:
 		return Plan{}, bad("blurb", "at most 300 characters")
 	}
@@ -181,9 +193,9 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 		return Plan{}, store.ErrNotFound
 	}
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO store_prices (package_id, price_minor, currency, for_sale, blurb) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT(package_id) DO UPDATE SET price_minor = excluded.price_minor, currency = excluded.currency, for_sale = excluded.for_sale, blurb = excluded.blurb`,
-			packageID, in.PriceMinor, cur, in.ForSale, strings.TrimSpace(in.Blurb)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO store_prices (package_id, price_minor, currency, for_sale, blurb, cycle) VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT(package_id) DO UPDATE SET price_minor = excluded.price_minor, currency = excluded.currency, for_sale = excluded.for_sale, blurb = excluded.blurb, cycle = excluded.cycle`,
+			packageID, in.PriceMinor, cur, in.ForSale, strings.TrimSpace(in.Blurb), in.Cycle); err != nil {
 			return err
 		}
 		e := event(c, p, "store.price", packageID, map[string]any{"price_minor": in.PriceMinor, "currency": cur, "for_sale": in.ForSale})
@@ -307,18 +319,19 @@ type Order struct {
 	AmountMinor int64      `json:"amount_minor"`
 	Currency    string     `json:"currency"`
 	Status      string     `json:"status"`
+	Kind        string     `json:"kind"`
 	Detail      string     `json:"detail"`
 	AccountID   string     `json:"account_id,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	PaidAt      *time.Time `json:"paid_at,omitempty"`
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, '')`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
 	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid); err != nil {
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind); err != nil {
 		return o, err
 	}
 	var err error
@@ -425,9 +438,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: plan.PriceMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, plan.Cycle); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email}))
@@ -441,19 +454,28 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		}
 		return OrderResult{ID: o.ID, Status: Paid}, nil
 	}
-	id, addr, err := newCheckout(ctx, s.hc, s.api, key, session{
-		OrderID: o.ID, Email: email, Name: plan.Name + " hosting", Currency: o.Currency, Amount: o.AmountMinor,
-		Success: site + "/store?order=" + o.ID + "&paid=1", Cancel: site + "/store?order=" + o.ID + "&canceled=1",
-	})
+	addr, err := s.openCheckout(ctx, key, site, o.ID, email, plan.Name+" hosting", o.Currency, o.AmountMinor)
 	if err != nil {
-		s.log.Warn("stripe checkout", "order", o.ID, "error", err)
-		_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ? AND status = ?`, NeedsAttention, "Stripe: "+err.Error(), o.ID, AwaitingPayment)
-		return OrderResult{}, apperr.NewConflict("payments_failed", "the payment page could not be opened; try again later")
-	}
-	if _, err := s.db.W.ExecContext(ctx, `UPDATE orders SET stripe_session = ? WHERE id = ?`, id, o.ID); err != nil {
 		return OrderResult{}, err
 	}
 	return OrderResult{ID: o.ID, Status: AwaitingPayment, CheckoutURL: addr}, nil
+}
+
+// openCheckout makes the Stripe page for an order and remembers its session; a failure leaves the order for a person.
+func (s *Service) openCheckout(ctx context.Context, key, site, orderID, email, name, currency string, amount int64) (string, error) {
+	id, addr, err := newCheckout(ctx, s.hc, s.api, key, session{
+		OrderID: orderID, Email: email, Name: name, Currency: currency, Amount: amount,
+		Success: site + "/store?order=" + orderID + "&paid=1", Cancel: site + "/store?order=" + orderID + "&canceled=1",
+	})
+	if err != nil {
+		s.log.Warn("stripe checkout", "order", orderID, "error", err)
+		_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ? AND status = ?`, NeedsAttention, "Stripe: "+err.Error(), orderID, AwaitingPayment)
+		return "", apperr.NewConflict("payments_failed", "the payment page could not be opened; try again later")
+	}
+	if _, err := s.db.W.ExecContext(ctx, `UPDATE orders SET stripe_session = ? WHERE id = ?`, id, orderID); err != nil {
+		return "", err
+	}
+	return addr, nil
 }
 
 // PublicStatus is all a visitor learns about an order from its id.
@@ -597,23 +619,28 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return nil, jobs.Permanent(fmt.Errorf("bad job payload: %s", j.Payload))
 	}
 	var o struct {
-		PackageID, Email, Username, Domain, Status string
-		Sealed                                     []byte
+		PackageID, PackageName, Email, Username, Domain, Status, Kind, Cycle, AccountID, Currency string
+		Amount                                                                                    int64
+		Sealed                                                                                    []byte
 	}
-	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, email, username, domain, status, COALESCE(password_sealed, x'') FROM orders WHERE id = ?`, in.OrderID).
-		Scan(&o.PackageID, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Sealed); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, email, username, domain, status, kind, cycle, account_id, currency, amount_minor, COALESCE(password_sealed, x'')
+		FROM orders WHERE id = ?`, in.OrderID).
+		Scan(&o.PackageID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Kind, &o.Cycle, &o.AccountID, &o.Currency, &o.Amount, &o.Sealed); err != nil {
 		return nil, jobs.Permanent(err)
 	}
 	if o.Status != Paid {
 		return "nothing to do", nil
 	}
-	pw, err := s.box.Open(o.Sealed, []byte(orderAD+in.OrderID))
-	if err != nil {
-		return nil, jobs.Permanent(s.attentionErr(ctx, in.OrderID, "the password could not be read"))
-	}
 	owner, err := s.owner(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if o.Kind == "renewal" {
+		return nil, s.renewed(ctx, owner, in.OrderID, o.AccountID, r)
+	}
+	pw, err := s.box.Open(o.Sealed, []byte(orderAD+in.OrderID))
+	if err != nil {
+		return nil, jobs.Permanent(s.attentionErr(ctx, in.OrderID, "the password could not be read"))
 	}
 	a, err := s.accts.Create(ctx, auth.Client{RequestID: "order-" + in.OrderID}, owner, accounts.CreateInput{
 		Username: o.Username, Domain: o.Domain, PackageID: o.PackageID, Email: o.Email, Password: string(pw),
@@ -627,7 +654,20 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return nil, err // temporary: tried again
 	}
 	r.Logf("order %s became account %s", in.OrderID, a.ID)
-	_, err = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID)
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID); err != nil {
+			return err
+		}
+		if o.Cycle == "once" {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE username = ? AND account_id <> ?`, o.Username, a.ID); err != nil { // left by an account of that name that was removed
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)))
+		return err
+	})
 	return map[string]string{"account_id": a.ID}, err
 }
 

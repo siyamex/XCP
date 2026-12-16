@@ -121,3 +121,16 @@ func (s *Server) retryOrder(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) storeRenew(w http.ResponseWriter, r *http.Request) error {
+	var in billing.RenewInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.Billing.Renew(r.Context(), client(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, res)
+	return nil
+}

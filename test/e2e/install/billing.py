@@ -87,7 +87,7 @@ try:
     visitor = Session()
     st, pl = visitor.call("GET", "/store/plans")
     check(st == 200 and pl["items"] == [], "a visitor sees nothing before a package is put on sale", f"{st} {pl}")
-    st, r = api("PUT", f"/billing/prices/{pkg}", {"price_minor": 500, "currency": "usd", "for_sale": True, "blurb": "e2e plan"})
+    st, r = api("PUT", f"/billing/prices/{pkg}", {"price_minor": 500, "currency": "usd", "for_sale": True, "blurb": "e2e plan", "cycle": "monthly"})
     check(st == 200 and r["for_sale"], "the admin puts the Default package on sale", f"{st} {r}")
     st, cfg = api("GET", "/billing/settings")
     st, r = visitor.call("POST", "/store/orders", {"package_id": pkg, "email": "buyer@example.com", "username": USER, "domain": DOMAIN, "password": PW}) if not cfg["stripe_key_set"] else (409, {"code": "payments_off"})  # keys from an earlier run stay saved
@@ -130,6 +130,29 @@ try:
     check(st == 200 and s["status"] == "active", "the order is active", f"{st} {s}")
     cust = Session()
     check(cust.login(USER, PW) == 200, "the customer signs in with the password chosen at checkout", "")
+    import sqlite3
+    def until():
+        c = sqlite3.connect("file:/var/lib/xcp/xcp.db?mode=ro", uri=True)
+        try:
+            return c.execute("SELECT paid_until, state FROM subscriptions WHERE username = ?", (USER,)).fetchone()
+        finally:
+            c.close()
+    first = until()
+    check(first and first[1] == "active", "a monthly package starts a subscription", str(first))
+    st, r = visitor.call("POST", "/store/renew", {"username": USER, "email": "someone@else.example"})
+    check(st == 409 and r.get("code") == "no_subscription", "a renewal with the wrong email is refused", f"{st} {r}")
+    st, r = visitor.call("POST", "/store/renew", {"username": USER, "email": "buyer@example.com"})
+    check(st == 201 and r["checkout_url"].startswith("https://checkout.example/"), "a renewal opens a checkout page", f"{st} {r}")
+    renewal = r["id"]
+    check(webhook(renewal, "evt_e2e_3" + RUN, f"cs_e2e_{RUN}_{len(seen)}") == 204, "the renewal payment is accepted", "")
+    for _ in range(60):
+        second = until()
+        if second and second[0] != first[0]:
+            break
+        time.sleep(1)
+    check(second[0] > first[0] and second[1] == "active", "the paid time was extended by a month, once", f"{first} {second}")
+    st, ords = api("GET", "/billing/orders")
+    check(any(x["id"] == renewal and x["status"] == "active" and x["kind"] == "renewal" for x in ords["items"]), "the renewal order is active", "")
 finally:
     try:
         if adm:

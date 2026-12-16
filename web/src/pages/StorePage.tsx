@@ -63,13 +63,14 @@ function Shop() {
         {plans.data.items.map((p) => (
           <Card key={p.package_id} className="space-y-2">
             <CardTitle>{p.name}</CardTitle>
-            <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}</p>
+            <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}{p.cycle !== "once" && <span className="text-sm font-normal text-slate-500"> {t(`store.per.${p.cycle}`)}</span>}</p>
             <p className="text-sm text-slate-500">{p.blurb}</p>
             <Button onClick={() => setChosen(p)}>{t("store.order")}</Button>
           </Card>
         ))}
       </div>
       {chosen && <OrderForm plan={chosen} />}
+      <RenewCard />
     </>
   );
 }
@@ -93,6 +94,28 @@ function OrderForm({ plan }: { plan: Plan }) {
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
         <div className="sm:col-span-2"><ErrorAlert error={order.error} /></div>
         <div><Button type="submit" disabled={order.isPending}>{plan.price_minor ? t("store.pay", { price: money(plan.price_minor, plan.currency) }) : t("store.create")}</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+/** Renewing needs no login (a suspended customer cannot sign in): the username and the email of the order. */
+function RenewCard() {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ username: "", email: "" });
+  const renew = useMutation({
+    mutationFn: () => unwrap(api.POST("/store/renew", { body: f })),
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+  });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("store.renewTitle")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("store.renewHelp")}</p>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); renew.mutate(); }}>
+        <Field id="r-user" label={t("store.username")}><Input id="r-user" required autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>
+        <Field id="r-email" label={t("store.email")}><Input id="r-email" type="email" required autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <div className="sm:col-span-2"><ErrorAlert error={renew.error} /></div>
+        <div><Button type="submit" variant="secondary" disabled={renew.isPending}>{t("store.renew")}</Button></div>
       </form>
     </Card>
   );

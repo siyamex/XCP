@@ -30,10 +30,12 @@ import (
 const whsec = "whsec_testsecret"
 
 type fakeAccts struct {
-	mu    sync.Mutex
-	made  []accounts.CreateInput
-	fail  error
-	nextN int
+	mu                sync.Mutex
+	made              []accounts.CreateInput
+	fail              error
+	suspendErr        error
+	suspended, lifted []string
+	nextN             int
 }
 
 func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error) {
@@ -48,6 +50,29 @@ func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, 
 	f.made = append(f.made, in)
 	f.nextN++
 	return accounts.Account{ID: "ACC" + strconv.Itoa(f.nextN)}, nil
+}
+
+func (f *fakeAccts) Suspend(_ context.Context, _ auth.Client, p *auth.Principal, id, _ string) (accounts.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.Login.ID != "ADM" {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	if f.suspendErr != nil {
+		return accounts.Account{}, f.suspendErr
+	}
+	f.suspended = append(f.suspended, id)
+	return accounts.Account{ID: id}, nil
+}
+
+func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principal, id string) (accounts.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.Login.ID != "ADM" {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	f.lifted = append(f.lifted, id)
+	return accounts.Account{ID: id}, nil
 }
 
 func (f *fakeAccts) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.made) }
@@ -170,7 +195,7 @@ func completed(evID, orderID, session string, amount int, cur string) string {
 }
 
 func (r *rig) hook(body string) error {
-	return r.s.Webhook(context.Background(), auth.Client{}, []byte(body), sign(body, time.Now()))
+	return r.s.Webhook(context.Background(), auth.Client{}, []byte(body), sign(body, r.s.now()))
 }
 
 func TestPaidOrderBecomesOneAccount(t *testing.T) {
@@ -331,5 +356,99 @@ func TestPaymentsOffWithoutKeys(t *testing.T) {
 	}
 	if err := r.s.Webhook(ctx, auth.Client{}, []byte("{}"), sign("{}", time.Now())); err == nil {
 		t.Fatal("a webhook was accepted with no secret set")
+	}
+}
+
+type quiet struct{}
+
+func (quiet) Progress(int)        {}
+func (quiet) Logf(string, ...any) {}
+
+func (r *rig) subscription(acc string) (until time.Time, state string) {
+	r.t.Helper()
+	var u string
+	if err := r.db.R.QueryRow(`SELECT paid_until, state FROM subscriptions WHERE account_id = ?`, acc).Scan(&u, &state); err != nil {
+		r.t.Fatal(err)
+	}
+	until, _ = store.ParseTime(u)
+	return until, state
+}
+
+func TestRenewalsSuspendAndRenewLifts(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "weekly"}); err == nil {
+		t.Fatal("a cycle of weekly was accepted")
+	}
+	o := r.order("PBIG", "gina")
+	if err := r.hook(completed("evt_g1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	until, state := r.subscription("ACC1")
+	if state != "active" || until.Before(time.Now().AddDate(0, 0, 27)) || until.After(time.Now().AddDate(0, 0, 32)) {
+		t.Fatalf("subscription: %v %s", until, state)
+	}
+	// Inside the grace days nothing happens; after them the account is suspended, once.
+	r.s.now = func() time.Time { return until.AddDate(0, 0, 2) }
+	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil || len(r.accts.suspended) != 0 {
+		t.Fatalf("early: %v %v", err, r.accts.suspended)
+	}
+	r.s.now = func() time.Time { return until.AddDate(0, 0, graceDays+1) }
+	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil || len(r.accts.suspended) != 1 {
+		t.Fatalf("late: %v %v", err, r.accts.suspended)
+	}
+	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil || len(r.accts.suspended) != 1 {
+		t.Fatal("suspended twice")
+	}
+	if _, st := r.subscription("ACC1"); st != "suspended" {
+		t.Fatal(st)
+	}
+	// Renewing needs the username and the email of the order, and works while suspended.
+	var c *apperr.Conflict
+	for _, bad := range []RenewInput{{Username: "gina", Email: "other@example.com"}, {Username: "nobody", Email: "gina@example.com"}, {}} {
+		if _, err := r.s.Renew(ctx, auth.Client{}, bad); !errors.As(err, &c) || c.Code != "no_subscription" {
+			t.Fatalf("%+v: %v", bad, err)
+		}
+	}
+	res, err := r.s.Renew(ctx, auth.Client{}, RenewInput{Username: "Gina", Email: "GINA@example.com"})
+	if err != nil || res.CheckoutURL == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	body := completed("evt_g2", res.ID, "cs_2", 500, "usd")
+	for range 3 {
+		if err := r.hook(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.waitStatus(res.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	until2, state := r.subscription("ACC1")
+	now := r.s.now()
+	if state != "active" || len(r.accts.lifted) != 1 || until2.Before(now.AddDate(0, 0, 27)) || until2.After(now.AddDate(0, 0, 32)) || r.accts.count() != 1 {
+		t.Fatalf("after renewal: %v %s lifted %v accounts %d", until2, state, r.accts.lifted, r.accts.count())
+	}
+	// An account an admin suspended already is left alone: a payment must not lift that.
+	r.s.now = func() time.Time { return until2.AddDate(0, 0, graceDays+1) }
+	r.accts.suspendErr = apperr.NewConflict("bad_state", "already suspended")
+	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, st := r.subscription("ACC1"); st != "active" {
+		t.Fatal("an admin's suspension became ours: " + st)
+	}
+	// An account that no longer exists drops its subscription.
+	r.accts.suspendErr = store.ErrNotFound
+	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = r.db.R.QueryRow(`SELECT COUNT(*) FROM subscriptions`).Scan(&n)
+	if n != 0 {
+		t.Fatal("the subscription of a removed account stayed")
 	}
 }

@@ -70,9 +70,10 @@ function PriceRow({ plan }: { plan: Plan }) {
   const [price, setPrice] = useState((plan.price_minor / 100).toFixed(2));
   const [cur, setCur] = useState(plan.currency);
   const [sale, setSale] = useState(plan.for_sale);
+  const [cycle, setCycle] = useState(plan.cycle);
   const [blurb, setBlurb] = useState(plan.blurb);
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: Math.round(parseFloat(price || "0") * 100), currency: cur, for_sale: sale, blurb } })),
+    mutationFn: () => unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: Math.round(parseFloat(price || "0") * 100), currency: cur, for_sale: sale, blurb, cycle } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-prices"] }),
   });
   return (
@@ -80,6 +81,7 @@ function PriceRow({ plan }: { plan: Plan }) {
       <td className="px-4 py-3 font-medium">{plan.name}</td>
       <td className="px-4 py-3"><Input aria-label={t("billing.price")} className="w-24" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></td>
       <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
+      <td className="px-4 py-3"><select aria-label={t("billing.cycle")} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", "monthly", "yearly"].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select></td>
       <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
       <td className="px-4 py-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
       <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
@@ -96,11 +98,11 @@ function PricesCard() {
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-            <tr>{["billing.package", "billing.price", "billing.currency", "billing.blurb", "billing.forSale", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+            <tr>{["billing.package", "billing.price", "billing.currency", "billing.cycle", "billing.blurb", "billing.forSale", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
-            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale} plan={p} />)}
-            {q.data.items.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t("billing.noPackages")}</td></tr>}
+            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale + p.cycle} plan={p} />)}
+            {q.data.items.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-500">{t("billing.noPackages")}</td></tr>}
           </tbody>
         </table>
       )}
@@ -118,7 +120,7 @@ function OrdersCard() {
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
-      <td className="px-4 py-3">{o.package}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
+      <td className="px-4 py-3">{o.package}{o.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
       <td className="px-4 py-3">{t(`billing.statuses.${o.status}`)}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">

@@ -1934,6 +1934,19 @@ paths:
       responses:
         "200": { description: The status., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /store/renew:
+    post:
+      tags: [server]
+      summary: Pay the next period of a subscription (public)
+      description: "ADR-0128. For a package sold monthly or yearly. Works while the account is suspended, so no login: the username and the email of the order are asked for. A wrong pair gets 409 no_subscription, the same as an unknown username. Returns a Stripe Checkout address; the period is added only when Stripe's signed event arrives."
+      operationId: storeRenew
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [username, email], properties: { username: { type: string }, email: { type: string } } } } }
+      responses:
+        "201": { description: The renewal order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
   /store/stripe-webhook:
     post:
       tags: [server]
@@ -10004,7 +10017,7 @@ components:
         payload: { type: object, additionalProperties: true, description: "What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data" }
     StorePlan:
       type: object
-      required: [package_id, name, price_minor, currency, for_sale, blurb]
+      required: [package_id, name, price_minor, currency, for_sale, blurb, cycle]
       properties:
         package_id: { type: string }
         name: { type: string }
@@ -10012,6 +10025,7 @@ components:
         currency: { type: string, description: "Three-letter lower-case code." }
         for_sale: { type: boolean }
         blurb: { type: string }
+        cycle: { type: string, enum: [once, monthly, yearly] }
     StoreOrderInput:
       type: object
       additionalProperties: false
@@ -10041,6 +10055,7 @@ components:
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
         status: { type: string, enum: [awaiting_payment, paid, active, needs_attention] }
+        kind: { type: string, enum: [new, renewal] }
         detail: { type: string }
         account_id: { type: string }
         created_at: { type: string, format: date-time }
@@ -10069,6 +10084,7 @@ components:
         currency: { type: string }
         for_sale: { type: boolean }
         blurb: { type: string, maxLength: 300 }
+        cycle: { type: string, enum: [once, monthly, yearly], description: "once (the default), monthly or yearly: a renewing package is suspended three days after its paid time ends until the renewal is paid." }
     MofhConnection:
       type: object
       required: [configured, insecure_tls]
