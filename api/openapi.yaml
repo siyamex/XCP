@@ -2146,6 +2146,31 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/db-server:
+    post:
+      tags: [accounts]
+      summary: Move an account's MariaDB databases to another database server (admins)
+      description: "ADR-0124. Dumps the account's databases, switches the account to the other server, makes the databases and their users there, loads the dump and drops them from the old server. Changes made after the dump are lost. Refused (409) for an account on a node (move_unsupported), the server it uses already (same_server), an unknown server (no_such_server) and while something else runs on the account (busy)."
+      operationId: moveAccountDatabases
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { db_server_id: { type: string, description: "The database server; empty for this server's own." } } }
+      responses:
+        "202":
+          description: Started; the job in job_id does it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/convert:
     post:
       tags: [accounts]

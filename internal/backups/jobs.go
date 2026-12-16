@@ -325,3 +325,8 @@ func (s *Service) ownerScheduleRun(ctx context.Context, r jobs.Reporter) (int, e
 func (s *Service) Snapshot(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error) {
 	return s.make(ctx, a, "", nil)
 }
+
+// SnapshotDatabases is Snapshot with the databases only: the copy that is carried when an account's databases move to another database server.
+func (s *Service) SnapshotDatabases(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error) {
+	return s.make(ctx, a, agent.PartDatabases, nil)
+}

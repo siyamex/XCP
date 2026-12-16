@@ -27,6 +27,8 @@ const JobMove = "account.move"
 type MoveDeps struct {
 	// Snapshot makes a full backup of the account on the node it is on now: the copy that is carried over and checked.
 	Snapshot func(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error)
+	// SnapshotDatabases is the same with the databases only.
+	SnapshotDatabases func(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error)
 	// Forget drops what the agent router remembers of an account's node.
 	Forget func(username string)
 }
@@ -71,7 +73,7 @@ func (s *Service) MoveAccount(ctx context.Context, c auth.Client, p *auth.Princi
 			return Account{}, err
 		}
 		if a.DBServerID != "" {
-			return Account{}, apperr.NewConflict("move_unsupported", "an account whose databases are on an external database server cannot be moved to a node: its databases would have to move between servers")
+			return Account{}, apperr.NewConflict("move_unsupported", "an account whose databases are on an external database server cannot be moved to a node: move its databases to this server first (Move the databases)")
 		}
 		bl, err := store.MoveBlockers(ctx, s.db.R, a.ID)
 		if err != nil {

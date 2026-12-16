@@ -270,3 +270,8 @@ func MoveBlockers(ctx context.Context, q interface {
 	}
 	return out, nil
 }
+
+// SetAccountDBServer records the MariaDB server an account's databases are on ("" is this server's own).
+func SetAccountDBServer(ctx context.Context, q querier, id, server string) error {
+	return execOne(ctx, q, `UPDATE accounts SET db_server_id = ?, updated_at = ? WHERE id = ?`, server, FormatTime(time.Now().UTC()), id)
+}

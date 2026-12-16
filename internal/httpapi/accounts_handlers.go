@@ -304,3 +304,17 @@ func (s *Server) moveAccountToNode(w http.ResponseWriter, r *http.Request) error
 	writeJSON(w, http.StatusAccepted, a)
 	return nil
 }
+
+// moveAccountDatabases queues the move of an account's MariaDB databases to another database server (ADR-0124).
+func (s *Server) moveAccountDatabases(w http.ResponseWriter, r *http.Request) error {
+	var in accounts.DBMoveInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	a, err := s.Accounts.MoveDatabases(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, a)
+	return nil
+}

@@ -301,6 +301,9 @@ export function AccountDetailPage() {
   const nodeList = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false }); // only an admin gets the list
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const move = useMutation({ mutationFn: (to: string) => unwrap(api.POST("/accounts/{id}/node", { ...path, body: { node_id: to } })), onSuccess: (r) => { setMoveTo(null); started(r); } });
+  const dbServers = useQuery({ queryKey: ["db-servers"], queryFn: () => unwrap(api.GET("/server/db-servers")), retry: false });
+  const [dbTo, setDbTo] = useState<string | null>(null);
+  const moveDb = useMutation({ mutationFn: (to: string) => unwrap(api.POST("/accounts/{id}/db-server", { ...path, body: { db_server_id: to } })), onSuccess: (r) => { setDbTo(null); started(r); } });
   const terminate = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/terminate", { ...path, body: { confirm } })),
     onSuccess: (a) => { started(a); void navigate({ to: "/accounts" }); },
@@ -309,7 +312,7 @@ export function AccountDetailPage() {
   if (account.isPending) return <Spinner />;
   if (!account.data) return <ErrorAlert error={account.error} />;
   const a = account.data;
-  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? move.error ?? demo.error ?? terminate.error;
+  const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? move.error ?? moveDb.error ?? demo.error ?? terminate.error;
 
   return (
     <div className="space-y-6">
@@ -436,6 +439,34 @@ export function AccountDetailPage() {
               </Field>
             </div>
             <Button type="submit" variant="secondary" disabled={moveTo === null || moveTo === (a.node_id ?? "") || move.isPending}>{t("accounts.moveButton")}</Button>
+          </form>
+        </Card>
+      )}
+
+      {(a.status === "active" || a.status === "suspended") && !a.node_id && dbServers.data && dbServers.data.items.length > 0 && (
+        <Card>
+          <CardTitle>{t("accounts.moveDb")}</CardTitle>
+          <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.moveDbHelp")}</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const to = dbTo ?? "";
+              const name = to === "" ? t("accounts.moveDbLocal") : (dbServers.data.items.find((s) => s.id === to)?.name ?? to);
+              if (window.confirm(t("accounts.moveDbConfirm", { name: a.username, to: name }))) moveDb.mutate(to);
+            }}
+            className="flex max-w-xl flex-wrap items-end gap-2"
+          >
+            <div className="flex-1">
+              <Field id="move-db-to" label={t("accounts.moveTo")}>
+                <select id="move-db-to" value={dbTo ?? "__"} onChange={(e) => setDbTo(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                  <option value="__" disabled>{t("accounts.moveDbChoose")}</option>
+                  <option value="">{t("accounts.moveDbLocal")}</option>
+                  {dbServers.data.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Button type="submit" variant="secondary" disabled={dbTo === null || moveDb.isPending}>{t("accounts.moveButton")}</Button>
           </form>
         </Card>
       )}

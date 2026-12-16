@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -176,6 +177,9 @@ func newMoveEnv(t *testing.T) *moveEnv {
 				return nil, err
 			}
 			return f.BackupCreate(ctx, &agentv1.BackupCreateRequest{Username: a.Username, AccountJson: []byte(`{"format":1}`)})
+		},
+		SnapshotDatabases: func(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error) {
+			return e.fake.BackupCreate(ctx, &agentv1.BackupCreateRequest{Username: a.Username, AccountJson: []byte(`{"format":1}`)})
 		},
 		Forget: func(u string) { nf.mu.Lock(); nf.forgot = append(nf.forgot, u); nf.mu.Unlock() },
 	})
@@ -431,4 +435,64 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestMoveDatabasesToAnotherServer(t *testing.T) {
+	m := newMoveEnv(t)
+	a := m.create(t, "frank", "frank.example")
+	m.waitStatus(t, a.ID, store.AccountActive)
+	if err := m.db.Tx(ctx, func(tx *sql.Tx) error {
+		return store.InsertDBServer(ctx, tx, &store.DBServer{ID: "db1", Name: "DB1", Host: "db1.example", Port: 3306, AdminUser: "x", Password: "x", ClientHost: "192.0.2.1"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var c *apperr.Conflict
+	if _, err := m.svc.MoveDatabases(ctx, client, m.admin, a.ID, DBMoveInput{DBServerID: ""}); !errors.As(err, &c) || c.Code != "same_server" {
+		t.Errorf("the server it uses: %v", err)
+	}
+	if _, err := m.svc.MoveDatabases(ctx, client, m.admin, a.ID, DBMoveInput{DBServerID: "nope"}); !errors.As(err, &c) || c.Code != "no_such_server" {
+		t.Errorf("an unknown server: %v", err)
+	}
+	reseller := &auth.Principal{Login: &store.Login{ID: "R", Role: store.RoleReseller}, Session: &store.Session{}}
+	if _, err := m.svc.MoveDatabases(ctx, client, reseller, a.ID, DBMoveInput{DBServerID: "db1"}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Errorf("a reseller: %v", err)
+	}
+	v, err := m.svc.MoveDatabases(ctx, client, m.admin, a.ID, DBMoveInput{DBServerID: "db1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := m.waitJob(t, v.JobID); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("the move: %s %s", j.Status, j.Error)
+	}
+	if row, _ := m.db.AccountByID(ctx, a.ID); row.DBServerID != "db1" {
+		t.Errorf("the account uses %q", row.DBServerID)
+	}
+	calls := strings.Join(m.fake.Calls(), "\n")
+	if !strings.Contains(calls, "MySQLAccountRemove frank") || !strings.Contains(calls, "BackupRestoreDatabases frank") {
+		t.Errorf("the databases were not loaded and dropped:\n%s", calls)
+	}
+	if got := m.fake.Backups("frank"); len(got) != 0 {
+		t.Errorf("the dump was left: %d", len(got))
+	}
+	// A failure while loading puts the account back on the server it was on.
+	m.nf.mu.Lock()
+	m.nf.failOn[":BackupRestoreDatabases"] = errors.New("injected")
+	m.nf.mu.Unlock()
+	v, err = m.svc.MoveDatabases(ctx, client, m.admin, a.ID, DBMoveInput{DBServerID: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := m.waitJob(t, v.JobID); j.Status != jobs.StatusFailed {
+		t.Fatalf("the failing move: %s", j.Status)
+	}
+	if row, _ := m.db.AccountByID(ctx, a.ID); row.DBServerID != "db1" {
+		t.Errorf("after a failed move the account uses %q", row.DBServerID)
+	}
+	// An account on a node keeps its databases on the node.
+	if _, err := m.db.W.ExecContext(ctx, `UPDATE accounts SET node_id = 'n1' WHERE id = ?`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.svc.MoveDatabases(ctx, client, m.admin, a.ID, DBMoveInput{DBServerID: ""}); !errors.As(err, &c) || c.Code != "move_unsupported" {
+		t.Errorf("an account on a node: %v", err)
+	}
 }

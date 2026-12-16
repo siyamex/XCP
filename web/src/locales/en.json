@@ -402,6 +402,11 @@
     "moveButton": "Move",
     "moveConfirm": "Move {{name}} to {{to}}? This can take a long time for a large account, and changes made meanwhile are lost.",
     "moveStarted": "The move has started; its job shows the progress.",
+    "moveDb": "Move the databases to another database server",
+    "moveDbHelp": "Dumps the account's MariaDB databases, makes them and their users on the other server, loads the dump and drops them from the old one. The account keeps using the old server while it runs: changes made after the dump was taken are lost. Not possible for an account on a node.",
+    "moveDbChoose": "Choose a server",
+    "moveDbLocal": "This server's own MariaDB",
+    "moveDbConfirm": "Move the databases of {{name}} to {{to}}? Changes made meanwhile are lost.",
     "terminateConfirm": "Type {{name}} to confirm",
     "terminated": "The account is being removed.",
     "statuses": {

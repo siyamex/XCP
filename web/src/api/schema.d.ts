@@ -1820,6 +1820,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/db-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an account's MariaDB databases to another database server (admins)
+         * @description ADR-0124. Dumps the account's databases, switches the account to the other server, makes the databases and their users there, loads the dump and drops them from the old server. Changes made after the dump are lost. Refused (409) for an account on a node (move_unsupported), the server it uses already (same_server), an unknown server (no_such_server) and while something else runs on the account (busy).
+         */
+        post: operations["moveAccountDatabases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/convert": {
         parameters: {
             query?: never;
@@ -14466,6 +14486,39 @@ export interface operations {
                 "application/json": {
                     /** @description The node; empty for this server. */
                     node_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started; the job in job_id does it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    moveAccountDatabases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The database server; empty for this server's own. */
+                    db_server_id?: string;
                 };
             };
         };
