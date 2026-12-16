@@ -1,0 +1,57 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { api, unwrap } from "../api/client";
+import { ErrorAlert } from "../components/ErrorAlert";
+import { Alert, Button, Card, CardTitle, Spinner } from "../components/ui";
+import { fmtDate } from "../lib/format";
+import { money } from "./BillingPage";
+
+/** The customer's own plan: when it is paid until, a renew button, and the receipts (ADR-0138). */
+export function MyPlanPage() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["my-billing"], queryFn: () => unwrap(api.GET("/me/billing")), retry: false });
+  const renew = useMutation({
+    mutationFn: () => unwrap(api.POST("/me/billing/renew")),
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+  });
+  if (q.isPending) return <Spinner />;
+  if (!q.data) return <ErrorAlert error={q.error} />;
+  const { subscription: s, receipts } = q.data;
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">{t("myPlan.title")}</h1>
+      {!s && receipts.length === 0 && <Alert kind="info">{t("myPlan.none")}</Alert>}
+      {s && (
+        <Card className="space-y-3">
+          <CardTitle>{s.package}</CardTitle>
+          <p className="text-sm">{t("myPlan.price", { price: money(s.amount_minor, s.currency), cycle: t(`billing.cycles.${s.cycle}`).toLowerCase() })}</p>
+          <p className="text-sm">{t("myPlan.paidUntil", { date: fmtDate(s.paid_until) })}</p>
+          {s.state === "suspended" && <Alert kind="error">{t("myPlan.suspended")}</Alert>}
+          <ErrorAlert error={renew.error} />
+          <Button disabled={renew.isPending} onClick={() => renew.mutate()}>{t("myPlan.renew")}</Button>
+        </Card>
+      )}
+      {receipts.length > 0 && (
+        <Card className="overflow-x-auto p-0">
+          <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+              <tr>{["myPlan.no", "billing.when", "billing.package", "myPlan.amount", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {receipts.map((x) => (
+                <tr key={x.order_id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="px-4 py-3">{x.number}</td>
+                  <td className="px-4 py-3">{fmtDate(x.date)}</td>
+                  <td className="px-4 py-3">{x.package}{x.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}</td>
+                  <td className="px-4 py-3">{money(x.amount_minor, x.currency)}{x.refunded && <span className="text-xs text-slate-500"> · {t("billing.refunded")}</span>}</td>
+                  <td className="px-4 py-3 text-right"><a className="text-blue-700 hover:underline dark:text-blue-400" href={`/store?order=${x.order_id}`}>{t("myPlan.open")}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </div>
+  );
+}

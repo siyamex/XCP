@@ -1900,6 +1900,27 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /me/billing:
+    get:
+      tags: [server]
+      summary: The signed-in customer's subscription and receipts
+      description: "ADR-0138. For an account that was sold through the store: when it is paid until, and its paid orders (open a receipt at /store?order=<order_id>). An account made by hand has neither."
+      operationId: getMyBilling
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The billing of the account., content: { application/json: { schema: { $ref: "#/components/schemas/MyBilling" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/renew:
+    post:
+      tags: [server]
+      summary: Pay the next period of the signed-in customer's own subscription
+      description: "Returns a Stripe Checkout address; the period is added only when Stripe's signed event arrives. 409 no_subscription for an account that does not renew."
+      operationId: renewMine
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "201": { description: The renewal order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /store/plans:
     get:
       tags: [server]
@@ -10143,6 +10164,25 @@ components:
         tax_id: { type: string, maxLength: 60 }
         tax_name: { type: string, maxLength: 20, description: "VAT, GST, ... Required when the rate is above 0." }
         tax_bp: { type: integer, minimum: 0, maximum: 10000, description: "The rate in basis points (2000 = 20%). Prices already include it." }
+    MyBilling:
+      type: object
+      required: [receipts]
+      properties:
+        subscription: { $ref: "#/components/schemas/StoreSubscription" }
+        receipts:
+          type: array
+          items:
+            type: object
+            required: [order_id, number, date, kind, package, amount_minor, currency, refunded]
+            properties:
+              order_id: { type: string }
+              number: { type: integer, format: int64 }
+              date: { type: string, format: date-time }
+              kind: { type: string, enum: [new, renewal] }
+              package: { type: string }
+              amount_minor: { type: integer, format: int64 }
+              currency: { type: string }
+              refunded: { type: boolean }
     StoreOrder:
       type: object
       required: [id, package, email, username, domain, amount_minor, currency, status, detail, created_at]

@@ -183,3 +183,21 @@ func (s *Server) refundOrder(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *Server) myBilling(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Billing(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) myRenew(w http.ResponseWriter, r *http.Request) error {
+	res, err := s.Billing.RenewMine(r.Context(), client(r), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, res)
+	return nil
+}

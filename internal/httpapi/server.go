@@ -219,6 +219,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/store/renew", access: public, h: s.storeRenew},
 		{method: "GET", path: "/api/v1/store/orders/{id}/receipt", access: public, h: s.storeReceipt},
 		{method: "POST", path: "/api/v1/store/stripe-webhook", access: public, h: s.storeWebhook},
+		{method: "GET", path: "/api/v1/me/billing", access: authed, roles: []string{store.RoleUser}, h: s.myBilling},
+		{method: "POST", path: "/api/v1/me/billing/renew", access: authed, roles: []string{store.RoleUser}, h: s.myRenew},
 		{method: "GET", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.getBillingSettings},
 		{method: "PUT", path: "/api/v1/billing/settings", access: authed, roles: adminOnly, h: s.putBillingSettings},
 		{method: "GET", path: "/api/v1/billing/prices", access: authed, roles: adminOnly, h: s.listBillingPrices},

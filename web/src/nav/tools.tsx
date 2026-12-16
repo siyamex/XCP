@@ -117,6 +117,7 @@ const user: ToolGroup[] = [
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity firewall owasp crs attack sql injection xss" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected web shell" },
       { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+      { key: "myPlan", to: "/my-plan", icon: CreditCard, color: "green", keywords: "billing plan subscription renew renewal receipts invoice payment paid until" },
     ],
   },
 ];

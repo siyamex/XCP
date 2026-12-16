@@ -716,3 +716,52 @@ func TestRefund(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestCustomerSeesAndRenewsTheirOwnPlan(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "uma")
+	if err := r.hook(completed("evt_u1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	cust := func(acc, role string) *auth.Principal {
+		return &auth.Principal{Login: &store.Login{ID: "L" + acc, Role: role, AccountID: acc}, Session: &store.Session{}}
+	}
+	mine := cust("ACC1", store.RoleUser)
+	b, err := r.s.Billing(ctx, mine)
+	if err != nil || b.Subscription == nil || b.Subscription.Username != "uma" || len(b.Receipts) != 1 || b.Receipts[0].OrderID != o.ID || b.Receipts[0].Number != 1 {
+		t.Fatalf("%+v %v", b, err)
+	}
+	if other, err := r.s.Billing(ctx, cust("ACC9", store.RoleUser)); err != nil || other.Subscription != nil || len(other.Receipts) != 0 {
+		t.Fatalf("another account sees %+v %v", other, err)
+	}
+	for _, p := range []*auth.Principal{cust("ACC1", store.RoleSubuser), r.admin, nil} {
+		if _, err := r.s.Billing(ctx, p); !errors.Is(err, apperr.ErrForbidden) {
+			t.Fatalf("%v", err)
+		}
+		if _, err := r.s.RenewMine(ctx, c, p); !errors.Is(err, apperr.ErrForbidden) {
+			t.Fatalf("%v", err)
+		}
+	}
+	res, err := r.s.RenewMine(ctx, c, mine)
+	if err != nil || res.CheckoutURL == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if err := r.hook(completed("evt_u2", res.ID, "cs_2", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, Active)
+	b, _ = r.s.Billing(ctx, mine)
+	if len(b.Receipts) != 2 || b.Receipts[0].Kind != "renewal" {
+		t.Fatalf("%+v", b.Receipts)
+	}
+	var cf *apperr.Conflict
+	if _, err := r.s.RenewMine(ctx, c, cust("ACC9", store.RoleUser)); !errors.As(err, &cf) || cf.Code != "no_subscription" {
+		t.Fatalf("%v", err)
+	}
+}

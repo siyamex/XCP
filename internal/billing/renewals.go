@@ -49,18 +49,48 @@ func (s *Service) Renew(ctx context.Context, c auth.Client, in RenewInput) (Orde
 		return OrderResult{}, err
 	}
 	user, email := strings.ToLower(strings.TrimSpace(in.Username)), strings.ToLower(strings.TrimSpace(in.Email))
-	var sub struct {
-		AccountID, Name, Currency, Cycle string
-		Amount                           int64
-	}
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, package_name, currency, cycle, amount_minor FROM subscriptions WHERE username = ? AND email = ?`, user, email).
-		Scan(&sub.AccountID, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount)
+	sub, err := s.subscriptionWhere(ctx, `username = ? AND email = ?`, user, email)
 	if errors.Is(err, sql.ErrNoRows) || user == "" {
 		return OrderResult{}, apperr.NewConflict("no_subscription", "no subscription matches this username and email")
 	}
 	if err != nil {
 		return OrderResult{}, err
 	}
+	return s.startRenewal(ctx, c, sub)
+}
+
+// RenewMine is the signed-in customer renewing their own account (no email needed: they are logged in).
+func (s *Service) RenewMine(ctx context.Context, c auth.Client, p *auth.Principal) (OrderResult, error) {
+	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
+		return OrderResult{}, apperr.ErrForbidden
+	}
+	if err := s.limit(c); err != nil {
+		return OrderResult{}, err
+	}
+	sub, err := s.subscriptionWhere(ctx, `account_id = ?`, p.Login.AccountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return OrderResult{}, apperr.NewConflict("no_subscription", "this account does not renew: nothing to pay")
+	}
+	if err != nil {
+		return OrderResult{}, err
+	}
+	return s.startRenewal(ctx, c, sub)
+}
+
+type subRow struct {
+	AccountID, Username, Email, Name, Currency, Cycle string
+	Amount                                            int64
+}
+
+func (s *Service) subscriptionWhere(ctx context.Context, where string, args ...any) (subRow, error) {
+	var sub subRow
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor FROM subscriptions WHERE `+where, args...).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount)
+	return sub, err
+}
+
+// startRenewal records a renewal order for the subscription and opens its payment.
+func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (OrderResult, error) {
 	key, _, site, err := s.secrets(ctx)
 	if err != nil {
 		return OrderResult{}, err
@@ -78,7 +108,7 @@ func (s *Service) Renew(ctx context.Context, c auth.Client, in RenewInput) (Orde
 	id := ids.New()
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id)
-			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?)`, id, sub.Name, email, user, sub.Amount, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID); err != nil {
+			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?)`, id, sub.Name, sub.Email, sub.Username, sub.Amount, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": sub.Amount}))
@@ -92,11 +122,68 @@ func (s *Service) Renew(ctx context.Context, c auth.Client, in RenewInput) (Orde
 		}
 		return OrderResult{ID: id, Status: Paid}, nil
 	}
-	addr, err := s.openCheckout(ctx, key, site, id, email, sub.Name+" hosting, renewal", sub.Currency, sub.Amount)
+	addr, err := s.openCheckout(ctx, key, site, id, sub.Email, sub.Name+" hosting, renewal", sub.Currency, sub.Amount)
 	if err != nil {
 		return OrderResult{}, err
 	}
 	return OrderResult{ID: id, Status: AwaitingPayment, CheckoutURL: addr}, nil
+}
+
+// MyBilling is what a customer sees of their own billing.
+type MyBilling struct {
+	Subscription *Subscription `json:"subscription,omitempty"`
+	Receipts     []MyReceipt   `json:"receipts"`
+}
+
+// MyReceipt is one paid order of the account; its order id opens the receipt on the store page.
+type MyReceipt struct {
+	OrderID     string    `json:"order_id"`
+	Number      int64     `json:"number"`
+	Date        time.Time `json:"date"`
+	Kind        string    `json:"kind"`
+	Package     string    `json:"package"`
+	AmountMinor int64     `json:"amount_minor"`
+	Currency    string    `json:"currency"`
+	Refunded    bool      `json:"refunded"`
+}
+
+// Billing returns the signed-in customer's subscription and receipts; an account that was never sold here gets nothing.
+func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, error) {
+	out := MyBilling{Receipts: []MyReceipt{}}
+	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
+		return out, apperr.ErrForbidden
+	}
+	var sub Subscription
+	var until string
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State)
+	switch {
+	case err == nil:
+		if sub.PaidUntil, err = store.ParseTime(until); err != nil {
+			return out, err
+		}
+		out.Subscription = &sub
+	case !errors.Is(err, sql.ErrNoRows):
+		return out, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, invoice_no, paid_at, kind, package_name, amount_minor, currency, refunded_at IS NOT NULL FROM orders
+		WHERE account_id = ? AND invoice_no IS NOT NULL ORDER BY invoice_no DESC LIMIT 100`, p.Login.AccountID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var x MyReceipt
+		var paid string
+		if err := rows.Scan(&x.OrderID, &x.Number, &paid, &x.Kind, &x.Package, &x.AmountMinor, &x.Currency, &x.Refunded); err != nil {
+			return out, err
+		}
+		if x.Date, err = store.ParseTime(paid); err != nil {
+			return out, err
+		}
+		out.Receipts = append(out.Receipts, x)
+	}
+	return out, rows.Err()
 }
 
 // renewed adds a period to the subscription and lets a suspended account back in, once: the order turns active in the same transaction.

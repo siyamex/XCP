@@ -1555,6 +1555,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in customer's subscription and receipts
+         * @description ADR-0138. For an account that was sold through the store: when it is paid until, and its paid orders (open a receipt at /store?order=<order_id>). An account made by hand has neither.
+         */
+        get: operations["getMyBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay the next period of the signed-in customer's own subscription
+         * @description Returns a Stripe Checkout address; the period is added only when Stripe's signed event arrives. 409 no_subscription for an account that does not renew.
+         */
+        post: operations["renewMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/plans": {
         parameters: {
             query?: never;
@@ -8874,6 +8914,23 @@ export interface components {
             /** @description The rate in basis points (2000 = 20%). Prices already include it. */
             tax_bp: number;
         };
+        MyBilling: {
+            subscription?: components["schemas"]["StoreSubscription"];
+            receipts: {
+                order_id: string;
+                /** Format: int64 */
+                number: number;
+                /** Format: date-time */
+                date: string;
+                /** @enum {string} */
+                kind: "new" | "renewal";
+                package: string;
+                /** Format: int64 */
+                amount_minor: number;
+                currency: string;
+                refunded: boolean;
+            }[];
+        };
         StoreOrder: {
             id: string;
             package: string;
@@ -14499,6 +14556,49 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getMyBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The billing of the account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBilling"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    renewMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The renewal order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     storePlans: {

@@ -2281,6 +2281,18 @@
     "confirmRetry": "Try this order again? It counts as paid, so check Stripe first.",
     "noOrders": "No orders yet."
   },
+  "myPlan": {
+    "title": "My plan",
+    "none": "This account was not bought in the store, so there is nothing to pay here.",
+    "price": "{{price}} {{cycle}}",
+    "paidUntil": "Paid until {{date}}",
+    "suspended": "This account is suspended because the renewal was not paid. Paying lifts the suspension.",
+    "renew": "Renew now",
+    "receipts": "Receipts",
+    "no": "No.",
+    "amount": "Amount",
+    "open": "Open"
+  },
   "store": {
     "unlimited": "Unlimited",
     "limit": { "disk_mb": "{{value}} disk space", "bandwidth_mb": "{{value}} traffic a month", "addon_domains": "{{value}} extra domains", "mailboxes": "{{value}} mailboxes", "databases": "{{value}} databases", "ftp_accounts": "{{value}} FTP accounts" },
@@ -2761,6 +2773,7 @@
       "staff": "Staff logins",
       "mofh": "MyOwnFreeHost",
       "billing": "Store and billing",
+      "myPlan": "My plan",
       "webhooks": "Webhooks",
       "tickets": "Support tickets",
       "dnsProviders": "External DNS providers",
