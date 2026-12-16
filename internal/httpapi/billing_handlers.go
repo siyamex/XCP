@@ -175,3 +175,11 @@ func (s *Server) storeReceipt(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, x)
 	return nil
 }
+
+func (s *Server) refundOrder(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.Refund(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

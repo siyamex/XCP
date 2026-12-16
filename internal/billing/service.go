@@ -361,14 +361,15 @@ type Order struct {
 	AccountID   string     `json:"account_id,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	PaidAt      *time.Time `json:"paid_at,omitempty"`
+	Refunded    bool       `json:"refunded"`
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
 	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind); err != nil {
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded); err != nil {
 		return o, err
 	}
 	var err error
@@ -628,6 +629,7 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 				AmountTotal       int64  `json:"amount_total"`
 				Currency          string `json:"currency"`
 				ClientReferenceID string `json:"client_reference_id"`
+				PaymentIntent     string `json:"payment_intent"`
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -638,7 +640,14 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 	switch raw.Type {
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		if o.PaymentStatus == "paid" && o.ClientReferenceID != "" {
-			return s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency)
+			if err := s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency); err != nil {
+				return err
+			}
+			if o.PaymentIntent != "" { // kept so the admin can refund; only an order's own session may set it
+				_, err := s.db.W.ExecContext(ctx, `UPDATE orders SET payment_intent = ? WHERE id = ? AND payment_intent = '' AND stripe_session = ?`, o.PaymentIntent, o.ClientReferenceID, o.ID)
+				return err
+			}
+			return nil
 		}
 	}
 	return nil // other events: nothing to do, and Stripe must not keep retrying them

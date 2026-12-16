@@ -1817,6 +1817,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/orders/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund an order's Stripe payment in full
+         * @description ADR-0134. Asks Stripe to return the payment of this order (one refund per order, even if the call is repeated). It does not change the account or its subscription: suspend it or move its paid date yourself. 409 not_refundable when no Stripe payment is recorded (free order, bank transfer, or an order paid before refunds existed), already_refunded, refund_failed.
+         */
+        post: operations["refundOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/orders/{id}/retry": {
         parameters: {
             query?: never;
@@ -8873,6 +8893,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             paid_at?: string;
+            refunded?: boolean;
         };
         BillingSettings: {
             stripe_key_set: boolean;
@@ -14834,6 +14855,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Queued. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    refundOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refunded. */
             204: {
                 headers: {
                     [name: string]: unknown;

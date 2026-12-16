@@ -104,3 +104,28 @@ func verifySignature(secret string, body []byte, header string, now time.Time) e
 	}
 	return errSignature
 }
+
+// refund returns the whole payment; the idempotency key makes a retry the same refund, not a second one.
+func refund(ctx context.Context, hc *http.Client, base, key, paymentIntent, orderID string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/v1/refunds", strings.NewReader(url.Values{"payment_intent": {paymentIntent}, "metadata[order_id]": {orderID}}.Encode()))
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(key, "")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Idempotency-Key", "refund-"+orderID)
+	res, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	var out struct {
+		ID, Status string
+		Error      struct{ Message string }
+	}
+	if err := json.Unmarshal(body, &out); err != nil || res.StatusCode != http.StatusOK || out.ID == "" || out.Status == "failed" || out.Status == "canceled" {
+		return fmt.Errorf("stripe: %d %s", res.StatusCode, firstNonEmpty(out.Error.Message, "the refund was not made"))
+	}
+	return nil
+}

@@ -408,3 +408,42 @@ func showLimits(raw string) map[string]*int64 {
 		"databases": l.Databases, "ftp_accounts": l.FTPAccounts,
 	}
 }
+
+// Refund gives the money of an order back through Stripe, in full. It does not touch the account or the subscription: what happens to the
+// service is the admin's decision (suspend it, move the paid date, or leave it).
+func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+	if err := admin(p); err != nil {
+		return err
+	}
+	var pi string
+	var done sql.NullString
+	err := s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at FROM orders WHERE id = ?`, id).Scan(&pi, &done)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if done.Valid {
+		return apperr.NewConflict("already_refunded", "this order was refunded already")
+	}
+	if pi == "" {
+		return apperr.NewConflict("not_refundable", "no Stripe payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed)")
+	}
+	key, _, _, err := s.secrets(ctx)
+	if err != nil {
+		return err
+	}
+	if key == "" {
+		return apperr.NewConflict("payments_off", "the Stripe key is not saved")
+	}
+	if err := refund(ctx, s.hc, s.api, key, pi, id); err != nil {
+		return apperr.NewConflict("refund_failed", err.Error())
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = ? WHERE id = ?`, store.FormatTime(s.now()), id); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi}))
+	})
+}

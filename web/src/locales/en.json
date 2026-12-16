@@ -2228,6 +2228,9 @@
     "verifyHelp": "Each POST has the headers X-XCP-Event, X-XCP-Delivery and X-XCP-Signature. The body is JSON. A receiver that answers 2xx has the event; anything else is tried again up to six times, minutes apart. Only public addresses work; redirects are not followed."
   },
   "billing": {
+    "refund": "Refund",
+    "refunded": "Refunded",
+    "confirmRefund": "Give {{amount}} back to {{email}} through Stripe? This does not suspend or change the account.",
     "sellerHelp": "Shown on every receipt as it is when the order is paid; a later change does not alter old receipts. Prices already include the tax: a rate of 20 on a price of 5.00 shows 0.83 of it as tax.",
     "sellerName": "Seller name",
     "taxId": "Tax number",

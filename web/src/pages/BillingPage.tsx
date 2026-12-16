@@ -120,6 +120,7 @@ function OrdersCard() {
   const done = () => void qc.invalidateQueries({ queryKey: ["billing-orders"] });
   const paid = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id } } })), onSuccess: done });
   const retry = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/retry", { params: { path: { id } } })), onSuccess: done });
+  const refund = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id } } })), onSuccess: done });
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
@@ -129,13 +130,14 @@ function OrdersCard() {
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
+        {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate(o.id)}>{t("billing.refund")}</Button>}
       </td>
     </tr>
   );
   return (
     <Card className="overflow-x-auto p-0">
       <div className="px-4 pt-4"><CardTitle>{t("billing.orders")}</CardTitle></div>
-      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error} /></div>
+      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error} /></div>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">

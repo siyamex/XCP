@@ -78,14 +78,15 @@ func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principa
 func (f *fakeAccts) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.made) }
 
 type rig struct {
-	t      *testing.T
-	s      *Service
-	db     *store.DB
-	accts  *fakeAccts
-	stripe *httptest.Server
-	forms  []map[string][]string
-	idem   []string
-	admin  *auth.Principal
+	t       *testing.T
+	s       *Service
+	db      *store.DB
+	accts   *fakeAccts
+	stripe  *httptest.Server
+	forms   []map[string][]string
+	idem    []string
+	refunds []string
+	admin   *auth.Principal
 }
 
 func newRig(t *testing.T) *rig {
@@ -116,8 +117,13 @@ func newRig(t *testing.T) *rig {
 	r := &rig{t: t, db: db, accts: &fakeAccts{}, admin: &auth.Principal{Login: &store.Login{ID: "ADM", Role: store.RoleAdmin}, Session: &store.Session{}}}
 	r.stripe = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		_ = req.ParseForm()
-		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || req.URL.Path != "/v1/checkout/sessions" {
+		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || (req.URL.Path != "/v1/checkout/sessions" && req.URL.Path != "/v1/refunds") {
 			http.Error(w, `{"error":{"message":"no"}}`, http.StatusUnauthorized)
+			return
+		}
+		if req.URL.Path == "/v1/refunds" {
+			r.refunds = append(r.refunds, req.PostForm.Get("payment_intent")+"|"+req.Header.Get("Idempotency-Key"))
+			fmt.Fprint(w, `{"id":"re_1","status":"succeeded"}`)
 			return
 		}
 		r.forms = append(r.forms, req.PostForm)
@@ -661,5 +667,52 @@ func TestCatalogueShowsWhatThePackageGives(t *testing.T) {
 	pl, err := r.s.Catalogue(context.Background())
 	if err != nil || len(pl) == 0 || len(pl[0].Limits) != 6 {
 		t.Fatalf("%+v %v", pl, err)
+	}
+}
+
+func TestRefund(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	o := r.order("PBIG", "ned")
+	if err := r.s.Refund(ctx, c, r.admin, o.ID); err == nil {
+		t.Fatal("an unpaid order was refunded")
+	}
+	body := fmt.Sprintf(`{"id":"evt_n1","type":"checkout.session.completed","data":{"object":{"id":"cs_1","payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_123"}}}`, o.ID)
+	if err := r.hook(body); err != nil {
+		t.Fatal(err)
+	}
+	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
+	if err := r.s.Refund(ctx, c, user, o.ID); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatal(err)
+	}
+	if err := r.s.Refund(ctx, c, r.admin, "nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+	if err := r.s.Refund(ctx, c, r.admin, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.refunds) != 1 || r.refunds[0] != "pi_123|refund-"+o.ID {
+		t.Fatalf("refund calls: %v", r.refunds)
+	}
+	var cf *apperr.Conflict
+	if err := r.s.Refund(ctx, c, r.admin, o.ID); !errors.As(err, &cf) || cf.Code != "already_refunded" || len(r.refunds) != 1 {
+		t.Fatalf("%v %v", err, r.refunds)
+	}
+	os, _ := r.s.Orders(ctx, r.admin)
+	if len(os) != 1 || !os[0].Refunded {
+		t.Fatalf("%+v", os)
+	}
+	// a free order has no payment to give back
+	free := r.order("PFREE", "oli")
+	if err := r.s.Refund(ctx, c, r.admin, free.ID); !errors.As(err, &cf) || cf.Code != "not_refundable" {
+		t.Fatalf("%v", err)
+	}
+	// a payment intent in an event for a session that is not the order's is not kept
+	p := r.order("PBIG", "pat")
+	bad := fmt.Sprintf(`{"id":"evt_n2","type":"checkout.session.completed","data":{"object":{"id":"cs_other","payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_evil"}}}`, p.ID)
+	_ = r.hook(bad)
+	if err := r.s.Refund(ctx, c, r.admin, p.ID); !errors.As(err, &cf) || cf.Code != "not_refundable" {
+		t.Fatalf("%v", err)
 	}
 }

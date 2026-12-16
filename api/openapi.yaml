@@ -2078,6 +2078,19 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/refund:
+    post:
+      tags: [server]
+      summary: Refund an order's Stripe payment in full
+      description: "ADR-0134. Asks Stripe to return the payment of this order (one refund per order, even if the call is repeated). It does not change the account or its subscription: suspend it or move its paid date yourself. 409 not_refundable when no Stripe payment is recorded (free order, bank transfer, or an order paid before refunds existed), already_refunded, refund_failed."
+      operationId: refundOrder
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Refunded. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/orders/{id}/retry:
     post:
       tags: [server]
@@ -10147,6 +10160,7 @@ components:
         account_id: { type: string }
         created_at: { type: string, format: date-time }
         paid_at: { type: string, format: date-time }
+        refunded: { type: boolean }
     BillingSettings:
       type: object
       required: [stripe_key_set, stripe_webhook_set, site_url, seller]
