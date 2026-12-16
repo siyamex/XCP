@@ -71,6 +71,8 @@ def call(fn, token=None, port="2443", account=None, arg=None, custom=None, **cfg
     open(h, "w").write(HARNESS)
     acct = {"username": USER, "domain": "fbl1.xcp.test", "password": PW, "email": "fbl@example.test", "package": "FblA"}
     acct.update(account or {})
+    if custom and fn != "changeAccountPackage":
+        acct["custom"] = custom  # the plan's custom parameters belong to the account's package
     config = {"host": "127.0.0.1", "port": port, "secure": False, "accesshash": token or wr["secret"]}
     config.update(cfg)
     r = subprocess.run(["php", h, MODULE, fn, json.dumps({"config": config, "account": acct, "arg": arg, "custom": custom or {}})], capture_output=True, text=True)
@@ -158,7 +160,7 @@ try:
     check(status_is("active")["status"] == "active", "and active again", "")
 
     check("error" in call("changeAccountDomain", arg="other.example") and "error" in call("changeAccountIp", arg="192.0.2.1"), "a domain or address change is refused with a reason", "")
-    check(call("getLoginUrl").get("ok", "").startswith("http://127.0.0.1:2443"), "the login URL is the panel's", f"{call('getLoginUrl')}")
+    check(call("getLoginUrl").get("ok", "").startswith("https://127.0.0.1:2443"), "the login URL is the panel's", f"{call('getLoginUrl')}")
 
     check(ok(call("cancelAccount")), "the account is cancelled", "")
     for _ in range(90):

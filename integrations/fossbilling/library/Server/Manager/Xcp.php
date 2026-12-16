@@ -37,7 +37,7 @@ class Server_Manager_Xcp extends Server_Manager
     {
         $host = !empty($this->_config['host']) ? $this->_config['host'] : $this->_config['ip'];
         $port = !empty($this->_config['port']) ? $this->_config['port'] : '2443';
-        $scheme = !empty($this->_config['secure']) ? 'https' : 'http';
+        $scheme = 'https'; // the panel only speaks HTTPS; "Secure" decides whether its certificate is checked
         return $scheme . '://' . $host . ':' . $port;
     }
 
