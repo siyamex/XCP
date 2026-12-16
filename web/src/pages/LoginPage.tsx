@@ -22,6 +22,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [methods, setMethods] = useState<string[]>([]);
   const sso = useQuery({ queryKey: ["sso-public"], queryFn: () => unwrap(api.GET("/auth/oidc")), retry: false, staleTime: 60_000 });
+  const saml = useQuery({ queryKey: ["saml-public"], queryFn: () => unwrap(api.GET("/auth/saml")), retry: false, staleTime: 60_000 });
   const ssoError = new URLSearchParams(window.location.search).get("sso_error");
 
   if (me.data) return <Navigate to="/" />;
@@ -113,6 +114,11 @@ export function LoginPage() {
             <Button type="submit" className="w-full" disabled={busy}>{t("login.submit")}</Button>
             {passkeysSupported() && (
               <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(false)}>{t("login.passkey")}</Button>
+            )}
+            {saml.data?.enabled && (
+              <a href="/api/v1/auth/saml/start" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                {t("login.sso", { label: saml.data.label })}
+              </a>
             )}
             {sso.data?.enabled && (
               <a href="/api/v1/auth/oidc/start" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">

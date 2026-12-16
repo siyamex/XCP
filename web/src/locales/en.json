@@ -35,7 +35,8 @@
       "no_email": "The identity provider did not give an email address.",
       "email_unverified": "The identity provider has not verified your email address.",
       "domain_not_allowed": "Email addresses of that domain may not sign in here.",
-      "no_account": "No admin login has your email address."
+      "no_account": "No admin login has your email address.",
+      "bad_response": "The identity provider's answer was not accepted."
     },
     "title": "Sign in",
     "subtitle": "Control panel",
@@ -2095,6 +2096,16 @@
     "howOther": "Phones: use a WebDAV-capable app such as Solid Explorer, FolderSync or Documents. The panel's certificate must be one your device trusts."
   },
   "sso": {
+    "samlTitle": "SAML 2.0",
+    "samlHelp": "For identity providers that speak SAML (Entra ID, Okta, Keycloak, ADFS and others). Register this panel at the provider with the two addresses shown after saving, or give it the panel's metadata address. Only an existing admin login with the email the provider sends can sign in.",
+    "samlPanel": "Address of this panel",
+    "samlMetadataUrl": "Provider metadata address",
+    "samlMetadataXml": "Or paste the provider's metadata",
+    "samlAttribute": "Attribute with the email (optional)",
+    "samlGive": "Give the provider",
+    "samlEntity": "Entity ID",
+    "samlAcs": "Assertion consumer (POST)",
+    "samlMetadata": "The panel's metadata",
     "title": "Single sign-on for admins",
     "intro": "Let admins sign in with an OpenID Connect provider such as Google, Microsoft or Keycloak. The provider vouches for the person; the panel signs in the existing admin login that has the same email address. It never makes a login, and customers and resellers cannot use it.",
     "provider": "Provider",

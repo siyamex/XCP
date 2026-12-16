@@ -26,6 +26,7 @@ import (
 	"github.com/siyamex/XCP/internal/domains"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
+	"github.com/siyamex/XCP/internal/samlsso"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/store"
@@ -82,7 +83,7 @@ func newHarness(t *testing.T) *harness {
 	workerDone := make(chan struct{})
 	go func() { w.Run(runCtx); close(workerDone) }()
 	t.Cleanup(func() { stopWorker(); <-workerDone })
-	api := New(Deps{Auth: svc, Plans: pl, Accounts: acc, Domains: dom, Zones: zs, SSL: certs, Jobs: q, Agent: fake, Log: log})
+	api := New(Deps{Auth: svc, Plans: pl, Accounts: acc, Domains: dom, Zones: zs, SSL: certs, SAML: samlsso.New(db, rec, svc, box, log), Jobs: q, Agent: fake, Log: log})
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
 	return &harness{t: t, srv: srv, auth: svc, api: api}
@@ -234,6 +235,30 @@ func TestRequestHardening(t *testing.T) {
 	wantProblem(t, b.do("POST", "/auth/login", creds, header("Sec-Fetch-Site", "cross-site")), 403, "cross_origin")
 	if resp := b.do("POST", "/auth/login", creds, header("Origin", h.srv.URL), header("Sec-Fetch-Site", "same-origin")); resp.StatusCode != 200 {
 		t.Fatalf("same-origin login refused: %d %s", resp.StatusCode, readAll(resp))
+	}
+}
+
+// The identity provider posts its answer from its own page: the SAML address takes a POST from another site (the answer is trusted by its signature), and no other
+// public POST does.
+func TestSAMLAnswerMayComeFromAnotherSite(t *testing.T) {
+	h := newHarness(t)
+	b := h.browser()
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest("POST", h.srv.URL+"/api/v1/auth/saml/acs", strings.NewReader("SAMLResponse=x"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	req.Header.Set("Origin", "https://idp.example")
+	res, err := noRedirect.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusFound || !strings.HasPrefix(res.Header.Get("Location"), "/login?sso_error=") {
+		t.Fatalf("the provider's post was not taken: %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	wantProblem(t, b.do("POST", "/auth/login", `{"username":"root","password":"x"}`, header("Sec-Fetch-Site", "cross-site")), 403, "cross_origin")
+	if resp := b.do("GET", "/auth/saml", nil); resp.StatusCode != 200 || !strings.Contains(readAll(resp), `"enabled":false`) {
+		t.Fatal("the public state is not served")
 	}
 }
 

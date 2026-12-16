@@ -1499,6 +1499,82 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "302": { description: Signed in (to /), or back to the login page with sso_error. }
+  /auth/saml:
+    get:
+      tags: [auth]
+      summary: Whether SAML sign-in is on, and its button's name (public)
+      description: "ADR-0150."
+      operationId: samlPublic
+      security: []
+      responses:
+        "200": { description: What the login page needs., content: { application/json: { schema: { type: object, required: [enabled, label], properties: { enabled: { type: boolean }, label: { type: string } } } } } }
+  /auth/saml/start:
+    get:
+      tags: [auth]
+      summary: Start a SAML sign-in (browser redirect)
+      description: "Sends the browser to the identity provider with a request whose id is kept in a sealed cookie for ten minutes. When it is not switched on or the provider's metadata cannot be read, the browser goes to /login?sso_error=<code>."
+      operationId: samlStart
+      security: []
+      responses:
+        "302": { description: To the provider, or back to the login page with sso_error. }
+  /auth/saml/acs:
+    post:
+      tags: [auth]
+      summary: Where the identity provider posts its answer (assertion consumer service)
+      description: "Called by the browser from the provider's page (the one public POST that may come from another site: the answer is trusted by its signature and by the request id in the cookie, not by where it came from). The response must be signed by a key in the provider's metadata, answer a request this browser made, be fresh and for this panel, and be used once; its email must belong to exactly one active admin login (a domain list may narrow it). 303 to / with the session cookie, or 302 to /login?sso_error=<code>: not_enabled, provider_unreachable, expired, bad_response, no_email, domain_not_allowed, no_account."
+      operationId: samlACS
+      security: []
+      requestBody:
+        required: false
+        content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { SAMLResponse: { type: string }, RelayState: { type: string } } } } }
+      responses:
+        "303": { description: Signed in (to /). }
+        "302": { description: Back to the login page with sso_error. }
+  /auth/saml/metadata:
+    get:
+      tags: [auth]
+      summary: The panel's SAML service provider metadata (public)
+      description: "What to give the identity provider: entity id, the assertion consumer address and the panel's certificate. 404 until the settings are saved."
+      operationId: samlMetadata
+      security: []
+      responses:
+        "200": { description: The metadata., content: { application/samlmetadata+xml: { schema: { type: string } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /server/saml:
+    get:
+      tags: [server]
+      summary: The SAML sign-in settings (admin only)
+      operationId: getSAML
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The settings., content: { application/json: { schema: { $ref: "#/components/schemas/SAMLSettings" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Save the SAML sign-in settings
+      description: "panel_url is the address browsers reach the panel at (https, or http for this machine); the provider's metadata comes from metadata_url or is pasted as metadata_xml, and is checked when switching on. The panel makes its own key pair the first time. Only an existing, active admin login whose email the provider sends can sign in: no account is made, and no other role can sign in this way."
+      operationId: putSAML
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SAMLInput" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/SAMLSettings" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /server/saml/test:
+    post:
+      tags: [server]
+      summary: Read a provider's metadata and say what was found
+      operationId: testSAML
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SAMLInput" } } }
+      responses:
+        "200": { description: What was found., content: { application/json: { schema: { $ref: "#/components/schemas/SAMLTestResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /server/sso:
     get:
       tags: [server]
@@ -10043,6 +10119,41 @@ components:
         redirect_uri: { type: string, example: "https://panel.example.com:2443/api/v1/auth/oidc/callback" }
         allowed_domains: { type: array, items: { type: string } }
         allow_unverified_email: { type: boolean, description: For providers that do not send email_verified (some Microsoft tenants) }
+    SAMLSettings:
+      type: object
+      required: [enabled, panel_url, metadata_url, metadata_pasted, label, email_attribute, allowed_domains, entity_id, acs_url, sp_metadata_url]
+      properties:
+        enabled: { type: boolean }
+        panel_url: { type: string }
+        metadata_url: { type: string }
+        metadata_pasted: { type: boolean }
+        label: { type: string }
+        email_attribute: { type: string }
+        allowed_domains: { type: array, items: { type: string } }
+        entity_id: { type: string, description: "Give this to the provider as the service provider's entity id." }
+        acs_url: { type: string, description: "And this as the assertion consumer (POST) address." }
+        sp_metadata_url: { type: string, description: "Or give it this address and let it read the metadata." }
+    SAMLInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, panel_url]
+      properties:
+        enabled: { type: boolean }
+        panel_url: { type: string }
+        metadata_url: { type: string }
+        metadata_xml: { type: string, maxLength: 524288 }
+        label: { type: string, maxLength: 40 }
+        email_attribute: { type: string, maxLength: 200, description: "The attribute that holds the email; empty: email, mail and the usual names, else the NameID." }
+        allowed_domains: { type: array, items: { type: string } }
+    SAMLTestResult:
+      type: object
+      required: [ok, detail, certificates]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        entity_id: { type: string }
+        sso_url: { type: string }
+        certificates: { type: integer }
     SSOSettings:
       type: object
       required: [enabled, issuer, client_id, secret_set, label, redirect_uri, allowed_domains, allow_unverified_email, callback_path]

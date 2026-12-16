@@ -1136,6 +1136,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether SAML sign-in is on, and its button's name (public)
+         * @description ADR-0150.
+         */
+        get: operations["samlPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a SAML sign-in (browser redirect)
+         * @description Sends the browser to the identity provider with a request whose id is kept in a sealed cookie for ten minutes. When it is not switched on or the provider's metadata cannot be read, the browser goes to /login?sso_error=<code>.
+         */
+        get: operations["samlStart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where the identity provider posts its answer (assertion consumer service)
+         * @description Called by the browser from the provider's page (the one public POST that may come from another site: the answer is trusted by its signature and by the request id in the cookie, not by where it came from). The response must be signed by a key in the provider's metadata, answer a request this browser made, be fresh and for this panel, and be used once; its email must belong to exactly one active admin login (a domain list may narrow it). 303 to / with the session cookie, or 302 to /login?sso_error=<code>: not_enabled, provider_unreachable, expired, bad_response, no_email, domain_not_allowed, no_account.
+         */
+        post: operations["samlACS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The panel's SAML service provider metadata (public)
+         * @description What to give the identity provider: entity id, the assertion consumer address and the panel's certificate. 404 until the settings are saved.
+         */
+        get: operations["samlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SAML sign-in settings (admin only) */
+        get: operations["getSAML"];
+        /**
+         * Save the SAML sign-in settings
+         * @description panel_url is the address browsers reach the panel at (https, or http for this machine); the provider's metadata comes from metadata_url or is pasted as metadata_xml, and is checked when switching on. The panel makes its own key pair the first time. Only an existing, active admin login whose email the provider sends can sign in: no account is made, and no other role can sign in this way.
+         */
+        put: operations["putSAML"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/saml/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a provider's metadata and say what was found */
+        post: operations["testSAML"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/sso": {
         parameters: {
             query?: never;
@@ -8829,6 +8947,38 @@ export interface components {
             /** @description For providers that do not send email_verified (some Microsoft tenants) */
             allow_unverified_email?: boolean;
         };
+        SAMLSettings: {
+            enabled: boolean;
+            panel_url: string;
+            metadata_url: string;
+            metadata_pasted: boolean;
+            label: string;
+            email_attribute: string;
+            allowed_domains: string[];
+            /** @description Give this to the provider as the service provider's entity id. */
+            entity_id: string;
+            /** @description And this as the assertion consumer (POST) address. */
+            acs_url: string;
+            /** @description Or give it this address and let it read the metadata. */
+            sp_metadata_url: string;
+        };
+        SAMLInput: {
+            enabled: boolean;
+            panel_url: string;
+            metadata_url?: string;
+            metadata_xml?: string;
+            label?: string;
+            /** @description The attribute that holds the email; empty: email, mail and the usual names, else the NameID. */
+            email_attribute?: string;
+            allowed_domains?: string[];
+        };
+        SAMLTestResult: {
+            ok: boolean;
+            detail: string;
+            entity_id?: string;
+            sso_url?: string;
+            certificates: number;
+        };
         SSOSettings: {
             enabled: boolean;
             issuer: string;
@@ -14039,6 +14189,173 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    samlPublic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the login page needs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        label: string;
+                    };
+                };
+            };
+        };
+    };
+    samlStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the provider */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    samlACS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    SAMLResponse?: string;
+                    RelayState?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Back to the login page with sso_error. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Signed in (to /). */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    samlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/samlmetadata+xml": string;
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    getSAML: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLSettings"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSAML: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SAMLInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    testSAML: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SAMLInput"];
+            };
+        };
+        responses: {
+            /** @description What was found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SAMLTestResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getSSO: {

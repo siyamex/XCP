@@ -52,6 +52,7 @@ import (
 	"github.com/siyamex/XCP/internal/rediscache"
 	"github.com/siyamex/XCP/internal/resellers"
 	"github.com/siyamex/XCP/internal/resources"
+	"github.com/siyamex/XCP/internal/samlsso"
 	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
@@ -112,6 +113,7 @@ type Deps struct {
 	DBServers     *dbservers.Service
 	Nodes         *nodes.Service
 	SSO           *sso.Service
+	SAML          *samlsso.Service
 	WebDisk       *webdisk.Service
 	Calendar      *calendar.Service
 	Resources     *resources.Service
@@ -165,7 +167,10 @@ type route struct {
 	allowMustChange bool
 	// roles limits an authenticated route to these login roles (empty: any role).
 	roles []string
-	h     handlerFunc
+	// crossSite lets a public POST come from another site: the identity provider posts its answer to the panel from its own page (SAML). That answer
+	// is checked by its signature and the request id in a cookie, not by where it came from.
+	crossSite bool
+	h         handlerFunc
 }
 
 // adminOnly limits a route to admins (resellers join for their own packages in P2).
@@ -210,6 +215,13 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/auth/oidc", access: public, h: s.ssoPublic},
 		{method: "GET", path: "/api/v1/auth/oidc/start", access: public, h: s.ssoStart},
 		{method: "GET", path: "/api/v1/auth/oidc/callback", access: public, h: s.ssoCallback},
+		{method: "GET", path: "/api/v1/auth/saml", access: public, h: s.samlPublic},
+		{method: "GET", path: "/api/v1/auth/saml/start", access: public, h: s.samlStart},
+		{method: "POST", path: "/api/v1/auth/saml/acs", access: public, crossSite: true, h: s.samlACS},
+		{method: "GET", path: "/api/v1/auth/saml/metadata", access: public, h: s.samlMetadata},
+		{method: "GET", path: "/api/v1/server/saml", access: authed, roles: adminOnly, h: s.getSAML},
+		{method: "PUT", path: "/api/v1/server/saml", access: authed, roles: adminOnly, h: s.putSAML},
+		{method: "POST", path: "/api/v1/server/saml/test", access: authed, roles: adminOnly, h: s.testSAML},
 		{method: "GET", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.getSSO},
 		{method: "PUT", path: "/api/v1/server/sso", access: authed, roles: adminOnly, h: s.putSSO},
 		{method: "POST", path: "/api/v1/server/sso/test", access: authed, roles: adminOnly, h: s.testSSO},
@@ -872,7 +884,7 @@ func (s *Server) guard(r *http.Request, rt route) (*http.Request, error) {
 	if bearer, ok := bearerToken(r); ok && rt.access == authed {
 		return s.guardToken(r, rt, bearer, unsafe)
 	}
-	if unsafe && !sameOrigin(r) {
+	if unsafe && !sameOrigin(r) && !(rt.access == public && rt.crossSite) {
 		return r, errCrossOrigin
 	}
 	if rt.access == public {

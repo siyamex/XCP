@@ -118,6 +118,9 @@ GET /audit/verify auditVerify 200
 GET /auth/oidc ssoPublic 200
 GET /auth/oidc/callback ssoCallback -
 GET /auth/oidc/start ssoStart -
+GET /auth/saml samlPublic 200
+GET /auth/saml/metadata samlMetadata 200
+GET /auth/saml/start samlStart -
 GET /backup-destinations listOwnBackupDestinations 200
 GET /backup-schedule getOwnBackupSchedule 200
 GET /backups/{id}/browse browseBackup 200
@@ -232,6 +235,7 @@ GET /server/postgresql getPostgreSQL 200
 GET /server/resolvers getResolvers 200
 GET /server/resources getServerResources 200
 GET /server/root/keys listRootKeys 200
+GET /server/saml getSAML 200
 GET /server/services listServices 200
 GET /server/services/restarts serviceRestarts 200
 GET /server/services/{id}/log getServiceLog 200
@@ -322,6 +326,7 @@ POST /auth/login login 200
 POST /auth/logout logout 204
 POST /auth/passkey/begin beginPasskeyLogin 200
 POST /auth/passkey/finish finishPasskeyLogin 200
+POST /auth/saml/acs samlACS -
 POST /auth/support redeemSupportLink 200
 POST /backup-destinations createOwnBackupDestination 201
 POST /backup-destinations/{id}/test testOwnBackupDestination 204
@@ -422,6 +427,7 @@ POST /server/rebuild postRebuild 202
 POST /server/resources/sample sampleServerResources 200
 POST /server/root/keys addRootKey 200
 POST /server/root/keys/remove removeRootKey 200
+POST /server/saml/test testSAML 200
 POST /server/services/{id}/{action} serviceAction 200
 POST /server/ssl/run runAutoSSLAll 202
 POST /server/ssl/store storeCert 201
@@ -538,6 +544,7 @@ PUT /server/plugins/{id} setPluginEnabled 200
 PUT /server/postgresql putPostgreSQL 200
 PUT /server/resolvers putResolvers 200
 PUT /server/root/password setRootPassword 204
+PUT /server/saml putSAML 200
 PUT /server/settings putSettings 200
 PUT /server/setup putSetup 200
 PUT /server/ssl saveSSLSettings 200
