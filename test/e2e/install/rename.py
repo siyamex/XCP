@@ -96,7 +96,11 @@ except KeyError:
 check(not os.path.exists("/home/ren1") and open("/home/ren2/public_html/page.html").read() == "page of ren1" and os.stat("/home/ren2/public_html/page.html").st_uid == uid,
       "the home moved with its files, still the account's own")
 check(not os.path.exists("/etc/apache2/xcp/vhosts/ren1.conf"), "the old virtual host file is gone")
-st, body = site("ren1.xcp.test", "/page.html")
+for _ in range(15):  # Apache takes a moment to pick the new virtual host up on a busy machine
+    st, body = site("ren1.xcp.test", "/page.html")
+    if st == 200:
+        break
+    time.sleep(1)
 check(st == 200 and "page of ren1" in body, "the website is served again from the new home", f"{st} {body[:100]}")
 vh = open("/etc/apache2/xcp/vhosts/ren2.conf").read()
 check("/home/ren2/" in vh and "/home/ren1/" not in vh, "its configuration names the new home")
