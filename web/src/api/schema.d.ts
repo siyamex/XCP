@@ -1595,6 +1595,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop renewing at the end of the paid time
+         * @description ADR-0139. The service runs to the end of the paid time; then the account is suspended at once (no grace days, no reminders). Paying a renewal or POST /me/billing/resume takes it back. 409 no_subscription for an account that does not renew.
+         */
+        post: operations["cancelMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a cancellation */
+        post: operations["resumeMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/plans": {
         parameters: {
             query?: never;
@@ -8882,6 +8919,8 @@ export interface components {
             paid_until: string;
             /** @enum {string} */
             state: "active" | "suspended";
+            /** @description The customer stopped it: it ends with the paid time, with no grace days. */
+            cancelled: boolean;
         };
         StoreReceipt: {
             /** Format: int64 */
@@ -14596,6 +14635,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreOrderResult"];
                 };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    cancelMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    resumeMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Renewing again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];

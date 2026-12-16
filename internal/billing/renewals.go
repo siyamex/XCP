@@ -155,8 +155,8 @@ func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, er
 	}
 	var sub Subscription
 	var until string
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
-		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State)
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State, &sub.Cancelled)
 	switch {
 	case err == nil:
 		if sub.PaidUntil, err = store.ParseTime(until); err != nil {
@@ -213,7 +213,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 	var to string
 	_ = s.db.R.QueryRowContext(ctx, `SELECT email FROM subscriptions WHERE account_id = ?`, accountID).Scan(&to)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = 'active' WHERE account_id = ?`, store.FormatTime(addCycle(from, cycle)), accountID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET paid_until = ?, state = 'active', cancelled = 0 WHERE account_id = ?`, store.FormatTime(addCycle(from, cycle)), accountID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '' WHERE id = ?`, Active, orderID)
@@ -227,7 +227,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 
 // renewalsJob suspends the accounts that are past their paid time and the grace days.
 func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < ?`, store.FormatTime(s.now().AddDate(0, 0, -graceDays)))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -graceDays)))
 	if err != nil {
 		return nil, err
 	}
@@ -264,8 +264,13 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 		default:
 			_, err = s.db.W.ExecContext(ctx, `UPDATE subscriptions SET state = 'suspended' WHERE account_id = ?`, id)
 			var to string
-			_ = s.db.R.QueryRowContext(ctx, `SELECT email FROM subscriptions WHERE account_id = ?`, id).Scan(&to)
-			s.notify(ctx, to, "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+			var ended bool
+			_ = s.db.R.QueryRowContext(ctx, `SELECT email, cancelled FROM subscriptions WHERE account_id = ?`, id).Scan(&to, &ended)
+			if ended {
+				s.notify(ctx, to, "Your hosting has ended", "As you asked, your hosting was not renewed and has now been suspended.\n\nChanged your mind? Pay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+			} else {
+				s.notify(ctx, to, "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+			}
 			done++
 		}
 		if err != nil {
@@ -290,7 +295,7 @@ func (s *Service) renewHint(ctx context.Context, cycle string) string {
 // remind writes once per period to customers whose paid time ends within a week.
 func (s *Service) remind(ctx context.Context) (int, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, paid_until, cycle FROM subscriptions
-		WHERE state = 'active' AND paid_until < ? AND reminded <> paid_until`, store.FormatTime(s.now().AddDate(0, 0, 7)))
+		WHERE state = 'active' AND paid_until < ? AND cancelled = 0 AND reminded <> paid_until`, store.FormatTime(s.now().AddDate(0, 0, 7)))
 	if err != nil {
 		return 0, err
 	}
@@ -338,6 +343,7 @@ type Subscription struct {
 	Cycle       string    `json:"cycle"`
 	PaidUntil   time.Time `json:"paid_until"`
 	State       string    `json:"state"`
+	Cancelled   bool      `json:"cancelled"` // stops at the end of the paid time, with no grace days
 }
 
 // Subscriptions lists them, the soonest to end first.
@@ -345,7 +351,7 @@ func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subsc
 	if err := admin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state FROM subscriptions ORDER BY paid_until, username`)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled FROM subscriptions ORDER BY paid_until, username`)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +360,7 @@ func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subsc
 	for rows.Next() {
 		var x Subscription
 		var until string
-		if err := rows.Scan(&x.AccountID, &x.Username, &x.Email, &x.Package, &x.AmountMinor, &x.Currency, &x.Cycle, &until, &x.State); err != nil {
+		if err := rows.Scan(&x.AccountID, &x.Username, &x.Email, &x.Package, &x.AmountMinor, &x.Currency, &x.Cycle, &until, &x.State, &x.Cancelled); err != nil {
 			return nil, err
 		}
 		if x.PaidUntil, err = store.ParseTime(until); err != nil {
@@ -532,5 +538,29 @@ func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, 
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi}))
+	})
+}
+
+// SetCancelled lets a signed-in customer stop (or take back stopping) the renewing: the service runs to the end of the paid time, then the account is
+// suspended at once, with no grace days and no reminders. Paying a renewal later undoes it.
+func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Principal, cancelled bool) error {
+	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
+		return apperr.ErrForbidden
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE subscriptions SET cancelled = ? WHERE account_id = ?`, cancelled, p.Login.AccountID)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return apperr.NewConflict("no_subscription", "this account does not renew: nothing to cancel")
+		}
+		action := "store.cancel_at_end"
+		if !cancelled {
+			action = "store.resume"
+		}
+		e := event(c, p, action, p.Login.AccountID, nil)
+		e.TargetType = "subscription"
+		return s.audit.RecordTx(ctx, tx, e)
 	})
 }

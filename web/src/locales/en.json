@@ -2282,6 +2282,10 @@
     "noOrders": "No orders yet."
   },
   "myPlan": {
+    "cancel": "Cancel at the end of the period",
+    "keep": "Keep my plan",
+    "ends": "You cancelled: your hosting runs until {{date}}, then it is suspended. No more payments are asked.",
+    "confirmCancel": "Cancel? Your hosting keeps running until {{date}}; then the account is suspended. You can take this back until then.",
     "title": "My plan",
     "none": "This account was not bought in the store, so there is nothing to pay here.",
     "price": "{{price}} {{cycle}}",

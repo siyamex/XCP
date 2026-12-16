@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -10,6 +10,11 @@ import { money } from "./BillingPage";
 export function MyPlanPage() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["my-billing"], queryFn: () => unwrap(api.GET("/me/billing")), retry: false });
+  const qc = useQueryClient();
+  const flip = useMutation({
+    mutationFn: (stop: boolean) => unwrap(stop ? api.POST("/me/billing/cancel") : api.POST("/me/billing/resume")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["my-billing"] }),
+  });
   const renew = useMutation({
     mutationFn: () => unwrap(api.POST("/me/billing/renew")),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
@@ -27,8 +32,14 @@ export function MyPlanPage() {
           <p className="text-sm">{t("myPlan.price", { price: money(s.amount_minor, s.currency), cycle: t(`billing.cycles.${s.cycle}`).toLowerCase() })}</p>
           <p className="text-sm">{t("myPlan.paidUntil", { date: fmtDate(s.paid_until) })}</p>
           {s.state === "suspended" && <Alert kind="error">{t("myPlan.suspended")}</Alert>}
-          <ErrorAlert error={renew.error} />
-          <Button disabled={renew.isPending} onClick={() => renew.mutate()}>{t("myPlan.renew")}</Button>
+          {s.cancelled && <Alert kind="info">{t("myPlan.ends", { date: fmtDate(s.paid_until) })}</Alert>}
+          <ErrorAlert error={renew.error ?? flip.error} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={renew.isPending} onClick={() => renew.mutate()}>{t("myPlan.renew")}</Button>
+            {s.state === "active" && (s.cancelled
+              ? <Button variant="secondary" disabled={flip.isPending} onClick={() => flip.mutate(false)}>{t("myPlan.keep")}</Button>
+              : <Button variant="ghost" disabled={flip.isPending} onClick={() => window.confirm(t("myPlan.confirmCancel", { date: fmtDate(s.paid_until) })) && flip.mutate(true)}>{t("myPlan.cancel")}</Button>)}
+          </div>
         </Card>
       )}
       {receipts.length > 0 && (

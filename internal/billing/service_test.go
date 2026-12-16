@@ -765,3 +765,87 @@ func TestCustomerSeesAndRenewsTheirOwnPlan(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestCancelAtTheEndOfThePaidTime(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	var mu sync.Mutex
+	var subjects []string
+	r.s.UseMail(func(_ context.Context, _, subject, _ string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		subjects = append(subjects, subject)
+		return nil
+	})
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "val")
+	if err := r.hook(completed("evt_v1", o.ID, "cs_1", 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	until, _ := r.subscription("ACC1")
+	mine := &auth.Principal{Login: &store.Login{ID: "L1", Role: store.RoleUser, AccountID: "ACC1"}, Session: &store.Session{}}
+	for _, p := range []*auth.Principal{r.admin, nil, {Login: &store.Login{Role: store.RoleSubuser, AccountID: "ACC1"}, Session: &store.Session{}}} {
+		if err := r.s.SetCancelled(ctx, c, p, true); !errors.Is(err, apperr.ErrForbidden) {
+			t.Fatalf("%v", err)
+		}
+	}
+	var cf *apperr.Conflict
+	if err := r.s.SetCancelled(ctx, c, &auth.Principal{Login: &store.Login{Role: store.RoleUser, AccountID: "ACC9"}, Session: &store.Session{}}, true); !errors.As(err, &cf) {
+		t.Fatalf("an account that does not renew: %v", err)
+	}
+	if err := r.s.SetCancelled(ctx, c, mine, true); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.s.Billing(ctx, mine); b.Subscription == nil || !b.Subscription.Cancelled {
+		t.Fatal("the cancellation is not shown")
+	}
+	run := func(at time.Time) {
+		r.s.now = func() time.Time { return at }
+		if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(until.AddDate(0, 0, -3)) // inside the reminder window: a cancelled customer gets no reminder
+	if len(r.accts.suspended) != 0 {
+		t.Fatal("suspended before the end")
+	}
+	run(until.Add(time.Hour)) // an hour after the end: no grace days for a cancelled one
+	mu.Lock()
+	got := append([]string(nil), subjects...)
+	mu.Unlock()
+	if len(r.accts.suspended) != 1 || len(got) != 2 || got[1] != "Your hosting has ended" { // [0] is "hosting ready"
+		t.Fatalf("suspended %v, mails %v", r.accts.suspended, got)
+	}
+	// Taking it back in time, and a renewal, clear the flag.
+	r2 := newRig(t)
+	r2.configure()
+	_, _ = r2.s.SetPrice(ctx, c, r2.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"})
+	o2 := r2.order("PBIG", "wes")
+	_ = r2.hook(completed("evt_w1", o2.ID, "cs_1", 500, "usd"))
+	r2.waitStatus(o2.ID, Active)
+	m2 := &auth.Principal{Login: &store.Login{ID: "L2", Role: store.RoleUser, AccountID: "ACC1"}, Session: &store.Session{}}
+	if err := r2.s.SetCancelled(ctx, c, m2, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r2.s.SetCancelled(ctx, c, m2, false); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r2.s.Billing(ctx, m2); b.Subscription.Cancelled {
+		t.Fatal("not taken back")
+	}
+	_ = r2.s.SetCancelled(ctx, c, m2, true)
+	res, err := r2.s.RenewMine(ctx, c, m2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = r2.hook(completed("evt_w2", res.ID, "cs_2", 500, "usd"))
+	r2.waitStatus(res.ID, Active)
+	time.Sleep(100 * time.Millisecond)
+	if b, _ := r2.s.Billing(ctx, m2); b.Subscription.Cancelled {
+		t.Fatal("a renewal must clear the cancellation")
+	}
+}

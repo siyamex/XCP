@@ -201,3 +201,19 @@ func (s *Server) myRenew(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusCreated, res)
 	return nil
 }
+
+func (s *Server) cancelMine(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.SetCancelled(r.Context(), client(r), principal(r), true); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) resumeMine(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.SetCancelled(r.Context(), client(r), principal(r), false); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

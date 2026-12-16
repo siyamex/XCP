@@ -1921,6 +1921,27 @@ paths:
         "201": { description: The renewal order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/cancel:
+    post:
+      tags: [server]
+      summary: Stop renewing at the end of the paid time
+      description: "ADR-0139. The service runs to the end of the paid time; then the account is suspended at once (no grace days, no reminders). Paying a renewal or POST /me/billing/resume takes it back. 409 no_subscription for an account that does not renew."
+      operationId: cancelMine
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Marked. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/resume:
+    post:
+      tags: [server]
+      summary: Take back a cancellation
+      operationId: resumeMine
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Renewing again. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /store/plans:
     get:
       tags: [server]
@@ -10128,7 +10149,7 @@ components:
         checkout_url: { type: string }
     StoreSubscription:
       type: object
-      required: [account_id, username, email, package, amount_minor, currency, cycle, paid_until, state]
+      required: [account_id, username, email, package, amount_minor, currency, cycle, paid_until, state, cancelled]
       properties:
         account_id: { type: string }
         username: { type: string }
@@ -10139,6 +10160,7 @@ components:
         cycle: { type: string, enum: [monthly, yearly] }
         paid_until: { type: string, format: date-time }
         state: { type: string, enum: [active, suspended] }
+        cancelled: { type: boolean, description: "The customer stopped it: it ends with the paid time, with no grace days." }
     StoreReceipt:
       type: object
       required: [number, date, kind, package, email, amount_minor, currency, seller, tax_minor, net_minor]
