@@ -12,7 +12,7 @@ container run found it (the page showed the app's configuration error instead of
 validated by a pattern that keeps quotes and newlines out of the file. No password is involved, so none is on a command line.
 
 Verified: unit tests, `recipecheck` (download and checksum); in a container (`appcatalog.py` with `XCP_E2E_APPS=privatebin`) the first version installed,
-belonged to the customer and uninstalled cleanly, but its page failed as above. The run with the fix is not reported here; until it has passed, the
-STATUS row says "doing". Not verified: pastes made in a browser, other PHP versions, a node.
+belonged to the customer and uninstalled cleanly, but its page failed as above; with the fix every check passed (the page shows the name). Not
+verified: pastes made in a browser, other PHP versions, a node.
 
 `run.sh` now hands `XCP_E2E_APPS` (a comma list) to `appcatalog.py`, so one recipe can be tried without the rest.
