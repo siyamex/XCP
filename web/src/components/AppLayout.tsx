@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Puzzle, Search, Sun, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ExternalLink, LayoutGrid, LogOut, Menu, Monitor, Moon, Puzzle, Search, Sun, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "./LanguagePicker";
@@ -44,6 +44,12 @@ export function AppLayout() {
   const savePrefs = useSavePrefs();
   useEffect(() => { if (prefs.data) setThemeState(prefs.data.preferences.theme as Theme); }, [prefs.data]);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Hiding the sidebar on wide screens is remembered in this browser only.
+  const [navHidden, setNavHidden] = useState(() => { try { return localStorage.getItem("xcp.nav.hidden") === "1"; } catch { return false; } });
+  const hideNav = (h: boolean) => {
+    setNavHidden(h);
+    try { localStorage.setItem("xcp.nav.hidden", h ? "1" : "0"); } catch { /* private mode */ }
+  };
   const [palette, setPalette] = useState(false);
   useScrollToHash(path, hash);
   useEffect(() => setMenuOpen(false), [path, hash]);
@@ -67,19 +73,22 @@ export function AppLayout() {
   const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
 
   return (
-    <div className="min-h-screen lg:p-4">
-      {/* The app is one rounded panel on the sky (on wide screens); overflow-clip, not hidden, so the sticky sidebar and header still stick. */}
-      <div className="flex min-h-screen overflow-clip bg-white shadow-2xl shadow-blue-950/25 lg:min-h-[calc(100vh-2rem)] lg:rounded-[28px] lg:ring-1 lg:ring-white/50 dark:bg-slate-900 dark:lg:ring-white/10">
-      {/* Sidebar: fixed on wide screens, a drawer on small ones. */}
+    <div className="flex min-h-screen bg-white dark:bg-slate-900">
+      {/* Sidebar: sticky on wide screens (and can be hidden there), a drawer on small ones. */}
       <div className={cn("fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm md:hidden", menuOpen ? "block" : "hidden")} onClick={() => setMenuOpen(false)} aria-hidden="true" />
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-nav text-slate-300 transition-transform md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0 lg:top-4 lg:h-[calc(100vh-2rem)]",
+        "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-nav text-slate-300 transition-transform md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0",
         menuOpen ? "translate-x-0" : "-translate-x-full",
+        navHidden && "md:hidden",
       )}>
         <div className="flex items-center justify-between px-6 pb-5 pt-7 text-white">
           <BrandMark />
           <button type="button" className="rounded-full p-1 hover:bg-white/10 md:hidden" onClick={() => setMenuOpen(false)} aria-label={t("tools.closeMenu")}><X className="h-5 w-5" /></button>
         </div>
+        <button type="button" onClick={() => hideNav(true)} title={t("tools.closeMenu")} aria-label={t("tools.closeMenu")}
+          className="absolute -right-3.5 top-7 hidden h-7 w-7 items-center justify-center rounded-full bg-nav text-white ring-4 ring-white hover:bg-slate-700 md:flex dark:ring-slate-900">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
         <button type="button" onClick={() => setPalette(true)}
           className="mx-4 mb-4 flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-left text-sm text-slate-400 ring-1 ring-white/10 hover:bg-white/10">
           <Search className="h-4 w-4 text-sky-300" /><span className="flex-1">{t("tools.searchPages")}</span>
@@ -107,7 +116,8 @@ export function AppLayout() {
           </div>
         )}
         <header className="sticky top-0 z-20 flex items-center gap-3 bg-white/85 px-4 py-4 backdrop-blur md:px-8 dark:bg-slate-900/85">
-          <button type="button" className="rounded-full p-2 hover:bg-slate-100 md:hidden dark:hover:bg-slate-800" onClick={() => setMenuOpen(true)} aria-label={t("tools.openMenu")}>
+          <button type="button" className={cn("rounded-full p-2 hover:bg-slate-100 dark:hover:bg-slate-800", !navHidden && "md:hidden")} title={t("tools.openMenu")} aria-label={t("tools.openMenu")}
+            onClick={() => (window.matchMedia("(min-width: 48rem)").matches ? hideNav(false) : setMenuOpen(true))}>
             <Menu className="h-5 w-5" />
           </button>
           <button type="button" onClick={() => setPalette(true)}
@@ -135,7 +145,6 @@ export function AppLayout() {
           <Outlet />
         </main>
         <BrandFooter />
-      </div>
       </div>
       {palette && <CommandPalette role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} onClose={() => setPalette(false)} />}
     </div>
