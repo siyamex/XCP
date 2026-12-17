@@ -2148,6 +2148,8 @@
     "how": "On the secondary server, make each zone a secondary of this server ({{ips}}) and allow it to receive notices from this address. A secondary with a name server name is added to the NS records of every zone: its address needs glue at the registrar if the name is under a domain served here. Open the DNS port (53, TCP and UDP) of both servers to each other."
   },
   "dnsProviders": {
+    "kind": "Provider",
+    "tokenHelpRoute53": "For Amazon Route 53 give the key as ACCESSKEYID:SECRETKEY of an IAM user that may list and change hosted zones. The panel makes its records as weighted record sets named xcp-managed (a set with one member answers like a plain one); record sets the zone already has are never changed, and a record of the panel that would clash with one is refused with its name. A zone of this name is made at Route 53 when none exists; point the domain at the name servers shown.",
     "title": "External DNS providers",
     "intro": "Keep a zone at a DNS provider such as Cloudflare as well as on this server. The records of this panel are pushed there after every change and every fifteen minutes. This server keeps answering for the zone.",
     "providers": "Providers",

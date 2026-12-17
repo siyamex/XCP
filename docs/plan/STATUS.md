@@ -334,6 +334,7 @@ Status: `todo` · `doing` · `done`.
 | 193 | SAML 2.0 sign-in for admins | ADM-SEC-13 | doing | ADR-0150. New dependency crewjam/saml. Tested round trip against crewjam's IdP incl. forged and replayed answers; not against Entra/Okta/Keycloak; no signed requests, no single logout. |
 | 194 | Settings follow to nodes (Apache, TLS, PHP; push by itself and by hand) | multi-server | doing | ADR-0151. Unit-tested with a recording agent; not on real nodes; no firewall push, no queue for offline nodes. |
 | 195 | Web traffic of accounts on nodes (counted by the controller from the nodes' access logs) | multi-server | doing | ADR-0152. Unit-tested with a fake agent and the real agent code; not on a real node. Web and FTP only: no mail or visitor statistics. |
+| 196 | Amazon Route 53 as an external DNS provider | ADM-DNS-08 | doing | ADR-0153. SigV4 checked against AWS's test vector; fake Route 53 in tests; never run against Amazon. The panel's records are weighted sets named xcp-managed; others untouched. |
 | 17 | Restore of a removed account + the P1 acceptance test | ADM-BAK-04 (whole accounts), USR-BAK-03 (admin); roadmap exit criteria | done | ADR-0015. Verified on the VM and in CI (`acceptance.py`, `backups.py`). Backups outlive their account (migration 0016; records keep the name); admins see them under "Backups of removed accounts" and restore one: the archive is read and checked against its manifest first (agent `BackupInspect`), then the settings go back in one transaction (names from the server's schema, never the archive's; fresh uid), the account is created by the normal apply, files are unpacked as the account's user (`BackupRestoreHome`), databases load through a temporary single-database user with DEFINER clauses stripped (`BackupRestoreDatabases`), zones are applied and the backups are linked back. `test/e2e/install/acceptance.py` walks the roadmap's exit criteria (account, domain, DNS, AutoSSL through Pebble, FTP upload of a site that uses a database, HTTPS, mailbox with DKIM, backup, terminate, restore, everything works again); it is in `run.sh` but has not run yet. |
 
 ## P2 backlog
@@ -442,7 +443,7 @@ P3:
 - [x] USR-FILE-07 Web Disk: WebDAV logins to a folder of the home (ADR-0110) (P4)
 - [x] ADM-SEC-13 single sign-on for admins with OpenID Connect (ADR-0109); SAML not done (P4)
 - [x] ADM-DNS-06 DNS cluster: secondary DNS servers that pull the zones, with a sync status (ADR-0108); other XCP nodes as peers not done (P4)
-- [x] ADM-DNS-08 external DNS providers: Cloudflare as a mirror of the panel's zones (ADR-0107); Route 53 and others not done (P4)
+- [x] ADM-DNS-08 external DNS providers: Cloudflare as a mirror of the panel's zones (ADR-0107); Route 53 added (ADR-0153, never run against Amazon); others not done (P4)
 - [x] ADM-SUP-01 and RSL-SUP-01 tickets between customers, resellers and admin with escalation (ADR-0106) (P4)
 - [x] USR-SUP-01 contact support by ticket (ADR-0106) and per-page help links to the host's own help address (ADR-0113) (P4)
 - [x] ADM-DB-05 MariaDB upgrade wizard: verified dump first, then the packages the sources offer and mariadb-upgrade (ADR-0114); package step not tried on a real newer package (P4)

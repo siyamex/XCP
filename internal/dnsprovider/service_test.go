@@ -208,11 +208,12 @@ func TestProvidersAreSealedAndAdminOnly(t *testing.T) {
 		t.Errorf("list: %+v", l)
 	}
 	for name, in := range map[string]dnsprovider.Input{
-		"no name":     {Kind: "cloudflare", APIToken: "x"},
-		"bad kind":    {Name: "X", Kind: "route53", APIToken: "x"},
-		"no token":    {Name: "X", Kind: "cloudflare"},
-		"space token": {Name: "X", Kind: "cloudflare", APIToken: "a b"},
-		"control":     {Name: "X\x00", Kind: "cloudflare", APIToken: "x"},
+		"no name":                      {Kind: "cloudflare", APIToken: "x"},
+		"bad kind":                     {Name: "X", Kind: "godaddy", APIToken: "x"},
+		"route53 token that is no key": {Name: "X", Kind: "route53", APIToken: "AKIAEXAMPLE"},
+		"no token":                     {Name: "X", Kind: "cloudflare"},
+		"space token":                  {Name: "X", Kind: "cloudflare", APIToken: "a b"},
+		"control":                      {Name: "X\x00", Kind: "cloudflare", APIToken: "x"},
 	} {
 		var ve *validate.Error
 		if _, err := e.svc.Create(ctx, client, e.admin, in); !errors.As(err, &ve) {

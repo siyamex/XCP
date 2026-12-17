@@ -29,11 +29,11 @@ function ProvidersCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["dns-providers"], queryFn: () => unwrap(api.GET("/server/dns-providers")), retry: false });
-  const [f, setF] = useState({ name: "", api_token: "", account_id: "" });
+  const [f, setF] = useState({ name: "", kind: "cloudflare" as "cloudflare" | "route53", api_token: "", account_id: "" });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["dns-providers"] });
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/server/dns-providers", { body: { name: f.name, kind: "cloudflare", api_token: f.api_token, account_id: f.account_id } })),
-    onSuccess: () => { setF({ name: "", api_token: "", account_id: "" }); refresh(); },
+    mutationFn: () => unwrap(api.POST("/server/dns-providers", { body: { name: f.name, kind: f.kind, api_token: f.api_token, account_id: f.account_id } })),
+    onSuccess: () => { setF({ name: "", kind: f.kind, api_token: "", account_id: "" }); refresh(); },
   });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
@@ -43,10 +43,16 @@ function ProvidersCard() {
       {q.data.items.length === 0 && <p className="text-sm text-slate-500">{t("dnsProviders.none")}</p>}
       <ul className="space-y-2">{q.data.items.map((p) => <ProviderRow key={p.id} p={p} onChange={refresh} />)}</ul>
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+        <Field id="dp-kind" label={t("dnsProviders.kind")}>
+          <select id="dp-kind" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "cloudflare" | "route53" })}>
+            <option value="cloudflare">Cloudflare</option>
+            <option value="route53">Amazon Route 53</option>
+          </select>
+        </Field>
         <Field id="dp-name" label={t("dnsProviders.name")}><Input id="dp-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Cloudflare" /></Field>
         <Field id="dp-token" label={t("dnsProviders.token")}><Input id="dp-token" type="password" autoComplete="off" value={f.api_token} onChange={(e) => setF({ ...f, api_token: e.target.value })} /></Field>
         <Field id="dp-acct" label={t("dnsProviders.account")}><Input id="dp-acct" autoComplete="off" value={f.account_id} onChange={(e) => setF({ ...f, account_id: e.target.value })} /></Field>
-        <p className="text-xs text-slate-500 sm:col-span-3">{t("dnsProviders.tokenHelp")}</p>
+        <p className="text-xs text-slate-500 sm:col-span-3">{f.kind === "route53" ? t("dnsProviders.tokenHelpRoute53") : t("dnsProviders.tokenHelp")}</p>
         <div className="sm:col-span-3"><Button type="submit" disabled={create.isPending || !f.name || !f.api_token}>{t("dnsProviders.add")}</Button></div>
       </form>
       <ErrorAlert error={create.error} />

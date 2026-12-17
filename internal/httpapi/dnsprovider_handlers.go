@@ -14,7 +14,7 @@ func (s *Server) listDNSProviders(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "kinds": []string{dnsprovider.KindCloudflare}})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "kinds": []string{dnsprovider.KindCloudflare, dnsprovider.KindRoute53}})
 	return nil
 }
 

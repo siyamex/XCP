@@ -9068,10 +9068,10 @@ export interface components {
         DNSProviderInput: {
             name?: string;
             /**
-             * @description Needed to create
+             * @description Needed to create. For route53 the api_token is ACCESSKEYID:SECRETKEY of an IAM user that may change hosted zones.
              * @enum {string}
              */
-            kind?: "cloudflare";
+            kind?: "cloudflare" | "route53";
             api_token?: string;
             /** @description The provider's account id; empty for none */
             account_id?: string;

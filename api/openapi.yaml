@@ -10238,7 +10238,7 @@ components:
       additionalProperties: false
       properties:
         name: { type: string, maxLength: 60 }
-        kind: { type: string, enum: [cloudflare], description: Needed to create }
+        kind: { type: string, enum: [cloudflare, route53], description: "Needed to create. For route53 the api_token is ACCESSKEYID:SECRETKEY of an IAM user that may change hosted zones." }
         api_token: { type: string }
         account_id: { type: string, description: "The provider's account id; empty for none" }
     DNSProvider:

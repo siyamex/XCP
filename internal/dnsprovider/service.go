@@ -45,7 +45,10 @@ type Service struct {
 
 // NewService returns the service.
 func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox.Box) *Service {
-	return &Service{db: db, audit: rec, jobs: q, box: box, Now: time.Now, factory: func(_, token string) Backend {
+	return &Service{db: db, audit: rec, jobs: q, box: box, Now: time.Now, factory: func(kind, token string) Backend {
+		if kind == KindRoute53 {
+			return NewRoute53(token)
+		}
 		return NewCloudflare(token)
 	}}
 }
@@ -150,14 +153,20 @@ func (s *Service) checkInput(in Input, creating bool) (name, token, account stri
 			return
 		}
 	}
-	if creating && in.Kind != KindCloudflare {
-		err = bad("kind", "cloudflare")
+	if creating && in.Kind != KindCloudflare && in.Kind != KindRoute53 {
+		err = bad("kind", "cloudflare or route53")
 		return
 	}
 	token = strings.TrimSpace(in.APIToken)
 	if (creating && token == "") || len(token) > maxToken || strings.ContainsFunc(token, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 		err = bad("api_token", "the API token made at the provider")
 		return
+	}
+	if in.Kind == KindRoute53 && token != "" {
+		if k, sec, ok := strings.Cut(token, ":"); !ok || k == "" || sec == "" {
+			err = bad("api_token", "ACCESSKEYID:SECRETKEY of an IAM user")
+			return
+		}
 	}
 	if in.AccountID != nil {
 		account = strings.TrimSpace(*in.AccountID)
