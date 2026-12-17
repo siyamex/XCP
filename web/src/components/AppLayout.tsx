@@ -165,7 +165,7 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
     if (current) setOpen((o) => (o.includes(current) ? o : [...o, current]));
   }, [current]);
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label={t("tools.navigation")}>
+    <nav className="nav-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label={t("tools.navigation")}>
       <Link to="/" className="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm text-slate-300 hover:bg-white/5"
         activeProps={{ className: "bg-white/10 font-medium text-white" }} activeOptions={{ exact: true, includeHash: false }}>
         <ToolIcon icon={LayoutGrid} color="blue" size="sm" onNav />{t("tools.home")}

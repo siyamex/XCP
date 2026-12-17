@@ -15,7 +15,8 @@ The look is changed in the shared pieces only, so every page follows without bei
   gradient; on the navy sidebar a light icon on a faint tint (`navColors`), and the small links have their icon in their colour (`navText`). The classes
   are literal so Tailwind keeps them.
 - **Components** (`components/ui`): pill buttons, the brand blue a little brighter, rounder inputs (12px), cards (16px) and alerts.
-- **Home**: a blue gradient welcome card with the role and the Tools / Overview switch as pills; rounder sections and a pill search.
+- **Home**: a slim blue welcome strip (one line: the name, the role, the Tools / Overview switch as pills); rounder sections and a pill search.
+- **The sidebar's scroll bar** is thin and faint on the navy (`.nav-scroll` in `index.css`: `scrollbar-width`, and `::-webkit-scrollbar` for older engines).
 
 Dark mode keeps working: the same tints at 15% on dark. Resellers' branding (logo, colours in their CSS) applies as before.
 

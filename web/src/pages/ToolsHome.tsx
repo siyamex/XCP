@@ -74,23 +74,20 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-sky-400 via-sky-500 to-blue-600 p-6 text-white shadow-lg shadow-sky-500/20 md:p-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/15 blur-2xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-blue-800/30 blur-3xl" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold md:text-3xl">{t("dashboard.welcome", { name: me?.username })}</h1>
-            {me && <span className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium ring-1 ring-white/30">{t(`role.${me.role}`)}</span>}
-          </div>
-          {!sub && <div className="inline-flex rounded-full bg-white/15 p-1 ring-1 ring-white/30" role="tablist">
-            {([["tools", LayoutGrid], ["overview", LayoutDashboard]] as const).map(([v, Icon]) => (
-              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
-                className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition", view === v ? "bg-white text-sky-700 shadow-sm" : "text-white hover:bg-white/15")}>
-                <Icon className="h-4 w-4" />{t(`tools.view.${v}`)}
-              </button>
-            ))}
-          </div>}
+      <div className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-r from-sky-500 to-blue-500 px-5 py-3 text-white shadow-sm shadow-sky-500/20">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-white/10 blur-xl" />
+        <div className="relative flex items-center gap-2.5">
+          <h1 className="text-lg font-semibold">{t("dashboard.welcome", { name: me?.username })}</h1>
+          {me && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">{t(`role.${me.role}`)}</span>}
         </div>
+        {!sub && <div className="relative inline-flex rounded-full bg-white/15 p-0.5" role="tablist">
+          {([["tools", LayoutGrid], ["overview", LayoutDashboard]] as const).map(([v, Icon]) => (
+            <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
+              className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition", view === v ? "bg-white text-sky-700 shadow-sm" : "text-white hover:bg-white/15")}>
+              <Icon className="h-4 w-4" />{t(`tools.view.${v}`)}
+            </button>
+          ))}
+        </div>}
       </div>
       {notices}
       {view === "overview" && !sub ? overview : (
