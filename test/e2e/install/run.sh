@@ -17,7 +17,7 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
   --tmpfs /run --tmpfs /run/lock -h panel.test.example xcp-systemd >/dev/null
 LOG=$(mktemp)
-trap 'docker rm -f "$NAME" >/dev/null; rm -f "$LOG" "$LOG.rc"' EXIT
+trap 'docker rm -f "$NAME" >/dev/null; rm -f "$LOG" "$LOG.rc" "$LOG.failed"' EXIT
 
 # step TITLE CMD...: runs CMD, showing its output. When it fails, its
 # failure lines become GitHub annotations, which can be read without the
@@ -36,6 +36,8 @@ step() {
   docker exec "$NAME" journalctl -p warning -n 5 --no-pager -o cat 2>/dev/null | while IFS= read -r line; do
     echo "::error title=e2e $title (journal)::$line"
   done
+  # XCP_E2E_KEEP_GOING=1 (a long run on a developer machine): note the failure and go on, so one flaky step does not hide what comes after it; CI stops at the first.
+  if [ -n "${XCP_E2E_KEEP_GOING:-}" ]; then echo "$title" >>"$LOG.failed"; return 0; fi
   exit "$rc"
 }
 
@@ -150,3 +152,4 @@ step "Storefront (packages on sale, order, Stripe Checkout against a fake Stripe
 if [ -n "${XCP_E2E_CATALOG:-}" ]; then step "App catalogue (phpMyAdmin, MediaWiki, Joomla, Roundcube: install, fetch, uninstall; downloads from the vendors)" docker exec "$NAME" python3 /opt/xcp/appcatalog.py; fi
 step "P1 acceptance (account, domain, DNS, AutoSSL, FTP site, database, HTTPS, mail with DKIM, backup, terminate, restore)" docker exec "$NAME" python3 /opt/xcp/acceptance.py
 echo "== re-run";  docker exec "$NAME" /opt/xcp/xcp-install --hostname panel.test.example | grep -E "changed|no admin|installed"
+if [ -s "$LOG.failed" ]; then echo "== steps that failed"; cat "$LOG.failed"; exit 1; fi

@@ -77,7 +77,12 @@ def customer(s, user):
 
 
 c1, c2 = customer(r1, "rip1"), customer(r2, "rip2")
-st, pk = api("GET", "/packages")
+for _ in range(10):  # an answer that is not the list (a busy panel) is looked at again, and said when it stays
+    st, pk = api("GET", "/packages")
+    if st == 200:
+        break
+    time.sleep(2)
+check(st == 200, "the admin lists the packages", f"{st} {pk}")
 st, own = api("POST", "/accounts", {"username": "rip3", "domain": "rip3.xcp.test", "package_id": next(p for p in pk["items"] if p["name"] == "Default")["id"], "password": PW})
 wait_job(own["job_id"])
 
