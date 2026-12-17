@@ -149,7 +149,7 @@ step "WHMCS server module (connection test, create, password, package, suspend, 
 docker exec "$NAME" mkdir -p /opt/xcp/fossbilling && docker cp integrations/fossbilling/library/Server/Manager/Xcp.php "$NAME:/opt/xcp/fossbilling/Xcp.php"
 step "FOSSBilling server manager (connection test, create, password, package, suspend, terminate)" docker exec "$NAME" python3 /opt/xcp/fossbilling.py
 step "Storefront (packages on sale, order, Stripe Checkout against a fake Stripe, signed webhook, one account per payment, sign-in)" docker exec "$NAME" python3 /opt/xcp/billing.py
-if [ -n "${XCP_E2E_CATALOG:-}" ]; then step "App catalogue (phpMyAdmin, MediaWiki, Joomla, Roundcube: install, fetch, uninstall; downloads from the vendors)" docker exec "$NAME" python3 /opt/xcp/appcatalog.py; fi
+if [ -n "${XCP_E2E_CATALOG:-}" ]; then step "App catalogue (phpMyAdmin, MediaWiki, Joomla, Roundcube: install, fetch, uninstall; downloads from the vendors)" docker exec -e XCP_E2E_APPS="${XCP_E2E_APPS:-}" "$NAME" python3 /opt/xcp/appcatalog.py; fi
 step "P1 acceptance (account, domain, DNS, AutoSSL, FTP site, database, HTTPS, mail with DKIM, backup, terminate, restore)" docker exec "$NAME" python3 /opt/xcp/acceptance.py
 echo "== re-run";  docker exec "$NAME" /opt/xcp/xcp-install --hostname panel.test.example | grep -E "changed|no admin|installed"
 if [ -s "$LOG.failed" ]; then echo "== steps that failed"; cat "$LOG.failed"; exit 1; fi

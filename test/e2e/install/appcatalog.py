@@ -21,6 +21,7 @@ APPS = {
     "joomla": ({"site_name": "E2E Joomla", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Joomla"),
     "roundcube": ({}, "/", "Roundcube Webmail"),
     "grav": ({"site_title": "E2E Grav"}, "/", "__GRAV_CONFIG__"),  # a fresh Grav shows its first-run admin until the owner signs up
+    "privatebin": ({"site_name": "E2E Bin"}, "/", "E2E Bin"),
     "dokuwiki": ({"wiki_title": "E2E Doku", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/doku.php?id=start", "E2E Doku"),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
