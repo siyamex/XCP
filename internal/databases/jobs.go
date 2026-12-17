@@ -384,7 +384,21 @@ func (s *Service) expireJob(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (
 	if err != nil {
 		return nil, err
 	}
-	return map[string]uint32{"dropped": res.GetDropped()}, nil
+	out := map[string]uint32{"dropped": res.GetDropped()}
+	// a node makes the sign-on users of its accounts (ADR-0159): they expire there too; a node that does not answer is tried next time
+	ns, err := s.db.Nodes(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, n := range ns {
+		if n.Status != store.NodeOnline {
+			continue
+		}
+		if r, err := s.agent.MySQLSignonExpire(store.WithNode(ctx, n.ID), &agentv1.MySQLSignonExpireRequest{}); err == nil {
+			out["dropped_on_nodes"] += r.GetDropped()
+		}
+	}
+	return out, nil
 }
 
 // RemoveAccount drops all databases and users of an account from MariaDB

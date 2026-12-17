@@ -812,28 +812,39 @@ func (s *Service) Wizard(ctx context.Context, c auth.Client, p *auth.Principal, 
 
 // Signon opens phpMyAdmin for an account's databases (USR-DB-04): the
 // agent makes a temporary user and a one-time ticket, whose ID it returns.
-func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error) {
+func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (ticket, host string, err error) {
 	a, _, err := s.access(ctx, p, accountID, FeaturePHPMyAdmin)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if p.Login.Role == store.RoleUser {
 		if _, _, err := s.access(ctx, p, accountID, FeatureMySQL); err != nil {
-			return "", err
+			return "", "", err
 		}
 	}
 	if a.Status != store.AccountActive {
-		return "", apperr.NewConflict("bad_status", "phpMyAdmin opens only for an active account")
+		return "", "", apperr.NewConflict("bad_status", "phpMyAdmin opens only for an active account")
 	}
-	if err := apperr.NotOnNode(a.NodeID, "phpMyAdmin"); err != nil {
-		return "", err
+	if a.NodeID != "" {
+		// The node serves its own phpMyAdmin on its host name (ADR-0159); the ticket is made there, since the call names the account.
+		n, err := s.db.NodeByID(ctx, a.NodeID)
+		if err != nil {
+			return "", "", err
+		}
+		switch {
+		case n.Outbound:
+			return "", "", apperr.NewConflict("node_unreachable", "phpMyAdmin is not available for an account on a node behind NAT: browsers cannot reach the node")
+		case n.Hostname == "":
+			return "", "", apperr.NewConflict("node_unreachable", "the node has not told its host name yet; try again in a minute")
+		}
+		host = n.Hostname
 	}
 	if a.DBServerID != "" {
-		return "", apperr.NewConflict("external_server", "phpMyAdmin does not reach databases on an external database server: connect with a MariaDB client")
+		return "", "", apperr.NewConflict("external_server", "phpMyAdmin does not reach databases on an external database server: connect with a MariaDB client")
 	}
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	names := make([]string, 0, len(dbs))
 	for _, d := range dbs {
@@ -843,13 +854,13 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	res, err := s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, MysqlServer: a.DBServerID, Databases: names})
 	if status.Code(err) == codes.NotFound {
-		return "", apperr.NewConflict("not_installed", status.Convert(err).Message())
+		return "", "", apperr.NewConflict("not_installed", status.Convert(err).Message())
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	_ = s.audit.Record(ctx, event(c, p, "mysql.signon", a.ID, "account", a.ID, map[string]any{"databases": len(names)}))
-	return res.GetTicket(), nil
+	return res.GetTicket(), host, nil
 }
 
 func admin(p *auth.Principal) error {

@@ -571,3 +571,37 @@ func TestAutoSSLOnANode(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 }
+
+// A node's host name gets its own certificate through the node (ADR-0159); one behind NAT is skipped.
+func TestNodeHostCertificates(t *testing.T) {
+	e := newEnv(t)
+	e.hosts["node1.example.net"] = []string{"203.0.113.60"}
+	for _, n := range []*store.Node{
+		{ID: "N1", Name: "node1", Address: "10.0.0.2:2444", PublicIP: "203.0.113.60", Hostname: "node1.example.net"},
+		{ID: "N2", Name: "nat", Address: "panel:2445", PublicIP: "198.51.100.9", Hostname: "nat.example.net", Outbound: true},
+	} {
+		if err := store.InsertNode(ctx, e.db.W, n); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.db.W.ExecContext(ctx, `UPDATE nodes SET status = 'online', hostname = ? WHERE id = ?`, n.Hostname, n.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := e.run(t, e.admin, "")
+	if !strings.HasPrefix(res.Nodes["node1"], "ok") || !strings.Contains(res.Nodes["nat"], "NAT") {
+		t.Fatalf("%+v", res.Nodes)
+	}
+	if got := strings.Join(e.ca.nodes, "; "); !strings.Contains(got, "node1.example.net@N1") || strings.Contains(got, "nat.example.net") {
+		t.Fatalf("issued: %q", got)
+	}
+	if host, cert := e.fake.HostCertificate(); host != "node1.example.net" || cert == "" {
+		t.Fatalf("not installed on the node: %q", host)
+	}
+	issued := len(e.ca.nodes)
+	if res := e.run(t, e.admin, ""); !strings.HasPrefix(res.Nodes["node1"], "ok") || len(e.ca.nodes) != issued {
+		t.Fatalf("a valid certificate is issued again: %+v, %d issues", res.Nodes, len(e.ca.nodes)-issued)
+	}
+	if c, err := e.db.NodeHostCertificate(ctx, "N1"); err != nil || c.Hostname != "node1.example.net" {
+		t.Fatalf("stored: %+v %v", c, err)
+	}
+}

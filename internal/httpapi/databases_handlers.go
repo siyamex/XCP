@@ -255,11 +255,15 @@ func phpMyAdminURL(r *http.Request, ticket string) string {
 }
 
 func (s *Server) phpMyAdminSignon(w http.ResponseWriter, r *http.Request) error {
-	ticket, err := s.Databases.Signon(r.Context(), client(r), principal(r), r.PathValue("id"))
+	ticket, host, err := s.Databases.Signon(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"url": phpMyAdminURL(r, ticket)})
+	u := phpMyAdminURL(r, ticket)
+	if host != "" { // an account on a node: its phpMyAdmin is on the node's host name (ADR-0159)
+		u = "https://" + host + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil
 }
 
