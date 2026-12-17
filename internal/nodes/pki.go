@@ -132,3 +132,16 @@ func ClientTLS(ca Keys, client Keys, serverName string) (*tls.Config, error) {
 	}
 	return &tls.Config{Certificates: []tls.Certificate{pair}, RootCAs: pool, ServerName: serverName, MinVersion: tls.VersionTLS13}, nil
 }
+
+// NodeCNPrefix starts the name in the certificate of a node that dials the panel; the rest is the node's id.
+const NodeCNPrefix = "xcp-node-"
+
+// IssueOutboundNode makes the certificate a node behind NAT dials the panel with: a client certificate that names the node by its id.
+func IssueOutboundNode(ca Keys, now time.Time, id string) (Keys, error) {
+	return issue(ca, now, &x509.Certificate{Subject: pkix.Name{CommonName: NodeCNPrefix + id}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
+}
+
+// IssueControllerServer makes the certificate the panel's listener for nodes that dial it presents: a node checks it against the authority and the name ControllerCN.
+func IssueControllerServer(ca Keys, now time.Time) (Keys, error) {
+	return issue(ca, now, &x509.Certificate{Subject: pkix.Name{CommonName: ControllerCN}, DNSNames: []string{ControllerCN}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
+}

@@ -38,6 +38,8 @@ type API struct {
 	InsecureDevHTTP bool     `toml:"insecure_dev_http"`
 	SessionIdle     Duration `toml:"session_idle"`
 	SessionMax      Duration `toml:"session_max"`
+	// NodeListen is where nodes behind NAT dial the panel (ADR-0154), host:port; empty: nobody can. Open it in the firewall to those nodes only.
+	NodeListen string `toml:"node_listen"`
 }
 
 // Agent configures how xcp-api/xcp-worker reach xcp-agent, and xcp-agent itself.
@@ -61,6 +63,8 @@ type AgentNode struct {
 	Cert     string `toml:"cert"`      // the node's certificate
 	Key      string `toml:"key"`       // its key
 	ClientCA string `toml:"client_ca"` // the authority that signed the panel's certificate
+	// Connect makes a node behind NAT dial the panel at host:port (ADR-0154) instead of waiting to be dialled; with it Listen is empty.
+	Connect string `toml:"connect"`
 }
 
 // DB configures the panel database.
@@ -172,6 +176,11 @@ func (c *Config) resolveRelative(base string) {
 // Validate checks values that would otherwise fail late or insecurely.
 func (c Config) Validate() error {
 	var errs []error
+	if c.API.NodeListen != "" {
+		if _, _, err := net.SplitHostPort(c.API.NodeListen); err != nil {
+			errs = append(errs, fmt.Errorf("api.node_listen %q: %w", c.API.NodeListen, err))
+		}
+	}
 	if _, _, err := net.SplitHostPort(c.API.Listen); err != nil {
 		errs = append(errs, fmt.Errorf("api.listen %q: %w", c.API.Listen, err))
 	}

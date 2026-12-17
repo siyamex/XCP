@@ -10837,11 +10837,12 @@ components:
         max: { type: integer }
     Node:
       type: object
-      required: [id, name, address, public_ip, status, detail, version, hostname, accounts]
+      required: [id, name, address, public_ip, status, detail, version, hostname, outbound, accounts]
       properties:
         id: { type: string }
         name: { type: string }
-        address: { type: string }
+        address: { type: string, description: "The node's agent address; for an outbound node, the panel's address as the node reaches it." }
+        outbound: { type: boolean, description: "A node behind NAT: it dials the panel (ADR-0154)." }
         public_ip: { type: string }
         status: { type: string, enum: [pending, online, offline, refused] }
         detail: { type: string }
@@ -10857,6 +10858,7 @@ components:
         name: { type: string, maxLength: 60 }
         address: { type: string, description: "Host name or IP address of the node's agent, with a port if it is not 2444" }
         public_ip: { type: string, description: "What the DNS records of its accounts point to; IPv4" }
+        outbound: { type: boolean, description: "For a node that cannot be reached (behind NAT): it dials the panel, so address is then the panel's address as the node reaches it (port 2445 unless given) and the panel must listen for nodes (api.node_listen). Fixed when the node is made." }
     NodeBundle:
       type: object
       required: [ca, cert, key, listen, command]
@@ -10865,6 +10867,7 @@ components:
         cert: { type: string }
         key: { type: string }
         listen: { type: string }
+        connect: { type: string, description: "For an outbound node: where it dials the panel (host:port); listen is empty then." }
         command: { type: string }
     DBServer:
       type: object

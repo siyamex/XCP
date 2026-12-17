@@ -145,6 +145,20 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	errc := make(chan error, 2)
 	go func() { errc <- gs.Serve(lis) }()
+	if n := cfg.Agent.Node; n.Connect != "" { // a node behind NAT: it dials the panel and answers the panel's calls on that connection (ADR-0154)
+		tc, err := agentrpc.ReverseTLS(n.Cert, n.Key, n.ClientCA)
+		if err != nil {
+			return fmt.Errorf("agent.node: %w", err)
+		}
+		rs := grpc.NewServer(agentrpc.ReverseServerOptions(log)...)
+		srv.NodeCerts = &agentrpc.NodeCerts{Cert: n.Cert, Key: n.Key, CA: n.ClientCA}
+		agentv1.RegisterAgentServiceServer(rs, srv)
+		rctx, stopReverse := context.WithCancel(ctx)
+		defer stopReverse()
+		go agentrpc.ReverseLoop(rctx, log, n.Connect, tc, rs)
+		defer rs.Stop()
+		log.Info("xcp-agent dials its panel", "address", n.Connect)
+	}
 	if n := cfg.Agent.Node; n.Listen != "" { // a node: the panel that manages it calls over the network, with its certificate
 		creds, err := agentrpc.NodeServerCreds(n.Cert, n.Key, n.ClientCA)
 		if err != nil {

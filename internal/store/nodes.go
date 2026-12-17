@@ -25,17 +25,18 @@ type Node struct {
 	Detail     string
 	Version    string
 	Hostname   string
+	Outbound   bool // the node dials the panel (behind NAT); Address is then the panel's address as the node reaches it
 	CreatedAt  time.Time
 	LastSeenAt *time.Time
 }
 
-const nodeColumns = `id, name, address, public_ip, status, detail, version, hostname, created_at, last_seen_at`
+const nodeColumns = `id, name, address, public_ip, status, detail, version, hostname, outbound, created_at, last_seen_at`
 
 func scanNode(s scanner) (*Node, error) {
 	var n Node
 	var created string
 	var seen sql.NullString
-	err := s.Scan(&n.ID, &n.Name, &n.Address, &n.PublicIP, &n.Status, &n.Detail, &n.Version, &n.Hostname, &created, &seen)
+	err := s.Scan(&n.ID, &n.Name, &n.Address, &n.PublicIP, &n.Status, &n.Detail, &n.Version, &n.Hostname, &n.Outbound, &created, &seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -84,8 +85,8 @@ func InsertNode(ctx context.Context, q querier, n *Node) error {
 	if n.Status == "" {
 		n.Status = NodePending
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO nodes (id, name, address, public_ip, status, detail, version, hostname, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.ID, n.Name, n.Address, n.PublicIP, n.Status, n.Detail, n.Version, n.Hostname, FormatTime(n.CreatedAt))
+	_, err := q.ExecContext(ctx, `INSERT INTO nodes (id, name, address, public_ip, status, detail, version, hostname, outbound, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.ID, n.Name, n.Address, n.PublicIP, n.Status, n.Detail, n.Version, n.Hostname, n.Outbound, FormatTime(n.CreatedAt))
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
@@ -94,7 +95,7 @@ func InsertNode(ctx context.Context, q querier, n *Node) error {
 
 // UpdateNode saves a node's name, address and public IP.
 func UpdateNode(ctx context.Context, q querier, n *Node) error {
-	_, err := q.ExecContext(ctx, `UPDATE nodes SET name = ?, address = ?, public_ip = ? WHERE id = ?`, n.Name, n.Address, n.PublicIP, n.ID)
+	_, err := q.ExecContext(ctx, `UPDATE nodes SET name = ?, address = ?, public_ip = ?, outbound = ? WHERE id = ?`, n.Name, n.Address, n.PublicIP, n.Outbound, n.ID)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}

@@ -25,6 +25,8 @@ type nodeBundle struct {
 	Cert   string `json:"cert"`
 	Key    string `json:"key"`
 	Listen string `json:"listen"`
+	// Connect makes the node dial the panel (a node behind NAT): the agent does not listen then.
+	Connect string `json:"connect"`
 }
 
 // nodeSetup puts the panel's bundle on the node and makes the agent listen with it. Without a bundle, a node that has one keeps it.
@@ -37,7 +39,7 @@ func (in *installer) nodeSetup() error {
 	if _, err := os.Stat(in.path(NodeCert)); err == nil {
 		have = true
 	}
-	listen := defaultListen
+	listen, connect := defaultListen, ""
 	if in.o.NodeBundle == "" {
 		if !have {
 			return errors.New("--node needs --node-bundle: the file the panel made when the node was added")
@@ -54,6 +56,7 @@ func (in *installer) nodeSetup() error {
 		if b.Listen != "" {
 			listen = b.Listen
 		}
+		connect = b.Connect
 		if err := in.makeDirs([]dirSpec{{NodeDir, 0o750, rootRoot}}); err != nil {
 			return err
 		}
@@ -79,7 +82,7 @@ func (in *installer) nodeSetup() error {
 	if strings.Contains(string(cur), nodeSection) {
 		return nil
 	}
-	section := "\n" + nodeSection + "\nlisten = \"" + listen + "\"\ncert = \"" + NodeCert + "\"\nkey = \"" + NodeKey + "\"\nclient_ca = \"" + NodeCA + "\"\n"
+	section := "\n" + nodeSection + "\n" + nodeEndpoint(listen, connect) + "cert = \"" + NodeCert + "\"\nkey = \"" + NodeKey + "\"\nclient_ca = \"" + NodeCA + "\"\n"
 	if _, err := in.writeFile(ConfigFile, append(cur, []byte(section)...), 0o644, rootRoot, false); err != nil {
 		return err
 	}
@@ -107,4 +110,12 @@ func (in *installer) nodeServices(ctx context.Context) error {
 		return sys.Systemctl(ctx, "restart", "xcp-agent.service", "xcp-logd.service")
 	}
 	return nil
+}
+
+// nodeEndpoint is the line of the agent's config that says how the panel and the node meet: the node listens, or (behind NAT) it dials the panel.
+func nodeEndpoint(listen, connect string) string {
+	if connect != "" {
+		return "connect = \"" + connect + "\"\n"
+	}
+	return "listen = \"" + listen + "\"\n"
 }

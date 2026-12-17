@@ -35,8 +35,10 @@ import (
 const (
 	MaxNodes    = 20
 	DefaultPort = 2444
-	maxName     = 60
-	pingTimeout = 5 * time.Second
+	// DefaultReversePort is where the panel listens for nodes that dial it (ADR-0154).
+	DefaultReversePort = 2445
+	maxName            = 60
+	pingTimeout        = 5 * time.Second
 )
 
 // Service keeps the nodes, the panel's authority for them, and the connections to them.
@@ -51,6 +53,7 @@ type Service struct {
 	RenewBefore time.Duration
 
 	mu     sync.Mutex
+	rev    reverseState
 	conns  map[string]*conn
 	ends   map[string]time.Time // when each node's certificate ends, as seen at the last look
 	active struct {
@@ -79,6 +82,7 @@ type Node struct {
 	Detail     string     `json:"detail"`
 	Version    string     `json:"version"`
 	Hostname   string     `json:"hostname"`
+	Outbound   bool       `json:"outbound"` // the node dials the panel; Address is then the panel's address as the node reaches it
 	Accounts   int        `json:"accounts"`
 	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
 }
@@ -88,14 +92,18 @@ type Input struct {
 	Name     string `json:"name"`
 	Address  string `json:"address"` // host or host:port of the node's agent (2444 by default)
 	PublicIP string `json:"public_ip"`
+	// Outbound is for a node that cannot be reached (behind NAT): it dials the panel, whose address as the node reaches it is Address (port 2445 by default). Fixed when the node is made.
+	Outbound bool `json:"outbound"`
 }
 
 // Bundle is what the node needs to be set up: the authority, its certificate and key. It is shown once; the panel keeps no copy of the key.
 type Bundle struct {
-	CA      string `json:"ca"`
-	Cert    string `json:"cert"`
-	Key     string `json:"key"`
-	Listen  string `json:"listen"`
+	CA     string `json:"ca"`
+	Cert   string `json:"cert"`
+	Key    string `json:"key"`
+	Listen string `json:"listen"`
+	// Connect is the panel's address an outbound node dials (host:port); Listen is empty then.
+	Connect string `json:"connect,omitempty"`
 	Command string `json:"command"`
 }
 
@@ -161,9 +169,12 @@ func (s *Service) pki(ctx context.Context) (ca, client Keys, err error) {
 }
 
 // splitAddress checks "host" or "host:port" and returns host and the address with its port.
-func splitAddress(a string) (host, addr string, err error) {
+func splitAddress(a string) (host, addr string, err error) { return splitAddressPort(a, DefaultPort) }
+
+// splitAddressPort is splitAddress with the port to use when there is none.
+func splitAddressPort(a string, def int) (host, addr string, err error) {
 	a = strings.TrimSpace(a)
-	host, port := a, strconv.Itoa(DefaultPort)
+	host, port := a, strconv.Itoa(def)
 	if h, p, e := net.SplitHostPort(a); e == nil {
 		host, port = h, p
 	}
@@ -172,7 +183,7 @@ func splitAddress(a string) (host, addr string, err error) {
 	}
 	if _, e := validate.IP(host); e != nil {
 		if d, e := validate.Domain(host); e != nil || d != strings.ToLower(host) {
-			return "", "", bad("address", "a host name or an IP address, with a port if it is not "+strconv.Itoa(DefaultPort))
+			return "", "", bad("address", "a host name or an IP address, with a port if it is not "+strconv.Itoa(def))
 		}
 		host = strings.ToLower(host)
 	}
@@ -189,10 +200,21 @@ func cleanName(s string) (string, error) {
 
 func (s *Service) view(ctx context.Context, n store.Node) (Node, error) {
 	cnt, err := s.db.AccountsOnNode(ctx, n.ID)
-	return Node{ID: n.ID, Name: n.Name, Address: n.Address, PublicIP: n.PublicIP, Status: n.Status, Detail: n.Detail, Version: n.Version, Hostname: n.Hostname, Accounts: cnt, LastSeenAt: n.LastSeenAt}, err
+	return Node{ID: n.ID, Name: n.Name, Address: n.Address, PublicIP: n.PublicIP, Status: n.Status, Detail: n.Detail, Version: n.Version, Hostname: n.Hostname, Outbound: n.Outbound, Accounts: cnt, LastSeenAt: n.LastSeenAt}, err
 }
 
-func (s *Service) bundle(ca Keys, host, addr string) (*Bundle, error) {
+func (s *Service) bundle(ca Keys, n *store.Node) (*Bundle, error) {
+	if n.Outbound {
+		k, err := IssueOutboundNode(ca, s.Now(), n.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &Bundle{CA: ca.Cert, Cert: k.Cert, Key: k.Key, Connect: n.Address, Command: "xcp-install --node --node-bundle node-bundle.json"}, nil
+	}
+	host, addr, err := splitAddress(n.Address)
+	if err != nil {
+		return nil, err
+	}
 	k, err := IssueNode(ca, s.Now(), host)
 	if err != nil {
 		return nil, err
@@ -222,7 +244,11 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, nil, err
 	}
-	host, addr, err := splitAddress(in.Address)
+	def := DefaultPort
+	if in.Outbound {
+		def = DefaultReversePort
+	}
+	_, addr, err := splitAddressPort(in.Address, def)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -239,11 +265,11 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, nil, err
 	}
-	b, err := s.bundle(ca, host, addr)
+	n := &store.Node{ID: "n" + strings.ToLower(ids.New())[16:], Name: name, Address: addr, PublicIP: pub, Outbound: in.Outbound}
+	b, err := s.bundle(ca, n)
 	if err != nil {
 		return nil, nil, err
 	}
-	n := &store.Node{ID: "n" + strings.ToLower(ids.New())[16:], Name: name, Address: addr, PublicIP: pub}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.InsertNode(ctx, tx, n); err != nil {
 			if errors.Is(err, store.ErrConflict) {
@@ -251,7 +277,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 			}
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "node.create", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.create", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub, "outbound": in.Outbound}))
 	})
 	if err != nil {
 		return nil, nil, err
@@ -270,15 +296,11 @@ func (s *Service) Reissue(ctx context.Context, c auth.Client, p *auth.Principal,
 	if err != nil {
 		return nil, err
 	}
-	host, addr, err := splitAddress(n.Address)
-	if err != nil {
-		return nil, err
-	}
 	ca, _, err := s.pki(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.bundle(ca, host, addr)
+	b, err := s.bundle(ca, n)
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +323,11 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	_, addr, err := splitAddress(in.Address)
+	def := DefaultPort
+	if n.Outbound {
+		def = DefaultReversePort
+	}
+	_, addr, err := splitAddressPort(in.Address, def)
 	if err != nil {
 		return nil, err
 	}
@@ -437,7 +463,7 @@ func (s *Service) Conn(ctx context.Context, id string) (grpc.ClientConnInterface
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte(n.Address + "|" + client.Cert + "|" + ca.Cert))
+	sum := sha256.Sum256([]byte(n.Address + "|" + strconv.FormatBool(n.Outbound) + "|" + client.Cert + "|" + ca.Cert))
 	sig := hex.EncodeToString(sum[:])
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -447,6 +473,14 @@ func (s *Service) Conn(ctx context.Context, id string) (grpc.ClientConnInterface
 		}
 		_ = c.cc.Close()
 		delete(s.conns, id)
+	}
+	if n.Outbound { // it dials us: the client takes the connections it makes
+		cc, err := s.reverseConn(id)
+		if err != nil {
+			return nil, err
+		}
+		s.conns[id] = &conn{cc: cc, sig: sig}
+		return cc, nil
 	}
 	host, _, _ := net.SplitHostPort(n.Address)
 	cfg, err := ClientTLS(ca, client, host)

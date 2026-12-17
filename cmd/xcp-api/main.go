@@ -134,6 +134,14 @@ func serve(args []string) error {
 	nodesSvc := nodes.NewService(a.DB, a.Audit, a.Box, version.Version)
 	nodesSvc.Log = a.Log
 	defer nodesSvc.Close()
+	if addr := a.Cfg.API.NodeListen; addr != "" { // nodes behind NAT dial this (ADR-0154)
+		go func() {
+			if err := nodesSvc.ServeReverse(ctx, addr); err != nil {
+				a.Log.Error("the listener for nodes that dial the panel stopped", "address", addr, "err", err)
+			}
+		}()
+		a.Log.Info("listening for nodes that dial the panel", "address", addr)
+	}
 	forgetNode := func(string) {}
 	if !a.Cfg.Agent.Fake { // calls about an account go to the node it lives on (none, until the admin adds one)
 		cc, localCloser, err := agentrpc.DialConn(a.Cfg.Agent.Socket)

@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 
 type Node = components["schemas"]["Node"];
 type Bundle = components["schemas"]["NodeBundle"];
-const empty = { name: "", address: "", public_ip: "" };
+const empty = { name: "", address: "", public_ip: "", outbound: false };
 
 /** Nodes: other servers that accounts may live on (multi-node, stage 1, ADR-0119). */
 export function NodesPage() {
@@ -72,13 +72,14 @@ export function NodesPage() {
                 <span className="font-semibold">{n.name}</span>
                 <span className={`rounded px-2 py-0.5 text-xs ${tone(n.status)}`}>{t(`nodes.status.${n.status}`)}</span>
                 <span className="font-mono text-slate-500">{n.address}</span>
+                {n.outbound && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">{t("nodes.outboundTag")}</span>}
                 <span className="ml-auto text-slate-500">{t("nodes.accounts", { count: n.accounts })}</span>
               </div>
               <div className="text-xs text-slate-500">{n.hostname && `${n.hostname} · `}{n.version && `${n.version} · `}{t("nodes.publicIp")}: {n.public_ip || "-"}</div>
               {n.detail && <div className="text-xs text-red-700 dark:text-red-400">{n.detail}</div>}
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button type="button" variant="secondary" disabled={check.isPending} onClick={() => check.mutate(n.id)}>{t("nodes.check")}</Button>
-                <Button type="button" variant="secondary" onClick={() => { setEditing(n.id); setF({ name: n.name, address: n.address, public_ip: n.public_ip }); }}>{t("common.edit")}</Button>
+                <Button type="button" variant="secondary" onClick={() => { setEditing(n.id); setF({ name: n.name, address: n.address, public_ip: n.public_ip, outbound: n.outbound }); }}>{t("common.edit")}</Button>
                 <Button type="button" variant="secondary" disabled={reissue.isPending} onClick={() => { if (window.confirm(t("nodes.confirmReissue", { name: n.name }))) reissue.mutate(n); }}>{t("nodes.reissue")}</Button>
                 <Button type="button" variant="ghost" disabled={n.accounts > 0} onClick={() => { if (window.confirm(t("nodes.confirmDelete", { name: n.name }))) remove.mutate(n.id); }}>{t("common.delete")}</Button>
               </div>
@@ -93,6 +94,9 @@ export function NodesPage() {
           <Field id="nd-name" label={t("nodes.name")}><Input id="nd-name" value={f.name} maxLength={60} onChange={set("name")} /></Field>
           <Field id="nd-addr" label={t("nodes.address")}><Input id="nd-addr" value={f.address} placeholder="node1.example.com" onChange={set("address")} /></Field>
           <Field id="nd-ip" label={t("nodes.publicIp")}><Input id="nd-ip" value={f.public_ip} placeholder="203.0.113.20" onChange={set("public_ip")} /><p className="mt-1 text-xs text-slate-500">{t("nodes.publicIpHelp")}</p></Field>
+          {!editing && (
+            <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" className="mt-1" checked={f.outbound} onChange={(e) => setF({ ...f, outbound: e.target.checked })} /><span>{t("nodes.outbound")}<span className="block text-xs text-slate-500">{t("nodes.outboundHelp")}</span></span></label>
+          )}
           <div className="flex items-end gap-2">
             <Button type="submit" disabled={save.isPending || !f.name || !f.address}>{editing ? t("common.save") : t("nodes.addButton")}</Button>
             {editing && <Button type="button" variant="ghost" onClick={() => { setEditing(""); setF(empty); }}>{t("common.cancel")}</Button>}

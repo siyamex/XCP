@@ -9686,7 +9686,10 @@ export interface components {
         Node: {
             id: string;
             name: string;
+            /** @description The node's agent address; for an outbound node, the panel's address as the node reaches it. */
             address: string;
+            /** @description A node behind NAT: it dials the panel (ADR-0154). */
+            outbound: boolean;
             public_ip: string;
             /** @enum {string} */
             status: "pending" | "online" | "offline" | "refused";
@@ -9703,12 +9706,16 @@ export interface components {
             address: string;
             /** @description What the DNS records of its accounts point to; IPv4 */
             public_ip?: string;
+            /** @description For a node that cannot be reached (behind NAT): it dials the panel, so address is then the panel's address as the node reaches it (port 2445 unless given) and the panel must listen for nodes (api.node_listen). Fixed when the node is made. */
+            outbound?: boolean;
         };
         NodeBundle: {
             ca: string;
             cert: string;
             key: string;
             listen: string;
+            /** @description For an outbound node: where it dials the panel (host:port); listen is empty then. */
+            connect?: string;
             command: string;
         };
         DBServer: {

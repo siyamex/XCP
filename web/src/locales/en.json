@@ -2692,6 +2692,9 @@
     "testOk": "Connected: MariaDB {{version}}."
   },
   "nodes": {
+    "outbound": "Behind NAT: the node dials the panel",
+    "outboundHelp": "Tick this for a server that cannot be reached from outside. It dials the panel instead, so the address is the panel's as that server reaches it (port 2445 unless given). Add node_listen = \":2445\" under [api] in the panel's xcp.toml and open that port to the node.",
+    "outboundTag": "dials the panel",
     "syncTitle": "Settings on the nodes",
     "syncHelp": "The web server, TLS and PHP settings of this server follow to every online node when you change them. Press the button to push them again, for example after a node was away. The firewall, host name, time and resolvers are not pushed.",
     "syncNow": "Push the settings now",
