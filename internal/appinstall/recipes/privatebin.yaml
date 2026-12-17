@@ -1,6 +1,6 @@
 # PrivateBin (USR-APP-01): a paste bin that encrypts in the browser, so the server never sees what is pasted. No database and no account; pastes are
 # files in data/. The release is the project's GitHub tag archive; its SHA-256 was computed from the download over https (the project publishes none).
-# The only setting made here is the name shown on the page (cfg/conf.php; the rest is the app's defaults).
+# cfg/conf.php sets the name shown on the page and the storage (files in data/), which the app requires as sections; the rest is its defaults.
 id: privatebin
 name: PrivateBin
 category: Utilities
@@ -26,4 +26,8 @@ install:
         ;<?php http_response_code(403); /*
         [main]
         name = "{{site_name}}"
+        [model]
+        class = Filesystem
+        [model_options]
+        dir = PATH "data"
         ; */ ?>
