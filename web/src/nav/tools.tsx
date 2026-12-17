@@ -20,21 +20,43 @@ export type Tool = {
 /** A section of tiles. */
 export type ToolGroup = { key: string; icon: LucideIcon; color: Color; tools: Tool[] };
 
-/** Gradients for icon tiles (literal classes, so Tailwind keeps them). */
+/** Light tints for icon tiles on white cards (literal classes, so Tailwind keeps them). */
 export const colors = {
-  orange: "from-orange-400 to-rose-500",
-  amber: "from-amber-300 to-orange-500",
-  blue: "from-sky-400 to-blue-600",
-  indigo: "from-indigo-400 to-violet-600",
-  violet: "from-violet-400 to-fuchsia-600",
-  pink: "from-pink-400 to-rose-600",
-  red: "from-red-400 to-rose-700",
-  green: "from-emerald-400 to-green-600",
-  teal: "from-teal-300 to-cyan-600",
-  cyan: "from-cyan-400 to-sky-600",
-  lime: "from-lime-400 to-emerald-600",
-  slate: "from-slate-400 to-slate-600",
+  orange: "bg-orange-50 text-orange-500 ring-orange-100 dark:bg-orange-400/15 dark:text-orange-300 dark:ring-orange-400/20",
+  amber: "bg-amber-50 text-amber-500 ring-amber-100 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/20",
+  blue: "bg-sky-50 text-sky-500 ring-sky-100 dark:bg-sky-400/15 dark:text-sky-300 dark:ring-sky-400/20",
+  indigo: "bg-indigo-50 text-indigo-500 ring-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-300 dark:ring-indigo-400/20",
+  violet: "bg-violet-50 text-violet-500 ring-violet-100 dark:bg-violet-400/15 dark:text-violet-300 dark:ring-violet-400/20",
+  pink: "bg-pink-50 text-pink-500 ring-pink-100 dark:bg-pink-400/15 dark:text-pink-300 dark:ring-pink-400/20",
+  red: "bg-rose-50 text-rose-500 ring-rose-100 dark:bg-rose-400/15 dark:text-rose-300 dark:ring-rose-400/20",
+  green: "bg-emerald-50 text-emerald-500 ring-emerald-100 dark:bg-emerald-400/15 dark:text-emerald-300 dark:ring-emerald-400/20",
+  teal: "bg-teal-50 text-teal-500 ring-teal-100 dark:bg-teal-400/15 dark:text-teal-300 dark:ring-teal-400/20",
+  cyan: "bg-cyan-50 text-cyan-500 ring-cyan-100 dark:bg-cyan-400/15 dark:text-cyan-300 dark:ring-cyan-400/20",
+  lime: "bg-lime-50 text-lime-600 ring-lime-100 dark:bg-lime-400/15 dark:text-lime-300 dark:ring-lime-400/20",
+  slate: "bg-slate-100 text-slate-500 ring-slate-200 dark:bg-slate-400/15 dark:text-slate-300 dark:ring-slate-400/20",
 } as const;
+
+/** The same colours for the navy sidebar: a light icon on a faint tint. */
+export const navColors: Record<keyof typeof colors, string> = {
+  orange: "bg-orange-400/15 text-orange-300",
+  amber: "bg-amber-400/15 text-amber-300",
+  blue: "bg-sky-400/15 text-sky-300",
+  indigo: "bg-indigo-400/15 text-indigo-300",
+  violet: "bg-violet-400/15 text-violet-300",
+  pink: "bg-pink-400/15 text-pink-300",
+  red: "bg-rose-400/15 text-rose-300",
+  green: "bg-emerald-400/15 text-emerald-300",
+  teal: "bg-teal-400/15 text-teal-300",
+  cyan: "bg-cyan-400/15 text-cyan-300",
+  lime: "bg-lime-400/15 text-lime-300",
+  slate: "bg-slate-400/15 text-slate-300",
+};
+
+/** Just the icon's colour on the navy sidebar, for the small links. */
+export const navText: Record<keyof typeof colors, string> = {
+  orange: "text-orange-300", amber: "text-amber-300", blue: "text-sky-300", indigo: "text-indigo-300", violet: "text-violet-300", pink: "text-pink-300",
+  red: "text-rose-300", green: "text-emerald-300", teal: "text-teal-300", cyan: "text-cyan-300", lime: "text-lime-300", slate: "text-slate-300",
+};
 export type Color = keyof typeof colors;
 
 const user: ToolGroup[] = [

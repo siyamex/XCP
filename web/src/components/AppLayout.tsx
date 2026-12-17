@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../api/client";
 import { usePrefs, useSavePrefs } from "../lib/prefs";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
-import { allTools, matches, toolGroups } from "../nav/tools";
+import { allTools, matches, navText, toolGroups } from "../nav/tools";
 import { ToolIcon } from "./ToolIcon";
 import { Button, Spinner } from "./ui";
 
@@ -67,23 +67,36 @@ export function AppLayout() {
   const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
 
   return (
-    <div className="flex min-h-screen">
+    <div className="min-h-screen lg:p-4">
+      {/* The app is one rounded panel on the sky (on wide screens); overflow-clip, not hidden, so the sticky sidebar and header still stick. */}
+      <div className="flex min-h-screen overflow-clip bg-white shadow-2xl shadow-blue-950/25 lg:min-h-[calc(100vh-2rem)] lg:rounded-[28px] lg:ring-1 lg:ring-white/50 dark:bg-slate-900 dark:lg:ring-white/10">
       {/* Sidebar: fixed on wide screens, a drawer on small ones. */}
-      <div className={cn("fixed inset-0 z-30 bg-black/40 md:hidden", menuOpen ? "block" : "hidden")} onClick={() => setMenuOpen(false)} aria-hidden="true" />
+      <div className={cn("fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm md:hidden", menuOpen ? "block" : "hidden")} onClick={() => setMenuOpen(false)} aria-hidden="true" />
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-slate-950 text-slate-300 transition-transform md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-nav text-slate-300 transition-transform md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0 lg:top-4 lg:h-[calc(100vh-2rem)]",
         menuOpen ? "translate-x-0" : "-translate-x-full",
       )}>
-        <div className="flex items-center justify-between px-5 py-5 text-white">
+        <div className="flex items-center justify-between px-6 pb-5 pt-7 text-white">
           <BrandMark />
-          <button type="button" className="rounded p-1 hover:bg-white/10 md:hidden" onClick={() => setMenuOpen(false)} aria-label={t("tools.closeMenu")}><X className="h-5 w-5" /></button>
+          <button type="button" className="rounded-full p-1 hover:bg-white/10 md:hidden" onClick={() => setMenuOpen(false)} aria-label={t("tools.closeMenu")}><X className="h-5 w-5" /></button>
         </div>
         <button type="button" onClick={() => setPalette(true)}
-          className="mx-4 mb-3 flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-left text-sm text-slate-400 ring-1 ring-white/10 hover:bg-white/10">
-          <Search className="h-4 w-4" /><span className="flex-1">{t("tools.searchPages")}</span>
-          <kbd className="rounded bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
+          className="mx-4 mb-4 flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-left text-sm text-slate-400 ring-1 ring-white/10 hover:bg-white/10">
+          <Search className="h-4 w-4 text-sky-300" /><span className="flex-1">{t("tools.searchPages")}</span>
+          <kbd className="rounded-md bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
         </button>
         <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} path={path} hash={hash} />
+        <div className="m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-sky-300 to-blue-500 text-sm font-semibold uppercase text-white ring-2 ring-white/20">{me.data.username.slice(0, 1)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{me.data.username}</span>
+            <span className="block truncate text-xs text-slate-400">{t(`role.${me.data.role}`)}</span>
+          </span>
+          <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending} title={t("topbar.logout")} aria-label={t("topbar.logout")}
+            className="rounded-full p-2 text-rose-300 hover:bg-white/10 disabled:opacity-50">
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -93,23 +106,19 @@ export function AppLayout() {
             <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>{t("topbar.endImpersonation")}</Button>
           </div>
         )}
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur md:px-6 dark:border-slate-800 dark:bg-slate-900/90">
-          <button type="button" className="rounded-md p-1.5 hover:bg-slate-100 md:hidden dark:hover:bg-slate-800" onClick={() => setMenuOpen(true)} aria-label={t("tools.openMenu")}>
+        <header className="sticky top-0 z-20 flex items-center gap-3 bg-white/85 px-4 py-4 backdrop-blur md:px-8 dark:bg-slate-900/85">
+          <button type="button" className="rounded-full p-2 hover:bg-slate-100 md:hidden dark:hover:bg-slate-800" onClick={() => setMenuOpen(true)} aria-label={t("tools.openMenu")}>
             <Menu className="h-5 w-5" />
           </button>
           <button type="button" onClick={() => setPalette(true)}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-500 hover:bg-slate-100 sm:max-w-md dark:border-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800">
-            <Search className="h-4 w-4 shrink-0" /><span className="flex-1 truncate">{t("tools.searchPages")}</span>
-            <kbd className="hidden rounded border border-slate-300 px-1.5 text-[11px] sm:inline dark:border-slate-600">Ctrl K</kbd>
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-left text-sm text-slate-500 hover:bg-slate-100 sm:max-w-md dark:border-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+            <Search className="h-4 w-4 shrink-0 text-sky-500" /><span className="flex-1 truncate">{t("tools.searchPages")}</span>
+            <kbd className="hidden rounded-md border border-slate-300 px-1.5 text-[11px] sm:inline dark:border-slate-600">Ctrl K</kbd>
           </button>
-          <span className="ml-auto hidden items-center gap-2 text-sm sm:flex">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-sky-400 to-blue-600 text-sm font-semibold uppercase text-white">{me.data.username.slice(0, 1)}</span>
-            <span className="font-medium">{me.data.username}</span>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">{t(`role.${me.data.role}`)}</span>
-          </span>
+          <span className="ml-auto" />
           <LanguagePicker />
           <button type="button" title={t(`topbar.theme.${theme}`)} aria-label={t(`topbar.theme.${theme}`)}
-            className="rounded-md p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-full border border-slate-200 p-2 text-amber-500 hover:bg-slate-50 dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-800"
             onClick={() => {
               const n = nextTheme[theme];
               setTheme(n);
@@ -119,13 +128,14 @@ export function AppLayout() {
             <ThemeIcon className="h-5 w-5" />
           </button>
           <Button variant="secondary" onClick={() => logout.mutate()} disabled={logout.isPending} title={t("topbar.logout")}>
-            <LogOut className="h-4 w-4" /><span className="hidden sm:inline">{t("topbar.logout")}</span>
+            <LogOut className="h-4 w-4 text-rose-500" /><span className="hidden sm:inline">{t("topbar.logout")}</span>
           </Button>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-6 md:px-8 md:pb-8">
           <Outlet />
         </main>
         <BrandFooter />
+      </div>
       </div>
       {palette && <CommandPalette role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} onClose={() => setPalette(false)} />}
     </div>
@@ -146,29 +156,29 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
     if (current) setOpen((o) => (o.includes(current) ? o : [...o, current]));
   }, [current]);
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-6" aria-label={t("tools.navigation")}>
-      <Link to="/" className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-white/5"
+    <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label={t("tools.navigation")}>
+      <Link to="/" className="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm text-slate-300 hover:bg-white/5"
         activeProps={{ className: "bg-white/10 font-medium text-white" }} activeOptions={{ exact: true, includeHash: false }}>
-        <ToolIcon icon={LayoutGrid} color="blue" size="sm" />{t("tools.home")}
+        <ToolIcon icon={LayoutGrid} color="blue" size="sm" onNav />{t("tools.home")}
       </Link>
       {groups.map((g) => {
         const isOpen = open.includes(g.key);
         return (
           <div key={g.key}>
             <button type="button" onClick={() => setOpen(isOpen ? open.filter((x) => x !== g.key) : [...open, g.key])} aria-expanded={isOpen}
-              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5">
-              <ToolIcon icon={g.icon} color={g.color} size="sm" />
-              <span className="flex-1 font-medium text-slate-200">{t(`tools.groups.${g.key}`)}</span>
+              className={cn("flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm hover:bg-white/5", g.key === current && "bg-white/10")}>
+              <ToolIcon icon={g.icon} color={g.color} size="sm" onNav />
+              <span className={cn("flex-1 font-medium", g.key === current ? "text-white" : "text-slate-300")}>{t(`tools.groups.${g.key}`)}</span>
               <ChevronDown className={cn("h-4 w-4 text-slate-500 transition", isOpen && "rotate-180")} />
             </button>
             {isOpen && (
-              <div className="mb-1 ml-5 space-y-0.5 border-l border-white/10 pl-3">
+              <div className="mb-1 ml-6 mt-1 space-y-0.5 border-l border-white/10 pl-3">
                 {g.tools.map((x) => {
                   const active = x.to === path && (x.hash ?? "") === hash;
                   return (
                     <Link key={x.key + (x.hash ?? "")} to={x.to} hash={x.hash}
-                      className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white", active && "bg-white/10 text-white")}>
-                      <x.icon className="h-4 w-4 shrink-0 opacity-70" />{t(`tools.items.${x.key}`)}
+                      className={cn("flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white", active && "bg-white/10 font-medium text-white")}>
+                      <x.icon className={cn("h-4 w-4 shrink-0", navText[x.color])} strokeWidth={1.9} />{t(`tools.items.${x.key}`)}
                     </Link>
                   );
                 })}
@@ -182,8 +192,8 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
           <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("plugins.menu")}</div>
           {plugins.map((m) => (
             <Link key={m.plugin_id + m.index} to="/plugin/$pluginId/$index" params={{ pluginId: m.plugin_id, index: String(m.index) }}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
-              <Puzzle className="h-4 w-4 shrink-0 opacity-70" />{m.label}
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white">
+              <Puzzle className="h-4 w-4 shrink-0 text-violet-300" />{m.label}
             </Link>
           ))}
         </div>
@@ -193,14 +203,14 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
           <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("tools.links")}</div>
           {help && (
             <a href={help} target="_blank" rel="noopener noreferrer" data-testid="help-link"
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
-              <ExternalLink className="h-4 w-4 shrink-0 opacity-70" />{t("tools.help")}
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white">
+              <ExternalLink className="h-4 w-4 shrink-0 text-sky-300" />{t("tools.help")}
             </a>
           )}
           {links.map((l) => (
             <a key={l.label + l.url} href={l.url} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white">
-              <ExternalLink className="h-4 w-4 shrink-0 opacity-70" />{l.label}
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white">
+              <ExternalLink className="h-4 w-4 shrink-0 text-sky-300" />{l.label}
             </a>
           ))}
         </div>
@@ -245,7 +255,7 @@ function CommandPalette({ role, permissions, staff, onClose }: { role: string; p
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/50 p-4 pt-[12vh] backdrop-blur-sm" onClick={onClose} role="presentation">
       <div role="dialog" aria-modal="true" aria-label={t("tools.searchPages")} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center gap-2 border-b border-slate-200 px-4 dark:border-slate-700">
           <Search className="h-5 w-5 text-slate-400" />
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("tools.searchHint")} aria-label={t("tools.search")}
@@ -262,7 +272,7 @@ function CommandPalette({ role, permissions, staff, onClose }: { role: string; p
           {items.map((x, i) => (
             <li key={x.group + x.key} role="option" aria-selected={i === sel}>
               <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(i)}
-                className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-slate-100 dark:bg-slate-800")}>
+                className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left", i === sel && "bg-sky-50 dark:bg-slate-800")}>
                 <ToolIcon icon={x.icon} color={x.color} size="md" />
                 <span className="flex-1 text-sm font-medium">{t(`tools.items.${x.key}`)}</span>
                 <span className="text-xs text-slate-400">{t(`tools.groups.${x.group}`)}</span>
@@ -275,7 +285,7 @@ function CommandPalette({ role, permissions, staff, onClose }: { role: string; p
             return (
               <li key={h.kind + h.label + j} role="option" aria-selected={i === sel}>
                 <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(i)}
-                  className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-slate-100 dark:bg-slate-800")}>
+                  className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left", i === sel && "bg-sky-50 dark:bg-slate-800")}>
                   <span className="w-20 shrink-0 text-xs text-slate-400">{t(`tools.kinds.${h.kind}`)}</span>
                   <span className="flex-1 truncate text-sm font-medium">{h.label}</span>
                   {h.detail && <span className="max-w-[40%] truncate text-xs text-slate-400">{h.detail}</span>}

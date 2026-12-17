@@ -26,7 +26,7 @@ export function ToolTile({ tool, label }: { tool: Tool; label: string }) {
     <Link
       to={tool.to}
       hash={tool.hash}
-      className="group flex flex-col items-center gap-2 rounded-xl border border-transparent p-3 text-center transition sm:flex-row sm:gap-3 sm:text-left hover:-translate-y-0.5 hover:border-slate-200 hover:bg-slate-50 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-brand dark:hover:border-slate-700 dark:hover:bg-slate-800/60"
+      className="group flex flex-col items-center gap-2 rounded-2xl border border-transparent p-3 text-center transition sm:flex-row sm:gap-3 sm:text-left hover:-translate-y-0.5 hover:border-sky-100 hover:bg-sky-50/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-brand dark:hover:border-slate-700 dark:hover:bg-slate-800/60"
     >
       <ToolIcon icon={tool.icon} color={tool.color} size="lg" className="transition group-hover:scale-105" />
       <span className="text-sm font-medium text-slate-700 group-hover:text-brand dark:text-slate-200">{label}</span>
@@ -74,38 +74,45 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("dashboard.welcome", { name: me?.username })}</h1>
-        {!sub && <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900" role="tablist">
-          {([["tools", LayoutGrid], ["overview", LayoutDashboard]] as const).map(([v, Icon]) => (
-            <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
-              className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium", view === v ? "bg-brand text-brand-foreground" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800")}>
-              <Icon className="h-4 w-4" />{t(`tools.view.${v}`)}
-            </button>
-          ))}
-        </div>}
+      <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-sky-400 via-sky-500 to-blue-600 p-6 text-white shadow-lg shadow-sky-500/20 md:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/15 blur-2xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-blue-800/30 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold md:text-3xl">{t("dashboard.welcome", { name: me?.username })}</h1>
+            {me && <span className="mt-3 inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium ring-1 ring-white/30">{t(`role.${me.role}`)}</span>}
+          </div>
+          {!sub && <div className="inline-flex rounded-full bg-white/15 p-1 ring-1 ring-white/30" role="tablist">
+            {([["tools", LayoutGrid], ["overview", LayoutDashboard]] as const).map(([v, Icon]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
+                className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition", view === v ? "bg-white text-sky-700 shadow-sm" : "text-white hover:bg-white/15")}>
+                <Icon className="h-4 w-4" />{t(`tools.view.${v}`)}
+              </button>
+            ))}
+          </div>}
+        </div>
       </div>
       {notices}
       {view === "overview" && !sub ? overview : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="space-y-4">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-500" />
               <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("tools.search")}
                 placeholder={t("tools.searchHint")}
-                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-12 text-sm shadow-xs focus:border-brand focus:outline-2 focus:outline-brand/30 dark:border-slate-700 dark:bg-slate-900" />
-              <kbd className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-slate-300 px-1.5 text-xs text-slate-500 dark:border-slate-700">/</kbd>
+                className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-12 text-sm shadow-xs focus:border-brand focus:outline-2 focus:outline-brand/30 dark:border-slate-700 dark:bg-slate-900" />
+              <kbd className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 px-1.5 text-xs text-slate-500 dark:border-slate-700">/</kbd>
             </div>
             {groups.length === 0 && <Card><p className="text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</p></Card>}
             {groups.map((g) => {
               const open = q !== "" || !closed.includes(g.key);
               return (
-                <section key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <section key={g.key} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                   <button type="button" onClick={() => toggle(g.key)} aria-expanded={open}
-                    className="flex w-full items-center gap-3 border-b border-slate-100 px-5 py-3.5 text-left hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                    className="flex w-full items-center gap-3 border-b border-slate-100 px-5 py-3.5 text-left hover:bg-sky-50/50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                     <ToolIcon icon={g.icon} color={g.color} size="sm" />
                     <h2 className="flex-1 font-semibold">{t(`tools.groups.${g.key}`)}</h2>
-                    <span className="text-xs text-slate-400">{g.tools.length}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800">{g.tools.length}</span>
                     <ChevronDown className={cn("h-4 w-4 text-slate-400 transition", open && "rotate-180")} />
                   </button>
                   {open && (
@@ -161,10 +168,10 @@ function InfoPanel() {
   const primary = domains.data?.items.find((d) => d.kind === "primary") ?? domains.data?.items[0];
   const secure = me.totp_enabled || me.passkeys;
   return (
-    <aside className="h-fit overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <aside className="h-fit overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <h2 className="border-b border-slate-100 px-5 py-3.5 font-semibold dark:border-slate-800">{t("tools.info.title")}</h2>
       <Row label={t("tools.info.user")}>
-        <span className="font-medium">{me.username}</span> <span className="rounded bg-slate-100 px-1.5 text-xs dark:bg-slate-800">{t(`role.${me.role}`)}</span>
+        <span className="font-medium">{me.username}</span> <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">{t(`role.${me.role}`)}</span>
       </Row>
       {isUser && (
         <>
@@ -172,7 +179,7 @@ function InfoPanel() {
             {primary ? (
               <>
                 <a href={`http://${primary.name}`} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline dark:text-blue-400">{primary.name}</a>
-                <Link to="/ssl" className="mt-2 flex items-center justify-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                <Link to="/ssl" className="mt-2 flex items-center justify-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
                   <Lock className="h-4 w-4 text-emerald-600" />{t("tools.info.ssl")}
                 </Link>
               </>
@@ -199,7 +206,7 @@ function InfoPanel() {
       </Row>
       <Row label={t("tools.info.theme")}>
         <select aria-label={t("tools.info.theme")} value={theme} onChange={(e) => { const v = e.target.value as Theme; setTheme(v); setThemeState(v); }}
-          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+          className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
           {(["system", "light", "dark"] as const).map((v) => <option key={v} value={v}>{t(`tools.info.themes.${v}`)}</option>)}
         </select>
       </Row>
