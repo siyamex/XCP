@@ -2636,6 +2636,25 @@
     "frame": "Plugin page"
   },
   "lists": {
+    "archive": "Archive",
+    "archives": {
+      "never": "Off: posts are not kept",
+      "private": "Private: you read it here",
+      "public": "Public: anyone can read it"
+    },
+    "publicLink": "Public archive",
+    "showArchive": "Read the archive",
+    "hideArchive": "Hide the archive",
+    "archiveEmpty": "No posts in the archive yet.",
+    "archiveTotal_one": "{{count}} post",
+    "archiveTotal_other": "{{count}} posts",
+    "newer": "Newer",
+    "older": "Older",
+    "back": "Back to the list",
+    "noText": "This post has no plain text to show.",
+    "truncated": "The post is longer; only its beginning is shown.",
+    "noSubject": "(no subject)",
+    "publicTitle": "Archive of {{address}}",
     "title": "Mailing lists",
     "help": "A mailing list is one address that sends what it receives to everyone subscribed. Make lists on your own domains, choose who may join and who may write to them, and manage the subscribers.",
     "unavailable": "Mailing lists are not installed on this server.",

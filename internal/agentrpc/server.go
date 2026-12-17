@@ -42,6 +42,7 @@ type Server struct {
 	ChallengeDir string     // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
 	WebLogDir    string     // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
 	FTPLog       string     // Pure-FTPd's transfer log; empty: logd.FTPLog
+	MailmanDir   string     // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
 	Version      string
 	Hostname     string
 	Log          *slog.Logger

@@ -98,7 +98,7 @@ func (f *fakeMailman) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			jsonOut(w, 400, map[string]string{"description": "Mailing list exists"})
 			return
 		}
-		f.lists[n] = map[string]string{"description": "", "subscription_policy": "confirm", "default_nonmember_action": "hold", "default_member_action": "defer"}
+		f.lists[n] = map[string]string{"description": "", "subscription_policy": "confirm", "default_nonmember_action": "hold", "default_member_action": "defer", "archive_policy": "public"} // as Mailman: archived in public
 		f.members[n] = map[string]string{}
 		w.WriteHeader(201)
 	case path == "/members" && r.Method == http.MethodPost:

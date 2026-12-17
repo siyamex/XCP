@@ -1256,14 +1256,14 @@ paths:
     put:
       tags: [mail]
       summary: Change a mailing list's settings
-      description: "description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners). A field left out stays."
+      description: "description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners); archive (ADR-0158: never keeps no posts, private keeps them for the account to read, public also shows them at /archives/<address> with addresses masked). A field left out stays."
       operationId: updateMailingList
       security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, properties: { description: { type: string, maxLength: 200 }, subscription: { type: string, enum: [open, confirm, moderate, confirm_then_moderate] }, posting: { type: string, enum: [members, anyone, moderated] } } }
+            schema: { type: object, additionalProperties: false, properties: { description: { type: string, maxLength: 200 }, subscription: { type: string, enum: [open, confirm, moderate, confirm_then_moderate] }, posting: { type: string, enum: [members, anyone, moderated] }, archive: { type: string, enum: [never, private, public] } } }
       responses:
         "200":
           description: The list.
@@ -1325,6 +1325,70 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/lists/{list}/archive:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: list, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: A page of a mailing list's archive
+      description: "ADR-0158. Newest first. The account reads its archive whatever the setting (posts kept before archiving was turned off stay readable here)."
+      operationId: getMailingListArchive
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200": { description: The page., content: { application/json: { schema: { $ref: "#/components/schemas/ArchivePage" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/lists/{list}/archive/{key}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: list, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: One post of a mailing list's archive
+      operationId: getMailingListArchivePost
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The post., content: { application/json: { schema: { $ref: "#/components/schemas/ArchiveMessage" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /archives/{address}:
+    parameters:
+      - { name: address, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: A page of a public mailing list archive
+      description: "ADR-0158. No sign-in. Only a list whose archive is public, of an active account; anything else is a 404. Senders show as their name or a masked address. 120 reads per client address in ten minutes."
+      operationId: getPublicArchive
+      security: []
+      parameters:
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200": { description: The page., content: { application/json: { schema: { $ref: "#/components/schemas/ArchivePage" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /archives/{address}/{key}:
+    parameters:
+      - { name: address, in: path, required: true, schema: { type: string } }
+      - { name: key, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: One post of a public mailing list archive
+      description: "Addresses in the text are masked."
+      operationId: getPublicArchivePost
+      security: []
+      responses:
+        "200": { description: The post., content: { application/json: { schema: { $ref: "#/components/schemas/ArchiveMessage" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/webdisk:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -10823,6 +10887,7 @@ components:
         description: { type: string }
         subscription: { type: string }
         posting: { type: string, enum: [members, anyone, moderated] }
+        archive: { type: string, enum: [never, private, public], description: "ADR-0158. A new list keeps no archive." }
         members: { type: integer }
         owners: { type: array, items: { type: string } }
         created_at: { type: string, format: date-time }
@@ -10835,6 +10900,32 @@ components:
         domains: { type: array, items: { type: string } }
         lists: { type: array, items: { $ref: "#/components/schemas/MailingList" } }
         max: { type: integer }
+    ArchiveEntry:
+      type: object
+      required: [key, date, from, subject]
+      properties:
+        key: { type: string }
+        date: { type: string, format: date-time }
+        from: { type: string, description: "As written; on the public archive the sender's name, or a masked address." }
+        subject: { type: string }
+    ArchivePage:
+      type: object
+      required: [list, items, total]
+      properties:
+        list: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/ArchiveEntry" } }
+        total: { type: integer }
+    ArchiveMessage:
+      type: object
+      required: [key, date, from, subject, list, text, truncated]
+      properties:
+        key: { type: string }
+        date: { type: string, format: date-time }
+        from: { type: string }
+        subject: { type: string }
+        list: { type: string }
+        text: { type: string, description: "The plain text of the post, at most 256 KiB; empty when it has none. Public: addresses masked." }
+        truncated: { type: boolean }
     Node:
       type: object
       required: [id, name, address, public_ip, status, detail, version, hostname, outbound, accounts]

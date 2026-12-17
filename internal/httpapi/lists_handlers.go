@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/siyamex/XCP/internal/lists"
 )
@@ -77,5 +78,51 @@ func (s *Server) removeListMember(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// Archives of a list (ADR-0158): its account reads them here; a public one anyone reads under /api/v1/archives.
+
+func pageOf(r *http.Request) (int, int) {
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	return offset, limit
+}
+
+func (s *Server) listArchive(w http.ResponseWriter, r *http.Request) error {
+	offset, limit := pageOf(r)
+	pg, err := s.Lists.Archive(r.Context(), principal(r), r.PathValue("id"), r.PathValue("list"), offset, limit)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, pg)
+	return nil
+}
+
+func (s *Server) listArchivePost(w http.ResponseWriter, r *http.Request) error {
+	m, err := s.Lists.ArchivePost(r.Context(), principal(r), r.PathValue("id"), r.PathValue("list"), r.PathValue("key"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, m)
+	return nil
+}
+
+func (s *Server) publicArchive(w http.ResponseWriter, r *http.Request) error {
+	offset, limit := pageOf(r)
+	pg, err := s.Lists.PublicArchive(r.Context(), client(r), r.PathValue("address"), offset, limit)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, pg)
+	return nil
+}
+
+func (s *Server) publicArchivePost(w http.ResponseWriter, r *http.Request) error {
+	m, err := s.Lists.PublicArchivePost(r.Context(), client(r), r.PathValue("address"), r.PathValue("key"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, m)
 	return nil
 }

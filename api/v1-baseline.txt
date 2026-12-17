@@ -83,6 +83,8 @@ GET /accounts/{id}/ftp getFTP 200
 GET /accounts/{id}/ftp/sessions ftpSessions 200
 GET /accounts/{id}/git listGitRepos 200
 GET /accounts/{id}/lists listMailingLists 200
+GET /accounts/{id}/lists/{list}/archive getMailingListArchive 200
+GET /accounts/{id}/lists/{list}/archive/{key} getMailingListArchivePost 200
 GET /accounts/{id}/lists/{list}/members listMailingListMembers 200
 GET /accounts/{id}/logs/{kind} tailLog 200
 GET /accounts/{id}/logs/{kind}/download downloadLog 200
@@ -113,6 +115,8 @@ GET /accounts/{id}/wordpress/details wordPressDetails 200
 GET /announcements listAnnouncements 200
 GET /app-catalog appCatalog 200
 GET /apps/{id}/logs appLogs 200
+GET /archives/{address} getPublicArchive 200
+GET /archives/{address}/{key} getPublicArchivePost 200
 GET /audit auditLog 200
 GET /audit/verify auditVerify 200
 GET /auth/oidc ssoPublic 200

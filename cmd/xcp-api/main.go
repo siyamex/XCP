@@ -314,6 +314,7 @@ func serve(args []string) error {
 		}
 	}()
 	lsts := lists.NewService(a.DB, a.Audit, a.Plans, agent, lists.NewMailman())
+	go lsts.ReconcileArchives(context.Background()) // lists made before archives existed archive nothing until their owner chooses (ADR-0158)
 	accts.OnTerminated(func(ctx context.Context, a *store.Account) {
 		whs.Emit(ctx, a, webhooks.EventTerminated, nil)
 		lsts.PurgeAccount(ctx, a.ID)

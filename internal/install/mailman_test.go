@@ -65,7 +65,7 @@ func TestMailmanIsOptInAndKept(t *testing.T) {
 	sec := strings.TrimSpace(string(e.read(t, MailmanSecret)))
 	user, pw, _ := strings.Cut(sec, ":")
 	cfg := string(e.read(t, MailmanConf))
-	for _, want := range []string{"admin_user: restadmin", "admin_pass: " + pw, "site_owner: postmaster@panel.example.com", "incoming: mailman.mta.postfix.LMTP"} {
+	for _, want := range []string{"admin_user: restadmin", "admin_pass: " + pw, "site_owner: postmaster@panel.example.com", "incoming: mailman.mta.postfix.LMTP", "[archiver.prototype]" + string(rune(10)) + "enable: yes"} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("mailman.cfg lacks %q:\n%s", want, cfg)
 		}

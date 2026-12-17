@@ -897,7 +897,7 @@ export interface paths {
         get?: never;
         /**
          * Change a mailing list's settings
-         * @description description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners). A field left out stays.
+         * @description description; subscription (who may join: open, confirm by email, moderate: the owner approves, confirm_then_moderate); posting (members only, anyone, or moderated: every post is held for the owners); archive (ADR-0158: never keeps no posts, private keeps them for the account to read, public also shows them at /archives/<address> with addresses masked). A field left out stays.
          */
         put: operations["updateMailingList"];
         post?: never;
@@ -931,6 +931,95 @@ export interface paths {
         post: operations["addMailingListMember"];
         /** Unsubscribe an address */
         delete: operations["removeMailingListMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/lists/{list}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A page of a mailing list's archive
+         * @description ADR-0158. Newest first. The account reads its archive whatever the setting (posts kept before archiving was turned off stay readable here).
+         */
+        get: operations["getMailingListArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/lists/{list}/archive/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        /** One post of a mailing list's archive */
+        get: operations["getMailingListArchivePost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/archives/{address}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A page of a public mailing list archive
+         * @description ADR-0158. No sign-in. Only a list whose archive is public, of an active account; anything else is a 404. Senders show as their name or a masked address. 120 reads per client address in ten minutes.
+         */
+        get: operations["getPublicArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/archives/{address}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One post of a public mailing list archive
+         * @description Addresses in the text are masked.
+         */
+        get: operations["getPublicArchivePost"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9671,6 +9760,11 @@ export interface components {
             subscription: string;
             /** @enum {string} */
             posting: "members" | "anyone" | "moderated";
+            /**
+             * @description ADR-0158. A new list keeps no archive.
+             * @enum {string}
+             */
+            archive?: "never" | "private" | "public";
             members: number;
             owners: string[];
             /** Format: date-time */
@@ -9682,6 +9776,30 @@ export interface components {
             domains: string[];
             lists: components["schemas"]["MailingList"][];
             max: number;
+        };
+        ArchiveEntry: {
+            key: string;
+            /** Format: date-time */
+            date: string;
+            /** @description As written; on the public archive the sender's name, or a masked address. */
+            from: string;
+            subject: string;
+        };
+        ArchivePage: {
+            list: string;
+            items: components["schemas"]["ArchiveEntry"][];
+            total: number;
+        };
+        ArchiveMessage: {
+            key: string;
+            /** Format: date-time */
+            date: string;
+            from: string;
+            subject: string;
+            list: string;
+            /** @description The plain text of the post, at most 256 KiB; empty when it has none. Public: addresses masked. */
+            text: string;
+            truncated: boolean;
         };
         Node: {
             id: string;
@@ -13762,6 +13880,8 @@ export interface operations {
                     subscription?: "open" | "confirm" | "moderate" | "confirm_then_moderate";
                     /** @enum {string} */
                     posting?: "members" | "anyone" | "moderated";
+                    /** @enum {string} */
+                    archive?: "never" | "private" | "public";
                 };
             };
         };
@@ -13890,6 +14010,115 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getMailingListArchive: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePage"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMailingListArchivePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                list: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveMessage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getPublicArchive: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                address: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePage"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getPublicArchivePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveMessage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     listWebdisk: {

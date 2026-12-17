@@ -37,7 +37,7 @@ runners, is a single service.
 
 ## Not done
 
-Web archives and a web interface for subscribers, digests and per-list texts, bounce handling settings beyond Mailman's defaults, list
+Web archives (since added by ADR-0158, without HyperKitty) and a web interface for subscribers, digests and per-list texts, bounce handling settings beyond Mailman's defaults, list
 moderation queues in the panel (held messages are handled by email to the owners), DKIM-aware From rewriting (DMARC "munge"), a switch to turn Mailman off again (the
 package stays installed; the installer never removes it), reseller-owned accounts (the same rule as Web Disk: a reseller's customers manage their own).
 

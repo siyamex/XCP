@@ -25,6 +25,7 @@ type Fake struct {
 	acme         fakeChallenges
 	helper       fakeHelper
 	weblogs      fakeWebLogs
+	archives     fakeArchives
 	calls        []string
 	files        map[string]fakeFile
 	states       map[string]string // unit -> active state

@@ -17,10 +17,10 @@ insecure = ssl.create_default_context()
 insecure.check_hostname, insecure.verify_mode = False, ssl.CERT_NONE
 
 
-def send(to, subject, sender="stranger@example.org"):
+def send(to, subject, sender="stranger@example.org", body="Hello list.\n"):
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = sender, to, subject
-    msg.set_content("Hello list.\n")
+    msg.set_content(body)
     try:
         with smtplib.SMTP("127.0.0.1", 25, timeout=30) as c:
             c.send_message(msg)
@@ -130,6 +130,39 @@ try:
     check(st == 200 and r["posting"] == "anyone" and r["subscription"] == "moderate" and r["description"] == "Open news", "the settings change", f"{st} {r}")
     send(f"news@{DOMAIN}", "stranger after opening")
     check(wait_for("stranger after opening") is not None, "once anyone may write, the stranger's post is distributed", "")
+
+    # Archives (ADR-0158): off by default, so the posts so far were not kept; made public, a post is kept by Mailman's prototype archiver,
+    # read by the agent, shown to the owner as written and to anyone with addresses masked; private again, the public page knows nothing.
+    check(l["archive"] == "never", "a new list keeps no archive", l.get("archive", ""))
+    st, pg = user.call("GET", f"/accounts/{acct}/lists/{lid}/archive")
+    check(st == 200 and pg["total"] == 0, "so nothing was archived", f"{st} {pg}")
+    st, r = user.call("PUT", f"/accounts/{acct}/lists/{lid}", {"archive": "public"})
+    check(st == 200 and r["archive"] == "public", "the archive is made public", f"{st} {r}")
+    rest = open("/etc/xcp/secrets/mailman-rest").read().strip()
+    cfg = subprocess.run(["curl", "-s", "-u", rest, f"http://127.0.0.1:8001/3.1/lists/news@{DOMAIN}/config"], capture_output=True, text=True).stdout
+    check('"archive_policy": "public"' in cfg, "Mailman archives the list", cfg[:200])
+    send(f"news@{DOMAIN}", "archived post", sender=f"member1@{DOMAIN}", body="Tickets: write to carol@example.com today.\n")
+    wait_for("archived post")
+    pg = {"total": 0}
+    for _ in range(60):
+        st, pg = user.call("GET", f"/accounts/{acct}/lists/{lid}/archive")
+        if st == 200 and pg["total"] >= 1:
+            break
+        time.sleep(0.5)
+    maildir = subprocess.run(["ls", "-laR", f"/var/lib/mailman3/archives/prototype/news@{DOMAIN}"], capture_output=True, text=True)
+    check(st == 200 and pg["total"] == 1 and pg["items"][0]["subject"].endswith("archived post") and f"member1@{DOMAIN}" in pg["items"][0]["from"],
+          "the post is in the archive the owner reads", f"{st} {pg} {maildir.stdout[:400]} {maildir.stderr[:200]}")
+    key = pg["items"][0]["key"] if pg.get("items") else "x"
+    st, m = user.call("GET", f"/accounts/{acct}/lists/{lid}/archive/{key}")
+    check(st == 200 and "carol@example.com" in m.get("text", ""), "and its text, as written", f"{st} {m}")
+    anon = Session()
+    st, pub = anon.call("GET", f"/archives/news@{DOMAIN}")
+    check(st == 200 and pub["total"] == 1 and pub["items"][0]["from"] == f"m…@{DOMAIN}", "anyone reads the public archive, the sender masked", f"{st} {pub}")
+    st, pm = anon.call("GET", f"/archives/news@{DOMAIN}/{key}")
+    check(st == 200 and "carol@" not in pm.get("text", "") and "c…@example.com" in pm.get("text", ""), "and the post, addresses masked", f"{st} {pm}")
+    st, r = user.call("PUT", f"/accounts/{acct}/lists/{lid}", {"archive": "private"})
+    st, pub = anon.call("GET", f"/archives/news@{DOMAIN}")
+    check(st == 404, "a private archive is not public", f"{st}")
 
     st, r = user.call("DELETE", f"/accounts/{acct}/lists/{lid}/members?email=member1@{DOMAIN}")
     check(st == 204, "a subscriber is removed", f"{st}")

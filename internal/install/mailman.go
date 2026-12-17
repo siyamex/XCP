@@ -112,6 +112,8 @@ func (in *installer) mailman(ctx context.Context) (bool, error) {
 	want = setINI(want, "mailman", "site_owner", "postmaster@"+strings.ToLower(in.o.Hostname))
 	want = setINI(want, "webservice", "admin_user", mailmanUser)
 	want = setINI(want, "webservice", "admin_pass", secret)
+	// the archiver that keeps each list's posts as a maildir, read by the agent for the panel (ADR-0158); a list archives only when its owner chooses
+	want = setINI(want, "archiver.prototype", "enable", "yes")
 	wrote, err := in.writeFile(MailmanConf, []byte(want), 0o640, rootList, false)
 	if err != nil {
 		return false, err

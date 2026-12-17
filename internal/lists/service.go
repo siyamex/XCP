@@ -54,12 +54,13 @@ type Service struct {
 	plans *plans.Service
 	agent agentrpc.Client
 	mm    *Mailman
+	pub   *auth.Limiter // public archive reads per client address (ADR-0158)
 	Now   func() time.Time
 }
 
 // NewService returns the service.
 func NewService(db *store.DB, rec *audit.Recorder, pl *plans.Service, ag agentrpc.Client, mm *Mailman) *Service {
-	return &Service{db: db, audit: rec, plans: pl, agent: ag, mm: mm, Now: time.Now}
+	return &Service{db: db, audit: rec, plans: pl, agent: ag, mm: mm, Now: time.Now, pub: auth.NewLimiter(120, 10*time.Minute, 10*time.Minute)}
 }
 
 // List is a list as the account sees it.
@@ -71,6 +72,7 @@ type List struct {
 	Description  string    `json:"description"`
 	Subscription string    `json:"subscription"`
 	Posting      string    `json:"posting"`
+	Archive      string    `json:"archive"` // never, private or public (ADR-0158)
 	Members      int       `json:"members"`
 	Owners       []string  `json:"owners"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -98,6 +100,7 @@ type Patch struct {
 	Description  *string `json:"description"`
 	Subscription *string `json:"subscription"`
 	Posting      *string `json:"posting"`
+	Archive      *string `json:"archive"`
 }
 
 // MemberIn adds a subscriber.
@@ -201,12 +204,13 @@ func postingOf(c *Config) string {
 }
 
 func (s *Service) view(ctx context.Context, l store.MailingList) (List, error) {
-	v := List{ID: l.ID, Name: l.Name, Domain: l.Domain, Address: fqdn(&l), CreatedAt: l.CreatedAt, Owners: []string{}}
+	v := List{ID: l.ID, Name: l.Name, Domain: l.Domain, Address: fqdn(&l), Archive: l.Archive, CreatedAt: l.CreatedAt, Owners: []string{}}
 	c, err := s.mm.GetConfig(ctx, fqdn(&l))
 	if err != nil {
 		return v, err
 	}
 	v.Description, v.Subscription, v.Posting, v.Members = c.Description, subscriptionOf(c), postingOf(c), c.MemberCount
+	s.syncArchive(ctx, &l, c)
 	if owners, _, err := s.mm.Roster(ctx, fqdn(&l), "owner", 20); err == nil {
 		for _, o := range owners {
 			v.Owners = append(v.Owners, o.Email)
@@ -343,10 +347,12 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err := s.mm.CreateList(ctx, fqdn(l), owner); err != nil {
 		return fail(err)
 	}
+	form := url.Values{"archive_policy": {ArchiveNever}} // Mailman's default would archive in public (ADR-0158)
 	if in.Description != "" {
-		if err := s.mm.PatchConfig(ctx, fqdn(l), url.Values{"description": {in.Description}}); err != nil {
-			return fail(err)
-		}
+		form.Set("description", in.Description)
+	}
+	if err := s.mm.PatchConfig(ctx, fqdn(l), form); err != nil {
+		return fail(err)
 	}
 	s.reloadMTA(ctx)
 	v, err := s.view(ctx, *l)
@@ -400,10 +406,23 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		}
 		details["posting"] = *in.Posting
 	}
+	if in.Archive != nil {
+		if !slices.Contains(archiveSettings, *in.Archive) {
+			return nil, bad("archive", "never, private or public")
+		}
+		details["archive"] = *in.Archive
+	}
 	if len(form) > 0 {
 		if err := s.mm.PatchConfig(ctx, fqdn(l), form); err != nil {
 			return nil, s.mailmanErr(err)
 		}
+	}
+	if in.Archive != nil {
+		if err := s.setArchive(ctx, l, *in.Archive); err != nil {
+			return nil, err
+		}
+	}
+	if len(details) > 1 {
 		if err := s.audit.Record(ctx, event(c, p, "list.update", a.ID, l.ID, details)); err != nil {
 			return nil, err
 		}

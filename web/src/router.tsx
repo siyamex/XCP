@@ -44,6 +44,7 @@ import { MofhPage } from "./pages/MofhPage";
 import { BillingPage } from "./pages/BillingPage";
 import { MyPlanPage } from "./pages/MyPlanPage";
 import { StorePage } from "./pages/StorePage";
+import { PublicArchivePage } from "./pages/PublicArchivePage";
 import { DnsClusterPage } from "./pages/DnsClusterPage";
 import { DnsProvidersPage } from "./pages/DnsProvidersPage";
 import { DbServersPage } from "./pages/DbServersPage";
@@ -66,6 +67,7 @@ const rootRoute = createRootRoute({ component: () => <><BrandingEffects /><Outle
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
 const supportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/support/$token", component: SupportRedeemPage });
 const storeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/store", component: StorePage });
+const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/archives/$address", component: PublicArchivePage });
 
 // Pathless layout: every child needs a logged-in user (AppLayout redirects otherwise).
 const appRoute = createRoute({ getParentRoute: () => rootRoute, id: "app", component: AppLayout });
@@ -137,6 +139,7 @@ const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sess
 const routeTree = rootRoute.addChildren([
   loginRoute,
   storeRoute,
+  archiveRoute,
   supportRoute,
   appRoute.addChildren([
     dashboardRoute, securityRoute, packagesRoute, packageEditRoute, featureListsRoute,

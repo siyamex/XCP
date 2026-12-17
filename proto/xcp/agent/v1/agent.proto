@@ -20,6 +20,9 @@ service AgentService {
   // The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
   rpc WebLogList(WebLogListRequest) returns (WebLogListResponse);
   rpc WebLogRead(WebLogReadRequest) returns (WebLogReadResponse);
+  // A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
+  rpc ListArchiveIndex(ListArchiveIndexRequest) returns (ListArchiveIndexResponse);
+  rpc ListArchiveMessage(ListArchiveMessageRequest) returns (ListArchiveMessageResponse);
   // One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
   // following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
   rpc UserHelperTunnel(stream TunnelMessage) returns (stream TunnelMessage);
@@ -557,6 +560,35 @@ message WebLogReadResponse {
   bytes data = 1;     // complete lines, at most 2 MiB
   uint64 inode = 2;   // where to continue from
   int64 offset = 3;
+}
+
+message ListArchiveIndexRequest {
+  string list = 1;   // the list's address, name@domain
+  int32 offset = 2;  // newest first
+  int32 limit = 3;   // 1 to 100
+}
+
+message ListArchiveEntry {
+  string key = 1;      // the message's name in the maildir, without its flags
+  int64 date_unix = 2;
+  string from = 3;     // as written, MIME words decoded
+  string subject = 4;
+}
+
+message ListArchiveIndexResponse {
+  repeated ListArchiveEntry entries = 1;
+  int32 total = 2;
+}
+
+message ListArchiveMessageRequest {
+  string list = 1;
+  string key = 2;
+}
+
+message ListArchiveMessageResponse {
+  ListArchiveEntry entry = 1;
+  string text = 2;      // the plain text of the message, at most 256 KiB
+  bool truncated = 3;
 }
 
 message TunnelMessage {

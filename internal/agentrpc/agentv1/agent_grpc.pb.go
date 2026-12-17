@@ -32,6 +32,8 @@ const (
 	AgentService_ACMEChallengePut_FullMethodName       = "/xcp.agent.v1.AgentService/ACMEChallengePut"
 	AgentService_WebLogList_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogList"
 	AgentService_WebLogRead_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogRead"
+	AgentService_ListArchiveIndex_FullMethodName       = "/xcp.agent.v1.AgentService/ListArchiveIndex"
+	AgentService_ListArchiveMessage_FullMethodName     = "/xcp.agent.v1.AgentService/ListArchiveMessage"
 	AgentService_UserHelperTunnel_FullMethodName       = "/xcp.agent.v1.AgentService/UserHelperTunnel"
 	AgentService_ACMEChallengeRemove_FullMethodName    = "/xcp.agent.v1.AgentService/ACMEChallengeRemove"
 	AgentService_NodeCertInstall_FullMethodName        = "/xcp.agent.v1.AgentService/NodeCertInstall"
@@ -206,6 +208,9 @@ type AgentServiceClient interface {
 	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
 	WebLogList(ctx context.Context, in *WebLogListRequest, opts ...grpc.CallOption) (*WebLogListResponse, error)
 	WebLogRead(ctx context.Context, in *WebLogReadRequest, opts ...grpc.CallOption) (*WebLogReadResponse, error)
+	// A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
+	ListArchiveIndex(ctx context.Context, in *ListArchiveIndexRequest, opts ...grpc.CallOption) (*ListArchiveIndexResponse, error)
+	ListArchiveMessage(ctx context.Context, in *ListArchiveMessageRequest, opts ...grpc.CallOption) (*ListArchiveMessageResponse, error)
 	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
 	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
 	UserHelperTunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelMessage, TunnelMessage], error)
@@ -621,6 +626,26 @@ func (c *agentServiceClient) WebLogRead(ctx context.Context, in *WebLogReadReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WebLogReadResponse)
 	err := c.cc.Invoke(ctx, AgentService_WebLogRead_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListArchiveIndex(ctx context.Context, in *ListArchiveIndexRequest, opts ...grpc.CallOption) (*ListArchiveIndexResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListArchiveIndexResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListArchiveIndex_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) ListArchiveMessage(ctx context.Context, in *ListArchiveMessageRequest, opts ...grpc.CallOption) (*ListArchiveMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListArchiveMessageResponse)
+	err := c.cc.Invoke(ctx, AgentService_ListArchiveMessage_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2251,6 +2276,9 @@ type AgentServiceServer interface {
 	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
 	WebLogList(context.Context, *WebLogListRequest) (*WebLogListResponse, error)
 	WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error)
+	// A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
+	ListArchiveIndex(context.Context, *ListArchiveIndexRequest) (*ListArchiveIndexResponse, error)
+	ListArchiveMessage(context.Context, *ListArchiveMessageRequest) (*ListArchiveMessageResponse, error)
 	// One HTTP request to an account's file helper, carried to the node that holds the home (ADR-0148). The first message is the request, the
 	// following ones its body; the first reply is the status and headers, the following ones the body. Closing the stream ends it.
 	UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error
@@ -2643,6 +2671,12 @@ func (UnimplementedAgentServiceServer) WebLogList(context.Context, *WebLogListRe
 }
 func (UnimplementedAgentServiceServer) WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebLogRead not implemented")
+}
+func (UnimplementedAgentServiceServer) ListArchiveIndex(context.Context, *ListArchiveIndexRequest) (*ListArchiveIndexResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListArchiveIndex not implemented")
+}
+func (UnimplementedAgentServiceServer) ListArchiveMessage(context.Context, *ListArchiveMessageRequest) (*ListArchiveMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListArchiveMessage not implemented")
 }
 func (UnimplementedAgentServiceServer) UserHelperTunnel(grpc.BidiStreamingServer[TunnelMessage, TunnelMessage]) error {
 	return status.Error(codes.Unimplemented, "method UserHelperTunnel not implemented")
@@ -3216,6 +3250,42 @@ func _AgentService_WebLogRead_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).WebLogRead(ctx, req.(*WebLogReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListArchiveIndex_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListArchiveIndexRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListArchiveIndex(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListArchiveIndex_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListArchiveIndex(ctx, req.(*ListArchiveIndexRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_ListArchiveMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListArchiveMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).ListArchiveMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_ListArchiveMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).ListArchiveMessage(ctx, req.(*ListArchiveMessageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6129,6 +6199,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WebLogRead",
 			Handler:    _AgentService_WebLogRead_Handler,
+		},
+		{
+			MethodName: "ListArchiveIndex",
+			Handler:    _AgentService_ListArchiveIndex_Handler,
+		},
+		{
+			MethodName: "ListArchiveMessage",
+			Handler:    _AgentService_ListArchiveMessage_Handler,
 		},
 		{
 			MethodName: "ACMEChallengeRemove",

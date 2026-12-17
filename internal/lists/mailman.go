@@ -171,6 +171,7 @@ type Config struct {
 	SubscriptionPolicy string `json:"subscription_policy"`
 	NonmemberAction    string `json:"default_nonmember_action"`
 	MemberAction       string `json:"default_member_action"`
+	ArchivePolicy      string `json:"archive_policy"` // never, private or public (ADR-0158)
 	MemberCount        int    `json:"-"`
 }
 

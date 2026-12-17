@@ -3,7 +3,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { Archive, ExternalLink } from "lucide-react";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { ListArchive } from "../components/ListArchive";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 
 type MailingList = components["schemas"]["MailingList"];
@@ -73,13 +75,14 @@ function ListDetail({ accountId, list, onChange }: { accountId: string; list: Ma
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const done = () => { void qc.invalidateQueries({ queryKey: ["list-members", list.id] }); onChange(); };
-  const save = useMutation({ mutationFn: (body: { subscription?: "open" | "confirm" | "moderate" | "confirm_then_moderate"; posting?: "members" | "anyone" | "moderated" }) => unwrap(api.PUT("/accounts/{id}/lists/{list}", { params: { path }, body })), onSuccess: done });
+  const save = useMutation({ mutationFn: (body: { subscription?: "open" | "confirm" | "moderate" | "confirm_then_moderate"; posting?: "members" | "anyone" | "moderated"; archive?: "never" | "private" | "public" }) => unwrap(api.PUT("/accounts/{id}/lists/{list}", { params: { path }, body })), onSuccess: done });
+  const [showArchive, setShowArchive] = useState(false);
   const add = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/lists/{list}/members", { params: { path }, body: { email, name } })), onSuccess: () => { setEmail(""); setName(""); done(); } });
   const remove = useMutation({ mutationFn: (addr: string) => unwrap(api.DELETE("/accounts/{id}/lists/{list}/members", { params: { path, query: { email: addr } } })), onSuccess: done });
   const del = useMutation({ mutationFn: () => unwrap(api.DELETE("/accounts/{id}/lists/{list}", { params: { path } })), onSuccess: onChange });
   return (
     <div className="mt-3 space-y-3 text-sm">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field id={`sub-${list.id}`} label={t("lists.subscription")}>
           <select id={`sub-${list.id}`} className={selectCls} value={list.subscription} onChange={(e) => save.mutate({ subscription: e.target.value as "open" })}>
             {(["open", "confirm", "moderate", "confirm_then_moderate"] as const).map((p) => <option key={p} value={p}>{t(`lists.policies.${p}`)}</option>)}
@@ -90,7 +93,25 @@ function ListDetail({ accountId, list, onChange }: { accountId: string; list: Ma
             {(["members", "anyone", "moderated"] as const).map((p) => <option key={p} value={p}>{t(`lists.postings.${p}`)}</option>)}
           </select>
         </Field>
+        <Field id={`arc-${list.id}`} label={t("lists.archive")}>
+          <select id={`arc-${list.id}`} className={selectCls} value={list.archive} onChange={(e) => save.mutate({ archive: e.target.value as "never" })}>
+            {(["never", "private", "public"] as const).map((p) => <option key={p} value={p}>{t(`lists.archives.${p}`)}</option>)}
+          </select>
+        </Field>
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="secondary" onClick={() => setShowArchive(!showArchive)}><Archive className="h-4 w-4 text-emerald-500" />{showArchive ? t("lists.hideArchive") : t("lists.showArchive")}</Button>
+        {list.archive === "public" && (
+          <a href={`/archives/${encodeURIComponent(list.address)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-sky-700 hover:underline dark:text-sky-400">
+            <ExternalLink className="h-4 w-4" />{t("lists.publicLink")}
+          </a>
+        )}
+      </div>
+      {showArchive && (
+        <ListArchive queryKey={`own-${list.id}`}
+          loadPage={(offset, limit) => unwrap(api.GET("/accounts/{id}/lists/{list}/archive", { params: { path, query: { offset, limit } } }))}
+          loadPost={(key) => unwrap(api.GET("/accounts/{id}/lists/{list}/archive/{key}", { params: { path: { ...path, key } } }))} />
+      )}
       <p className="text-xs text-slate-500">{t("lists.owners")}: {list.owners.join(", ") || "-"}</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <Field id={`em-${list.id}`} label={t("lists.memberEmail")}><Input id={`em-${list.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
