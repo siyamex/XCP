@@ -10,7 +10,7 @@ import { fmtDateTime } from "../lib/format";
 type Config = components["schemas"]["FirewallConfig"];
 type Overview = components["schemas"]["FirewallOverview"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const areaClass = `${selectClass} w-full font-mono`;
 const SERVICES = ["panel", "ssh", "ftp"] as const;
 const SOURCES = ["ssh", "mail", "ftp", "panel"] as const;

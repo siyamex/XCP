@@ -88,7 +88,7 @@ export function PasskeysCard() {
       {codes.length > 0 && (
         <div className="space-y-2">
           <Alert kind="info">{t("passkeys.recoveryCodes")}</Alert>
-          <pre className="rounded bg-slate-100 p-3 font-mono text-sm dark:bg-slate-800">{codes.join("\n")}</pre>
+          <pre className="rounded-xl bg-slate-100 p-3 font-mono text-sm dark:bg-slate-800">{codes.join("\n")}</pre>
           <Button variant="ghost" onClick={() => setCodes([])}>{t("passkeys.savedCodes")}</Button>
         </div>
       )}

@@ -62,7 +62,7 @@ export function WebhooksPage() {
       <Card className="space-y-2">
         <CardTitle>{t("webhooks.verify")}</CardTitle>
         <p className="text-sm text-slate-500">{t("webhooks.verifyHelp")}</p>
-        <pre className="overflow-x-auto rounded bg-slate-100 p-3 text-xs dark:bg-slate-900">{`expected = "sha256=" + hex(HMAC_SHA256(secret, raw_request_body))
+        <pre className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs dark:bg-slate-900">{`expected = "sha256=" + hex(HMAC_SHA256(secret, raw_request_body))
 compare it, in constant time, with the X-XCP-Signature header`}</pre>
       </Card>
     </div>
@@ -89,7 +89,7 @@ function HookCard({ h, events, onChange, onSecret }: { h: Hook; events: string[]
         <span className={`rounded px-2 py-0.5 text-xs ${h.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
           {h.enabled ? t("webhooks.on") : t("webhooks.off")}
         </span>
-        {h.fails > 0 && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("webhooks.fails", { n: h.fails })}</span>}
+        {h.fails > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("webhooks.fails", { n: h.fails })}</span>}
       </div>
       <p className="text-xs text-slate-500">
         {h.events.join(", ")}

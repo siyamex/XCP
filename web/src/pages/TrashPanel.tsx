@@ -41,7 +41,7 @@ export function TrashPanel({ accountId, onClose, onChanged }: { accountId: strin
       {conflicts.length > 0 && <Alert kind="info">{t("files.restoreConflicts", { names: conflicts.join(", ") })}</Alert>}
       {q.data && batches.length === 0 && <p className="text-sm text-slate-500">{t("files.trashEmpty")}</p>}
       {batches.map((b) => (
-        <div key={b.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div key={b.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-slate-500">{fmtDateTime(b.time)}</span>
             <span className="flex gap-2">

@@ -32,7 +32,7 @@ export function SupportLinksCard() {
           <div className="space-y-1">
             <div>{t("support.made")}</div>
             <div className="flex items-center gap-2">
-              <input readOnly aria-label={t("support.link")} className="w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" value={made} onFocus={(e) => e.target.select()} />
+              <input readOnly aria-label={t("support.link")} className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" value={made} onFocus={(e) => e.target.select()} />
               <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(made)}>{t("support.copy")}</Button>
             </div>
           </div>

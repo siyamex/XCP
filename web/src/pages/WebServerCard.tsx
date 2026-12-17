@@ -10,7 +10,7 @@ type Web = components["schemas"]["ServerWebSettings"];
 type NumKey = "timeout" | "keep_alive_timeout" | "max_keep_alive_requests" | "max_request_workers" | "max_children" | "idle_timeout" | "max_requests" | "terminate_timeout";
 
 const referrers = ["", "no-referrer", "no-referrer-when-downgrade", "origin", "origin-when-cross-origin", "same-origin", "strict-origin", "strict-origin-when-cross-origin"];
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Global web server settings and PHP-FPM pool defaults (ADM-WEB-02, ADM-WEB-06). */
 export function WebServerCard() {
@@ -120,7 +120,7 @@ function FrontSection() {
   if (!q.data) return <ErrorAlert error={q.error} />;
   const f = q.data;
   return (
-    <section id="front" className="scroll-mt-24 space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+    <section id="front" className="scroll-mt-24 space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <h3 className="text-sm font-semibold">{t("webServer.front.title")}</h3>
       <div className="flex flex-wrap gap-4 text-sm">
         {(["apache", "nginx"] as const).map((m) => (

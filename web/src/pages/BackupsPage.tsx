@@ -15,7 +15,7 @@ import { fmtDate, fmtDateTime } from "../lib/format";
 type Backup = components["schemas"]["Backup"];
 type Schedule = components["schemas"]["BackupSchedule"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Backups: the account's own for users, the schedule for admins (USR-BAK-01, ADM-BAK-01). */
 export function BackupsPage() {
@@ -141,7 +141,7 @@ function Row({ b, onChanged }: { b: Backup; onChanged: () => void }) {
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="whitespace-nowrap px-4 py-3">{fmtDateTime(b.created_at)}</td>
         <td className="px-4 py-3">
-          {t(`backups.${b.kind}`)}{b.incremental && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800" title={t("backups.incrementalHint")}>{t("backups.incremental")}</span>}
+          {t(`backups.${b.kind}`)}{b.incremental && <span className="ml-2 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800" title={t("backups.incrementalHint")}>{t("backups.incremental")}</span>}
           {partial && <div className="text-xs text-slate-500">{b.parts!.map((p) => t(`backups.parts.${p}`)).join(", ")}</div>}
         </td>
         <td className="px-4 py-3">{ok ? formatBytes(b.size) : "-"}</td>
@@ -183,7 +183,7 @@ function RestoreFiles({ backupId }: { backupId: string }) {
   const crumbs = path ? path.split("/") : [];
   const l = q.data;
   return (
-    <div className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("backups.folder")}>
         <button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => setPath("")}>{t("backups.home")}</button>
         {crumbs.map((c, i) => (
@@ -194,7 +194,7 @@ function RestoreFiles({ backupId }: { backupId: string }) {
       {q.isPending && <Spinner />}
       {l && (
         <>
-          <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+          <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
             {l.entries.map((e) => {
               const full = (path ? path + "/" : "") + e.name;
               return (

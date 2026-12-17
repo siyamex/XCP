@@ -7,7 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 
 type Domain = components["schemas"]["Domain"];
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** A domain's own PHP version and php.ini values (USR-DOM-09, USR-WEB-02). */
 export function DomainPHPCard({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {

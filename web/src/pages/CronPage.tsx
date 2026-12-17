@@ -13,7 +13,7 @@ type Overview = components["schemas"]["CronOverview"];
 type CronJob = components["schemas"]["CronJob"];
 type Form = { schedule: string; command: string; email: string; enabled: boolean };
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Schedule presets for the helper; "" is a custom schedule. */
 const presets = [
@@ -199,7 +199,7 @@ function JobRow({ j, accountId, o, onStarted }: { j: CronJob; accountId: string;
           <td colSpan={5} className="space-y-3 px-4 py-4">
             <ErrorAlert error={remove.error} />
             {open === "output"
-              ? <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded bg-white p-3 font-mono text-xs dark:bg-slate-950">{j.last_run?.output}</pre>
+              ? <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-white p-3 font-mono text-xs dark:bg-slate-950">{j.last_run?.output}</pre>
               : <JobForm accountId={accountId} o={o} job={j} onStarted={onStarted} onDone={() => setOpen("")} />}
           </td>
         </tr>

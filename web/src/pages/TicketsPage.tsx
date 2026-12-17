@@ -15,8 +15,8 @@ const statusClass: Record<string, string> = {
   answered: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
   closed: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Tickets between customers, resellers and the admin (ADM-SUP-01, RSL-SUP-01, USR-SUP-01, ADR-0106). */
 export function TicketsPage() {
@@ -64,12 +64,12 @@ export function TicketsPage() {
 function Row({ x, open, onToggle, onChange }: { x: Ticket; open: boolean; onToggle: () => void; onChange: () => void }) {
   const { t } = useTranslation();
   return (
-    <li className={`rounded-md border p-3 ${x.waiting ? "border-amber-400" : "border-slate-200 dark:border-slate-800"}`}>
+    <li className={`rounded-xl border p-3 ${x.waiting ? "border-amber-400" : "border-slate-200 dark:border-slate-800"}`}>
       <button type="button" className="flex w-full flex-wrap items-center gap-2 text-left" onClick={onToggle} aria-expanded={open}>
         <span className="font-medium">{x.subject}</span>
         <span className={`rounded px-2 py-0.5 text-xs ${statusClass[x.status]}`}>{t(`tickets.status.${x.status}`)}</span>
         {x.waiting && <span className="rounded bg-amber-500 px-2 py-0.5 text-xs text-white">{t("tickets.waitsForYou")}</span>}
-        {x.escalated && <span className="rounded bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">{t("tickets.escalated")}</span>}
+        {x.escalated && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">{t("tickets.escalated")}</span>}
         <span className="ml-auto text-xs text-slate-500">{x.mine ? t("tickets.toHandler", { who: t(`tickets.handler.${x.handler}`) }) : t("tickets.from", { who: x.opener_name })} · {fmtDateTime(x.updated_at)}</span>
       </button>
       {open && <Thread id={x.id} onChange={onChange} />}
@@ -98,7 +98,7 @@ function Thread({ id, onChange }: { id: string; onChange: () => void }) {
     <div className="mt-3 space-y-3">
       <ul className="space-y-2">
         {th.messages.map((m) => (
-          <li key={m.id} className={`rounded-md p-3 text-sm ${m.note ? "border border-dashed border-violet-400 bg-violet-50 dark:bg-violet-950/30" : m.mine ? "bg-sky-50 dark:bg-sky-950/30" : "bg-slate-100 dark:bg-slate-900"}`}>
+          <li key={m.id} className={`rounded-xl p-3 text-sm ${m.note ? "border border-dashed border-violet-400 bg-violet-50 dark:bg-violet-950/30" : m.mine ? "bg-sky-50 dark:bg-sky-950/30" : "bg-slate-100 dark:bg-slate-900"}`}>
             <p className="mb-1 text-xs text-slate-500">
               <strong>{m.author}</strong> ({t(`tickets.role.${m.role}`)}){m.note && ` · ${t("tickets.noteLabel")}`} · {fmtDateTime(m.created_at)}
             </p>

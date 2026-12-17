@@ -96,7 +96,7 @@ function PlanChoice({ current, next, plans, busy, error, onPick }: { current: st
       )}
       <ErrorAlert error={error} />
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={t("myPlan.changeTitle")} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <select aria-label={t("myPlan.changeTitle")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">{t("myPlan.choose")}</option>
           {options.map((p) => <option key={p.package_id} value={p.package_id}>{label(p)}</option>)}
         </select>

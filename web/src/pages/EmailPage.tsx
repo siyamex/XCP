@@ -27,7 +27,7 @@ type Mailbox = components["schemas"]["Mailbox"];
 type Check = components["schemas"]["DeliverabilityCheck"];
 type SettingsInput = components["schemas"]["MailSettings"] & { relay_password?: string };
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const checkStyle: Record<string, string> = {
   ok: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
   warning: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
@@ -235,7 +235,7 @@ function MailboxRow({ m, maxQuota, onStarted }: { m: Mailbox; maxQuota: number |
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="px-4 py-3 font-medium">
           {m.address}
-          {m.autoresponder && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("email.replying")}</span>}
+          {m.autoresponder && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("email.replying")}</span>}
         </td>
         <td className="px-4 py-3">{m.quota_mb ? `${m.quota_mb} MB` : t("common.unlimited")}</td>
         <td className="px-4 py-3">
@@ -335,7 +335,7 @@ function AutoresponderForm({ m, onStarted }: { m: Mailbox; onStarted: (r: { job_
         </Field>
       </div>
       <textarea aria-label={t("email.replyText")} required rows={4} placeholder={t("email.replyText")}
-        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
         value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
       <ErrorAlert error={save.error ?? remove.error} />
       <div className="flex gap-2">
@@ -443,7 +443,7 @@ function DomainMail({ d, onStarted }: { d: MailDomain; onStarted: (r: { job_id?:
     <div className="space-y-3 border-t border-slate-100 pt-4 first:border-0 first:pt-0 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{d.display_name}</span>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t(`email.routing.${d.routing}`)}</span>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t(`email.routing.${d.routing}`)}</span>
         {d.alias_of && <span className="text-xs text-slate-500">{t("email.aliasOf", { name: d.alias_of })}</span>}
       </div>
       {!d.alias_of && d.routing === "local" && (
@@ -737,7 +737,7 @@ function SettingsCard() {
               value={form.relay_password ?? ""} onChange={set("relay_password")} />
           </Field>
           <Field id="m-rbl" label={t("email.rbls")}>
-            <textarea id="m-rbl" rows={3} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+            <textarea id="m-rbl" rows={3} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
               placeholder="zen.spamhaus.org" value={rbls} onChange={(e) => setRbls(e.target.value)} />
           </Field>
         </div>
@@ -761,11 +761,11 @@ function SettingsCard() {
               <p className="text-xs text-slate-500">{t("email.serverSpam.rejectHint")}</p>
             </Field>
             <Field id="m-sallow" label={t("email.serverSpam.allow")}>
-              <textarea id="m-sallow" rows={3} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" placeholder="partner.example" value={spamAllow} onChange={(e) => setSpamAllow(e.target.value)} />
+              <textarea id="m-sallow" rows={3} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" placeholder="partner.example" value={spamAllow} onChange={(e) => setSpamAllow(e.target.value)} />
               <p className="text-xs text-slate-500">{t("email.serverSpam.allowHint")}</p>
             </Field>
             <Field id="m-sblock" label={t("email.serverSpam.block")}>
-              <textarea id="m-sblock" rows={3} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" placeholder="spammer@bad.example" value={spamBlock} onChange={(e) => setSpamBlock(e.target.value)} />
+              <textarea id="m-sblock" rows={3} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" placeholder="spammer@bad.example" value={spamBlock} onChange={(e) => setSpamBlock(e.target.value)} />
               <p className="text-xs text-slate-500">{t("email.serverSpam.blockHint")}</p>
             </Field>
           </div>

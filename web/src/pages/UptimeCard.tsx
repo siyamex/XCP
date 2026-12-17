@@ -8,7 +8,7 @@ import { Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 
 type Check = components["schemas"]["UptimeCheck"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 const stateClass: Record<string, string> = {
   up: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
@@ -80,7 +80,7 @@ function Row({ accountId, c, onChange }: { accountId: string; c: Check; onChange
   const state = c.enabled ? c.state : "unknown";
   const recent = (samples.data?.items ?? []).slice(-60);
   return (
-    <li className="space-y-1 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <li className="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm">{c.domain}{c.path}</span>
         <span className={`rounded px-2 py-0.5 text-xs font-medium ${stateClass[state] ?? stateClass.unknown}`}>

@@ -17,7 +17,7 @@ type Kind = NonNullable<ContactInput["kinds"]>[number];
 
 const kinds: Kind[] = ["service_down", "disk_full", "high_load", "mail_queue", "ssl_expiry", "backup_failure", "brute_force", "quota", "bandwidth", "update_available", "store"];
 const channels: Channel[] = ["email", "webhook", "slack", "discord", "telegram"];
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Admin alerts: what is wrong, who is told, the thresholds (ADM-NOT-01, ADM-NOT-02). */
 export function AlertsPage() {
@@ -60,7 +60,7 @@ function AlertRow({ a }: { a: AlertView }) {
   const { t } = useTranslation();
   const tone = a.resolved_at ? "border-slate-200 dark:border-slate-800" : a.severity === "critical" ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950" : "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950";
   return (
-    <div className={cn("rounded-md border p-3 text-sm", tone)}>
+    <div className={cn("rounded-xl border p-3 text-sm", tone)}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{a.subject}</span>
         <span className="text-xs text-slate-500">

@@ -9,7 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { cn } from "../lib/cn";
 import { generatePassword } from "../lib/password";
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** The WordPress manager (USR-APP-02, ADR-0061). */
 export function WordPressPage() {
@@ -76,7 +76,7 @@ function SitePanel({ accountId, folder }: { accountId: string; folder: string })
   const [password, setPassword] = useState("");
   const d = details.data;
   const toggle = (label: string, on: boolean, onAction: string, offAction: string) => (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <span className="text-sm">{label}: <strong>{on ? t("wordpress.on") : t("wordpress.off")}</strong></span>
       <Button variant="ghost" disabled={busy} onClick={() => act(on ? offAction : onAction)}>{on ? t("wordpress.turnOff") : t("wordpress.turnOn")}</Button>
     </div>
@@ -88,7 +88,7 @@ function SitePanel({ accountId, folder }: { accountId: string; folder: string })
       {busy && <p className="text-sm text-slate-500">{t("job.running")}</p>}
       {job?.status === "failed" && <pre className="max-h-48 overflow-auto rounded bg-red-950 p-3 font-mono text-xs text-red-100">{job.error}</pre>}
       {job?.status === "succeeded" && (
-        <pre className="max-h-48 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{String((job.result as { output?: string } | undefined)?.output ?? "")}</pre>
+        <pre className="max-h-48 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{String((job.result as { output?: string } | undefined)?.output ?? "")}</pre>
       )}
       {d && (
         <>
@@ -104,7 +104,7 @@ function SitePanel({ accountId, folder }: { accountId: string; folder: string })
             {toggle(t("wordpress.maintenance"), d.maintenance, "maintenance-on", "maintenance-off")}
             {toggle(t("wordpress.debug"), d.debug, "debug-on", "debug-off")}
             {toggle(t("wordpress.harden"), d.file_edit_blocked, "harden-on", "harden-off")}
-            <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <label htmlFor={`ac-${folder}`} className="text-sm">{t("wordpress.autoCore")}</label>
               <select id={`ac-${folder}`} className={selectClass} disabled={busy} value={d.auto_core || "minor"} onChange={(e) => act("auto-core", [e.target.value])}>
                 <option value="minor">{t("wordpress.autoMinor")}</option>
@@ -112,7 +112,7 @@ function SitePanel({ accountId, folder }: { accountId: string; folder: string })
                 <option value="false">{t("wordpress.autoNone")}</option>
               </select>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <span className="text-sm">{t("wordpress.autoExtensions")}</span>
               <span className="flex gap-1">
                 <Button variant="ghost" disabled={busy} onClick={() => { act("auto-plugins", ["on"]); }}>{t("wordpress.autoPluginsOn")}</Button>

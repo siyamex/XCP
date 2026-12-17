@@ -99,7 +99,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
         <CardTitle>{t("security.twofa.recoveryTitle")}</CardTitle>
         <p className="mb-4 text-sm">{t("security.twofa.recoveryHelp")}</p>
         <ul className="mb-4 grid max-w-sm grid-cols-2 gap-2 font-mono text-sm">
-          {recovery.map((c) => <li key={c} className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">{c}</li>)}
+          {recovery.map((c) => <li key={c} className="rounded-full bg-slate-100 px-2 py-1 dark:bg-slate-800">{c}</li>)}
         </ul>
         <Button onClick={() => { setRecovery(null); void qc.invalidateQueries({ queryKey: ["me"] }); }}>
           {t("security.twofa.recoveryDone")}
@@ -125,7 +125,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
         <form onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }} className="max-w-md space-y-4">
           <p className="text-sm">{t("security.twofa.scan")}</p>
           {qr && <img src={qr} alt="QR code" width={200} height={200} className="rounded bg-white" />}
-          <code className="block break-all rounded bg-slate-100 px-2 py-1 text-sm dark:bg-slate-800">{setup.secret}</code>
+          <code className="block break-all rounded-full bg-slate-100 px-2 py-1 text-sm dark:bg-slate-800">{setup.secret}</code>
           <Field id="totp" label={t("security.twofa.confirm")}>
             <Input id="totp" autoComplete="one-time-code" inputMode="numeric" required value={code} onChange={(e) => setCode(e.target.value)} />
           </Field>

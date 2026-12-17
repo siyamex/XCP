@@ -10,7 +10,7 @@ import { cn } from "../lib/cn";
 type View = components["schemas"]["MySQLView"];
 type Preset = View["preset"];
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const mb = new Set(["innodb_buffer_pool_size", "innodb_log_file_size", "max_allowed_packet", "tmp_table_size", "max_heap_table_size"]);
 
 /** MariaDB server settings: a preset and the admin's values (ADM-DB-01). */

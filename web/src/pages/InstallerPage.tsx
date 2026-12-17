@@ -12,7 +12,7 @@ import { generatePassword } from "../lib/password";
 
 type Recipe = components["schemas"]["AppRecipe"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 const statusStyle: Record<string, string> = {
   ok: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
@@ -122,7 +122,7 @@ function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInsta
       <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={item.url} target="_blank" rel="noreferrer">{item.url}</a><div className="text-xs text-slate-500">~/{item.folder}</div></td>
       <td className="px-4 py-3">{item.database || "-"}</td>
       <td className="px-4 py-3">
-        <span className={cn("rounded px-2 py-0.5 text-xs font-medium", statusStyle[item.status])}>{t(`installer.statuses.${item.status}`)}</span>
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[item.status])}>{t(`installer.statuses.${item.status}`)}</span>
         {item.detail && <p className="mt-1 max-w-md whitespace-pre-wrap text-xs text-red-700 dark:text-red-400">{item.detail}</p>}
         <ErrorAlert error={update.error ?? remove.error} />
       </td>

@@ -8,7 +8,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 function useServerIPs(enabled = true) {
   return useQuery({ queryKey: ["server-ips"], queryFn: () => unwrap(api.GET("/server/ips")), enabled, retry: false });
@@ -62,8 +62,8 @@ export function IpsPage() {
               <tr key={ip.id} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="px-4 py-2 font-mono">
                   {ip.address}
-                  {!ip.on_server && <span className="ml-2 rounded bg-red-100 px-1.5 text-xs text-red-800 dark:bg-red-900 dark:text-red-200">{t("ips.missing")}</span>}
-                  {ip.main && <span className="ml-2 rounded bg-green-100 px-1.5 text-xs text-green-800 dark:bg-green-900 dark:text-green-200">{t("ips.sharedBadge")}</span>}
+                  {!ip.on_server && <span className="ml-2 rounded-full bg-red-100 px-1.5 text-xs text-red-800 dark:bg-red-900 dark:text-red-200">{t("ips.missing")}</span>}
+                  {ip.main && <span className="ml-2 rounded-full bg-green-100 px-1.5 text-xs text-green-800 dark:bg-green-900 dark:text-green-200">{t("ips.sharedBadge")}</span>}
                 </td>
                 <td className="px-4 py-2 font-mono">{ip.public || "—"}</td>
                 <td className="px-4 py-2">

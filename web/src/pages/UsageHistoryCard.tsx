@@ -8,7 +8,7 @@ import { formatBytes } from "./StatsPage";
 
 const W = 640;
 const H = 140;
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Disk use and traffic by day of an account (RSL-USE-02, ADR-0079). */
 export function UsageHistoryCard({ accountId }: { accountId: string }) {
@@ -49,7 +49,7 @@ export function UsageHistoryCard({ accountId }: { accountId: string }) {
                 <span className="text-slate-500">{formatBytes(disk[disk.length - 1]!.disk_bytes ?? 0)}{h.disk_mb != null && ` / ${formatBytes(h.disk_mb * 1048576)}`}</span>
               </div>
               <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={t("usageHistory.disk")}
-                className="h-36 w-full rounded border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+                className="h-36 w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
                 {h.disk_mb != null && <line x1="0" x2={W} y1={H - ((h.disk_mb * 1048576) / diskMax) * H} y2={H - ((h.disk_mb * 1048576) / diskMax) * H} stroke="currentColor" strokeDasharray="6 4" className="text-red-400" />}
                 <path d={diskPath} fill="none" stroke="#2563eb" strokeWidth="2" vectorEffect="non-scaling-stroke" />
               </svg>
@@ -61,7 +61,7 @@ export function UsageHistoryCard({ accountId }: { accountId: string }) {
               <span className="text-slate-500">{t("usageHistory.trafficTotal", { total: formatBytes(total) })}{h.bandwidth_mb != null && ` · ${t("usageHistory.perMonth", { limit: formatBytes(h.bandwidth_mb * 1048576) })}`}</span>
             </div>
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={t("usageHistory.traffic")}
-              className="h-36 w-full rounded border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+              className="h-36 w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               {h.items.map((it, i) => {
                 const hh = ((it.web_bytes + it.mail_bytes + it.ftp_bytes) / trafficMax) * H;
                 return <rect key={it.day} x={x(i) - W / n / 3} y={H - hh} width={Math.max(W / (n + 1) / 1.5, 1)} height={hh} fill="#7c3aed"><title>{`${it.day}: ${formatBytes(it.web_bytes + it.mail_bytes + it.ftp_bytes)}`}</title></rect>;

@@ -138,7 +138,7 @@ function Receipt({ id }: { id: string }) {
   if (!q.data) return null;
   const r = q.data;
   return (
-    <div className="space-y-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
+    <div className="space-y-1 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
       <div className="font-semibold">{t("store.receipt", { n: r.number })}</div>
       <div>{fmtDate(r.date)} · {r.email}</div>
       <div>{r.package}{r.domain ? ` · ${r.domain}` : ""}{r.kind === "renewal" ? ` (${t("billing.renewal")})` : ""}</div>
@@ -183,7 +183,7 @@ function DomainCard() {
             <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); buy.mutate(); }}>
               <Field id="d-email" label={t("store.email")}><Input id="d-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
               <Field id="d-years" label={t("store.years")}>
-                <select id="d-years" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={years} onChange={(e) => setYears(Number(e.target.value))}>
+                <select id="d-years" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={years} onChange={(e) => setYears(Number(e.target.value))}>
                   {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </Field>

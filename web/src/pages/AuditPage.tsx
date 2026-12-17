@@ -26,7 +26,7 @@ export function AuditPage() {
   });
   const verify = useMutation({ mutationFn: () => unwrap(api.GET("/audit/verify")) });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
-  const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+  const sel = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">

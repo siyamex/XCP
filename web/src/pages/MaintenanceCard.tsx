@@ -9,8 +9,8 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 type Domain = components["schemas"]["Domain"];
 type Maintenance = components["schemas"]["Maintenance"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** The maintenance page of a domain (USR-WEB-12, ADR-0071). */
 export function MaintenanceCard({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {

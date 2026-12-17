@@ -10,7 +10,7 @@ import { fmtDate, fmtDateTime } from "../lib/format";
 
 type NewToken = components["schemas"]["NewApiToken"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** The login's API tokens for scripts (ADR-0021). */
 export function TokensCard() {

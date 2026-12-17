@@ -6,7 +6,7 @@ import { Alert, Button, Card, CardTitle, Field, Spinner } from "../components/ui
 import { fmtDateTime, setDateFormat, getDateFormat, type DateFormat } from "../lib/format";
 import { usePrefs, useSavePrefs, type Prefs } from "../lib/prefs";
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const languageNames: Record<string, string> = { en: "English" };
 
 /** Language, date format and theme (USR-DASH-06). */

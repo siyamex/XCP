@@ -87,7 +87,7 @@ function StaffCard({ m, areas }: { m: Member; areas: string[] }) {
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{m.username} {!m.active && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("staff.inactive")}</span>}</h2>
+        <h2 className="text-lg font-semibold">{m.username} {!m.active && <span className="ml-2 rounded-full bg-amber-100 px-1.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("staff.inactive")}</span>}</h2>
         <span className="text-xs text-slate-500">{m.last_login_at ? t("staff.lastLogin", { when: fmtDateTime(m.last_login_at) }) : t("staff.neverSignedIn")}{m.totp ? ` · ${t("staff.twoFactor")}` : ""}</span>
       </div>
       <AreaPicker areas={areas} value={picked} onChange={setPicked} />

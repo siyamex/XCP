@@ -5,7 +5,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Card, CardTitle, Spinner } from "../components/ui";
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const cell = "px-3 py-2";
 
 /** Mail sent, received and refused, per domain, account and sender (ADM-MAIL-08, ADR-0084). */

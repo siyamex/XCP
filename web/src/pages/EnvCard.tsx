@@ -9,7 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 type Domain = components["schemas"]["Domain"];
 type Var = components["schemas"]["EnvVar"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Environment variables of a domain's scripts and apps (USR-ADV-05, ADR-0076). */
 export function EnvCard({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {

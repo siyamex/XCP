@@ -44,7 +44,7 @@ export function DnsClusterPage() {
       <Card className="space-y-2">
         <CardTitle>{t("dnsCluster.howTitle")}</CardTitle>
         <p className="text-sm text-slate-500">{t("dnsCluster.how", { ips: primary })}</p>
-        <pre className="overflow-x-auto rounded bg-slate-100 p-3 text-xs dark:bg-slate-900">{`# PowerDNS secondary (pdns.conf: secondary=yes), for each zone:
+        <pre className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs dark:bg-slate-900">{`# PowerDNS secondary (pdns.conf: secondary=yes), for each zone:
 pdnsutil create-secondary-zone example.com ${q.data.primary_ips[0] ?? "<this server>"}
 
 # BIND secondary:
@@ -68,11 +68,11 @@ function Row({ s, onChange }: { s: Secondary; onChange: () => void }) {
   const check = useMutation({ mutationFn: () => unwrap(api.GET("/server/dns-cluster/{id}/status", p)) });
   const st = check.data;
   return (
-    <li className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <li className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{s.name}</span>
         <span className="font-mono text-sm">{s.address}</span>
-        {s.ns_name && <span className="rounded bg-slate-200 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">{s.ns_name}</span>}
+        {s.ns_name && <span className="rounded-full bg-slate-200 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">{s.ns_name}</span>}
         <span className={`rounded px-2 py-0.5 text-xs ${s.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>{s.enabled ? t("dnsCluster.on") : t("dnsCluster.off")}</span>
         <span className="ml-auto flex gap-2">
           <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>{check.isPending ? t("dnsCluster.checking") : t("dnsCluster.check")}</Button>

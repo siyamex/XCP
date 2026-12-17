@@ -12,7 +12,7 @@ type Rule = Filters["rules"][number];
 type Cond = Rule["conditions"][number];
 type Mailbox = { id: string; address: string };
 
-const sel = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
+const sel = "rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 const FIELDS: Cond["field"][] = ["from", "to", "subject", "header", "body", "size"];
 const TEXT_OPS: Cond["op"][] = ["contains", "not_contains", "is", "not_is", "matches"];
 const ACTIONS: Rule["action"][] = ["move", "copy", "read", "delete", "keep"];
@@ -74,7 +74,7 @@ function FiltersForm({ mailboxId, initial, onStarted }: { mailboxId: string; ini
       <div className="flex gap-1" role="radiogroup" aria-label={t("email.filters.mode")}>
         {(["rules", "raw"] as const).map((m) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-            className={cn("rounded-md border px-3 py-1.5 text-sm", mode === m ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 dark:border-slate-700")}>
+            className={cn("rounded-xl border px-3 py-1.5 text-sm", mode === m ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 dark:border-slate-700")}>
             {t(`email.filters.${m}`)}
           </button>
         ))}
@@ -83,14 +83,14 @@ function FiltersForm({ mailboxId, initial, onStarted }: { mailboxId: string; ini
         <div className="space-y-2">
           <textarea aria-label={t("email.filters.raw")} rows={14} spellCheck={false} value={raw} onChange={(e) => setRaw(e.target.value)}
             placeholder={'require ["fileinto", "mailbox"];\nif header :contains "subject" "invoice" {\n  fileinto :create "Invoices";\n}'}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
           <p className="text-xs text-slate-500">{t("email.filters.rawHint")}</p>
         </div>
       ) : (
         <div className="space-y-3">
           {rules.length === 0 && <p className="text-sm text-slate-500">{t("email.filters.none")}</p>}
           {rules.map((r, i) => (
-            <div key={i} className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+            <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="w-64 max-w-full"><Input aria-label={t("email.filters.name")} placeholder={t("email.filters.name")} value={r.name} onChange={(e) => setRule(i, { name: e.target.value })} /></div>
                 <span className="text-sm">{t("email.filters.when")}</span>

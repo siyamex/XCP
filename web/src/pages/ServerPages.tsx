@@ -14,7 +14,7 @@ type Status = components["schemas"]["ServerStatus"];
 type Service = components["schemas"]["ServiceState"];
 type JobItem = components["schemas"]["JobItem"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const th = "px-4 py-3 font-medium";
 const head = "border-b border-slate-200 text-slate-500 dark:border-slate-800";
 const row = "border-t border-slate-100 dark:border-slate-800";
@@ -219,7 +219,7 @@ function ServiceLog({ id }: { id: string }) {
   return (
     <div className="space-y-2">
       <ErrorAlert error={q.error} />
-      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-3 font-mono text-xs dark:bg-slate-950">{q.data?.text || t("server.noLog")}</pre>
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-white p-3 font-mono text-xs dark:bg-slate-950">{q.data?.text || t("server.noLog")}</pre>
       <Button variant="ghost" onClick={() => void q.refetch()}>{t("stats.refresh")}</Button>
     </div>
   );

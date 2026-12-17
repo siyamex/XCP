@@ -10,7 +10,7 @@ type Rotation = components["schemas"]["LogRotation"];
 type Rotate = components["schemas"]["LogRotate"];
 type Kind = "web" | "ftp" | "mail";
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** How the sites', FTP and mail logs rotate, and the journal's limits (ADM-WEB-08). */
 export function LogRotationCard() {

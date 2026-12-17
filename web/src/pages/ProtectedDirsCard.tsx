@@ -12,7 +12,7 @@ type Settings = components["schemas"]["WebSettings"];
 type UserRow = { name: string; password: string; existing: boolean };
 type Dir = { path: string; realm: string; users: UserRow[] };
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Folders of a site behind a user name and password (directory privacy). */
 export function ProtectedDirsCard({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {
@@ -61,7 +61,7 @@ function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial:
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mt-4 space-y-4">
       {dirs.map((d, i) => (
-        <div key={i} className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+        <div key={i} className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
           <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
             <Field id={`pd-path-${i}`} label={t("domains.protected.folder")}><Input id={`pd-path-${i}`} required placeholder="/private" value={d.path} onChange={(e) => setDir(i, { ...d, path: e.target.value })} /></Field>
             <Field id={`pd-realm-${i}`} label={t("domains.protected.realm")}><Input id={`pd-realm-${i}`} placeholder="Restricted area" value={d.realm} onChange={(e) => setDir(i, { ...d, realm: e.target.value })} /></Field>

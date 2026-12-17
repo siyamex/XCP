@@ -60,7 +60,7 @@ export function AccountSsh({ accountId }: { accountId: string }) {
       {o.shell === "none" && <Alert kind="info">{t("ssh.noShell")}</Alert>}
       <Card>
         <CardTitle>{t("ssh.connect")}</CardTitle>
-        <pre className="overflow-x-auto rounded bg-slate-100 p-3 text-sm dark:bg-slate-800">{`ssh -p ${o.port} ${o.username}@${o.host}\nsftp -P ${o.port} ${o.username}@${o.host}`}</pre>
+        <pre className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">{`ssh -p ${o.port} ${o.username}@${o.host}\nsftp -P ${o.port} ${o.username}@${o.host}`}</pre>
         <p className="mt-2 text-sm text-slate-500">{t("ssh.connectHelp", { shell: t(`ssh.shells.${o.shell}`) })}</p>
       </Card>
       {o.shell !== "none" && <TerminalCard accountId={accountId} />}
@@ -88,7 +88,7 @@ export function AccountSsh({ accountId }: { accountId: string }) {
           <Field id="ssh-name" label={t("ssh.name")}><Input id="ssh-name" required maxLength={64} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field id="ssh-key" label={t("ssh.publicKey")}>
             <textarea id="ssh-key" rows={3} required value={form.public_key} onChange={(e) => setForm({ ...form, public_key: e.target.value })} placeholder="ssh-ed25519 AAAA... me@laptop"
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
           </Field>
           <ErrorAlert error={add.error ?? remove.error} />
           <Button type="submit" variant="secondary" disabled={add.isPending || o.keys.length >= o.max}>{t("ssh.add")}</Button>
@@ -106,7 +106,7 @@ export function AccountSsh({ accountId }: { accountId: string }) {
         {privateKey && (
           <div className="space-y-2">
             <Alert kind="info">{t("ssh.privateOnce")}</Alert>
-            <textarea readOnly rows={8} value={privateKey} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
+            <textarea readOnly rows={8} value={privateKey} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" />
             <div className="flex gap-2">
               <Button type="button" onClick={download}>{t("ssh.download")}</Button>
               <Button type="button" variant="ghost" onClick={() => setPrivateKey("")}>{t("ssh.hide")}</Button>

@@ -37,7 +37,7 @@ function EngineSelect({ id, o, value, onChange }: { id: string; o: Overview; val
 function EngineBadge({ engine }: { engine: string }) {
   const { t } = useTranslation();
   if (engine !== "pgsql") return null;
-  return <span className="ml-2 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{t("databases.engines.pgsql")}</span>;
+  return <span className="ml-2 rounded-full bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900/40 dark:text-sky-300">{t("databases.engines.pgsql")}</span>;
 }
 
 /** How a grant reads: everything, read-only (PostgreSQL) or the privileges. */
@@ -47,7 +47,7 @@ function grantLabel(t: (k: string) => string, privileges: string[], engine: stri
   return privileges.join(", ");
 }
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 
 function formatSize(bytes: number | null | undefined) {
@@ -171,7 +171,7 @@ function Wizard({ accountId, o, onStarted }: { accountId: string; o: Overview; o
       </form>
       <div className="mt-3"><ErrorAlert error={run.error} /></div>
       {shown && (
-        <div className="mt-3 rounded-md bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
+        <div className="mt-3 rounded-xl bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
           <p className="mb-1 font-sans text-xs text-slate-500">{t("databases.connectionInfo")}</p>
           <div>DB_HOST={shown.host}</div>{shown.engine === "pgsql" && <div>DB_PORT=5432</div>}{shown.engine !== "pgsql" && shown.port > 0 && <div>DB_PORT={shown.port}</div>}<div>DB_NAME={shown.database}</div><div>DB_USER={shown.user}</div><div>DB_PASSWORD={shown.password}</div>
         </div>
@@ -281,7 +281,7 @@ function DatabaseRow({ d, prefix, onStarted }: { d: Database; prefix: string; on
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {d.engine === "mysql" && <>
           <select aria-label={t("databases.maintain.action")} value={action} onChange={(e) => setAction(e.target.value as typeof action)}
-            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900">
+            className="rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900">
             {(["check", "repair", "optimize"] as const).map((a) => <option key={a} value={a}>{t(`databases.maintain.${a}`)}</option>)}
           </select>
           <Button variant="ghost" disabled={maintain.isPending || (!!job && job.status !== "succeeded" && job.status !== "failed")} onClick={() => maintain.mutate()}>{t("databases.maintain.run")}</Button>
@@ -478,7 +478,7 @@ function RemoteCard({ accountId, onStarted }: { accountId: string; onStarted: (r
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mt-3 max-w-md space-y-3">
         <Field id="db-remote" label={t("databases.remote.hosts")}>
           <textarea id="db-remote" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={"192.0.2.10\n198.51.100.0/24"}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900" />
         </Field>
         <ErrorAlert error={save.error} />
         <Button type="submit" variant="secondary" disabled={save.isPending}>{t("common.save")}</Button>

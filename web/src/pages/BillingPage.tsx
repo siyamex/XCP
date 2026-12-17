@@ -89,7 +89,7 @@ function PriceRow({ plan }: { plan: Plan }) {
       <td className="px-4 py-3 font-medium">{plan.name}</td>
       <td className="px-4 py-3"><Input aria-label={t("billing.price")} className="w-24" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></td>
       <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
-      <td className="px-4 py-3"><select aria-label={t("billing.cycle")} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", "monthly", "yearly"].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select></td>
+      <td className="px-4 py-3"><select aria-label={t("billing.cycle")} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", "monthly", "yearly"].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select></td>
       <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
       <td className="px-4 py-3"><label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
       <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
@@ -133,7 +133,7 @@ function OrdersCard() {
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3">{o.package}{o.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
-      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.disputed && <span className="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
@@ -179,7 +179,7 @@ function SubscriptionsCard() {
       <td className="px-4 py-3">{s.username}<div className="text-xs text-slate-500">{s.email}</div></td>
       <td className="px-4 py-3">{s.package}<div className="text-xs text-slate-500">{money(s.amount_minor, s.currency)} · {t(`billing.cycles.${s.cycle}`)}</div></td>
       <td className="px-4 py-3">
-        <input type="date" aria-label={t("billing.paidUntil")} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+        <input type="date" aria-label={t("billing.paidUntil")} className="rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
           defaultValue={s.paid_until.slice(0, 10)} onChange={(e) => e.target.value && window.confirm(t("billing.confirmMove", { user: s.username, date: e.target.value })) && move.mutate({ id: s.account_id, until: e.target.value })} />
       </td>
       <td className="px-4 py-3">{t(`billing.subStates.${s.state}`)}</td>
@@ -279,7 +279,7 @@ function SummaryCard() {
   const s = q.data;
   const sum = (l: { amount_minor: number; currency: string }[]) => (l.length ? l.map((m) => money(m.amount_minor, m.currency)).join(" · ") : "-");
   const tile = (label: string, value: string | number, warn = false) => (
-    <div className={cn("rounded-md border p-3", warn ? "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-800")}>
+    <div className={cn("rounded-xl border p-3", warn ? "border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30" : "border-slate-200 dark:border-slate-800")}>
       <div className="text-xs text-slate-500">{label}</div>
       <div className="text-lg font-semibold">{value}</div>
     </div>

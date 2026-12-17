@@ -54,7 +54,7 @@ export function PluginsPage() {
             <Card key={p.id} className="space-y-2">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="font-semibold">{p.name} <span className="font-normal text-slate-500">{p.version}</span></div>
-                <span className={p.enabled ? "rounded bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300" : "rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400"}>{t(p.enabled ? "plugins.on" : "plugins.off")}</span>
+                <span className={p.enabled ? "rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300" : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400"}>{t(p.enabled ? "plugins.on" : "plugins.off")}</span>
                 <div className="ml-auto flex gap-2">
                   <Button variant="secondary" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: p.id, enabled: !p.enabled })}>{t(p.enabled ? "plugins.switchOff" : "plugins.switchOn")}</Button>
                   <Button variant="ghost" disabled={remove.isPending} onClick={() => { if (window.confirm(t("plugins.confirmRemove", { name: p.name }))) remove.mutate(p.id); }}>{t("plugins.uninstall")}</Button>

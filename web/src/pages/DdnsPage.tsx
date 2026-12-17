@@ -11,7 +11,7 @@ import { fmtDateTime } from "../lib/format";
 type Host = components["schemas"]["DDNSHost"];
 type Created = components["schemas"]["DDNSCreated"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Dynamic DNS (USR-DNS-06, ADR-0070): names that a router or script keeps pointed at its own address. */
 export function DdnsPage() {
@@ -132,7 +132,7 @@ function Token({ host, onClose }: { host: Created; onClose: () => void }) {
         <p className="font-semibold">{t("ddns.tokenFor", { name: host.fqdn })}</p>
         <p className="break-all font-mono text-sm">{host.token}</p>
         <p className="text-sm">{t("ddns.tokenOnce")}</p>
-        <pre className="overflow-x-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{lines.join("\n")}</pre>
+        <pre className="overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{lines.join("\n")}</pre>
         <p className="text-xs">{t("ddns.tokenHow")}</p>
         <Button variant="secondary" onClick={onClose}>{t("ddns.done")}</Button>
       </div>

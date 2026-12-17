@@ -10,7 +10,7 @@ import { fmtDateTime } from "../lib/format";
 type Provider = components["schemas"]["DNSProvider"];
 type Status = components["schemas"]["ZoneProviderStatus"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** External DNS providers, and which zones are kept at them as well (ADM-DNS-08, ADR-0107). */
 export function DnsProvidersPage() {
@@ -44,7 +44,7 @@ function ProvidersCard() {
       <ul className="space-y-2">{q.data.items.map((p) => <ProviderRow key={p.id} p={p} onChange={refresh} />)}</ul>
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
         <Field id="dp-kind" label={t("dnsProviders.kind")}>
-          <select id="dp-kind" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "cloudflare" | "route53" })}>
+          <select id="dp-kind" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "cloudflare" | "route53" })}>
             <option value="cloudflare">Cloudflare</option>
             <option value="route53">Amazon Route 53</option>
           </select>
@@ -68,10 +68,10 @@ function ProviderRow({ p, onChange }: { p: Provider; onChange: () => void }) {
   const save = useMutation({ mutationFn: () => unwrap(api.PUT("/server/dns-providers/{id}", { ...path, body: { api_token: token } })), onSuccess: () => { setToken(""); onChange(); } });
   const del = useMutation({ mutationFn: () => unwrap(api.DELETE("/server/dns-providers/{id}", path)), onSuccess: onChange });
   return (
-    <li className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <li className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{p.name}</span>
-        <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">{p.kind}</span>
+        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">{p.kind}</span>
         <span className="text-xs text-slate-500">{t("dnsProviders.zones", { n: p.zones })}</span>
         <span className="ml-auto flex gap-2">
           <Button variant="secondary" disabled={test.isPending} onClick={() => test.mutate()}>{t("dnsProviders.test")}</Button>

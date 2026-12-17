@@ -13,7 +13,7 @@ type Series = components["schemas"]["ResourceSeries"];
 type Point = components["schemas"]["ResourcePoint"];
 type Overview = components["schemas"]["ResourceOverview"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Resource use per account (ADM-SVC-06, USR-DASH-09, ADR-0073). */
 export function ResourcesPage() {
@@ -62,7 +62,7 @@ function Chart({ points, value, limit, format, color, title }: {
         <span className="font-medium">{title}</span>
         <span className="text-slate-500">{format(last)}{limit != null && ` / ${format(limit)}`}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full rounded border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900" role="img" aria-label={title} preserveAspectRatio="none">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900" role="img" aria-label={title} preserveAspectRatio="none">
         {limit != null && <line x1="0" x2={W} y1={y(limit)} y2={y(limit)} stroke="currentColor" strokeDasharray="6 4" className="text-red-400" />}
         <path d={d} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
         {hits.map((p) => <line key={p.at} x1={x(p.at)} x2={x(p.at)} y1="0" y2={H} stroke="currentColor" className="text-red-500/50" />)}

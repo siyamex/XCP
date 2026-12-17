@@ -6,7 +6,7 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 type ToolResult = { tool: string; action: string; folder: string; exit_code: number; output: string };
 
@@ -71,7 +71,7 @@ export function DevToolsCard({ accountId }: { accountId: string }) {
       {done && result && (
         <div className="space-y-1">
           <p className="text-sm">{result.exit_code === 0 ? t("devtools.ok") : t("devtools.failed", { code: result.exit_code })}</p>
-          <pre className="max-h-96 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{result.output || t("devtools.noOutput")}</pre>
+          <pre className="max-h-96 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{result.output || t("devtools.noOutput")}</pre>
         </div>
       )}
     </Card>

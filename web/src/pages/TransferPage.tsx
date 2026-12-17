@@ -11,7 +11,7 @@ import { generatePassword } from "../lib/password";
 type Source = components["schemas"]["TransferSource"];
 type TestResult = { fingerprint: string; pinned: boolean; panel: string; accounts: { user: string; domain: string; plan: string }[] };
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Transfers from other servers over SSH (ADM-MIG-04, ADR-0063). */
 export function TransferPage() {
@@ -48,13 +48,13 @@ export function TransferPage() {
         <CardTitle id="transfers" className="scroll-mt-24">{t("transfers.done")}</CardTitle>
         {transfers.data?.items.length === 0 && <p className="text-sm text-slate-500">{t("transfers.none")}</p>}
         {transfers.data?.items.map((x) => (
-          <details key={x.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+          <details key={x.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
             <summary className="cursor-pointer text-sm">
               <span className="font-medium">{x.source}: {x.remote_user} → {x.username}</span> · {fmtDateTime(x.created_at)} ·{" "}
               <span className={x.status === "failed" ? "text-red-700 dark:text-red-400" : x.status === "ok" ? "text-emerald-700 dark:text-emerald-400" : ""}>{t(`imports.statuses.${x.status}`)}</span>
               {x.import_id && <> · <a className="text-blue-700 hover:underline dark:text-blue-400" href="/imports#imports">{t("transfers.seeImport")}</a></>}
             </summary>
-            <pre className="mt-2 max-h-60 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{x.log.join("\n")}</pre>
+            <pre className="mt-2 max-h-60 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{x.log.join("\n")}</pre>
           </details>
         ))}
       </Card>
@@ -101,7 +101,7 @@ function SourceCard({ source }: { source: Source }) {
       <ErrorAlert error={test.error ?? forget.error ?? remove.error} />
       {r && (
         <div className="space-y-3">
-          {r.pinned && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t("transfers.pinned", { fp: r.fingerprint })}</p>}
+          {r.pinned && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t("transfers.pinned", { fp: r.fingerprint })}</p>}
           <table className="w-full text-left text-sm">
             <thead className="text-slate-500"><tr><th className="py-1" /><th>{t("transfers.account")}</th><th>{t("transfers.domain")}</th><th>{t("transfers.newName")}</th></tr></thead>
             <tbody>

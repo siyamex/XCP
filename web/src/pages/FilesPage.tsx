@@ -260,14 +260,14 @@ function DialogForm({ d, dir, accountId, op, onClose, onEdit, onGo, selected }: 
   };
   if (d.kind === "search") return <SearchForm accountId={accountId} dir={dir} onGo={onGo} onClose={onClose} />;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-900">
+    <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
       <label htmlFor="file-dialog" className="font-medium">{t(`files.dialogs.${d.kind}`, { name: entry?.name ?? "" })}</label>
       <Input id="file-dialog" className="max-w-md" autoFocus value={value} onChange={(e) => setValue(e.target.value)} required={d.kind !== "move"} />
       {d.kind === "chmod" && entry?.type === "dir" && (
         <label className="flex items-center gap-1"><input type="checkbox" checked={recursive} onChange={(e) => setRecursive(e.target.checked)} /> {t("files.recursive")}</label>
       )}
       {d.kind === "compress" && (
-        <select aria-label={t("files.format")} className="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900" value={format}
+        <select aria-label={t("files.format")} className="rounded-xl border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900" value={format}
           onChange={(e) => { const f = e.target.value as "zip" | "tar.gz"; setFormat(f); setValue(value.replace(/\.(zip|tar\.gz)$/, "") + "." + f); }}>
           <option value="zip">zip</option><option value="tar.gz">tar.gz</option>
         </select>
@@ -285,7 +285,7 @@ function SearchForm({ accountId, dir, onGo, onClose }: { accountId: string; dir:
     mutationFn: () => unwrap(api.GET("/accounts/{id}/files/search", { params: { path: { id: accountId }, query: { path: dir, q } } })),
   });
   return (
-    <div className="space-y-2 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-900">
+    <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
       <form onSubmit={(e) => { e.preventDefault(); search.mutate(); }} className="flex flex-wrap items-center gap-2">
         <Input aria-label={t("files.search")} autoFocus placeholder={t("files.searchHint")} className="max-w-md" value={q} onChange={(e) => setQ(e.target.value)} required />
         <Button type="submit" variant="secondary" disabled={search.isPending}>{t("files.search")}</Button>
@@ -373,7 +373,7 @@ function Editor({ accountId, path, onClose }: { accountId: string; path: string;
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>{path}</CardTitle>
         <div className="flex items-center gap-2 text-sm">
-          <select aria-label={t("files.encoding")} className="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+          <select aria-label={t("files.encoding")} className="rounded-xl border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
             value={encoding} onChange={(e) => setEncoding(e.target.value)}>
             {["utf-8", "iso-8859-1", "iso-8859-15", "windows-1252"].map((e) => <option key={e} value={e}>{e}</option>)}
           </select>

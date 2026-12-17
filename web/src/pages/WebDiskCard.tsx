@@ -60,12 +60,12 @@ function Row({ accountId, u, address, onChange }: { accountId: string; u: User; 
   const del = useMutation({ mutationFn: () => unwrap(api.DELETE("/accounts/{id}/webdisk/{uid}", p)), onSuccess: onChange });
   const [copied, setCopied] = useState(false);
   return (
-    <li className="space-y-1 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <li className="space-y-1 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm">{u.login}</span>
-        <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">/{u.folder}</span>
-        {u.read_only && <span className="rounded bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{t("webdisk.readOnlyBadge")}</span>}
-        {!u.enabled && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("webdisk.off")}</span>}
+        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">/{u.folder}</span>
+        {u.read_only && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{t("webdisk.readOnlyBadge")}</span>}
+        {!u.enabled && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{t("webdisk.off")}</span>}
         <span className="ml-auto flex flex-wrap gap-2">
           <Button variant="ghost" disabled={update.isPending} onClick={() => update.mutate({ read_only: !u.read_only })}>{u.read_only ? t("webdisk.allowWrite") : t("webdisk.makeReadOnly")}</Button>
           <Button variant="ghost" disabled={update.isPending} onClick={() => update.mutate({ enabled: !u.enabled })}>{u.enabled ? t("webdisk.switchOff") : t("webdisk.switchOn")}</Button>

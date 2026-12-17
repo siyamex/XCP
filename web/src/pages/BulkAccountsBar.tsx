@@ -8,7 +8,7 @@ import { usePackages } from "./PackagesPage";
 
 type Action = "suspend" | "unsuspend" | "change_package" | "message";
 
-const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const sel = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Suspend, unsuspend, change the package of, or write to the picked accounts (RSL-ACC-07, ADR-0078). */
 export function BulkAccountsBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
@@ -67,7 +67,7 @@ export function BulkAccountsBar({ ids, onDone }: { ids: string[]; onDone: () => 
         <form onSubmit={(e) => { e.preventDefault(); run(); }} className="max-w-2xl space-y-2">
           <Input aria-label={t("accounts.bulk.subject")} placeholder={t("accounts.bulk.subject")} maxLength={200} required value={subject} onChange={(e) => setSubject(e.target.value)} />
           <textarea aria-label={t("accounts.bulk.body")} placeholder={t("accounts.bulk.body")} rows={5} maxLength={8000} required value={body} onChange={(e) => setBody(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
           <p className="text-xs text-slate-500">{t("accounts.bulk.variables")}</p>
           <Button type="submit" disabled={busy || !subject.trim() || !body.trim()}>{t("accounts.bulk.send")}</Button>
         </form>

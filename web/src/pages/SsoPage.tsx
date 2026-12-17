@@ -115,7 +115,7 @@ function SamlForm({ v }: { v: Saml }) {
         <Field id="saml-xml" label={t("sso.samlMetadataXml")}><Input id="saml-xml" value={f.metadata_xml} placeholder={v.metadata_pasted ? t("sso.keep") : "<EntityDescriptor ...>"} onChange={set("metadata_xml")} /></Field>
       </div>
       {v.entity_id && (
-        <div className="rounded-md border border-slate-200 p-3 text-xs dark:border-slate-700">
+        <div className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
           <div className="font-medium">{t("sso.samlGive")}</div>
           <div>{t("sso.samlEntity")}: <code>{v.entity_id}</code></div>
           <div>{t("sso.samlAcs")}: <code>{v.acs_url}</code></div>

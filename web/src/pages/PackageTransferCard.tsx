@@ -67,7 +67,7 @@ export function PackageTransferCard() {
       </div>
       <ErrorAlert error={download.error} />
       <textarea
-        className="h-32 w-full rounded-md border border-slate-300 bg-white p-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+        className="h-32 w-full rounded-xl border border-slate-200 bg-white p-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
         value={text} onChange={(e) => { setText(e.target.value); setResult(undefined); }} placeholder={t("packageTransfer.placeholder")}
         aria-label={t("packageTransfer.title")} aria-invalid={bad}
       />

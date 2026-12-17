@@ -10,8 +10,8 @@ type Domain = components["schemas"]["Domain"];
 type Settings = components["schemas"]["WebSettings"];
 
 const ERROR_CODES = ["400", "401", "403", "404", "500", "502", "503"] as const;
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900";
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 const lines = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 

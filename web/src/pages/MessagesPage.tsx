@@ -10,7 +10,7 @@ import { JobNotice } from "../components/JobNotice";
 
 type Template = components["schemas"]["MessageTemplate"];
 
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Email to customers for admins and resellers: the welcome message and a message to all (RSL-ACC-09, RSL-UI-03). */
 export function MessagesPage() {
@@ -161,7 +161,7 @@ function TryIt({ subject, body }: { subject: string; body: string }) {
         <ErrorAlert error={preview.error ?? test.error} />
         {test.isSuccess && <Alert kind="success">{t("messages.testSent", { to: test.data.sent_to })}</Alert>}
         {preview.data && (
-          <div className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
+          <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
             <div className="mb-2 font-medium">{preview.data.subject}</div>
             <pre className="whitespace-pre-wrap font-sans text-slate-700 dark:text-slate-300">{preview.data.body}</pre>
           </div>

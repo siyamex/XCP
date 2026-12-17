@@ -116,12 +116,12 @@ export function LoginPage() {
               <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(false)}>{t("login.passkey")}</Button>
             )}
             {saml.data?.enabled && (
-              <a href="/api/v1/auth/saml/start" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+              <a href="/api/v1/auth/saml/start" className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                 {t("login.sso", { label: saml.data.label })}
               </a>
             )}
             {sso.data?.enabled && (
-              <a href="/api/v1/auth/oidc/start" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+              <a href="/api/v1/auth/oidc/start" className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                 {t("login.sso", { label: sso.data.label })}
               </a>
             )}
@@ -155,5 +155,5 @@ export function LoginPage() {
 function LoginMessage() {
   const b = useBranding().data;
   if (!b?.login_message) return null;
-  return <p className="mb-6 whitespace-pre-line rounded-md bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{b.login_message}</p>;
+  return <p className="mb-6 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{b.login_message}</p>;
 }

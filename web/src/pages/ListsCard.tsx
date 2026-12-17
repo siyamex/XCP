@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 
 type MailingList = components["schemas"]["MailingList"];
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Mailing lists on the account's domains, run by Mailman (USR-MAIL-14, ADR-0117). */
 export function ListsCard({ accountId }: { accountId: string }) {
@@ -34,7 +34,7 @@ export function ListsCard({ accountId }: { accountId: string }) {
           {d.lists.length === 0 && <p className="text-sm text-slate-500">{t("lists.none")}</p>}
           <ul className="space-y-2">
             {d.lists.map((l) => (
-              <li key={l.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <li key={l.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-mono text-sm font-semibold">{l.address}</span>
                   <span className="text-xs text-slate-500">{t("lists.members", { count: l.members })}</span>

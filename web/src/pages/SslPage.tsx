@@ -15,8 +15,8 @@ type DomainSSL = components["schemas"]["DomainSSL"];
 type Cert = components["schemas"]["Certificate"];
 type SettingsInput = components["schemas"]["SSLSettingsInput"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-const textareaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const textareaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
 
 const statusStyle: Record<string, string> = {
   ok: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
@@ -107,7 +107,7 @@ function DomainRow({ d, open, onToggle, onStarted }: { d: DomainSSL; open: boole
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
         <td className="px-4 py-3 font-medium">{d.display_name}</td>
         <td className="px-4 py-3">
-          <span className={cn("rounded px-2 py-0.5 text-xs font-medium", statusStyle[d.status] ?? statusStyle[""])}>{t(`ssl.statuses.${d.status || "none"}`)}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[d.status] ?? statusStyle[""])}>{t(`ssl.statuses.${d.status || "none"}`)}</span>
           {d.detail && <p className="mt-1 max-w-sm text-xs text-slate-500">{d.detail}</p>}
         </td>
         <td className="px-4 py-3">
@@ -278,7 +278,7 @@ function KeyTools({ domainId, onStarted }: { domainId: string; onStarted: (r: { 
       <p className="text-xs text-slate-500">{t("ssl.csr.help")}</p>
       <form onSubmit={(e) => { e.preventDefault(); csr.mutate(); }} className="flex flex-wrap items-end gap-2">
         <select aria-label={t("ssl.csr.keyType")} value={form.key_type} onChange={(e) => setForm({ ...form, key_type: e.target.value as "ecdsa" | "rsa" })}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
           <option value="ecdsa">ECDSA P-256</option><option value="rsa">RSA 2048</option>
         </select>
         {(["organization", "country", "state", "city"] as const).map((k) => (

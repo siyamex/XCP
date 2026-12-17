@@ -11,7 +11,7 @@ import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui
 type Entry = components["schemas"]["WAFEntry"];
 type Domain = components["schemas"]["WAFOverview"]["domains"][number];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** The web application firewall (ADM-SEC-04, USR-WEB-10, ADR-0064). */
 export function WAFPage() {

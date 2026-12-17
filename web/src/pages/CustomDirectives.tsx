@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Spinner } from "../components/ui
 
 type Include = { content: string; job_id?: string };
 
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const MAX = 16384;
 
 /** A text editor for custom Apache directives; saves only what Apache accepts. */
@@ -32,7 +32,7 @@ export function IncludeEditor({ queryKey, load, save, placeholder, max = MAX }: 
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate(value); }}>
       <textarea aria-label={t("includes.editor")} spellCheck={false} rows={8} maxLength={max} value={value} placeholder={placeholder}
         onChange={(e) => { m.reset(); setDraft(e.target.value); }}
-        className="w-full rounded-md border border-slate-300 bg-slate-950 px-3 py-2 font-mono text-xs leading-5 text-slate-100 placeholder:text-slate-500 dark:border-slate-700" />
+        className="w-full rounded-xl border border-slate-200 bg-slate-950 px-3 py-2 font-mono text-xs leading-5 text-slate-100 placeholder:text-slate-500 dark:border-slate-700" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>{t("includes.size", { used: new Blob([value]).size, max })}</span>
       </div>

@@ -136,7 +136,7 @@ function EditorForm({ initial, save: doSave, label }: { initial: Lang; save: (l:
   });
   const done = englishKeys.filter((k) => strings[k]).length;
   return (
-    <div className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <h3 className="font-semibold">{label} <span className="text-sm font-normal text-slate-500">{t("languages.progress", { done, total: englishKeys.length })}</span></h3>
       <div className="flex flex-wrap items-end gap-3">
         <Field id="lang-edit-name" label={t("languages.name")}><Input id="lang-edit-name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} /></Field>
@@ -148,7 +148,7 @@ function EditorForm({ initial, save: doSave, label }: { initial: Lang; save: (l:
           <div key={k} className="grid gap-1 md:grid-cols-2">
             <div className="text-sm"><div className="font-mono text-xs text-slate-500">{k}</div>{english[k]}</div>
             <textarea aria-label={k} rows={(english[k] ?? "").length > 80 ? 3 : 1} maxLength={4000} value={strings[k] ?? ""}
-              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+              className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
               onChange={(e) => { setStrings({ ...strings, [k]: e.target.value }); setSaved(false); }} />
           </div>
         ))}

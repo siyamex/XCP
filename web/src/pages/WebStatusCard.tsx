@@ -40,7 +40,7 @@ export function WebStatusCard() {
               ["requests", a.total_accesses.toLocaleString()],
               ["served", formatBytes(a.total_bytes)],
             ] as const).map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+              <div key={k} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
                 <dt className="text-xs text-slate-500">{t(`webStatus.${k}`)}</dt>
                 <dd className="mt-1 text-lg font-semibold tabular-nums">{v}</dd>
               </div>

@@ -97,7 +97,7 @@ export function BackupReportCard() {
               <tbody>
                 {r.accounts.map((a) => (
                   <tr key={a.account_id} className="border-t border-slate-100 align-top dark:border-slate-800">
-                    <td className="py-2 font-medium">{a.username}{a.stale && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("backupReport.stale")}</span>}</td>
+                    <td className="py-2 font-medium">{a.username}{a.stale && <span className="ml-2 rounded-full bg-amber-100 px-1.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("backupReport.stale")}</span>}</td>
                     <td className="py-2">{when(a.last_ok)}{a.last_ok && <span className="text-xs text-slate-500"> · {formatBytes(a.last_ok_size)}</span>}</td>
                     <td className="py-2">
                       {a.last_failed ? <span className="text-red-700 dark:text-red-400">{when(a.last_failed)}</span> : "-"}

@@ -16,7 +16,7 @@ export function HooksCard() {
       <ErrorAlert error={q.error} />
       {q.data && (
         <>
-          <p className="text-sm">{t("hooks.events")}: {q.data.events.map((e) => <code key={e} className="mr-2 rounded bg-slate-100 px-1 dark:bg-slate-800">{e}</code>)}</p>
+          <p className="text-sm">{t("hooks.events")}: {q.data.events.map((e) => <code key={e} className="mr-2 rounded-full bg-slate-100 px-1 dark:bg-slate-800">{e}</code>)}</p>
           {q.data.items.length === 0 && <p className="text-sm text-slate-500">{t("hooks.none")}</p>}
           {q.data.items.length > 0 && (
             <table className="w-full text-left text-sm">

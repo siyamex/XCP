@@ -67,7 +67,7 @@ export function GitPanel({ accountId }: { accountId: string }) {
       <Card className="space-y-2">
         <CardTitle>{t("git.configTitle")}</CardTitle>
         <p className="text-sm text-slate-500">{t("git.configHelp")}</p>
-        <pre className="rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{"# .xcp.yml\ndeploy:\n  - composer install --no-dev --no-interaction\n  - rsync -a --delete --exclude .git ./public/ ~/public_html/"}</pre>
+        <pre className="rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{"# .xcp.yml\ndeploy:\n  - composer install --no-dev --no-interaction\n  - rsync -a --delete --exclude .git ./public/ ~/public_html/"}</pre>
       </Card>
     </>
   );
@@ -121,7 +121,7 @@ function RepoCard({ repo, accountId, onSecret }: { repo: Repo; accountId: string
       {repo.remote && (
         <div className="space-y-1">
           <p className="text-xs font-medium">{t("git.deployKey")}</p>
-          <p className="break-all rounded bg-slate-100 p-2 font-mono text-[11px] dark:bg-slate-800">{repo.deploy_key}</p>
+          <p className="break-all rounded-xl bg-slate-100 p-2 font-mono text-[11px] dark:bg-slate-800">{repo.deploy_key}</p>
           <p className="text-xs text-slate-500">{t("git.deployKeyHelp")} {t("git.webhookHelp")} <span className="break-all font-mono">{webhookURL(repo.webhook)}</span></p>
         </div>
       )}
@@ -131,7 +131,7 @@ function RepoCard({ repo, accountId, onSecret }: { repo: Repo; accountId: string
         <Button variant="ghost" disabled={remove.isPending} onClick={() => { if (window.confirm(t("git.confirmRemove", { name: repo.name }))) remove.mutate(); }}>{t("common.delete")}</Button>
       </div>
       <ErrorAlert error={deploy.error ?? secret.error ?? remove.error} />
-      {output !== undefined && <pre className="max-h-80 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{output || t("devtools.noOutput")}</pre>}
+      {output !== undefined && <pre className="max-h-80 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{output || t("devtools.noOutput")}</pre>}
     </Card>
   );
 }

@@ -66,7 +66,7 @@ export function ApiExplorerPage() {
               const body = o.op.requestBody?.content?.["application/json"]?.schema;
               const ok = Object.entries(o.op.responses ?? {}).find(([code]) => code.startsWith("2"));
               return (
-                <div key={key} className="rounded border border-slate-100 dark:border-slate-800">
+                <div key={key} className="rounded-xl border border-slate-100 dark:border-slate-800">
                   <button type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm" onClick={() => setOpen(open === key ? undefined : key)}>
                     <span className={cn("w-16 rounded px-1.5 text-center font-mono text-xs uppercase", methodColor[o.method])}>{o.method}</span>
                     <span className="font-mono text-xs">{o.path}</span>
@@ -86,7 +86,7 @@ export function ApiExplorerPage() {
                       )}
                       {body && <details><summary className="cursor-pointer text-xs font-medium">{t("apiDocs.body")}</summary><pre className="overflow-x-auto font-mono text-xs">{JSON.stringify(resolve(spec, body), null, 2)}</pre></details>}
                       {ok && <details><summary className="cursor-pointer text-xs font-medium">{t("apiDocs.response", { code: ok[0] })}</summary><pre className="overflow-x-auto font-mono text-xs">{JSON.stringify(resolve(spec, ok[1]), null, 2)}</pre></details>}
-                      <pre className="overflow-x-auto rounded bg-slate-100 p-2 font-mono text-xs dark:bg-slate-800">{`curl -H "Authorization: Bearer xcp_..." ${o.method !== "get" ? `-X ${o.method.toUpperCase()} -H "Content-Type: application/json" -d '{...}' ` : ""}${origin}/api/v1${o.path}`}</pre>
+                      <pre className="overflow-x-auto rounded-xl bg-slate-100 p-2 font-mono text-xs dark:bg-slate-800">{`curl -H "Authorization: Bearer xcp_..." ${o.method !== "get" ? `-X ${o.method.toUpperCase()} -H "Content-Type: application/json" -d '{...}' ` : ""}${origin}/api/v1${o.path}`}</pre>
                     </div>
                   )}
                 </div>

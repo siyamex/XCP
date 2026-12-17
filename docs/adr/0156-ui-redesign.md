@@ -21,6 +21,8 @@ The look is changed in the shared pieces only, so every page follows without bei
 Dark mode keeps working: the same tints at 15% on dark. Resellers' branding (logo, colours in their CSS) applies as before.
 
 Verified: `tsc`, `vitest`, and screenshots in headless Chrome against the laptop panel (home light and dark, the accounts list, the login page, a 390px
-phone). Not verified: every one of the 104 pages by eye (pages with their own hand-made boxes keep their older, squarer corners until touched), a
+phone). Pages that draw their own controls were brought in line by one sweep of their class names (bordered inputs, selects and boxes 12px
+  and `slate-200`, status chips as pills, code blocks rounder; 87 files, classes only), checked on server settings, packages, DNS, SSL and the
+  firewall. Not verified: every one of the 104 pages by eye, a
 screen reader pass, or a reseller's custom CSS on top of the new look. Left out: the photo of clouds and the floating panel of the reference
 (asked to be removed). The sidebar hides and shows; checked in headless Chrome (hidden after the click, still hidden after a reload, back with the menu button).

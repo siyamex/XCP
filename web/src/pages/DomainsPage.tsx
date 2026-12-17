@@ -23,7 +23,7 @@ type Redirect = components["schemas"]["Redirect"];
 type Kind = components["schemas"]["DomainCreate"]["kind"];
 type Canonical = Domain["canonical"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 const kindStyle: Record<Domain["kind"], string> = {
   primary: "bg-brand/10 text-brand",
@@ -110,7 +110,7 @@ function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: 
                 )}
               </td>
               <td className="px-4 py-3">
-                <span className={cn("rounded px-2 py-0.5 text-xs font-medium", kindStyle[d.kind])}>{t(`domains.kinds.${d.kind}`)}</span>
+                <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", kindStyle[d.kind])}>{t(`domains.kinds.${d.kind}`)}</span>
                 {d.parent_name && <span className="ml-2 text-xs text-slate-500">{t(d.kind === "alias" ? "domains.showsSite" : "domains.under", { name: d.parent_name })}</span>}
               </td>
               <td className="px-4 py-3">

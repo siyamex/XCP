@@ -9,8 +9,8 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 type Spam = components["schemas"]["MailboxSpam"];
 type Mailbox = { id: string; address: string };
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900";
 const lines = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 /** The spam filter of a mailbox: on or off, how strict, Junk or delete, allow and block lists (USR-MAIL-08). */

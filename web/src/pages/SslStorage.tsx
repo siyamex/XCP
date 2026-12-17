@@ -10,8 +10,8 @@ import { fmtDate } from "../lib/format";
 type Stored = components["schemas"]["StoredCertificate"];
 type TLS = components["schemas"]["TLSSettings"];
 
-const textareaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
-const selectCls = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const textareaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
+const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Certificates the admin keeps and installs on any domain (ADM-SSL-03). */
 export function SslStorageCard() {
@@ -32,7 +32,7 @@ export function SslStorageCard() {
       </div>
       <p className="text-sm text-slate-500">{t("sslStore.help")}</p>
       {adding && (
-        <form className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+        <form className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
           <Field id="st-label" label={t("sslStore.label")}>
             <Input id="st-label" required maxLength={100} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder={t("sslStore.labelHint")} />
           </Field>
@@ -73,7 +73,7 @@ function StoredRow({ c }: { c: Stored }) {
   });
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   return (
-    <li className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+    <li className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{c.label}</p>

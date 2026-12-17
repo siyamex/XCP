@@ -29,7 +29,7 @@ export function FeatureListsPage() {
         {lists.data?.items.map((l) => (
           <Card key={l.id} className="flex items-center justify-between">
             <div>
-              <div className="font-medium">{l.name}{!l.own && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t("featureLists.fromAdmin")}</span>}</div>
+              <div className="font-medium">{l.name}{!l.own && <span className="ml-2 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t("featureLists.fromAdmin")}</span>}</div>
               <div className="text-sm text-slate-500">{t("featureLists.count", { count: l.features.length })}</div>
             </div>
             {l.own && <Button variant="secondary" onClick={() => setEditing(l)}>{t("common.edit")}</Button>}

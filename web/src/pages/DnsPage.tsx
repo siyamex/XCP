@@ -17,7 +17,7 @@ type RecordType = DNSRecord["type"];
 type MailRouting = Zone["mail_routing"];
 type Settings = components["schemas"]["DNSSettings"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const types: RecordType[] = ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "NS", "TLSA", "HTTPS", "SVCB"];
 // Types with separate fields in simple mode; the others take one value.
 const composed: RecordType[] = ["MX", "SRV", "CAA"];
@@ -113,7 +113,7 @@ export function ZonePage() {
             {(z.records ?? []).map((r) => (
               <tr key={r.id} className={cn("border-t border-slate-100 align-top dark:border-slate-800", editing?.id === r.id && "bg-brand/5")}>
                 <td className="px-4 py-2 font-mono text-xs">{r.name}</td>
-                <td className="px-4 py-2">{r.type}{r.managed && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300" title={t("dns.managedHint")}>{t("dns.managed")}</span>}</td>
+                <td className="px-4 py-2">{r.type}{r.managed && <span className="ml-2 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300" title={t("dns.managedHint")}>{t("dns.managed")}</span>}</td>
                 <td className="px-4 py-2">{r.ttl}</td>
                 <td className="max-w-md break-all px-4 py-2 font-mono text-xs">{r.content}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">
@@ -381,7 +381,7 @@ function BulkMailRouting() {
       <p className="text-sm text-slate-500">{t("dns.bulkMail.help")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <Field id="bulk-mail" label={t("dns.mail.title")}>
-          <select id="bulk-mail" className="rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+          <select id="bulk-mail" className="rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
             value={routing} onChange={(e) => setRouting(e.target.value as MailRouting)}>
             {(["auto", "local", "backup", "remote"] as const).map((r) => <option key={r} value={r}>{t(`dns.mail.${r}`)}</option>)}
           </select>
@@ -584,7 +584,7 @@ function DNSSECCard({ zone }: { zone: Zone }) {
           {d.keys.flatMap((k) => k.ds).length > 0 && (
             <div className="space-y-1">
               <p className="text-xs font-medium">{t("dns.dnssec.ds")}</p>
-              {d.keys.flatMap((k) => k.ds).map((ds) => <p key={ds} className="break-all rounded bg-slate-100 p-2 font-mono text-[11px] dark:bg-slate-800">{ds}</p>)}
+              {d.keys.flatMap((k) => k.ds).map((ds) => <p key={ds} className="break-all rounded-xl bg-slate-100 p-2 font-mono text-[11px] dark:bg-slate-800">{ds}</p>)}
               <p className="text-xs text-slate-500">{t("dns.dnssec.dsHelp")}</p>
             </div>
           )}

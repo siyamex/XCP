@@ -11,7 +11,7 @@ import { UptimeCard } from "./UptimeCard";
 type Bandwidth = components["schemas"]["Bandwidth"];
 type Bytes = components["schemas"]["Bytes"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 export function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
@@ -153,7 +153,7 @@ export function LogsCard({ accountId }: { accountId: string }) {
         <a className="text-sm text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/accounts/${accountId}/logs/${kind}/download`}>{t("stats.download")}</a>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); setSearch(filter); }} className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <div className="flex rounded-md border border-slate-300 dark:border-slate-700" role="tablist">
+        <div className="flex rounded-xl border border-slate-200 dark:border-slate-700" role="tablist">
           {(["access", "error", "php", "slow"] as const).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k}
               className={`px-3 py-1.5 ${kind === k ? "bg-slate-200 font-medium dark:bg-slate-800" : ""}`} onClick={() => setKind(k)}>{t(`stats.${k}Log`)}</button>
@@ -185,7 +185,7 @@ export function VisitorsCard({ accountId }: { accountId: string }) {
   const [shown, setShown] = useState<string>();
   const url = (fresh: boolean) => `/api/v1/accounts/${encodeURIComponent(accountId)}/stats/visitors?` +
     new URLSearchParams({ domain, days: String(days), ...(fresh ? { fresh: "1", t: String(Date.now()) } : {}) }).toString();
-  const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+  const sel = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
   return (
     <Card className="space-y-3">
       <CardTitle id="visitors" className="scroll-mt-24">{t("stats.visitors")}</CardTitle>
@@ -204,7 +204,7 @@ export function VisitorsCard({ accountId }: { accountId: string }) {
       </div>
       {shown && (
         <iframe key={shown} src={shown} title={t("stats.visitors")} sandbox="allow-scripts"
-          className="h-[80vh] w-full rounded border border-slate-200 bg-white dark:border-slate-700" />
+          className="h-[80vh] w-full rounded-xl border border-slate-200 bg-white dark:border-slate-700" />
       )}
     </Card>
   );

@@ -136,12 +136,12 @@ function Row({ a, onChange }: { a: Account; onChange: () => void }) {
   const password = useMutation({ mutationFn: () => unwrap(api.PUT("/mofh/accounts/{id}/password", { ...p, body: { password: pw } })), onSuccess: () => setPw("") });
   const move = useMutation({ mutationFn: () => unwrap(api.PUT("/mofh/accounts/{id}/plan", { ...p, body: { plan } })), onSuccess: () => { setPlan(""); onChange(); } });
   return (
-    <li className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <li className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm">{a.username}</span>
         {a.vp_username && <span className="font-mono text-xs text-slate-500">{a.vp_username}</span>}
         <span className="text-sm">{a.domain}</span>
-        <span className="rounded bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">{a.plan}</span>
+        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs dark:bg-slate-800">{a.plan}</span>
         <span className={`rounded px-2 py-0.5 text-xs ${a.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"}`}>{t(`mofh.status.${a.status}`)}</span>
         <span className="ml-auto flex gap-2">
           {a.status === "active"

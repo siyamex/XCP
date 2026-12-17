@@ -16,7 +16,7 @@ import { fmtDateTime } from "../lib/format";
 type Setup = components["schemas"]["ServerSetup"];
 type SettingItem = components["schemas"]["SettingItem"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Server settings for admins: setup, global settings, updates, reboot (ADM-SRV-01, 02, 05, 06, 08). */
 export function SettingsPage() {
@@ -169,7 +169,7 @@ function RootAccessCard() {
       <ErrorAlert error={keys.error ?? add.error ?? remove.error} />
       <div>
         <h3 className="mb-1 text-sm font-medium">{t("rootAccess.keys")}</h3>
-        <ul className="divide-y divide-slate-100 rounded border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm dark:divide-slate-800 dark:border-slate-800">
           {keys.data?.items.map((k) => (
             <li key={k.fingerprint} className="flex items-center justify-between gap-2 px-3 py-2">
               <span className="min-w-0"><span className="font-mono text-xs">{k.type} {k.fingerprint}</span> <span className="text-slate-500">{k.comment}</span>{k.options && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">({t("rootAccess.options")})</span>}</span>

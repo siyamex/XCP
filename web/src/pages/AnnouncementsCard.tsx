@@ -12,7 +12,7 @@ import { fmtDate, fmtDateTime } from "../lib/format";
 type Input = components["schemas"]["AnnouncementInput"];
 type Announcement = components["schemas"]["Announcement"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 // datetime-local works in local time without a zone.
 function toLocal(iso?: string | null) {
@@ -59,7 +59,7 @@ export function AnnouncementsCard() {
             <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
               <div className="min-w-0">
                 <div className="font-medium">
-                  {a.level === "warning" && <span className="mr-2 rounded bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">{t("announcements.warning")}</span>}
+                  {a.level === "warning" && <span className="mr-2 rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 dark:bg-amber-900 dark:text-amber-100">{t("announcements.warning")}</span>}
                   {a.title}
                 </div>
                 <div className="text-xs text-slate-500">
@@ -80,7 +80,7 @@ export function AnnouncementsCard() {
         <Field id="an-title" label={t("announcements.titleField")}><Input id="an-title" required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <Field id="an-body" label={t("announcements.body")}>
           <textarea id="an-body" rows={4} maxLength={4000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
         </Field>
         <div className="grid gap-3 sm:grid-cols-4">
           {isAdmin && (
@@ -123,7 +123,7 @@ export function DashboardAnnouncements() {
   return (
     <section aria-label={t("announcements.title")} className="space-y-3">
       {items.map((a) => (
-        <div key={a.id} className={cn("rounded-md border px-4 py-3 text-sm",
+        <div key={a.id} className={cn("rounded-xl border px-4 py-3 text-sm",
           a.level === "warning" ? "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950" : "border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950")}>
           <div className="flex items-start justify-between gap-2">
             <div className="font-medium">{a.title}</div>

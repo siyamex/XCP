@@ -60,7 +60,7 @@ export function NodesPage() {
         <Card className="space-y-2">
           <CardTitle>{t("nodes.bundleTitle", { name: bundle.node })}</CardTitle>
           <p className="text-sm text-slate-500">{t("nodes.bundleHelp")}</p>
-          <pre className="max-h-48 overflow-auto rounded bg-slate-100 p-2 text-xs dark:bg-slate-800">{bundle.b.command}</pre>
+          <pre className="max-h-48 overflow-auto rounded-xl bg-slate-100 p-2 text-xs dark:bg-slate-800">{bundle.b.command}</pre>
           <div className="flex gap-2"><Button type="button" onClick={download}>{t("nodes.download")}</Button><Button type="button" variant="ghost" onClick={() => setBundle(undefined)}>{t("nodes.bundleDone")}</Button></div>
         </Card>
       )}
@@ -72,7 +72,7 @@ export function NodesPage() {
                 <span className="font-semibold">{n.name}</span>
                 <span className={`rounded px-2 py-0.5 text-xs ${tone(n.status)}`}>{t(`nodes.status.${n.status}`)}</span>
                 <span className="font-mono text-slate-500">{n.address}</span>
-                {n.outbound && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">{t("nodes.outboundTag")}</span>}
+                {n.outbound && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">{t("nodes.outboundTag")}</span>}
                 <span className="ml-auto text-slate-500">{t("nodes.accounts", { count: n.accounts })}</span>
               </div>
               <div className="text-xs text-slate-500">{n.hostname && `${n.hostname} · `}{n.version && `${n.version} · `}{t("nodes.publicIp")}: {n.public_ip || "-"}</div>

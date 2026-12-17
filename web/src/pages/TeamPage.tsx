@@ -57,11 +57,11 @@ function AreaPicker({ areas, value, onChange }: { areas: Area[]; value: string[]
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
         {areas.map((a) => (
-          <label key={a.name} className="flex cursor-pointer items-start gap-2 rounded-md border border-slate-200 p-2 text-sm dark:border-slate-800">
+          <label key={a.name} className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 p-2 text-sm dark:border-slate-800">
             <input type="checkbox" className="mt-1" checked={value.includes(a.name)} onChange={() => toggle(a.name)} />
             <span>
               <span className="font-medium">{t(`team.areas.${a.name}.name`)}</span>
-              {a.full && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{t("team.full")}</span>}
+              {a.full && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{t("team.full")}</span>}
               <span className="block text-xs text-slate-500">{t(`team.areas.${a.name}.hint`)}</span>
             </span>
           </label>
@@ -139,7 +139,7 @@ function MemberRow({ m, areas, onDone }: { m: Member; areas: Area[]; onDone: () 
       </div>
       {!editing ? (
         <div className="flex flex-wrap gap-1">
-          {m.permissions.map((p) => <span key={p} className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t(`team.areas.${p}.name`)}</span>)}
+          {m.permissions.map((p) => <span key={p} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t(`team.areas.${p}.name`)}</span>)}
         </div>
       ) : (
         <div className="space-y-2">

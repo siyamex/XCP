@@ -9,7 +9,7 @@ import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui
 type Rec = components["schemas"]["ZoneTemplateRecord"];
 
 const types = ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA"];
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** The reseller's own zone template for their customers' new domains (RSL-DNS-03, ADR-0081). */
 export function ResellerDnsTemplatePage() {

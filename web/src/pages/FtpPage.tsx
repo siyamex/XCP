@@ -13,7 +13,7 @@ import { generatePassword } from "../lib/password";
 type Overview = components["schemas"]["FTPOverview"];
 type Login = components["schemas"]["FTPAccount"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** FTP: the account's FTP logins (USR-FTP-01). */
 export function FtpPage() {
@@ -138,7 +138,7 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
       <p className="mt-2 text-xs text-slate-500">{t("ftp.folderHint")}</p>
       <div className="mt-3"><ErrorAlert error={create.error} /></div>
       {shown && (
-        <div className="mt-3 rounded-md bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
+        <div className="mt-3 rounded-xl bg-slate-50 p-3 font-mono text-sm dark:bg-slate-900">
           <p className="mb-1 font-sans text-xs text-slate-500">{t("ftp.shownOnce")}</p>
           <div>{t("ftp.server")}: {o.server}</div><div>{t("ftp.login")}: {shown.login}</div><div>{t("databases.password")}: {shown.password}</div>
         </div>
@@ -165,7 +165,7 @@ function LoginRow({ l, onStarted }: { l: Login; onStarted: (r: { job_id?: string
   return (
     <>
       <tr className="border-t border-slate-100 align-top dark:border-slate-800">
-        <td className="px-4 py-3 font-medium">{l.login}{l.require_tls && <span className="ml-2 rounded bg-emerald-100 px-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">FTPS</span>}</td>
+        <td className="px-4 py-3 font-medium">{l.login}{l.require_tls && <span className="ml-2 rounded-full bg-emerald-100 px-1.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">FTPS</span>}</td>
         <td className="px-4 py-3 font-mono text-xs">{folderLabel(l.folder, t)}</td>
         <td className="px-4 py-3">{l.quota_mb ? `${l.quota_mb} MB` : <span className="text-slate-500">{t("ftp.noQuota")}</span>}</td>
         <td className="whitespace-nowrap px-4 py-3 text-right">

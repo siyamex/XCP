@@ -32,7 +32,7 @@ const statusStyle: Record<Status, string> = {
 
 export function StatusBadge({ status }: { status: Status }) {
   const { t } = useTranslation();
-  return <span className={cn("rounded px-2 py-0.5 text-xs font-medium", statusStyle[status])}>{t(`accounts.statuses.${status}`)}</span>;
+  return <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[status])}>{t(`accounts.statuses.${status}`)}</span>;
 }
 
 export function AccountsPage() {
@@ -60,7 +60,7 @@ export function AccountsPage() {
       <div className="flex flex-wrap gap-2">
         <Input className="max-w-xs" placeholder={t("accounts.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("accounts.status")}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
           <option value="">{t("accounts.allStatuses")}</option>
           {(Object.keys(statusStyle) as Status[]).map((s) => <option key={s} value={s}>{t(`accounts.statuses.${s}`)}</option>)}
         </select>
@@ -93,7 +93,7 @@ export function AccountsPage() {
                   </td>
                   <td className="px-4 py-3">{a.primary_domain}</td>
                   <td className="px-4 py-3">{a.package_name}</td>
-                  <td className="px-4 py-3"><StatusBadge status={a.status} />{a.demo && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("accounts.demoBadge")}</span>}</td>
+                  <td className="px-4 py-3"><StatusBadge status={a.status} />{a.demo && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("accounts.demoBadge")}</span>}</td>
                   <td className="px-4 py-3">{fmtDate(a.created_at)}</td>
                 </tr>
               ))}
@@ -125,7 +125,7 @@ function MoveBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ["accounts"] }); if (r.items.every((x) => !x.error)) onDone(); },
   });
   const failed = move.data?.items.filter((x) => x.error) ?? [];
-  const sel = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+  const sel = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
   return (
     <Card className="space-y-3">
       <form onSubmit={(e) => { e.preventDefault(); move.mutate(); }} className="flex flex-wrap items-end gap-2">
@@ -161,7 +161,7 @@ function PHPSelect({ id, value, onChange }: { id: string; value: string; onChang
   const { t } = useTranslation();
   const versions = usePHPVersions().data?.items ?? [];
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
       <option value="">{t("accounts.phpDefault", { version: versions[versions.length - 1] ?? "?" })}</option>
       {versions.map((v) => <option key={v} value={v}>PHP {v}</option>)}
     </select>
@@ -221,7 +221,7 @@ export function AccountCreatePage() {
         </Field>
         <Field id="package" label={t("accounts.package")}>
           <select id="package" required value={form.package_id} onChange={set("package_id")}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
             {packages.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
@@ -234,7 +234,7 @@ export function AccountCreatePage() {
         {nodes.data && nodes.data.items.length > 0 && (
           <Field id="node" label={t("accounts.node")}>
             <select id="node" value={form.node_id} onChange={set("node_id")}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
               <option value="">{t("accounts.nodeThis")}</option>
               {nodes.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
             </select>
@@ -351,7 +351,7 @@ export function AccountDetailPage() {
         <form onSubmit={(e) => { e.preventDefault(); update.mutate(); }} className="grid gap-4 md:grid-cols-2">
           <Field id="pkg" label={t("accounts.package")}>
             <select id="pkg" value={packageId} onChange={(e) => setPackageId(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
               {packages.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </Field>
@@ -432,7 +432,7 @@ export function AccountDetailPage() {
             <div className="flex-1">
               <Field id="move-to" label={t("accounts.moveTo")}>
                 <select id="move-to" value={moveTo ?? a.node_id ?? ""} onChange={(e) => setMoveTo(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
                   <option value="">{t("accounts.nodeThis")}</option>
                   {nodeList.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
                 </select>
@@ -459,7 +459,7 @@ export function AccountDetailPage() {
             <div className="flex-1">
               <Field id="move-db-to" label={t("accounts.moveTo")}>
                 <select id="move-db-to" value={dbTo ?? "__"} onChange={(e) => setDbTo(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
                   <option value="__" disabled>{t("accounts.moveDbChoose")}</option>
                   <option value="">{t("accounts.moveDbLocal")}</option>
                   {dbServers.data.items.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -559,7 +559,7 @@ function NoteCard({ id, onSaved }: { id: string; onSaved: () => void }) {
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="max-w-2xl space-y-3">
         <Field id="acc-note" label={t("accounts.note.note")}>
           <textarea id="acc-note" rows={4} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
         </Field>
         <Field id="acc-tags" label={t("accounts.note.tags")}>
           <Input id="acc-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="vip, late-payer" />

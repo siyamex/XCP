@@ -46,7 +46,7 @@ export function PluginFramePage() {
     <div className="space-y-2">
       {toast && <Alert kind="info">{toast}</Alert>}
       <iframe ref={frame} title={t("plugins.frame")} src={q.data.url} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
-        className="h-[calc(100vh-9rem)] w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700" />
+        className="h-[calc(100vh-9rem)] w-full rounded-xl border border-slate-200 bg-white dark:border-slate-700" />
     </div>
   );
 }

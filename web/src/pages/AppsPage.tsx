@@ -12,7 +12,7 @@ import { cn } from "../lib/cn";
 type App = components["schemas"]["WebApp"];
 type Overview = components["schemas"]["AppsOverview"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 const stateStyle: Record<string, string> = {
   active: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
@@ -148,7 +148,7 @@ function AppCard({ app, onStarted, onChanged }: { app: App; onStarted: (r: { job
             {app.kind === "node" ? "Node.js" : `Python (${app.mode.toUpperCase()})`} · ~/{app.root} · {app.entry} · {t("apps.port", { port: app.port })}
           </p>
         </div>
-        <span className={cn("rounded px-2 py-0.5 text-xs font-medium", stateStyle[app.state] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", stateStyle[app.state] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
           {app.enabled ? (app.state || t("apps.unknown")) : t("apps.stopped")}
         </span>
       </div>
@@ -180,7 +180,7 @@ function EditForm({ app, onSaved }: { app: App; onSaved: (r: { job_id?: string }
     onSuccess: onSaved,
   });
   return (
-    <form className="space-y-3 rounded-md bg-slate-50 p-3 dark:bg-slate-900/50" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form className="space-y-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-3">
         {app.kind === "python" && (
           <Field id={`m-${app.id}`} label={t("apps.mode")}>
@@ -213,5 +213,5 @@ function Logs({ id }: { id: string }) {
   });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
-  return <pre className="max-h-96 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{q.data.text || t("apps.noLogs")}</pre>;
+  return <pre className="max-h-96 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{q.data.text || t("apps.noLogs")}</pre>;
 }

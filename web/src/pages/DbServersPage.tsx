@@ -42,7 +42,7 @@ export function DbServersPage() {
             <Card key={s.id} className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-semibold">{s.name}</span>
-                {s.default && <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">{t("dbServers.default")}</span>}
+                {s.default && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900/40 dark:text-green-300">{t("dbServers.default")}</span>}
                 <span className="font-mono text-slate-500">{s.host}:{s.port}</span>
                 <span className="ml-auto text-slate-500">{t("dbServers.accounts", { count: s.accounts })}</span>
               </div>
@@ -71,7 +71,7 @@ export function DbServersPage() {
           </Field>
           <div className="sm:col-span-2">
             <Field id="dbs-ca" label={t("dbServers.ca")}>
-              <textarea id="dbs-ca" rows={4} className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" value={f.ca} onChange={set("ca")} />
+              <textarea id="dbs-ca" rows={4} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900" value={f.ca} onChange={set("ca")} />
               <p className="mt-1 text-xs text-slate-500">{t("dbServers.caHelp")}</p>
             </Field>
           </div>

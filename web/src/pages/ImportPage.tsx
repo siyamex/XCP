@@ -13,7 +13,7 @@ import { ImportUploadCard } from "./ImportUpload";
 
 type Manifest = components["schemas"]["ImportManifest"];
 
-const selectClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 function size(n: number) {
   return n > 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} GB` : `${Math.max(1, Math.round(n / (1 << 20)))} MB`;
@@ -77,14 +77,14 @@ export function ImportPage() {
         <CardTitle id="imports" className="scroll-mt-24">{t("imports.done")}</CardTitle>
         {imports.data?.items.length === 0 && <p className="text-sm text-slate-500">{t("imports.none")}</p>}
         {imports.data?.items.map((i) => (
-          <details key={i.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+          <details key={i.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
             <summary className="cursor-pointer text-sm">
               <span className="font-medium">{i.old_user} → {i.username}</span> · {i.file} · {fmtDateTime(i.created_at)} ·{" "}
               <span className={i.status === "failed" ? "text-red-700 dark:text-red-400" : i.status === "ok" ? "text-emerald-700 dark:text-emerald-400" : ""}>{t(`imports.statuses.${i.status}`)}</span>
               {i.warnings.length > 0 && <> · {t("imports.warningCount", { count: i.warnings.length })}</>}
             </summary>
             <div className="mt-2 grid gap-3 md:grid-cols-2">
-              <pre className="max-h-72 overflow-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{i.log.join("\n")}</pre>
+              <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{i.log.join("\n")}</pre>
               <ul className="max-h-72 list-disc overflow-auto pl-5 text-xs text-amber-800 dark:text-amber-300">{i.warnings.map((w, n) => <li key={n}>{w}</li>)}</ul>
             </div>
           </details>
@@ -118,7 +118,7 @@ function ManifestCard({ file, m, onStarted }: { file: string; m: Manifest; onSta
       </div>
       <p className="text-sm text-slate-500">{t("imports.home", { size: size(m.home_bytes) })}</p>
       {m.warnings.length > 0 && (
-        <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <p className="font-medium">{t("imports.warnings")}</p>
           <ul className="list-disc pl-5">{m.warnings.map((w, n) => <li key={n}>{w}</li>)}</ul>
         </div>

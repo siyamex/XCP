@@ -123,14 +123,14 @@ function SkeletonCard() {
         : (
           <div className="space-y-2 text-sm">
             <p>{v.inherited ? t("skeleton.inherited", { count: v.files }) : t("skeleton.own", { count: v.files, size: bytes(v.bytes) })}</p>
-            <ul className="max-h-48 overflow-y-auto rounded border border-slate-100 p-2 font-mono text-xs dark:border-slate-800">
+            <ul className="max-h-48 overflow-y-auto rounded-xl border border-slate-100 p-2 font-mono text-xs dark:border-slate-800">
               {files.slice(0, 200).map((e) => <li key={e.path}>{e.path}{e.exec && " *"}</li>)}
               {files.length > 200 && <li>…</li>}
             </ul>
           </div>
         ))}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
+        <label className="cursor-pointer rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">
           {v?.own ? t("skeleton.replace") : t("skeleton.upload")}
           <input type="file" accept=".zip,.tar,.tar.gz,.tgz" className="sr-only" disabled={upload.isPending}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
@@ -227,7 +227,7 @@ export function PackageEditPage() {
         </Field>
         <Field id="fl" label={t("packages.featureList")}>
           <select id="fl" required value={featureListId} onChange={(e) => setFeatureListId(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
             {lists.data?.items.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </Field>
@@ -251,7 +251,7 @@ export function PackageEditPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Field id="shell" label={t("packages.limits.shell")}>
             <select id="shell" value={shell} onChange={(e) => setShell(e.target.value as typeof shell)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
               {(["none", "jailed", "full"] as const).map((s) => <option key={s} value={s}>{t(`packages.shell.${s}`)}</option>)}
             </select>
           </Field>

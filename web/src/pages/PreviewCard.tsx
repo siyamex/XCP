@@ -9,7 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Spinner } from "../components/ui
 
 type Domain = components["schemas"]["Domain"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** A temporary name to look at a site before its DNS points here (USR-DOM-08, ADR-0088). */
 export function PreviewCard({ domains }: { domains: Domain[] }) {

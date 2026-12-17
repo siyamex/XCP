@@ -12,8 +12,8 @@ type Destination = components["schemas"]["BackupDestination"];
 type Input_ = components["schemas"]["BackupDestinationInput"];
 type Copy = components["schemas"]["RemoteCopy"];
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-const areaClass = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const areaClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900";
 
 /** True where the destinations are the signed-in reseller's or customer's own, not the server's (ADR-0093). */
 export const OwnCtx = createContext(false);
@@ -111,7 +111,7 @@ function DestinationRow({ d }: { d: Destination }) {
     onSuccess: refresh,
   });
   return (
-    <div className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
+    <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-medium">{d.name}</span> <span className="text-xs text-slate-500">{t(`backups.destinations.${d.kind}`)}</span>
@@ -246,7 +246,7 @@ function AddDestination() {
       )}
       {(f.kind === "gdrive" || f.kind === "dropbox") && (
         <div className="space-y-3">
-          <div className="rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+          <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
             <p>{t("backups.destinations.tokenHow")}</p>
             <pre className="mt-2 overflow-x-auto rounded bg-slate-900 px-3 py-2 font-mono text-xs text-slate-100">rclone authorize "{f.kind === "gdrive" ? "drive" : "dropbox"}"</pre>
             <p className="mt-2 text-xs text-slate-500">{t("backups.destinations.tokenHint")}</p>

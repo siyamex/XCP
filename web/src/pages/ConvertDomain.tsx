@@ -5,7 +5,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Field, Input } from "../components/ui";
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Makes an account of its own of an addon domain (ADM-ACC-17, ADR-0096). */
 export function ConvertDomain({ domainId, name, onDone }: { domainId: string; name: string; onDone: () => void }) {

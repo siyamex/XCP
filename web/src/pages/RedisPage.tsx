@@ -56,7 +56,7 @@ export function RedisPanel({ accountId }: { accountId: string }) {
         <ErrorAlert error={set.error ?? flush.error} />
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("redis.connect")}</p>
-          <pre className="overflow-x-auto rounded bg-slate-950 p-3 font-mono text-xs text-slate-100">{`# ${t("redis.socket")}\n${r.socket}\n\n# WordPress (Redis Object Cache) in wp-config.php\ndefine('WP_REDIS_SCHEME', 'unix');\ndefine('WP_REDIS_PATH', '${r.socket}');`}</pre>
+          <pre className="overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{`# ${t("redis.socket")}\n${r.socket}\n\n# WordPress (Redis Object Cache) in wp-config.php\ndefine('WP_REDIS_SCHEME', 'unix');\ndefine('WP_REDIS_PATH', '${r.socket}');`}</pre>
         </div>
       </Card>
     </>

@@ -12,7 +12,7 @@ type Settings = components["schemas"]["BrandingSettings"];
 
 type TextKey = "product_name" | "color" | "footer" | "login_message" | "custom_css";
 
-const textArea = "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const textArea = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** White-label branding for admins and resellers (ADM-UI-01). */
 export function BrandingPage() {
@@ -44,7 +44,7 @@ export function BrandingPage() {
             <Field id="b-name" label={t("branding.productName")}><Input id="b-name" maxLength={40} placeholder="XCP" value={s.product_name} onChange={(e) => set("product_name", e.target.value)} /></Field>
             <Field id="b-color" label={t("branding.color")}>
               <div className="flex gap-2">
-                <input type="color" aria-label={t("branding.color")} value={s.color || "#2563eb"} onChange={(e) => set("color", e.target.value)} className="h-10 w-14 rounded border border-slate-300 dark:border-slate-700" />
+                <input type="color" aria-label={t("branding.color")} value={s.color || "#2563eb"} onChange={(e) => set("color", e.target.value)} className="h-10 w-14 rounded-xl border border-slate-300 dark:border-slate-700" />
                 <Input id="b-color" value={s.color} placeholder="#2563eb" onChange={(e) => set("color", e.target.value)} />
                 {s.color && <Button type="button" variant="ghost" onClick={() => set("color", "")}>{t("branding.reset")}</Button>}
               </div>

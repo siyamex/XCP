@@ -6,7 +6,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Button, Card, CardTitle } from "../components/ui";
 
-const selectClass = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Give the mail files the owner and modes Dovecot expects (ADM-MAIL-10, ADR-0086). */
 export function MailPermissionsCard() {
