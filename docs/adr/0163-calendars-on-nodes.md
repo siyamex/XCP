@@ -25,7 +25,7 @@ panel refused mailboxes of accounts on a node, and the node's Radicale listens o
 ## Not done
 
 Calendars are not moved when an account moves between servers (the mailbox's mail goes with the home; Radicale's collections are in
-`/var/lib/radicale` on the server that had them). Mailing lists for accounts on a node.
+`/var/lib/radicale` on the server that had them). (Mailing lists of accounts on a node: since ADR-0164.)
 
 ## Verification
 

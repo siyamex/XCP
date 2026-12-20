@@ -42,8 +42,11 @@ func (s *Server) UserHelperTunnel(stream grpc.BidiStreamingServer[agentv1.Tunnel
 	if err := checkTunnelHead(head); err != nil {
 		return err
 	}
-	if head.GetTarget() == tunnelCalendar {
+	switch head.GetTarget() {
+	case tunnelCalendar:
 		return s.serveCalendar(ctx, stream, head)
+	case TunnelMailman:
+		return s.serveMailman(ctx, stream, head)
 	}
 	if head.GetTarget() != "" {
 		return status.Error(codes.InvalidArgument, "target")
@@ -195,9 +198,13 @@ func (t *TunnelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	head := &agentv1.TunnelMessage{Username: t.Username, Method: req.Method, Path: req.URL.EscapedPath(), Query: req.URL.RawQuery, Target: t.Target, Mailbox: t.Mailbox}
-	if t.Target == tunnelCalendar {
+	if t.Target == tunnelCalendar || t.Target == TunnelMailman {
+		keep := calendarRequestHeaders
+		if t.Target == TunnelMailman {
+			keep = []string{"Content-Type"}
+		}
 		head.Headers = map[string]string{}
-		for _, k := range calendarRequestHeaders {
+		for _, k := range keep {
 			if v := req.Header.Get(k); v != "" {
 				head.Headers[k] = v
 			}
@@ -363,6 +370,13 @@ func (t *fakeTunnel) Send(m *agentv1.TunnelMessage) error {
 				return status.Error(codes.PermissionDenied, "a path of another mailbox")
 			}
 			withBody = m.GetMethod() != http.MethodGet && m.GetMethod() != http.MethodHead && m.GetMethod() != http.MethodOptions && m.GetMethod() != http.MethodDelete
+		}
+		if m.GetTarget() == TunnelMailman { // as serveMailman
+			if !slices.Contains(mailmanMethods, m.GetMethod()) || !strings.HasPrefix(m.GetPath(), "/3.1/") || !safePath(m.GetPath()) {
+				close(t.out)
+				return status.Error(codes.InvalidArgument, "a path of Mailman's API")
+			}
+			withBody = m.GetMethod() == http.MethodPost || m.GetMethod() == http.MethodPatch
 		}
 		if withBody {
 			body = t.pr

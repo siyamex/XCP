@@ -93,3 +93,51 @@ func TestCalendarTunnelOverGRPC(t *testing.T) {
 		t.Fatalf("another mailbox's path reached Radicale: %d", res.StatusCode)
 	}
 }
+
+// The Mailman target: the agent signs in with the node's own REST login, carries a PATCH body, and refuses paths outside the API.
+func TestMailmanTunnelOverGRPC(t *testing.T) {
+	var user, pass, method, path, ctype, body string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, _ = r.BasicAuth()
+		b, _ := io.ReadAll(r.Body)
+		method, path, ctype, body = r.Method, r.URL.Path, r.Header.Get("Content-Type"), string(b)
+		w.WriteHeader(204)
+	}))
+	t.Cleanup(up.Close)
+	login := filepath.Join(t.TempDir(), "mailman-rest")
+	if err := os.WriteFile(login, []byte("restadmin:node-pass\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer()
+	agentv1.RegisterAgentServiceServer(gs, &Server{MailmanUpstream: strings.TrimPrefix(up.URL, "http://"), MailmanSecret: login})
+	bl := bufconn.Listen(1 << 20)
+	go gs.Serve(bl)
+	t.Cleanup(gs.Stop)
+	cc, err := grpc.NewClient("passthrough:///agent",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return bl.DialContext(ctx) }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cc.Close() })
+	hc := &http.Client{Transport: &TunnelTransport{Agent: agentv1.NewAgentServiceClient(cc), Username: "alice", Target: TunnelMailman}}
+	req, _ := http.NewRequest(http.MethodPatch, "http://mailman/3.1/lists/news@alice.example/config", strings.NewReader("description=x"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth("someone", "else")
+	res, err := hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 204 || user != "restadmin" || pass != "node-pass" || method != "PATCH" || path != "/3.1/lists/news@alice.example/config" ||
+		ctype != "application/x-www-form-urlencoded" || body != "description=x" {
+		t.Fatalf("what Mailman got: %d %s:%s %s %s %q %q", res.StatusCode, user, pass, method, path, ctype, body)
+	}
+	for _, p := range []string{"http://mailman/system/x", "http://mailman/3.1/../x", "http://mailman/3.1/a%2fb"} {
+		req, _ := http.NewRequest(http.MethodGet, p, nil)
+		if res, err := hc.Do(req); err == nil {
+			res.Body.Close()
+			t.Errorf("%s reached Mailman: %d", p, res.StatusCode)
+		}
+	}
+}

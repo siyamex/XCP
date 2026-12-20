@@ -47,6 +47,8 @@ type Server struct {
 	MailmanDir       string        // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
 	CalendarUpstream string        // the node's Radicale, host:port; empty: DefaultCalendarUpstream (ADR-0163)
 	CalendarSecret   string        // Radicale's secret file; empty: DefaultCalendarSecret
+	MailmanUpstream  string        // the node's Mailman REST API, host:port; empty: DefaultMailmanUpstream (ADR-0164)
+	MailmanSecret    string        // its login file; empty: DefaultMailmanSecret
 	Version          string
 	Hostname         string
 	Log              *slog.Logger

@@ -445,7 +445,7 @@ func TestDeleteAndPurge(t *testing.T) {
 		t.Errorf("after one delete: %v %v", e.mm.lists, e.mm.domains)
 	}
 	// The account is terminated: its lists and the domain go, and a Mailman that is gone does not stop that.
-	e.svc.PurgeAccount(ctx, "alice")
+	e.svc.PurgeAccount(ctx, "alice", "", "alice")
 	if len(e.mm.lists) != 0 || e.mm.domains["alice.example"] {
 		t.Errorf("after the purge: %v %v", e.mm.lists, e.mm.domains)
 	}
@@ -456,7 +456,7 @@ func TestDeleteAndPurge(t *testing.T) {
 	e2 := newEnv(t)
 	e2.make(t, "x")
 	e2.srv.Close()
-	e2.svc.PurgeAccount(ctx, "alice")
+	e2.svc.PurgeAccount(ctx, "alice", "", "alice")
 	if ls, _ := e2.db.AccountMailingLists(ctx, "alice"); len(ls) != 0 {
 		t.Errorf("a list record outlives the account when Mailman is down: %v", ls)
 	}
@@ -484,19 +484,50 @@ func TestUnavailable(t *testing.T) {
 	}
 }
 
-func TestAccountOnANodeHasNoLists(t *testing.T) {
+// An account on a node has its lists in the node's Mailman (ADR-0164), reached through the node's agent: the panel's client goes through the tunnel
+// with no password of its own (the node's agent signs in there; here the stand-in does), and this server's Mailman is never asked.
+func TestListsOfAnAccountOnANode(t *testing.T) {
 	e := newEnv(t)
+	if _, err := e.db.W.ExecContext(ctx, `INSERT INTO nodes (id, name, address, public_ip, status, detail, version, hostname, created_at) VALUES ('n1', 'N1', 'n1:2444', '', 'online', '', '', 'n1.example', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET node_id = 'n1' WHERE id = 'alice'`); err != nil {
 		t.Fatal(err)
 	}
-	var c *apperr.Conflict
-	if _, err := e.svc.Overview(ctx, e.alice, "alice"); !errors.As(err, &c) || c.Code != "node_unsupported" {
-		t.Errorf("the overview of an account on a node: %v", err)
+	node := newFake()
+	e.agent.SetHelper(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			http.Error(w, "the panel sent a password", 400)
+			return
+		}
+		r.SetBasicAuth("restadmin", "secretpw") // what the node's agent adds from its own file
+		node.ServeHTTP(w, r)
+	}))
+	ov, err := e.svc.Overview(ctx, e.alice, "alice")
+	if err != nil || !ov.Available {
+		t.Fatalf("the overview of an account on a node: %+v %v", ov, err)
 	}
-	if _, err := e.svc.Create(ctx, client, e.admin, "alice", lists.Input{Name: "news", Domain: "alice.example", Owner: "o@alice.example"}); !errors.As(err, &c) {
-		t.Errorf("a list for it: %v", err)
+	l := e.make(t, "news")
+	if l.Address != "news@alice.example" || node.lists["news@alice.example"] == nil || e.mm.lists["news@alice.example"] != nil {
+		t.Fatalf("the list is on the node's Mailman, not here: %+v node=%v here=%v", l, node.lists, e.mm.lists)
 	}
-	if len(e.mm.lists) != 0 {
-		t.Error("Mailman was asked")
+	if node.lists["news@alice.example"]["archive_policy"] != "never" {
+		t.Fatalf("archive policy on the node: %v", node.lists["news@alice.example"])
+	}
+	if err := e.svc.AddMember(ctx, client, e.alice, "alice", l.ID, lists.MemberIn{Email: "m@example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := node.members["news@alice.example"]["m@example.org"]; !ok {
+		t.Fatal("the member went elsewhere")
+	}
+	if _, err := e.svc.Update(ctx, client, e.alice, "alice", l.ID, lists.Patch{Posting: ptr("anyone")}); err != nil || node.lists["news@alice.example"]["default_nonmember_action"] != "accept" {
+		t.Fatalf("a change on the node: %v %v", err, node.lists["news@alice.example"])
+	}
+	e.svc.PurgeAccount(ctx, "alice", "n1", "alice")
+	if len(node.lists) != 0 || node.domains["alice.example"] {
+		t.Fatalf("a terminated account's lists stay on the node: %v", node.lists)
+	}
+	if len(e.mm.calls) != 0 {
+		t.Fatalf("this server's Mailman was asked: %v", e.mm.calls)
 	}
 }

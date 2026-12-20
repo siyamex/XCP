@@ -57,25 +57,23 @@ type ArchiveMessage struct {
 }
 
 // syncArchive sets Mailman's archive_policy to the panel's setting when it differs (best effort: the next view tries again).
-func (s *Service) syncArchive(ctx context.Context, l *store.MailingList, c *Config) {
+func (s *Service) syncArchive(ctx context.Context, mm *Mailman, l *store.MailingList, c *Config) {
 	if c.ArchivePolicy != l.Archive {
-		_ = s.mm.PatchConfig(ctx, fqdn(l), url.Values{"archive_policy": {l.Archive}})
+		_ = mm.PatchConfig(ctx, fqdn(l), url.Values{"archive_policy": {l.Archive}})
 	}
 }
 
 // ReconcileArchives sets every list's archive_policy in Mailman from the panel's record; run once when the panel starts, so lists made before
 // archives existed (Mailman's default is public) archive nothing until their owner says so. Mailman being away is not an error.
 func (s *Service) ReconcileArchives(ctx context.Context) {
-	if s.mm.Ping(ctx) != nil {
-		return
-	}
 	ls, err := s.db.AllMailingLists(ctx)
 	if err != nil {
 		return
 	}
 	for i := range ls {
-		if c, err := s.mm.GetConfig(ctx, fqdn(&ls[i])); err == nil {
-			s.syncArchive(ctx, &ls[i], c)
+		lctx, mm := s.on(ctx, ls[i].AccountID)
+		if c, err := mm.GetConfig(lctx, fqdn(&ls[i])); err == nil {
+			s.syncArchive(lctx, mm, &ls[i], c)
 		}
 	}
 }
@@ -84,7 +82,8 @@ func (s *Service) setArchive(ctx context.Context, l *store.MailingList, archive 
 	if !slices.Contains(archiveSettings, archive) {
 		return bad("archive", "never, private or public")
 	}
-	if err := s.mm.PatchConfig(ctx, fqdn(l), url.Values{"archive_policy": {archive}}); err != nil {
+	actx, mm := s.on(ctx, l.AccountID)
+	if err := mm.PatchConfig(actx, fqdn(l), url.Values{"archive_policy": {archive}}); err != nil {
 		return s.mailmanErr(err)
 	}
 	l.Archive = archive
@@ -112,6 +111,7 @@ func clampPage(offset, limit int) (int, int) {
 }
 
 func (s *Service) index(ctx context.Context, l *store.MailingList, offset, limit int, mask bool) (*ArchivePage, error) {
+	ctx, _ = s.on(ctx, l.AccountID) // the archive is on the list's server
 	offset, limit = clampPage(offset, limit)
 	res, err := s.agent.ListArchiveIndex(ctx, &agentv1.ListArchiveIndexRequest{List: fqdn(l), Offset: int32(offset), Limit: int32(limit)}) //nolint:gosec // G115: clamped above
 	if err != nil {
@@ -125,6 +125,7 @@ func (s *Service) index(ctx context.Context, l *store.MailingList, offset, limit
 }
 
 func (s *Service) message(ctx context.Context, l *store.MailingList, key string, mask bool) (*ArchiveMessage, error) {
+	ctx, _ = s.on(ctx, l.AccountID)
 	res, err := s.agent.ListArchiveMessage(ctx, &agentv1.ListArchiveMessageRequest{List: fqdn(l), Key: key})
 	if err != nil {
 		return nil, archiveErr(err)
@@ -202,7 +203,7 @@ func (s *Service) publicList(ctx context.Context, address string) (*store.Mailin
 		return nil, store.ErrNotFound
 	}
 	a, err := s.db.AccountByID(ctx, l.AccountID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && (a.Status != store.AccountActive || a.NodeID != "")) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && a.Status != store.AccountActive) {
 		return nil, store.ErrNotFound
 	}
 	return l, err

@@ -30,7 +30,7 @@ docker cp $CTL:/tmp/node-bundle.json /tmp/xcp-node-bundle.json
 docker cp /tmp/xcp-node-bundle.json $NODE:/tmp/node-bundle.json
 rm -f /tmp/xcp-node-bundle.json
 echo "== the node: install --node"
-docker exec $NODE /opt/xcp/xcp-install --hostname node1.test.example --node --node-bundle /tmp/node-bundle.json --no-ftp >/tmp/nodes-node-install.log 2>&1 || { tail -20 /tmp/nodes-node-install.log; exit 1; }
+docker exec $NODE /opt/xcp/xcp-install --hostname node1.test.example --node --node-bundle /tmp/node-bundle.json --no-ftp --mailing-lists >/tmp/nodes-node-install.log 2>&1 || { tail -20 /tmp/nodes-node-install.log; exit 1; }
 docker exec $NODE sh -c 'systemctl is-active xcp-agent && ! systemctl is-active xcp-api && ss -ltn | grep -q ":2444 "' || { echo "FAIL the node's agent listens and the panel is not running there"; exit 1; }
 echo "OK   the node runs the agent on 2444 and no panel"
 

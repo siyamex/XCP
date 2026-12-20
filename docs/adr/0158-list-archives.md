@@ -25,7 +25,7 @@ server setup. Customers still want a list's past posts readable, by the owner an
   list made before this change therefore archives nothing until its owner chooses.
 - **The account reads its archive whatever the setting**: posts kept while it was on stay readable after it is turned off.
 - **The public archive** (`GET /api/v1/archives/{address}[/{key}]`, no sign-in, and the page `/archives/<address>`) answers only for a public list of
-  an active account that is not on a node; anything else is a 404, so the page says nothing about other lists. Senders show as their name, or a
+  an active account (on this server or a node, ADR-0164); anything else is a 404, so the page says nothing about other lists. Senders show as their name, or a
   masked address (`m…@example.com`), and every address in subjects and texts is masked the same way, so a public archive is not a list of addresses
   to send spam to. 120 reads per client address in ten minutes.
 

@@ -55,7 +55,10 @@ type Service struct {
 	agent agentrpc.Client
 	mm    *Mailman
 	pub   *auth.Limiter // public archive reads per client address (ADR-0158)
-	Now   func() time.Time
+
+	// NodeMailman makes the client of a node's Mailman; nil: through the node's agent (tests set it).
+	NodeMailman func(nodeID, username string) *Mailman
+	Now         func() time.Time
 }
 
 // NewService returns the service.
@@ -136,9 +139,6 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, err
 	}
-	if gerr := apperr.NotOnNode(a.NodeID, "mailing lists"); gerr != nil {
-		return nil, gerr
-	}
 	switch p.Login.Role {
 	case store.RoleAdmin:
 		if a.OwnerID != "" {
@@ -204,14 +204,15 @@ func postingOf(c *Config) string {
 }
 
 func (s *Service) view(ctx context.Context, l store.MailingList) (List, error) {
+	ctx, mm := s.on(ctx, l.AccountID)
 	v := List{ID: l.ID, Name: l.Name, Domain: l.Domain, Address: fqdn(&l), Archive: l.Archive, CreatedAt: l.CreatedAt, Owners: []string{}}
-	c, err := s.mm.GetConfig(ctx, fqdn(&l))
+	c, err := mm.GetConfig(ctx, fqdn(&l))
 	if err != nil {
 		return v, err
 	}
 	v.Description, v.Subscription, v.Posting, v.Members = c.Description, subscriptionOf(c), postingOf(c), c.MemberCount
-	s.syncArchive(ctx, &l, c)
-	if owners, _, err := s.mm.Roster(ctx, fqdn(&l), "owner", 20); err == nil {
+	s.syncArchive(ctx, mm, &l, c)
+	if owners, _, err := mm.Roster(ctx, fqdn(&l), "owner", 20); err == nil {
 		for _, o := range owners {
 			v.Owners = append(v.Owners, o.Email)
 		}
@@ -233,7 +234,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	for _, d := range ds {
 		o.Domains = append(o.Domains, d.Name)
 	}
-	if err := s.mm.Ping(ctx); err != nil {
+	if _, mm := s.on(ctx, a.ID); mm.Ping(ctx) != nil {
 		o.Reason = "Mailman is not installed or not running on this server"
 		return o, nil //nolint:nilerr // not being there is an answer, shown to the customer
 	}
@@ -336,25 +337,26 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
+	mctx, mm := s.on(ctx, a.ID)              // the Mailman of the account's server (ADR-0164)
 	fail := func(err error) (*List, error) { // the record goes when Mailman could not make the list
 		_ = s.db.Tx(ctx, func(tx *sql.Tx) error { return store.DeleteMailingList(ctx, tx, l.ID) })
-		_ = s.mm.DeleteList(ctx, fqdn(l))
+		_ = mm.DeleteList(mctx, fqdn(l))
 		return nil, s.mailmanErr(err)
 	}
-	if err := s.mm.EnsureDomain(ctx, domain); err != nil {
+	if err := mm.EnsureDomain(mctx, domain); err != nil {
 		return fail(err)
 	}
-	if err := s.mm.CreateList(ctx, fqdn(l), owner); err != nil {
+	if err := mm.CreateList(mctx, fqdn(l), owner); err != nil {
 		return fail(err)
 	}
 	form := url.Values{"archive_policy": {ArchiveNever}} // Mailman's default would archive in public (ADR-0158)
 	if in.Description != "" {
 		form.Set("description", in.Description)
 	}
-	if err := s.mm.PatchConfig(ctx, fqdn(l), form); err != nil {
+	if err := mm.PatchConfig(mctx, fqdn(l), form); err != nil {
 		return fail(err)
 	}
-	s.reloadMTA(ctx)
+	s.reloadMTA(mctx)
 	v, err := s.view(ctx, *l)
 	if err != nil {
 		return nil, err
@@ -413,7 +415,8 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		details["archive"] = *in.Archive
 	}
 	if len(form) > 0 {
-		if err := s.mm.PatchConfig(ctx, fqdn(l), form); err != nil {
+		mctx, mm := s.on(ctx, a.ID)
+		if err := mm.PatchConfig(mctx, fqdn(l), form); err != nil {
 			return nil, s.mailmanErr(err)
 		}
 	}
@@ -444,34 +447,40 @@ func (s *Service) Delete(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return err
 	}
-	if err := s.remove(ctx, l); err != nil {
+	mctx, mm := s.on(ctx, a.ID)
+	if err := s.remove(mctx, mm, l); err != nil {
 		return s.mailmanErr(err)
 	}
 	return s.audit.Record(ctx, event(c, p, "list.delete", a.ID, l.ID, map[string]any{"address": fqdn(l)}))
 }
 
-func (s *Service) remove(ctx context.Context, l *store.MailingList) error {
-	if err := s.mm.DeleteList(ctx, fqdn(l)); err != nil {
+func (s *Service) remove(ctx context.Context, mm *Mailman, l *store.MailingList) error {
+	if err := mm.DeleteList(ctx, fqdn(l)); err != nil {
 		return err
 	}
 	if err := s.db.Tx(ctx, func(tx *sql.Tx) error { return store.DeleteMailingList(ctx, tx, l.ID) }); err != nil {
 		return err
 	}
 	if n, err := s.db.DomainMailingListCount(ctx, s.db.R, l.Domain); err == nil && n == 0 {
-		_ = s.mm.DeleteDomain(ctx, l.Domain)
+		_ = mm.DeleteDomain(ctx, l.Domain)
 	}
 	s.reloadMTA(ctx)
 	return nil
 }
 
-// PurgeAccount removes every list of an account that was terminated; Mailman not being there is not an error.
-func (s *Service) PurgeAccount(ctx context.Context, accountID string) {
+// PurgeAccount removes every list of an account that was terminated (on this server, or on its node: the account row is gone by then, so the
+// node is given); Mailman not being there is not an error.
+func (s *Service) PurgeAccount(ctx context.Context, accountID, nodeID, username string) {
 	ls, err := s.db.AccountMailingLists(ctx, accountID)
 	if err != nil {
 		return
 	}
+	mctx, mm := ctx, s.mm
+	if nodeID != "" {
+		mctx, mm = s.onNode(ctx, nodeID, username)
+	}
 	for i := range ls {
-		if err := s.remove(ctx, &ls[i]); err != nil {
+		if err := s.remove(mctx, mm, &ls[i]); err != nil {
 			_ = s.db.Tx(ctx, func(tx *sql.Tx) error { return store.DeleteMailingList(ctx, tx, ls[i].ID) }) // the record must not outlive the account
 		}
 	}
@@ -487,7 +496,8 @@ func (s *Service) Members(ctx context.Context, p *auth.Principal, accountID, id 
 	if err != nil {
 		return nil, err
 	}
-	ms, total, err := s.mm.Roster(ctx, fqdn(l), "member", MaxMembers)
+	mctx, mm := s.on(ctx, a.ID)
+	ms, total, err := mm.Roster(mctx, fqdn(l), "member", MaxMembers)
 	if err != nil {
 		return nil, s.mailmanErr(err)
 	}
@@ -511,7 +521,8 @@ func (s *Service) AddMember(ctx context.Context, c auth.Client, p *auth.Principa
 	if utf8Len(in.Name) > maxDisplay || strings.ContainsAny(in.Name, "\r\n") {
 		return bad("name", "up to 80 characters on one line")
 	}
-	if err := s.mm.AddMember(ctx, fqdn(l), email, strings.TrimSpace(in.Name)); err != nil {
+	mctx, mm := s.on(ctx, a.ID)
+	if err := mm.AddMember(mctx, fqdn(l), email, strings.TrimSpace(in.Name)); err != nil {
 		return s.mailmanErr(err)
 	}
 	return s.audit.Record(ctx, event(c, p, "list.member.add", a.ID, l.ID, map[string]any{"address": fqdn(l), "member": email}))
@@ -531,11 +542,29 @@ func (s *Service) RemoveMember(ctx context.Context, c auth.Client, p *auth.Princ
 	if err != nil {
 		return bad("email", "an email address")
 	}
-	if err := s.mm.RemoveMember(ctx, fqdn(l), email); err != nil {
+	mctx, mm := s.on(ctx, a.ID)
+	if err := mm.RemoveMember(mctx, fqdn(l), email); err != nil {
 		if notFound(err) {
 			return store.ErrNotFound
 		}
 		return s.mailmanErr(err)
 	}
 	return s.audit.Record(ctx, event(c, p, "list.member.remove", a.ID, l.ID, map[string]any{"address": fqdn(l), "member": email}))
+}
+
+// on returns the Mailman of an account's server and a context that sends the agent's calls there: this server's, or its node's through the node's
+// agent (ADR-0164).
+func (s *Service) on(ctx context.Context, accountID string) (context.Context, *Mailman) {
+	a, err := s.db.AccountByID(ctx, accountID)
+	if err != nil || a.NodeID == "" {
+		return ctx, s.mm
+	}
+	return s.onNode(ctx, a.NodeID, a.Username)
+}
+
+func (s *Service) onNode(ctx context.Context, nodeID, username string) (context.Context, *Mailman) {
+	if s.NodeMailman != nil {
+		return store.WithNode(ctx, nodeID), s.NodeMailman(nodeID, username)
+	}
+	return store.WithNode(ctx, nodeID), NodeMailman(s.agent, nodeID, username)
 }

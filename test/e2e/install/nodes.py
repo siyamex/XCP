@@ -79,9 +79,6 @@ elif phase == "account":
     # What the node does not do yet is refused, clearly.
     u = Session()
     u.login("nd1", PW)
-    for what, method, path in (("lists", "GET", f"/accounts/{a['id']}/lists"),):
-        st, r = u.call(method, path)
-        check(st in (404, 409) and (st == 404 or r.get("code") == "node_unsupported"), f"{what} is refused for an account on a node", f"{st} {r}")
     # Mail of an account on a node (ADR-0160): the node holds the mailbox, its mail name points to the node, mail sent to the node is delivered
     # there and read over IMAP there; mail apps and webmail are told the node's host name. This server has no mail server at all (--no-mail).
     mail_a = [r for r in zz["records"] if r["name"] in ("mail", "mail.nd1.xcp.test") and r["type"] == "A"]
@@ -140,6 +137,42 @@ elif phase == "account":
         print("SKIP calendars: not in the Default package")
     else:
         check(cst == 207 and "multistatus" in cbody, "CalDAV reaches the node's Radicale as the mailbox", f"{cst} {cbody[:200]}")
+    # Mailing lists (ADR-0164): the node runs Mailman (installed with --mailing-lists); the panel manages it through the node's agent, and a post sent
+    # to the node is distributed by the node's Mailman to a subscriber there.
+    st, ov = u.call("GET", f"/accounts/{a['id']}/lists")
+    check(st == 200 and ov.get("available"), "the node's Mailman is there for its account", f"{st} {ov}")
+    st, lst = u.call("POST", f"/accounts/{a['id']}/lists", {"name": "news", "domain": "nd1.xcp.test", "owner": "box1@nd1.xcp.test", "description": "on the node"})
+    check(st == 201 and lst.get("owners") == ["box1@nd1.xcp.test"], "a list is made in the node's Mailman", f"{st} {lst}")
+    st, r = u.call("POST", f"/accounts/{a['id']}/lists/{lst.get('id')}/members", {"email": "box1@nd1.xcp.test"})
+    check(st == 204, "a subscriber is added there", f"{st} {r}")
+    post = EmailMessage()
+    post["From"], post["To"], post["Subject"] = "box1@nd1.xcp.test", "news@nd1.xcp.test", "a post on the node"
+    post.set_content("Hello list.\n")
+    err = None
+    for _ in range(20):  # Postfix reads Mailman's new address after its reload
+        try:
+            with smtplib.SMTP(NODEIP, 25, timeout=30) as c:
+                c.send_message(post)
+            err = None
+            break
+        except (smtplib.SMTPException, OSError) as e:
+            err = e
+            time.sleep(3)
+    check(err is None, "the node accepts mail for the list", str(err))
+    got = None
+    for _ in range(60):
+        try:
+            with imaplib.IMAP4_SSL(NODEIP, 993, ssl_context=insecure, timeout=30) as m:
+                m.login("box1@nd1.xcp.test", PW)
+                m.select("INBOX")
+                _, ids = m.search(None, "SUBJECT", '"a post on the node"')
+                if ids[0].split():
+                    got = True
+                    break
+        except (imaplib.IMAP4.error, OSError) as e:
+            got = e
+        time.sleep(1)
+    check(got is True, "and its Mailman distributes it to the subscriber", str(got))
     st, r = api("DELETE", f"/server/nodes/{n['id']}")
     check(st == 409 and r.get("code") == "in_use", "a node with an account is not removed", f"{st} {r}")
     st, r = api("POST", f"/accounts/{lc['id']}/rename", {"username": "lc1b"})

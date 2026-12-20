@@ -317,7 +317,7 @@ func serve(args []string) error {
 	go lsts.ReconcileArchives(context.Background()) // lists made before archives existed archive nothing until their owner chooses (ADR-0158)
 	accts.OnTerminated(func(ctx context.Context, a *store.Account) {
 		whs.Emit(ctx, a, webhooks.EventTerminated, nil)
-		lsts.PurgeAccount(ctx, a.ID)
+		lsts.PurgeAccount(ctx, a.ID, a.NodeID, a.Username)
 	})
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
 	als.Store = storefront.AlertCounts

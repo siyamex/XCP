@@ -66,15 +66,8 @@ func calendarPath(path, mailbox string) bool {
 	if path == "/" {
 		return true
 	}
-	for _, seg := range strings.Split(strings.TrimPrefix(path, "/"), "/") {
-		low := strings.ToLower(seg)
-		if strings.Contains(low, "%2f") || strings.Contains(low, "%5c") || strings.Contains(low, "%00") {
-			return false
-		}
-		d, err := url.PathUnescape(seg)
-		if err != nil || d == "." || d == ".." || strings.ContainsAny(d, "\r\n") || strings.ContainsRune(d, 0) || strings.ContainsRune(d, rune(92)) {
-			return false
-		}
+	if !safePath(path) {
+		return false
 	}
 	first, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	d, err := url.PathUnescape(first)
@@ -115,4 +108,20 @@ func (s *Server) serveCalendar(ctx context.Context, stream grpc.BidiStreamingSer
 			return m != http.MethodGet && m != http.MethodHead && m != http.MethodOptions && m != http.MethodDelete
 		},
 	})
+}
+
+// safePath tells whether no segment of an escaped path climbs ("." or ".."), hides a slash, a backslash or a NUL in an escape, or holds a control
+// character: a tunnelled path means only the place it says.
+func safePath(path string) bool {
+	for _, seg := range strings.Split(strings.TrimPrefix(path, "/"), "/") {
+		low := strings.ToLower(seg)
+		if strings.Contains(low, "%2f") || strings.Contains(low, "%5c") || strings.Contains(low, "%00") {
+			return false
+		}
+		d, err := url.PathUnescape(seg)
+		if err != nil || d == "." || d == ".." || strings.ContainsAny(d, "\r\n") || strings.ContainsRune(d, 0) || strings.ContainsRune(d, rune(92)) {
+			return false
+		}
+	}
+	return true
 }

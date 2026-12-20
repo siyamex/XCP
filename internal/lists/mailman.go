@@ -13,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/store"
 )
 
 // Defaults of the connection to Mailman's REST API (set up by xcp-install).
@@ -37,6 +40,7 @@ type Mailman struct {
 	Base       string
 	SecretFile string
 	HTTP       *http.Client
+	node       string // set: the Mailman of that node, through its agent, which signs in itself (ADR-0164)
 	mu         sync.Mutex
 	user, pass string
 	read       time.Time
@@ -67,9 +71,14 @@ func (m *Mailman) login() (string, string, error) {
 
 // do sends a request; form is sent as a form body. A 2xx answer's JSON goes in out (when not nil). A 404 is ErrNotFound-like: Status 404.
 func (m *Mailman) do(ctx context.Context, method, path string, form url.Values, out any) error {
-	user, pass, err := m.login()
-	if err != nil {
-		return err
+	var user, pass string
+	if m.node == "" {
+		var err error
+		if user, pass, err = m.login(); err != nil {
+			return err
+		}
+	} else {
+		ctx = store.WithNode(ctx, m.node)
 	}
 	var body io.Reader
 	if form != nil {
@@ -79,7 +88,9 @@ func (m *Mailman) do(ctx context.Context, method, path string, form url.Values, 
 	if err != nil {
 		return err
 	}
-	req.SetBasicAuth(user, pass)
+	if m.node == "" {
+		req.SetBasicAuth(user, pass)
+	}
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -232,4 +243,14 @@ func (m *Mailman) AddMember(ctx context.Context, fqdn, email, name string) error
 // RemoveMember unsubscribes an address; one that is not subscribed is a 404.
 func (m *Mailman) RemoveMember(ctx context.Context, fqdn, email string) error {
 	return m.do(ctx, http.MethodDelete, "/lists/"+url.PathEscape(fqdn)+"/member/"+url.PathEscape(email), nil, nil)
+}
+
+// NodeMailman is the Mailman of a node, reached through the node's agent (the tunnel's Mailman target, ADR-0164); username is the account the calls are
+// for, which the router does not need but the agent logs.
+func NodeMailman(ag agentrpc.Client, nodeID, username string) *Mailman {
+	return &Mailman{
+		Base: "http://mailman/3.1",
+		HTTP: &http.Client{Timeout: 20 * time.Second, Transport: &agentrpc.TunnelTransport{Agent: ag, Username: username, Target: agentrpc.TunnelMailman}},
+		node: nodeID,
+	}
 }
