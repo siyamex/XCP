@@ -51,7 +51,7 @@ var controllerOnly = map[string]bool{
 	"ServiceAction": true, "ServiceLog": true, "ServiceStatus": true, "TimeSyncGet": true, "TimeSyncSet": true,
 	"TimezoneSet": true, "UserDirSet": true, "WAFLog": true, "WAFStatus": true, "WebFrontGet": true,
 	"WebFrontSet": true, "WebGlobalSet": true, "WebIncludeSet": true, "WebLogList": true, "WebLogRead": true,
-	"ListArchiveIndex": true, "ListArchiveMessage": true,
+	"ListArchiveIndex": true, "ListArchiveMessage": true, "MailLogRead": true,
 }
 
 // kind is how a method is routed.
