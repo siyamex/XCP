@@ -38,16 +38,17 @@ const (
 
 // LinuxSystem is the real System for Ubuntu/Debian.
 type LinuxSystem struct {
-	run *execx.Runner
+	run  *execx.Runner
+	rhel bool // AlmaLinux or Rocky Linux 9 (ADR-0167)
 }
 
 // NewLinuxSystem returns the production System.
 func NewLinuxSystem() (*LinuxSystem, error) {
-	r, err := execx.NewRunner(useraddPath, usermodPath, idPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath)
+	r, err := execx.NewRunner(useraddPath, usermodPath, idPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath, dnfPath, tmpfilesPath)
 	if err != nil {
 		return nil, err
 	}
-	return &LinuxSystem{run: r}, nil
+	return &LinuxSystem{run: r, rhel: isRHEL()}, nil
 }
 
 // EnsureSystemUser implements System.
@@ -155,6 +156,9 @@ func webStackInstalled() bool {
 
 // InstallWebStack implements System.
 func (s *LinuxSystem) InstallWebStack(ctx context.Context) (bool, error) {
+	if s.rhel {
+		return s.installWebStackRHEL(ctx)
+	}
 	installed := false
 	if !webStackInstalled() {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
@@ -248,6 +252,9 @@ func (s *LinuxSystem) PDNSSchema() ([]byte, error) { return os.ReadFile(pdnsSche
 
 // EnableApacheSite implements System.
 func (s *LinuxSystem) EnableApacheSite(ctx context.Context) error {
+	if s.rhel { // httpd includes the site already (ADR-0167)
+		return s.Systemctl(ctx, "reload-or-restart", "apache2.service")
+	}
 	if _, err := s.run.Run(ctx, execx.Cmd{Path: a2ensitePath, Args: []string{"-q", "xcp"}}); err != nil {
 		return fmt.Errorf("a2ensite xcp: %w", err)
 	}
@@ -265,6 +272,9 @@ func databaseInstalled() bool {
 
 // InstallDatabaseServer implements System.
 func (s *LinuxSystem) InstallDatabaseServer(ctx context.Context) (bool, error) {
+	if s.rhel {
+		return s.installDatabaseRHEL(ctx)
+	}
 	installed := false
 	if !databaseInstalled() {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
@@ -295,6 +305,9 @@ func (s *LinuxSystem) InstallDatabaseServer(ctx context.Context) (bool, error) {
 // InstallBase implements System. Minimal images (containers) lack D-Bus;
 // Ubuntu servers have it.
 func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
+	if s.rhel {
+		return s.installBaseRHEL(ctx)
+	}
 	installed := false
 	var pkgs []string
 	if _, err := os.Stat("/usr/bin/dbus-daemon"); err != nil {

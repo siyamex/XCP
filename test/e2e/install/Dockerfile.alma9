@@ -1,0 +1,8 @@
+# AlmaLinux 9 with systemd as PID 1, to test xcp-install's stage 1 there (ADR-0167): web server, PHP and MariaDB. Used by alma.sh.
+FROM almalinux:9
+ENV container=docker
+RUN dnf -y install --setopt=install_weak_deps=False systemd procps-ng python3 curl openssl bind-utils iproute ca-certificates \
+ && dnf clean all \
+ && find /etc/systemd/system /lib/systemd/system -path '*.wants/*' \( -name '*udev*' -o -name '*getty*' -o -name 'systemd-logind*' \) -delete
+STOPSIGNAL SIGRTMIN+3
+CMD ["/usr/sbin/init"]

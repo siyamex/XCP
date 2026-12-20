@@ -72,6 +72,11 @@ func run() error {
 	if err := preflight(*dryRun, *skipOS); err != nil {
 		return err
 	}
+	if b, err := os.ReadFile("/etc/os-release"); err == nil && install.RHELFamily(string(b)) {
+		if err := rhelReady(roles, *node, *dryRun); err != nil {
+			return err
+		}
+	}
 	h, err := validate.Domain(*hostname)
 	if err != nil {
 		return fmt.Errorf("--hostname: %w (pass a fully qualified name like panel.example.com)", err)
@@ -145,7 +150,7 @@ func preflight(dryRun, skipOS bool) error {
 			return fmt.Errorf("cannot read /etc/os-release: %w", err)
 		}
 		if !supportedOS(string(b)) {
-			return fmt.Errorf("this is %s %s; supported now: Ubuntu 24.04 and Debian 12 (use --skip-os-check to try anyway)",
+			return fmt.Errorf("this is %s %s; supported now: Ubuntu 24.04, Debian 12, AlmaLinux 9 and Rocky Linux 9 (use --skip-os-check to try anyway)",
 				osField(string(b), "ID"), osField(string(b), "VERSION_ID"))
 		}
 	}
@@ -155,7 +160,7 @@ func preflight(dryRun, skipOS bool) error {
 // supportedOS reports whether /etc/os-release names a system XCP installs on: Ubuntu 24.04 or Debian 12 (ADR-0157).
 func supportedOS(osRelease string) bool {
 	id, ver := osField(osRelease, "ID"), osField(osRelease, "VERSION_ID")
-	return (id == "ubuntu" && ver == "24.04") || (id == "debian" && ver == "12")
+	return (id == "ubuntu" && ver == "24.04") || (id == "debian" && ver == "12") || install.RHELFamily(osRelease)
 }
 
 func osField(osRelease, key string) string {
@@ -172,4 +177,17 @@ func formatHost(ip string) string {
 		return "[" + ip + "]"
 	}
 	return ip
+}
+
+// rhelReady checks what AlmaLinux and Rocky Linux 9 need in stage 1 (ADR-0167): the roles XCP does not install there yet left out, and SELinux not
+// enforcing (XCP's layout under /home, /etc/apache2 and the Unix sockets has no SELinux policy yet).
+func rhelReady(roles install.Options, node, dryRun bool) error {
+	roles.Node = node
+	if miss := install.RHELMissing(roles); len(miss) > 0 {
+		return fmt.Errorf("on AlmaLinux and Rocky Linux 9, XCP installs the web server, PHP and MariaDB only for now: add %s", strings.Join(miss, " "))
+	}
+	if b, err := os.ReadFile("/sys/fs/selinux/enforce"); err == nil && strings.TrimSpace(string(b)) == "1" && !dryRun {
+		return errors.New("SELinux is enforcing; XCP needs it permissive for now: run setenforce 0 and set SELINUX=permissive in /etc/selinux/config")
+	}
+	return nil
 }

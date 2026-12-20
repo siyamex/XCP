@@ -34,7 +34,11 @@ const (
 // reported but does not stop the installation: the panel says the tool is
 // not installed.
 func (s *LinuxSystem) installDevTools(ctx context.Context) {
-	if _, err := os.Stat(agent.ComposerPath); err != nil {
+	if _, err := os.Stat(agent.ComposerPath); err != nil && s.rhel { // EPEL has it (ADR-0167)
+		if err := s.dnf(ctx, true, "composer"); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: Composer was not installed: %v\n", err)
+		}
+	} else if err != nil {
 		env := append(slices.Clone(execx.SafeEnv), "DEBIAN_FRONTEND=noninteractive")
 		if _, err := s.run.Run(ctx, execx.Cmd{
 			Path: aptGetPath, Args: []string{"-o", "DPkg::Lock::Timeout=600", "install", "-y", "-q", "--no-install-recommends", "composer"},
