@@ -24,3 +24,4 @@ coverage.*
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+__pycache__/

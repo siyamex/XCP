@@ -4,6 +4,8 @@ import http.client, http.cookiejar, json, os, ssl, subprocess, sys, time, urllib
 API = "https://127.0.0.1:2443/api/v1"
 _ctx = ssl.create_default_context(cafile="/etc/xcp/ssl/panel.crt")
 _failures = 0
+# The PHP version the distribution ships (Ubuntu 24.04: 8.3, Debian 12: 8.2); the tests expect exactly one.
+PHP = (sorted(f[len("php-fpm"):] for f in os.listdir("/usr/sbin") if f.startswith("php-fpm") and len(f) > len("php-fpm")) or ["8.3"])[-1]
 
 
 class Session:

@@ -7,12 +7,12 @@ removes the master; the choice is limited to the admin's list and to packages
 with the feature."""
 import json, os, subprocess, time
 
-from xcpe2e import Session, admin, check, finish, site
+from xcpe2e import PHP, Session, admin, check, finish, site
 
 admin_session = admin()
 api, wait_job = admin_session.call, admin_session.wait_job
 PW = "phpext test password 1234"
-CONFD = "/etc/php/8.3/fpm/conf.d"
+CONFD = f"/etc/php/{PHP}/fpm/conf.d"
 FFI = f"{CONFD}/20-ffi.ini"
 SCRIPT = "<?php echo json_encode([extension_loaded('calendar'), extension_loaded('exif'), extension_loaded('ffi')]);"
 
@@ -77,7 +77,7 @@ try:
     if ffi_was_loaded:
         target = os.readlink(FFI) if os.path.islink(FFI) else None
         os.remove(FFI)
-        sh("systemctl", "restart", "php8.3-fpm")
+        sh("systemctl", "restart", f"php{PHP}-fpm")
     st, r = api("PUT", "/server/settings", {"values": {"php.user_extensions": "calendar, exif,ffi"}})
     check(st == 200, "the admin lists the extensions customers may choose", f"{st} {r}")
     st, r = api("PUT", "/server/settings", {"values": {"php.user_extensions": "Bad Name"}})
@@ -117,10 +117,10 @@ try:
     check(st == 200, "turning ffi on and calendar off", f"{st} {r}")
     check(loaded("pex1.xcp.test") == [False, True, True], "its PHP loads ffi and not calendar", str(loaded("pex1.xcp.test")))
     check(wait_loaded("pex2.xcp.test", [True, True, False]) == [True, True, False], "another account's PHP is as before")
-    unit = "xcp-fpm-pex1-8.3.service"
+    unit = f"xcp-fpm-pex1-{PHP}.service"
     check(sh("systemctl", "is-active", unit).stdout.strip() == "active", "it runs in a PHP-FPM master of its own", sh("systemctl", "is-active", unit).stdout)
-    check(not os.path.exists("/etc/php/8.3/fpm/pool.d/xcp-pex1.conf") and os.path.exists("/etc/xcp/fpm/pex1/8.3/pool.d/xcp-pex1.conf"), "its pool moved out of the shared one")
-    ini = sorted(os.listdir("/etc/xcp/fpm/pex1/8.3/conf.d"))
+    check(not os.path.exists(f"/etc/php/{PHP}/fpm/pool.d/xcp-pex1.conf") and os.path.exists(f"/etc/xcp/fpm/pex1/{PHP}/pool.d/xcp-pex1.conf"), "its pool moved out of the shared one")
+    ini = sorted(os.listdir(f"/etc/xcp/fpm/pex1/{PHP}/conf.d"))
     check("20-calendar.ini" not in ini and any(n.endswith("-ffi.ini") for n in ini) and "20-exif.ini" in ini, "with an ini folder of its own", str(ini))
 
     # A change of the selection while it has a master of its own.
@@ -140,14 +140,14 @@ try:
     st, r = put_ext(sess["pex1"], ids["pex1"], [], [])
     check(st == 200 and loaded("pex1.xcp.test") == [True, True, False], "clearing the choice returns it to the shared PHP-FPM", str(loaded("pex1.xcp.test")))
     check(sh("systemctl", "is-active", unit).stdout.strip() != "active" and not os.path.exists("/etc/xcp/fpm/pex1") and not os.path.exists(f"/etc/systemd/system/{unit}")
-          and os.path.exists("/etc/php/8.3/fpm/pool.d/xcp-pex1.conf"), "its master and files are gone and the shared pool is back")
+          and os.path.exists(f"/etc/php/{PHP}/fpm/pool.d/xcp-pex1.conf"), "its master and files are gone and the shared pool is back")
 
     # Terminating an account with a master of its own removes it.
     put_ext(sess["pex2"], ids["pex2"], [], ["exif"])
-    check(sh("systemctl", "is-active", "xcp-fpm-pex2-8.3.service").stdout.strip() == "active", "another account gets its own master")
+    check(sh("systemctl", "is-active", f"xcp-fpm-pex2-{PHP}.service").stdout.strip() == "active", "another account gets its own master")
     st, t = api("POST", f"/accounts/{ids['pex2']}/terminate", {"confirm": "pex2"})
     wait_job(t["job_id"])
-    check(sh("systemctl", "is-active", "xcp-fpm-pex2-8.3.service").stdout.strip() != "active" and not os.path.exists("/etc/xcp/fpm/pex2"), "terminating it removes the master")
+    check(sh("systemctl", "is-active", f"xcp-fpm-pex2-{PHP}.service").stdout.strip() != "active" and not os.path.exists("/etc/xcp/fpm/pex2"), "terminating it removes the master")
     st, t = api("POST", f"/accounts/{ids['pex1']}/terminate", {"confirm": "pex1"})
     wait_job(t["job_id"])
 finally:
@@ -155,6 +155,6 @@ finally:
     if ffi_was_loaded:
         if target:
             os.symlink(target, FFI)
-        sh("systemctl", "restart", "php8.3-fpm")
+        sh("systemctl", "restart", f"php{PHP}-fpm")
     clean()
 finish()

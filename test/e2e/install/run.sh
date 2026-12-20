@@ -12,10 +12,13 @@ done
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.1
 gobin=$(go env GOBIN); [ -n "$gobin" ] || gobin="$(go env GOPATH)/bin"
 cp "$gobin/linux_amd64/pebble" "$OUT/pebble" 2>/dev/null || cp "$gobin/pebble" "$OUT/pebble"
-docker build -q -t xcp-systemd test/e2e/install >/dev/null
+# XCP_E2E_OS=debian12 runs the same steps on Debian 12 (ADR-0157); the default is Ubuntu 24.04.
+DF=Dockerfile; [ "${XCP_E2E_OS:-}" = debian12 ] && DF=Dockerfile.debian12
+IMG="xcp-systemd${XCP_E2E_OS:+-$XCP_E2E_OS}"
+docker build -q -f "test/e2e/install/$DF" -t "$IMG" test/e2e/install >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-  --tmpfs /run --tmpfs /run/lock -h panel.test.example xcp-systemd >/dev/null
+  --tmpfs /run --tmpfs /run/lock -h panel.test.example "$IMG" >/dev/null
 LOG=$(mktemp)
 trap 'docker rm -f "$NAME" >/dev/null; rm -f "$LOG" "$LOG.rc" "$LOG.failed"' EXIT
 

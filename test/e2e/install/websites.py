@@ -6,14 +6,14 @@ checks the result in Apache, PHP-FPM and the file system. Used by run.sh in CI.
 """
 import grp, json, os, pwd, stat, subprocess
 
-from xcpe2e import Session, admin, as_user, check, finish, raw, site
+from xcpe2e import PHP, Session, admin, as_user, check, finish, raw, site
 
 admin_session = admin()
 api, wait_job = admin_session.call, admin_session.wait_job
 st, pk = api("GET", "/packages")
 pkg = next(p for p in pk["items"] if p["name"] == "Default")["id"]
 st, ver = api("GET", "/server/php-versions")
-check(ver["items"] == ["8.3"], "server reports PHP versions " + str(ver["items"]))
+check(ver["items"] == [PHP], "server reports PHP versions " + str(ver["items"]))
 
 accts = {}
 for user in ("site1", "site2"):
@@ -46,7 +46,7 @@ st, a = api("POST", f"/accounts/{accts['site1']}/suspend", {"reason": "web e2e"}
 wait_job(a["job_id"])
 st, body = site("site1.xcp.test", "/whoami.php")
 check("currently suspended" in body and "site1|" not in body, "suspended site shows the notice and runs no PHP", body[:120])
-check(not os.path.exists("/etc/php/8.3/fpm/pool.d/xcp-site1.conf"), "suspended site has no PHP-FPM pool")
+check(not os.path.exists(f"/etc/php/{PHP}/fpm/pool.d/xcp-site1.conf"), "suspended site has no PHP-FPM pool")
 
 st, a = api("POST", f"/accounts/{accts['site1']}/unsuspend")
 wait_job(a["job_id"])
@@ -155,7 +155,7 @@ for user, aid in accts.items():
     st, a = api("POST", f"/accounts/{aid}/terminate", {"confirm": user})
     j = wait_job(a["job_id"])
     left = [p for p in (f"/etc/apache2/xcp/vhosts/{user}.conf", f"/etc/apache2/xcp/wildcards/{user}.conf",
-                        f"/etc/php/8.3/fpm/pool.d/xcp-{user}.conf", f"/home/{user}") if os.path.exists(p)]
+                        f"/etc/php/{PHP}/fpm/pool.d/xcp-{user}.conf", f"/home/{user}") if os.path.exists(p)]
     check(j["status"] == "succeeded" and not left, f"{user}: terminated; vhosts, pool and home removed", json.dumps(j) + str(left))
 
 st, body = site("site1.xcp.test")
