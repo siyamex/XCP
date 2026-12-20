@@ -11,6 +11,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/execx"
 	"github.com/siyamex/XCP/internal/fsx"
 )
 
@@ -38,11 +39,12 @@ type Server struct {
 	HostConfig   *agent.HostConfig
 	MailQueue    *agent.MailQueue
 	Firewall     *agent.Firewall
-	NodeCerts    *NodeCerts // set on a node: where its certificate is (ADR-0121)
-	ChallengeDir string     // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
-	WebLogDir    string     // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
-	FTPLog       string     // Pure-FTPd's transfer log; empty: logd.FTPLog
-	MailmanDir   string     // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
+	NodeCerts    *NodeCerts    // set on a node: where its certificate is (ADR-0121)
+	ChallengeDir string        // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
+	WebLogDir    string        // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
+	FTPLog       string        // Pure-FTPd's transfer log; empty: logd.FTPLog
+	Run          *execx.Runner // runs journalctl for MailLogRead; nil: no mail log (ADR-0161)
+	MailmanDir   string        // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
 	Version      string
 	Hostname     string
 	Log          *slog.Logger

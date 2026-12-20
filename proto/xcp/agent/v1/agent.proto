@@ -20,6 +20,9 @@ service AgentService {
   // The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
   rpc WebLogList(WebLogListRequest) returns (WebLogListResponse);
   rpc WebLogRead(WebLogReadRequest) returns (WebLogReadResponse);
+  // The mail server's log of this machine (Postfix, in the journal) after a cursor, read by the controller for the deliveries, the mail bytes and the
+  // bounce counting of the accounts on a node (ADR-0161).
+  rpc MailLogRead(MailLogReadRequest) returns (MailLogReadResponse);
   // A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
   rpc ListArchiveIndex(ListArchiveIndexRequest) returns (ListArchiveIndexResponse);
   rpc ListArchiveMessage(ListArchiveMessageRequest) returns (ListArchiveMessageResponse);
@@ -560,6 +563,20 @@ message WebLogReadResponse {
   bytes data = 1;     // complete lines, at most 2 MiB
   uint64 inode = 2;   // where to continue from
   int64 offset = 3;
+}
+
+message MailLogReadRequest {
+  string cursor = 1;  // where the caller got to; empty: start from now, nothing is returned
+}
+
+message MailLogLine {
+  int64 at_unix_micro = 1;
+  string message = 2;
+}
+
+message MailLogReadResponse {
+  repeated MailLogLine lines = 1;  // at most about 2 MiB of the journal; the rest comes with the next call
+  string cursor = 2;               // where to continue from
 }
 
 message ListArchiveIndexRequest {

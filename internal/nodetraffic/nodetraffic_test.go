@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -142,5 +143,46 @@ func TestTrafficOfNodeAccounts(t *testing.T) {
 	// a node that does not answer keeps its place: when it is back, its traffic is counted
 	if used("A3") != 0 {
 		t.Fatal("a node that never answered has traffic")
+	}
+
+	// The node's mail log (ADR-0161): a message to a mailbox of the node's account counts as its mail bytes and is kept for "track delivery"; a
+	// message of an account elsewhere is neither; a message whose lines come over two rounds is still followed.
+	usedMail := func(acct string) int64 {
+		us, _ := store.AccountUsage(ctx, db.R, acct, "2000-01-01", "2100-01-01")
+		var sum int64
+		for _, u := range us {
+			sum += u.Mail
+		}
+		return sum
+	}
+	at := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC).UnixMicro()
+	ml := func(msg string) *agentv1.MailLogLine { return &agentv1.MailLogLine{AtUnixMicro: at, Message: msg} }
+	fake.AddMailLog(
+		ml("66FC5FA99: from=<someone@example.org>, size=513, nrcpt=1 (queue active)"),
+		ml("66FC5FA99: to=<info@shop.example>, relay=n1[private/dovecot-lmtp], delay=0.3, dsn=2.0.0, status=sent (250 2.0.0 Saved)"),
+		ml("66FC5FA99: removed"),
+		ml("77AA11BB2: from=<someone@example.org>, size=999, nrcpt=1 (queue active)"),
+		ml("77AA11BB2: to=<x@local.example>, relay=n1[private/dovecot-lmtp], delay=0.3, dsn=2.0.0, status=sent (250 2.0.0 Saved)"),
+		ml("88CC22DD3: from=<other@example.org>, size=700, nrcpt=1 (queue active)"),
+	)
+	if _, err := s.Count(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := usedMail("A1"); got != 513 {
+		t.Fatalf("mail bytes of the node's account: %d, want 513", got)
+	}
+	if usedMail("A2") != 0 {
+		t.Fatal("a message of an account on this server was counted from a node's log")
+	}
+	ds, err := db.MailDeliveries(ctx, store.DeliveryFilter{Limit: 50})
+	if err != nil || len(ds) != 1 || ds[0].Recipient != "info@shop.example" || ds[0].Status != "sent" {
+		t.Fatalf("deliveries kept: %+v %v", ds, err)
+	}
+	fake.AddMailLog(ml("88CC22DD3: to=<sales@shop.example>, relay=n1[private/dovecot-lmtp], delay=0.3, dsn=2.0.0, status=sent (250 2.0.0 Saved)"))
+	if _, err := s.Count(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := usedMail("A1"); got != 513+700 {
+		t.Fatalf("a message over two rounds: %d, want %d", got, 513+700)
 	}
 }

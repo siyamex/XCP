@@ -26,6 +26,7 @@ type Fake struct {
 	helper       fakeHelper
 	weblogs      fakeWebLogs
 	archives     fakeArchives
+	maillog      fakeMailLog
 	calls        []string
 	files        map[string]fakeFile
 	states       map[string]string // unit -> active state

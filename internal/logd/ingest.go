@@ -159,10 +159,41 @@ type journalEntry struct {
 // from now ("since:<unix>" until an entry comes).
 func (in *Ingester) journal(ctx context.Context, cursor string, ran bool, sums Sums) (string, []Failure, error) {
 	if cursor == "" || !ran {
-		return "since:" + strconv.FormatInt(time.Now().Unix(), 10), nil, nil
+		return SinceNow(), nil, nil
 	}
-	args := []string{"--no-pager", "--output=json", "--unit=" + in.Unit}
-	for _, u := range BruteUnits {
+	lines, cursor, err := ReadJournal(ctx, in.Run, append([]string{in.Unit}, BruteUnits...), cursor, maxJournal)
+	if err != nil {
+		return cursor, nil, err
+	}
+	var fails []Failure
+	for _, l := range lines {
+		if l.Unit == in.Unit || l.Unit == "" {
+			in.mail.Line(sums, l.Message, l.At)
+		}
+		if f, ok := ParseFailure(l.Unit, l.Message); ok {
+			f.At = l.At
+			fails = append(fails, f)
+		}
+	}
+	return cursor, fails, nil
+}
+
+// JournalLine is the text of one journal entry.
+type JournalLine struct {
+	Unit    string
+	Message string
+	At      time.Time
+}
+
+// SinceNow is the cursor of a journal not read before: from now on (its past is not counted).
+func SinceNow() string { return "since:" + strconv.FormatInt(time.Now().Unix(), 10) }
+
+// ReadJournal returns the text entries of the units after cursor (a journal cursor, or "since:<unix>"), at most max bytes of journalctl's output
+// (the rest comes with the next call), and the cursor to continue from. xcp-logd reads this server's mail log with it, and the agent a node's
+// (ADR-0161).
+func ReadJournal(ctx context.Context, run *execx.Runner, units []string, cursor string, maxOut int) ([]JournalLine, string, error) {
+	args := []string{"--no-pager", "--output=json"}
+	for _, u := range units {
 		args = append(args, "--unit="+u)
 	}
 	if since, ok := strings.CutPrefix(cursor, "since:"); ok {
@@ -170,16 +201,16 @@ func (in *Ingester) journal(ctx context.Context, cursor string, ran bool, sums S
 	} else {
 		args = append(args, "--after-cursor="+cursor)
 	}
-	res, err := in.Run.Run(ctx, execx.Cmd{Path: JournalctlPath, Args: args, Timeout: 2 * time.Minute, MaxOutput: maxJournal})
+	res, err := run.Run(ctx, execx.Cmd{Path: JournalctlPath, Args: args, Timeout: 2 * time.Minute, MaxOutput: maxOut})
 	var ee *execx.ExitError
 	if err != nil && (!errors.As(err, &ee) || len(res.Stdout) != 0) {
-		return cursor, nil, err
+		return nil, cursor, err
 	}
 	out := res.Stdout
 	if res.Truncated {
 		out = out[:bytes.LastIndexByte(out, '\n')+1] // the rest comes next time
 	}
-	var fails []Failure
+	var lines []JournalLine
 	for line := range bytes.Lines(out) {
 		var e journalEntry
 		if json.Unmarshal(line, &e) != nil || e.Cursor == "" {
@@ -191,16 +222,9 @@ func (in *Ingester) journal(ctx context.Context, cursor string, ran bool, sums S
 			continue // not text
 		}
 		us, _ := strconv.ParseInt(e.Realtime, 10, 64)
-		at := time.UnixMicro(us)
-		if e.Unit == in.Unit || e.Unit == "" {
-			in.mail.Line(sums, msg, at)
-		}
-		if f, ok := ParseFailure(e.Unit, msg); ok {
-			f.At = at
-			fails = append(fails, f)
-		}
+		lines = append(lines, JournalLine{Unit: e.Unit, Message: msg, At: time.UnixMicro(us)})
 	}
-	return cursor, fails, nil
+	return lines, cursor, nil
 }
 
 // panelFailures returns the panel's refused sign-ins after the last audit

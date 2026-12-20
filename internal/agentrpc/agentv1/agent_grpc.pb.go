@@ -32,6 +32,7 @@ const (
 	AgentService_ACMEChallengePut_FullMethodName       = "/xcp.agent.v1.AgentService/ACMEChallengePut"
 	AgentService_WebLogList_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogList"
 	AgentService_WebLogRead_FullMethodName             = "/xcp.agent.v1.AgentService/WebLogRead"
+	AgentService_MailLogRead_FullMethodName            = "/xcp.agent.v1.AgentService/MailLogRead"
 	AgentService_ListArchiveIndex_FullMethodName       = "/xcp.agent.v1.AgentService/ListArchiveIndex"
 	AgentService_ListArchiveMessage_FullMethodName     = "/xcp.agent.v1.AgentService/ListArchiveMessage"
 	AgentService_UserHelperTunnel_FullMethodName       = "/xcp.agent.v1.AgentService/UserHelperTunnel"
@@ -208,6 +209,9 @@ type AgentServiceClient interface {
 	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
 	WebLogList(ctx context.Context, in *WebLogListRequest, opts ...grpc.CallOption) (*WebLogListResponse, error)
 	WebLogRead(ctx context.Context, in *WebLogReadRequest, opts ...grpc.CallOption) (*WebLogReadResponse, error)
+	// The mail server's log of this machine (Postfix, in the journal) after a cursor, read by the controller for the deliveries, the mail bytes and the
+	// bounce counting of the accounts on a node (ADR-0161).
+	MailLogRead(ctx context.Context, in *MailLogReadRequest, opts ...grpc.CallOption) (*MailLogReadResponse, error)
 	// A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
 	ListArchiveIndex(ctx context.Context, in *ListArchiveIndexRequest, opts ...grpc.CallOption) (*ListArchiveIndexResponse, error)
 	ListArchiveMessage(ctx context.Context, in *ListArchiveMessageRequest, opts ...grpc.CallOption) (*ListArchiveMessageResponse, error)
@@ -626,6 +630,16 @@ func (c *agentServiceClient) WebLogRead(ctx context.Context, in *WebLogReadReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(WebLogReadResponse)
 	err := c.cc.Invoke(ctx, AgentService_WebLogRead_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) MailLogRead(ctx context.Context, in *MailLogReadRequest, opts ...grpc.CallOption) (*MailLogReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MailLogReadResponse)
+	err := c.cc.Invoke(ctx, AgentService_MailLogRead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2276,6 +2290,9 @@ type AgentServiceServer interface {
 	// The web access logs of this machine, read by the controller to count the traffic of the accounts on a node (ADR-0152).
 	WebLogList(context.Context, *WebLogListRequest) (*WebLogListResponse, error)
 	WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error)
+	// The mail server's log of this machine (Postfix, in the journal) after a cursor, read by the controller for the deliveries, the mail bytes and the
+	// bounce counting of the accounts on a node (ADR-0161).
+	MailLogRead(context.Context, *MailLogReadRequest) (*MailLogReadResponse, error)
 	// A mailing list's web archive (ADR-0158): Mailman's prototype archiver keeps each list's posts as a maildir; these read it, newest first.
 	ListArchiveIndex(context.Context, *ListArchiveIndexRequest) (*ListArchiveIndexResponse, error)
 	ListArchiveMessage(context.Context, *ListArchiveMessageRequest) (*ListArchiveMessageResponse, error)
@@ -2671,6 +2688,9 @@ func (UnimplementedAgentServiceServer) WebLogList(context.Context, *WebLogListRe
 }
 func (UnimplementedAgentServiceServer) WebLogRead(context.Context, *WebLogReadRequest) (*WebLogReadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method WebLogRead not implemented")
+}
+func (UnimplementedAgentServiceServer) MailLogRead(context.Context, *MailLogReadRequest) (*MailLogReadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MailLogRead not implemented")
 }
 func (UnimplementedAgentServiceServer) ListArchiveIndex(context.Context, *ListArchiveIndexRequest) (*ListArchiveIndexResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListArchiveIndex not implemented")
@@ -3250,6 +3270,24 @@ func _AgentService_WebLogRead_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).WebLogRead(ctx, req.(*WebLogReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_MailLogRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MailLogReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).MailLogRead(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_MailLogRead_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).MailLogRead(ctx, req.(*MailLogReadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6199,6 +6237,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WebLogRead",
 			Handler:    _AgentService_WebLogRead_Handler,
+		},
+		{
+			MethodName: "MailLogRead",
+			Handler:    _AgentService_MailLogRead_Handler,
 		},
 		{
 			MethodName: "ListArchiveIndex",

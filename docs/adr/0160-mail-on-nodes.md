@@ -32,9 +32,9 @@ this server's address only).
 
 ## Not done
 
-- Delivery search and the bounce counting that holds an account automatically read this server's mail log: an account on a node has neither yet
-  (an admin can still hold it by hand, which reaches the node).
-- The mail queue page shows this server's queue only. Mail bytes of node accounts are not counted with their traffic.
+- Delivery search and the bounce counting that holds an account automatically read this server's mail log: an account on a node had neither
+  (since added by ADR-0161, which reads the nodes' mail logs).
+- The mail queue page shows this server's queue only. Mail bytes of node accounts: since counted (ADR-0161).
 - A package's new `mail_per_hour` reaches a node with the account's next mail change, not at once.
 - Calendars, contacts and mailing lists for accounts on a node; a node behind NAT receiving mail (it needs a public address).
 - The node's IPv6: the mail name has only the node's IPv4 address, as the websites do.

@@ -91,6 +91,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg, MySQL: my}
 	srv := &agentrpc.Server{
+		Run: runner, // journalctl, for the controller's reading of this machine's mail log (ADR-0161)
 		Services: agent.Services{
 			Registry: agent.NewServiceRegistry(agent.UbuntuServices()),
 			Manager:  agent.Systemctl{Run: runner},

@@ -1,4 +1,4 @@
-// Package nodetraffic counts the web traffic of the accounts that live on nodes (ADR-0152). The controller's xcp-logd reads this server's access logs; a node's logs are
+// Package nodetraffic counts the web, FTP and mail traffic of the accounts that live on nodes (ADR-0152, ADR-0161), and keeps their mail deliveries. The controller's xcp-logd reads this server's logs; a node's logs are
 // on the node, so once a minute the controller asks each online node's agent for the lines its access logs gained since the last time and adds them up the same way.
 package nodetraffic
 
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
@@ -29,6 +30,9 @@ type Service struct {
 	db    *store.DB
 	agent agentrpc.Client
 	log   *slog.Logger
+
+	mu   sync.Mutex
+	mail map[string]*logd.Mail // per node: Postfix's lines of a message come over several rounds (ADR-0161)
 }
 
 // New returns the service; agent must be the node router.
@@ -128,6 +132,14 @@ func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 			}
 		}
 	}
+	// The mail log (Postfix, in the node's journal): mail bytes, deliveries for "track delivery" and the bounce counting that holds an account (ADR-0161).
+	deliveries, mailLines, mailCursor, err := s.mailLog(nctx, n.ID, offs[key(n.ID, "mail:journal")].Cursor, ran, sums)
+	lines += mailLines
+	if err != nil {
+		s.log.Warn("reading a node's mail log", "node", n.Name, "err", err) // a node without a mail server: its web and FTP traffic still count
+	} else if mailCursor != offs[key(n.ID, "mail:journal")].Cursor {
+		next = append(next, store.LogOffset{Source: key(n.ID, "mail:journal"), Cursor: mailCursor})
+	}
 	if !ran {
 		next = append(next, store.LogOffset{Source: key(n.ID, "init")})
 	}
@@ -144,9 +156,23 @@ func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 			if acct == "" || !s.onNode(ctx, tx, acct, n.ID) {
 				continue // not a domain of an account of this node
 			}
-			if err := store.AddUsage(ctx, tx, acct, store.Usage{Domain: k.Domain, Day: k.Day, Web: c.Web, FTP: c.FTP}); err != nil {
+			if err := store.AddUsage(ctx, tx, acct, store.Usage{Domain: k.Domain, Day: k.Day, Web: c.Web, Mail: c.Mail, FTP: c.FTP}); err != nil {
 				return err
 			}
+		}
+		ours := func(addr string) bool {
+			_, d, _ := strings.Cut(strings.ToLower(addr), "@")
+			acct := accounts[d]
+			return acct != "" && s.onNode(ctx, tx, acct, n.ID)
+		}
+		var keep []store.MailDelivery
+		for _, d := range deliveries {
+			if ours(d.Sender) || ours(d.Recipient) || ours(d.OrigTo) { // only what concerns the node's own accounts
+				keep = append(keep, d)
+			}
+		}
+		if err := store.AddMailDeliveries(ctx, tx, keep); err != nil {
+			return err
 		}
 		for _, o := range next {
 			if err := store.SetLogOffset(ctx, tx, o); err != nil {
@@ -155,6 +181,43 @@ func (s *Service) node(ctx context.Context, n store.Node) (int, error) {
 		}
 		return nil
 	})
+}
+
+// mailLog reads what the node's mail log gained after cursor, adds the mail bytes to sums and returns the deliveries, the lines read and the new
+// cursor. The first time (or before the node was looked at) it only learns where "now" is. A parser per node keeps a message's lines that span rounds.
+func (s *Service) mailLog(ctx context.Context, nodeID, cursor string, ran bool, sums logd.Sums) ([]store.MailDelivery, int, string, error) {
+	if !ran {
+		cursor = ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.mail == nil {
+		s.mail = map[string]*logd.Mail{}
+	}
+	m := s.mail[nodeID]
+	if m == nil {
+		m = &logd.Mail{}
+		s.mail[nodeID] = m
+	}
+	lines := 0
+	for range maxRounds {
+		r, err := s.agent.MailLogRead(ctx, &agentv1.MailLogReadRequest{Cursor: cursor})
+		if err != nil {
+			return nil, lines, cursor, err
+		}
+		for _, l := range r.GetLines() {
+			m.Line(sums, l.GetMessage(), time.UnixMicro(l.GetAtUnixMicro()))
+			lines++
+		}
+		more := len(r.GetLines()) > 0 && r.GetCursor() != cursor
+		cursor = r.GetCursor()
+		if !more {
+			break
+		}
+	}
+	d := m.Deliveries
+	m.Deliveries = nil
+	return d, lines, cursor, nil
 }
 
 // onNode tells whether the account lives on the node: a log line of a domain that belongs to an account elsewhere (a stale vhost) is not counted for it.
