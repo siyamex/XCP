@@ -572,6 +572,7 @@ message MailLogReadRequest {
 message MailLogLine {
   int64 at_unix_micro = 1;
   string message = 2;
+  string unit = 3;  // Postfix's, or a service whose failed logins are counted (ssh, dovecot, pure-ftpd; ADR-0166)
 }
 
 message MailLogReadResponse {

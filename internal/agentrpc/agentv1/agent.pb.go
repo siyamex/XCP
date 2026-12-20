@@ -614,6 +614,7 @@ type MailLogLine struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AtUnixMicro   int64                  `protobuf:"varint,1,opt,name=at_unix_micro,json=atUnixMicro,proto3" json:"at_unix_micro,omitempty"`
 	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Unit          string                 `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"` // Postfix's, or a service whose failed logins are counted (ssh, dovecot, pure-ftpd; ADR-0166)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -658,6 +659,13 @@ func (x *MailLogLine) GetAtUnixMicro() int64 {
 func (x *MailLogLine) GetMessage() string {
 	if x != nil {
 		return x.Message
+	}
+	return ""
+}
+
+func (x *MailLogLine) GetUnit() string {
+	if x != nil {
+		return x.Unit
 	}
 	return ""
 }
@@ -21978,10 +21986,11 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x05inode\x18\x02 \x01(\x04R\x05inode\x12\x16\n" +
 	"\x06offset\x18\x03 \x01(\x03R\x06offset\",\n" +
 	"\x12MailLogReadRequest\x12\x16\n" +
-	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"K\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"_\n" +
 	"\vMailLogLine\x12\"\n" +
 	"\rat_unix_micro\x18\x01 \x01(\x03R\vatUnixMicro\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"^\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\"^\n" +
 	"\x13MailLogReadResponse\x12/\n" +
 	"\x05lines\x18\x01 \x03(\v2\x19.xcp.agent.v1.MailLogLineR\x05lines\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\tR\x06cursor\"[\n" +

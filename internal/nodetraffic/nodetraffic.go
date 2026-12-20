@@ -31,8 +31,12 @@ type Service struct {
 	agent agentrpc.Client
 	log   *slog.Logger
 
-	mu   sync.Mutex
-	mail map[string]*logd.Mail // per node: Postfix's lines of a message come over several rounds (ADR-0161)
+	mu    sync.Mutex
+	mail  map[string]*logd.Mail // per node: Postfix's lines of a message come over several rounds (ADR-0161)
+	fails []logd.Failure        // failed logins read in this round, from every node (ADR-0166)
+
+	// Brute bans the addresses that fail to log in on the nodes too often; nil: nodes' failed logins are not counted.
+	Brute *logd.Brute
 }
 
 // New returns the service; agent must be the node router.
@@ -66,6 +70,9 @@ func (s *Service) Count(ctx context.Context) (Result, error) {
 	if err != nil {
 		return res, err
 	}
+	s.mu.Lock()
+	s.fails = nil
+	s.mu.Unlock()
 	for _, n := range nodes {
 		if n.Status != store.NodeOnline {
 			continue
@@ -77,6 +84,13 @@ func (s *Service) Count(ctx context.Context) (Result, error) {
 			res.Failed = append(res.Failed, n.Name+": "+err.Error())
 			s.log.Warn("counting a node's traffic", "node", n.Name, "err", err)
 		}
+	}
+	s.mu.Lock()
+	fails := s.fails
+	s.fails = nil
+	s.mu.Unlock()
+	if s.Brute != nil {
+		s.Brute.Consider(ctx, fails)
 	}
 	return res, nil
 }
@@ -206,7 +220,14 @@ func (s *Service) mailLog(ctx context.Context, nodeID, cursor string, ran bool, 
 			return nil, lines, cursor, err
 		}
 		for _, l := range r.GetLines() {
-			m.Line(sums, l.GetMessage(), time.UnixMicro(l.GetAtUnixMicro()))
+			at := time.UnixMicro(l.GetAtUnixMicro())
+			if u := l.GetUnit(); u == "" || u == logd.MailUnit { // an older node sends Postfix's lines only, without the unit
+				m.Line(sums, l.GetMessage(), at)
+			}
+			if f, ok := logd.ParseFailure(l.GetUnit(), l.GetMessage()); ok {
+				f.At = at
+				s.fails = append(s.fails, f)
+			}
 			lines++
 		}
 		more := len(r.GetLines()) > 0 && r.GetCursor() != cursor

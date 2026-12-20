@@ -16,6 +16,9 @@ import (
 
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
+	"github.com/siyamex/XCP/internal/fwcfg"
+	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/logd"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -184,5 +187,48 @@ func TestTrafficOfNodeAccounts(t *testing.T) {
 	}
 	if got := usedMail("A1"); got != 513+700 {
 		t.Fatalf("a message over two rounds: %d, want %d", got, 513+700)
+	}
+}
+
+// Failed logins on a node count like this server's (ADR-0166): an address that fails too often on the node's SSH is banned by the panel (and so on
+// every server); an address that fails less is not.
+func TestFailedLoginsOnANodeBan(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := store.InsertNode(ctx, db.W, &store.Node{ID: "N1", Name: "one", Address: "a:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.W.ExecContext(ctx, `UPDATE nodes SET status = 'online' WHERE id = 'N1'`); err != nil {
+		t.Fatal(err)
+	}
+	cfg := fwcfg.Default(2443)
+	cfg.Enabled, cfg.Brute.Enabled, cfg.Brute.Threshold, cfg.Brute.WindowMinutes, cfg.Brute.BanMinutes, cfg.Brute.Sources = true, true, 3, 10, 60, []string{store.BanSSH}
+	if err := db.SetSetting(ctx, fwcfg.Key, cfg); err != nil {
+		t.Fatal(err)
+	}
+	fake := agentrpc.NewFake()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := New(db, fake, log)
+	s.Brute = &logd.Brute{DB: db, Queue: jobs.NewQueue(db), Log: log}
+	if _, err := s.Count(ctx); err != nil { // the first look only marks the logs
+		t.Fatal(err)
+	}
+	at := time.Now().UnixMicro()
+	for i := range 3 {
+		fake.AddMailLog(&agentv1.MailLogLine{AtUnixMicro: at + int64(i), Unit: "ssh.service", Message: "Failed password for root from 198.51.100.7 port 4242 ssh2"})
+	}
+	fake.AddMailLog(&agentv1.MailLogLine{AtUnixMicro: at, Unit: "ssh.service", Message: "Failed password for root from 198.51.100.8 port 4242 ssh2"})
+	if _, err := s.Count(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if banned, err := store.IsBanned(ctx, db.R, "198.51.100.7", time.Now()); err != nil || !banned {
+		t.Fatalf("an address that failed 3 times on the node is not banned: %v", err)
+	}
+	if banned, _ := store.IsBanned(ctx, db.R, "198.51.100.8", time.Now()); banned {
+		t.Fatal("an address that failed once is banned")
 	}
 }

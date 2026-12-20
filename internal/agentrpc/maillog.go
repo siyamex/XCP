@@ -16,7 +16,8 @@ import (
 // mailLogChunk bounds one reply (gRPC's default limit on the receiving side is 4 MiB; the JSON of journalctl is larger than the text it holds).
 const mailLogChunk = 2 << 20
 
-// MailLogRead implements agentv1.AgentServiceServer: Postfix's journal entries after the caller's cursor (ADR-0161).
+// MailLogRead implements agentv1.AgentServiceServer: Postfix's journal entries after the caller's cursor (ADR-0161), and those of the services
+// whose failed logins the panel counts (ADR-0166).
 func (s *Server) MailLogRead(ctx context.Context, req *agentv1.MailLogReadRequest) (*agentv1.MailLogReadResponse, error) {
 	if s.Run == nil {
 		return nil, status.Error(codes.NotFound, "no mail log on this machine")
@@ -28,13 +29,13 @@ func (s *Server) MailLogRead(ctx context.Context, req *agentv1.MailLogReadReques
 	if len(cur) > 512 || strings.ContainsAny(cur, "\n\x00") || strings.HasPrefix(cur, "-") {
 		return nil, status.Error(codes.InvalidArgument, "a journal cursor")
 	}
-	lines, next, err := logd.ReadJournal(ctx, s.Run, []string{logd.MailUnit}, cur, mailLogChunk)
+	lines, next, err := logd.ReadJournal(ctx, s.Run, append([]string{logd.MailUnit}, logd.BruteUnits...), cur, mailLogChunk)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	out := &agentv1.MailLogReadResponse{Cursor: next}
 	for _, l := range lines {
-		out.Lines = append(out.Lines, &agentv1.MailLogLine{AtUnixMicro: l.At.UnixMicro(), Message: l.Message})
+		out.Lines = append(out.Lines, &agentv1.MailLogLine{AtUnixMicro: l.At.UnixMicro(), Message: l.Message, Unit: l.Unit})
 	}
 	return out, nil
 }

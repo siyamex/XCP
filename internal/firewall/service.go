@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"time"
 
@@ -391,7 +392,48 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 		}
 	}
 	r.Logf("firewall %s", state)
-	return map[string]string{"firewall": state}, nil
+	out := map[string]any{"firewall": state}
+	if nodes := s.applyNodes(ctx, r, req); len(nodes) > 0 {
+		out["nodes"] = nodes
+	}
+	return out, nil
+}
+
+// NodeRequest is the firewall a node gets (ADR-0166): this server's bans and deny list only, with the policy open and none of its ports,
+// restrictions, rate limit or country blocking (they name this server's services and could shut the panel out of the node's agent). This server's
+// own addresses are always let in, before any ban or deny, so the panel keeps reaching the node, and the node the panel.
+func NodeRequest(req *agentv1.FirewallApplyRequest, own []netip.Addr) *agentv1.FirewallApplyRequest {
+	allow := slices.Clone(req.GetAllow())
+	for _, a := range own {
+		allow = append(allow, netip.PrefixFrom(a, a.BitLen()).String())
+	}
+	return &agentv1.FirewallApplyRequest{Enabled: req.GetEnabled(), Allow: allow, Deny: req.GetDeny(), Bans: req.GetBans()}
+}
+
+// applyNodes gives every node that answers the bans and the deny list; a node without nftables, or that does not answer, is noted.
+func (s *Service) applyNodes(ctx context.Context, r jobs.Reporter, req *agentv1.FirewallApplyRequest) map[string]string {
+	ns, err := s.db.Nodes(ctx)
+	if err != nil || len(ns) == 0 {
+		return nil
+	}
+	nreq := NodeRequest(req, s.panelAddresses(ctx))
+	out := map[string]string{}
+	for _, n := range ns {
+		if n.Status != store.NodeOnline {
+			continue
+		}
+		_, err := s.agent.FirewallApply(store.WithNode(ctx, n.ID), nreq, grpc.MaxCallSendMsgSize(16<<20))
+		switch {
+		case status.Code(err) == codes.NotFound:
+			out[n.Name] = "skipped: nftables is not installed"
+		case err != nil:
+			out[n.Name] = "failed: " + err.Error()
+		default:
+			out[n.Name] = fmt.Sprintf("%d ban(s), %d denied", len(nreq.GetBans()), len(nreq.GetDeny()))
+		}
+		r.Logf("node %s: firewall %s", n.Name, out[n.Name])
+	}
+	return out
 }
 
 func (s *Service) expireJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
@@ -404,4 +446,22 @@ func (s *Service) expireJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (
 	}
 	b, _ := json.Marshal(map[string]int64{"expired": n})
 	return json.RawMessage(b), nil
+}
+
+// panelAddresses are the addresses a node may see the panel come from: this server's interfaces, and its public addresses as the DNS settings name
+// them (a panel behind NAT reaches its nodes from there).
+func (s *Service) panelAddresses(ctx context.Context) []netip.Addr {
+	out := ownAddresses()
+	var dns struct {
+		IPv4 string `json:"ipv4"`
+		IPv6 string `json:"ipv6"`
+	}
+	if err := s.db.GetSetting(ctx, "dns", &dns); err == nil {
+		for _, v := range []string{dns.IPv4, dns.IPv6} {
+			if a, err := netip.ParseAddr(v); err == nil && !contains(out, a.Unmap()) {
+				out = append(out, a.Unmap())
+			}
+		}
+	}
+	return out
 }

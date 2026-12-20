@@ -54,6 +54,7 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/languages"
 	"github.com/siyamex/XCP/internal/lists"
+	"github.com/siyamex/XCP/internal/logd"
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/malware"
 	"github.com/siyamex/XCP/internal/messages"
@@ -322,6 +323,7 @@ func serve(args []string) error {
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
 	als.Store = storefront.AlertCounts
 	nodeTraffic := nodetraffic.New(a.DB, agent, a.Log)
+	nodeTraffic.Brute = &logd.Brute{DB: a.DB, Queue: queue, Audit: a.Audit, Log: a.Log} // failed logins on the nodes ban too (ADR-0166)
 	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
 		return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
 	})

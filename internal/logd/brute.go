@@ -3,6 +3,7 @@ package logd
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/fwcfg"
 	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -93,10 +95,27 @@ func (d *Detector) Add(ip netip.Addr, at time.Time, threshold int, window time.D
 	return false
 }
 
-// bruteForce bans the addresses that failed too often. Nothing happens
-// while the firewall or the protection is off, for allowed addresses or
-// for this server itself.
+// bruteForce bans the addresses that failed too often on this server.
 func (in *Ingester) bruteForce(ctx context.Context, fails []Failure) {
+	if in.brute == nil {
+		in.brute = &Brute{DB: in.DB, Queue: in.Queue, Audit: in.Audit, Log: in.Log}
+	}
+	in.brute.Consider(ctx, fails)
+}
+
+// Brute bans the addresses that failed to log in too often (ADR-0017): xcp-logd for this server's logins, the node traffic job for the nodes'
+// (ADR-0166). A ban is the panel's, so it holds on this server and on every node. It keeps the count of each address between calls.
+type Brute struct {
+	DB    *store.DB
+	Queue *jobs.Queue     // for queueing the firewall; nil: no bans
+	Audit *audit.Recorder // optional
+	Log   *slog.Logger
+	det   Detector
+}
+
+// Consider counts the failures and bans the addresses that crossed the threshold. Nothing happens while the firewall or the protection is off,
+// for allowed addresses or for loopback ones.
+func (in *Brute) Consider(ctx context.Context, fails []Failure) {
 	if len(fails) == 0 || in.Queue == nil {
 		return
 	}
@@ -133,7 +152,7 @@ func (in *Ingester) bruteForce(ctx context.Context, fails []Failure) {
 
 // ban records a ban of an address that has none in force. Repeat
 // offenders are banned for good.
-func (in *Ingester) ban(ctx context.Context, cfg fwcfg.Config, f Failure) (bool, error) {
+func (in *Brute) ban(ctx context.Context, cfg fwcfg.Config, f Failure) (bool, error) {
 	now := time.Now().UTC()
 	if active, err := store.IsBanned(ctx, in.DB.R, f.IP.String(), now); err != nil || active {
 		return false, err

@@ -41,7 +41,7 @@ type Ingester struct {
 	Log     *slog.Logger
 	Queue   *jobs.Queue     // for queueing the firewall; nil: no brute-force bans
 	Audit   *audit.Recorder // optional
-	det     Detector
+	brute   *Brute
 	mail    Mail
 }
 
