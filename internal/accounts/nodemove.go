@@ -31,6 +31,8 @@ type MoveDeps struct {
 	SnapshotDatabases func(ctx context.Context, a *store.Account) (*agentv1.BackupCreateResponse, error)
 	// Forget drops what the agent router remembers of an account's node.
 	Forget func(username string)
+	// Lists makes the account's mailing lists on the server it moves to; finish removes them from the one it left (ADR-0165). Nil: none.
+	Lists func(ctx context.Context, a *store.Account, from, to string) (finish, undo func(), err error)
 }
 
 // UseMove connects moving accounts to the services it needs; without it nothing moves.
@@ -48,7 +50,8 @@ type movePayload struct {
 }
 
 // MoveAccount queues the move of an account to another node (or to this server with ""): its files, databases, websites and cron jobs. Only an
-// admin can; what does not work on a node yet (mail, lists, certificates, PostgreSQL) is refused first, and so is a node that is not online. The
+// admin can; what does not work on a node yet (PostgreSQL databases; mail, lists, calendars and certificates go along since ADR-0165) is refused
+// first, and so is a node that is not online. The
 // account keeps working where it is until the copy is checked; changes made to it after the copy was taken are not carried over.
 func (s *Service) MoveAccount(ctx context.Context, c auth.Client, p *auth.Principal, id string, in MoveInput) (Account, error) {
 	if err := adminOnly(p); err != nil {
@@ -192,12 +195,23 @@ func (s *Service) moveJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 		return back(fmt.Errorf("make the account there: %w", err))
 	}
 	r.Progress(70)
-	if _, err := s.agent.BackupRestoreHome(dst, &agentv1.BackupRestoreRequest{Username: user, File: snap.GetFile()}); err != nil {
+	cals, err := store.AccountMailboxAddresses(ctx, s.db.R, a.ID) // the mailboxes' calendars move too (ADR-0165)
+	if err != nil {
+		return back(err)
+	}
+	if _, err := s.agent.BackupRestoreHome(dst, &agentv1.BackupRestoreRequest{Username: user, File: snap.GetFile(), Calendars: cals}); err != nil {
 		return back(fmt.Errorf("restore the files: %w", err))
 	}
 	if len(plan.GetDatabases()) > 0 {
 		if _, err := s.agent.BackupRestoreDatabases(dst, &agentv1.BackupRestoreRequest{Username: user, File: snap.GetFile(), MysqlServer: a.DBServerID}); err != nil {
 			return back(fmt.Errorf("restore the databases: %w", err))
+		}
+	}
+	finishLists, undoLists := func() {}, func() {}
+	if s.move.Lists != nil {
+		r.Logf("making its mailing lists on %s", nodeName(p.To))
+		if finishLists, undoLists, err = s.move.Lists(ctx, a, p.From, p.To); err != nil {
+			return back(fmt.Errorf("its mailing lists: %w", err))
 		}
 	}
 	r.Progress(85)
@@ -208,6 +222,7 @@ func (s *Service) moveJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 		}
 		return s.audit.RecordTx(ctx, tx, event(auth.Client{}, nil, "account.move", a.ID, map[string]any{"username": user, "from": p.From, "to": p.To}))
 	}); err != nil {
+		undoLists()
 		return back(err)
 	}
 
@@ -218,6 +233,7 @@ func (s *Service) moveJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 			r.Logf("the carried copy %s was not removed: %v", snap.GetFile(), err)
 		}
 	}
+	finishLists()
 	r.Logf("removing the account from %s", nodeName(p.From))
 	if err := s.removeFrom(src, a, r); err != nil {
 		r.Logf("%s still holds the old copy (the account works on %s): %v", nodeName(p.From), nodeName(p.To), err)

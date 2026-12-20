@@ -254,3 +254,10 @@ func NodeMailman(ag agentrpc.Client, nodeID, username string) *Mailman {
 		node: nodeID,
 	}
 }
+
+// AddOwner makes an address an owner of a list.
+func (m *Mailman) AddOwner(ctx context.Context, fqdn, owner string) error {
+	return m.do(ctx, http.MethodPost, "/members", url.Values{
+		"list_id": {listID(fqdn)}, "subscriber": {owner}, "role": {"owner"}, "pre_verified": {"true"}, "pre_confirmed": {"true"},
+	}, nil)
+}

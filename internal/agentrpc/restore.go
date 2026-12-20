@@ -33,6 +33,11 @@ func (s *Server) BackupRestoreHome(ctx context.Context, req *agentv1.BackupResto
 		n, err = s.Backups.RestorePaths(ctx, req.GetUsername(), req.GetFile(), req.GetPaths(), req.GetOverwrite())
 	} else {
 		n, err = s.Backups.RestoreHome(ctx, req.GetUsername(), req.GetFile())
+		if err == nil && len(req.GetCalendars()) > 0 { // the mailboxes' calendars and address books (ADR-0165)
+			var c int64
+			c, err = s.Backups.RestoreCalendars(ctx, req.GetUsername(), req.GetFile(), req.GetCalendars())
+			n += c
+		}
 	}
 	if err != nil {
 		return nil, s.toStatus(err)

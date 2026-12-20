@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"strings"
 	"time"
@@ -120,4 +121,26 @@ func (db *DB) CountRefused(ctx context.Context, domains []string, text string, s
 		WHERE status = ? AND at >= ? AND instr(detail, ?) > 0 AND sender_domain IN (SELECT value FROM json_each(?))`,
 		DeliveryRejected, FormatTime(since), text, string(js)).Scan(&n)
 	return n, err
+}
+
+// AccountMailboxAddresses lists the addresses (local@domain, lowercase) of an account's mailboxes: whose calendars an account backup carries (ADR-0165).
+func AccountMailboxAddresses(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, accountID string,
+) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT lower(m.local_part) || '@' || lower(d.name) FROM mailboxes m JOIN domains d ON d.id = m.domain_id
+		WHERE d.account_id = ? ORDER BY 1`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }

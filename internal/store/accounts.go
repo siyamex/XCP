@@ -254,10 +254,6 @@ func MoveBlockers(ctx context.Context, q interface {
 ) ([]string, error) {
 	var out []string
 	for _, c := range []struct{ what, query string }{
-		{"mailboxes", `SELECT COUNT(*) FROM mailboxes m JOIN domains d ON d.id = m.domain_id WHERE d.account_id = ?`},
-		{"email forwarders", `SELECT COUNT(*) FROM mail_forwarders m JOIN domains d ON d.id = m.domain_id WHERE d.account_id = ?`},
-		{"mailing lists", `SELECT COUNT(*) FROM mailing_lists WHERE account_id = ?`},
-		{"certificates", `SELECT COUNT(*) FROM certificates c JOIN domains d ON d.id = c.domain_id WHERE d.account_id = ?`},
 		{"PostgreSQL databases", `SELECT COUNT(*) FROM databases WHERE engine = '` + EnginePG + `' AND account_id = ?`},
 	} {
 		var n int

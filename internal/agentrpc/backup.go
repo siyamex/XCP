@@ -21,6 +21,7 @@ func (s *Server) BackupCreate(ctx context.Context, req *agentv1.BackupCreateRequ
 	res, err := s.Backups.Create(ctx, agent.BackupRequest{
 		Username: req.GetUsername(), AccountJSON: req.GetAccountJson(), Databases: req.GetDatabases(), PGDatabases: req.GetPgDatabases(),
 		SkipFiles: req.GetSkipFiles(), SkipMail: req.GetSkipMail(), Parent: req.GetParentFile(), Since: sinceOf(req.GetSinceUnix()),
+		Calendars: req.GetCalendars(),
 	})
 	if err != nil {
 		return nil, s.toStatus(err)

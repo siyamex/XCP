@@ -11697,9 +11697,11 @@ type BackupCreateRequest struct {
 	PgDatabases []string `protobuf:"bytes,6,rep,name=pg_databases,json=pgDatabases,proto3" json:"pg_databases,omitempty"` // PostgreSQL's (ADR-0058)
 	// An incremental backup (ADM-BAK-03, ADR-0098): only the files changed after
 	// since_unix, on top of the backup file parent_file. Only for a backup of everything.
-	SinceUnix     int64  `protobuf:"varint,7,opt,name=since_unix,json=sinceUnix,proto3" json:"since_unix,omitempty"`
-	ParentFile    string `protobuf:"bytes,8,opt,name=parent_file,json=parentFile,proto3" json:"parent_file,omitempty"`
-	MysqlServer   string `protobuf:"bytes,9,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	SinceUnix   int64  `protobuf:"varint,7,opt,name=since_unix,json=sinceUnix,proto3" json:"since_unix,omitempty"`
+	ParentFile  string `protobuf:"bytes,8,opt,name=parent_file,json=parentFile,proto3" json:"parent_file,omitempty"`
+	MysqlServer string `protobuf:"bytes,9,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	// The mailboxes whose calendars and address books go along (ADR-0165), as calendars/<address>/...; left out with skip_mail.
+	Calendars     []string `protobuf:"bytes,10,rep,name=calendars,proto3" json:"calendars,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11795,6 +11797,13 @@ func (x *BackupCreateRequest) GetMysqlServer() string {
 		return x.MysqlServer
 	}
 	return ""
+}
+
+func (x *BackupCreateRequest) GetCalendars() []string {
+	if x != nil {
+		return x.Calendars
+	}
+	return nil
 }
 
 type BackupCreateSystemRequest struct {
@@ -13783,8 +13792,10 @@ type BackupRestoreRequest struct {
 	Paths     []string `protobuf:"bytes,3,rep,name=paths,proto3" json:"paths,omitempty"`
 	Overwrite bool     `protobuf:"varint,4,opt,name=overwrite,proto3" json:"overwrite,omitempty"` // with paths: replace files that exist
 	// Databases: only these; empty: every dump in the backup.
-	Databases     []string `protobuf:"bytes,5,rep,name=databases,proto3" json:"databases,omitempty"`
-	MysqlServer   string   `protobuf:"bytes,6,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	Databases   []string `protobuf:"bytes,5,rep,name=databases,proto3" json:"databases,omitempty"`
+	MysqlServer string   `protobuf:"bytes,6,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	// Home (the whole of it): also put back the calendars of these mailboxes, replacing theirs here (ADR-0165).
+	Calendars     []string `protobuf:"bytes,7,rep,name=calendars,proto3" json:"calendars,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13859,6 +13870,13 @@ func (x *BackupRestoreRequest) GetMysqlServer() string {
 		return x.MysqlServer
 	}
 	return ""
+}
+
+func (x *BackupRestoreRequest) GetCalendars() []string {
+	if x != nil {
+		return x.Calendars
+	}
+	return nil
 }
 
 type BackupListRequest struct {
@@ -22756,7 +22774,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x06length\x18\x04 \x01(\x03R\x06length\"=\n" +
 	"\x13SiteLogReadResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\x03R\x04size\"\xb4\x02\n" +
+	"\x04size\x18\x02 \x01(\x03R\x04size\"\xd2\x02\n" +
 	"\x13BackupCreateRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\faccount_json\x18\x02 \x01(\fR\vaccountJson\x12\x1c\n" +
@@ -22769,7 +22787,9 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"since_unix\x18\a \x01(\x03R\tsinceUnix\x12\x1f\n" +
 	"\vparent_file\x18\b \x01(\tR\n" +
 	"parentFile\x12!\n" +
-	"\fmysql_server\x18\t \x01(\tR\vmysqlServer\"\x1b\n" +
+	"\fmysql_server\x18\t \x01(\tR\vmysqlServer\x12\x1c\n" +
+	"\tcalendars\x18\n" +
+	" \x03(\tR\tcalendars\"\x1b\n" +
 	"\x19BackupCreateSystemRequest\"\x8c\x01\n" +
 	"\x1aBackupCreateSystemResponse\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x12\n" +
@@ -22926,14 +22946,15 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\tdatabases\x18\x02 \x03(\tR\tdatabases\x12\x14\n" +
 	"\x05files\x18\x03 \x01(\x03R\x05files\x12\x14\n" +
 	"\x05bytes\x18\x04 \x01(\x03R\x05bytes\x12#\n" +
-	"\rpanel_version\x18\x05 \x01(\tR\fpanelVersion\"\xbb\x01\n" +
+	"\rpanel_version\x18\x05 \x01(\tR\fpanelVersion\"\xd9\x01\n" +
 	"\x14BackupRestoreRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x14\n" +
 	"\x05paths\x18\x03 \x03(\tR\x05paths\x12\x1c\n" +
 	"\toverwrite\x18\x04 \x01(\bR\toverwrite\x12\x1c\n" +
 	"\tdatabases\x18\x05 \x03(\tR\tdatabases\x12!\n" +
-	"\fmysql_server\x18\x06 \x01(\tR\vmysqlServer\"U\n" +
+	"\fmysql_server\x18\x06 \x01(\tR\vmysqlServer\x12\x1c\n" +
+	"\tcalendars\x18\a \x03(\tR\tcalendars\"U\n" +
 	"\x11BackupListRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x10\n" +

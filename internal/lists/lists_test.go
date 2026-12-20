@@ -184,6 +184,7 @@ type env struct {
 	mm     *fakeMailman
 	srv    *httptest.Server
 	agent  *agentrpc.Fake
+	secret string // the REST login file of the fake Mailmans
 	alice  *auth.Principal
 	bob    *auth.Principal
 	nofeat *auth.Principal
@@ -229,7 +230,7 @@ func newEnv(t *testing.T) *env {
 	if err := os.WriteFile(secret, []byte("restadmin:secretpw\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	e := &env{db: db, mm: newFake(), agent: agentrpc.NewFake()}
+	e := &env{db: db, mm: newFake(), agent: agentrpc.NewFake(), secret: secret}
 	e.srv = httptest.NewServer(e.mm)
 	t.Cleanup(e.srv.Close)
 	mm := lists.NewMailman()
@@ -529,5 +530,60 @@ func TestListsOfAnAccountOnANode(t *testing.T) {
 	}
 	if len(e.mm.calls) != 0 {
 		t.Fatalf("this server's Mailman was asked: %v", e.mm.calls)
+	}
+}
+
+// Moving an account to a node takes its lists along (ADR-0165): made in the node's Mailman with their settings, owners and subscribers; finish removes
+// them from this server, undo from the node.
+func TestListsMoveWithTheAccount(t *testing.T) {
+	e := newEnv(t)
+	node := newFake()
+	e.svc.NodeMailman = func(_, _ string) *lists.Mailman {
+		mm := lists.NewMailman()
+		srv := httptest.NewServer(node)
+		t.Cleanup(srv.Close)
+		mm.Base, mm.SecretFile = srv.URL+"/3.1", e.secret
+		return mm
+	}
+	l := e.make(t, "news")
+	if err := e.svc.AddMember(ctx, client, e.alice, "alice", l.ID, lists.MemberIn{Email: "m1@example.org", Name: "M One"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Update(ctx, client, e.alice, "alice", l.ID, lists.Patch{Posting: ptr("anyone"), Archive: ptr("private")}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := e.db.AccountByID(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish, _, err := e.svc.MoveAccount(ctx, a, "", "n1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := node.lists["news@alice.example"]
+	if got == nil || got["default_nonmember_action"] != "accept" || got["archive_policy"] != "private" || got["description"] != "News" {
+		t.Fatalf("the list on the node: %v", got)
+	}
+	if node.members["news@alice.example"]["m1@example.org"] != "M One" || len(node.owners["news@alice.example"]) != 1 {
+		t.Fatalf("its people on the node: %v %v", node.members, node.owners)
+	}
+	if e.mm.lists["news@alice.example"] == nil {
+		t.Fatal("removed from this server before the move was done")
+	}
+	finish()
+	if e.mm.lists["news@alice.example"] != nil || e.mm.domains["alice.example"] {
+		t.Fatalf("still on this server after the move: %v %v", e.mm.lists, e.mm.domains)
+	}
+	// a move back that fails later is undone on the side it made the lists
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE accounts SET node_id = 'n1' WHERE id = 'alice'`); err != nil {
+		t.Fatal(err)
+	}
+	_, undo, err := e.svc.MoveAccount(ctx, a, "n1", "")
+	if err != nil || e.mm.lists["news@alice.example"] == nil {
+		t.Fatalf("made back here: %v %v", err, e.mm.lists)
+	}
+	undo()
+	if e.mm.lists["news@alice.example"] != nil {
+		t.Fatal("undo left the list here")
 	}
 }

@@ -1717,6 +1717,8 @@ message BackupCreateRequest {
   int64 since_unix = 7;
   string parent_file = 8;
   string mysql_server = 9;  // an external MariaDB server (ADM-DB-06); empty: this one
+  // The mailboxes whose calendars and address books go along (ADR-0165), as calendars/<address>/...; left out with skip_mail.
+  repeated string calendars = 10;
 }
 
 message BackupCreateSystemRequest {}
@@ -1929,6 +1931,8 @@ message BackupRestoreRequest {
   // Databases: only these; empty: every dump in the backup.
   repeated string databases = 5;
   string mysql_server = 6;  // an external MariaDB server (ADM-DB-06); empty: this one
+  // Home (the whole of it): also put back the calendars of these mailboxes, replacing theirs here (ADR-0165).
+  repeated string calendars = 7;
 }
 
 message BackupListRequest {

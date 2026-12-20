@@ -315,16 +315,16 @@ func TestMoveRefusals(t *testing.T) {
 	if _, err = m.svc.MoveAccount(ctx, client, reseller, a.ID, MoveInput{NodeID: "n1"}); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("a reseller: %v", err)
 	}
-	// What does not work on a node yet.
-	if _, err := m.db.W.ExecContext(ctx, `INSERT INTO mailing_lists (id, account_id, domain, name, created_at) VALUES ('l1', ?, 'bob.example', 'news', '2026-01-01T00:00:00Z')`, a.ID); err != nil {
+	// What does not work on a node yet (mail, lists and calendars go along since ADR-0165).
+	if _, err := m.db.W.ExecContext(ctx, `INSERT INTO databases (id, account_id, engine, name, created_at) VALUES ('pg1', ?, 'pgsql', 'bob_pg', '2026-01-01T00:00:00Z')`, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = m.svc.MoveAccount(ctx, client, m.admin, a.ID, MoveInput{NodeID: "n1"})
-	wantCode("an account with a list", "move_unsupported", err)
+	wantCode("an account with a PostgreSQL database", "move_unsupported", err)
 	if err == nil || !errors.As(err, &c) || c.Message == "" {
 		t.Errorf("the refusal says nothing: %v", err)
 	}
-	if _, err := m.db.W.ExecContext(ctx, `DELETE FROM mailing_lists`); err != nil {
+	if _, err := m.db.W.ExecContext(ctx, `DELETE FROM databases WHERE id = 'pg1'`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.db.W.ExecContext(ctx, `UPDATE accounts SET db_server_id = 'db1' WHERE id = ?`, a.ID); err != nil {

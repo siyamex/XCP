@@ -183,7 +183,11 @@ func (s *Service) restoreJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	}
 	r.Progress(50)
 	r.Logf("restoring the home folder (%d files)", plan.GetFiles())
-	home, err := s.agent.BackupRestoreHome(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File})
+	cals, err := store.AccountMailboxAddresses(ctx, s.db.R, accountID) // their calendars come back too (ADR-0165)
+	if err != nil {
+		return nil, err
+	}
+	home, err := s.agent.BackupRestoreHome(ctx, &agentv1.BackupRestoreRequest{Username: b.Username, File: b.File, Calendars: cals})
 	if err != nil {
 		return nil, fmt.Errorf("restore the files: %w", err)
 	}

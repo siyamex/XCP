@@ -146,6 +146,11 @@ func (s *Service) make(ctx context.Context, a *store.Account, stored string, par
 		Username: a.Username, AccountJson: af,
 		SkipFiles: !slices.Contains(parts, agent.PartFiles), SkipMail: !slices.Contains(parts, agent.PartMail), MysqlServer: a.DBServerID,
 	}
+	if !req.SkipMail { // the mailboxes' calendars and address books go along (ADR-0165)
+		if req.Calendars, err = store.AccountMailboxAddresses(ctx, s.db.R, a.ID); err != nil {
+			return nil, err
+		}
+	}
 	if parent != nil && stored == "" {
 		// Two seconds before the parent was started (file times are in whole seconds): what changed after is in this one, whatever the parent read.
 		req.ParentFile, req.SinceUnix = parent.File, parent.CreatedAt.Add(-2*time.Second).Unix()

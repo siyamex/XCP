@@ -387,7 +387,7 @@ func serve(args []string) error {
 		return res, nil
 	})
 	accts.Attach("backups", bks)
-	accts.UseMove(accounts.MoveDeps{Snapshot: bks.Snapshot, SnapshotDatabases: bks.SnapshotDatabases, Forget: forgetNode})
+	accts.UseMove(accounts.MoveDeps{Snapshot: bks.Snapshot, SnapshotDatabases: bks.SnapshotDatabases, Forget: forgetNode, Lists: lsts.MoveAccount})
 	// Removing a domain removes its mail addresses and FTP logins.
 	doms.SetMailHook(func(ctx context.Context, tx *sql.Tx, by, accountID string) error {
 		if err := mailHook(ctx, tx, by, accountID); err != nil {

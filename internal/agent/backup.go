@@ -37,6 +37,9 @@ type Backups struct {
 	Now       func() time.Time
 	PG        *PostgreSQL // dumps PostgreSQL databases; nil: none
 	MySQL     *MySQL      // reaches external MariaDB servers (ADR-0118); nil: only this one
+	// Radicale's collections (ADR-0165): CalendarRoot, owned by CalendarUser; empty: backups carry no calendars.
+	CalendarDir  string
+	CalendarUser string
 }
 
 // Paths and limits of backups.
@@ -60,6 +63,8 @@ type BackupRequest struct {
 	// A partial backup (USR-BAK-02) leaves out the files of the home
 	// (everything but mail/), its mail (mail/), or both.
 	SkipFiles, SkipMail bool
+	// Calendars are the mailboxes whose calendars and address books go along (ADR-0165); left out with SkipMail.
+	Calendars []string
 	// Since and Parent make an incremental backup (ADM-BAK-03): only what changed after
 	// Since, on top of the backup file Parent. Only for a backup of everything.
 	Since  time.Time
@@ -246,6 +251,11 @@ func (b *Backups) write(ctx context.Context, f *os.File, dir *fsx.Root, req Back
 		var err error
 		if skipped, err = b.home(ctx, ht, req, uid, gid, home); err != nil {
 			return BackupResult{}, fmt.Errorf("back up the home folder: %w", err)
+		}
+	}
+	if !req.SkipMail { // small: every backup has them whole, incremental ones too
+		if err := b.backupCalendars(ctx, ht, req.Calendars); err != nil {
+			return BackupResult{}, fmt.Errorf("back up the calendars: %w", err)
 		}
 	}
 	for _, db := range req.Databases {
