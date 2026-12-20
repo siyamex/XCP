@@ -63,7 +63,7 @@ func (s *Service) ThunderbirdConfig(ctx context.Context, domain string) ([]byte,
 	if err != nil || !s.hostedDomain(ctx, d) {
 		return nil, false
 	}
-	host := xmlText(s.server(ctx))
+	host := xmlText(s.serverForDomain(ctx, d))
 	var b strings.Builder
 	fmt.Fprintf(&b, `<?xml version="1.0" encoding="UTF-8"?>
 <clientConfig version="1.1">
@@ -113,7 +113,7 @@ func (s *Service) OutlookAutodiscover(ctx context.Context, body []byte) ([]byte,
 	if !ok || !s.hostedDomain(ctx, d) {
 		return nil, false
 	}
-	host, user := xmlText(s.server(ctx)), xmlText(email)
+	host, user := xmlText(s.serverForDomain(ctx, d)), xmlText(email)
 	return []byte(fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
 <Autodiscover xmlns="http://schemas.microsoft.com/exchange/autodiscover/responseschema/2006">
   <Response xmlns="http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a">
@@ -229,7 +229,7 @@ func (s *Service) MobileConfig(ctx context.Context, p *auth.Principal, mailboxID
 		return "", nil, err
 	}
 	email := m.LocalPart + "@" + d.Name
-	host := xmlText(s.server(ctx))
+	host := xmlText(s.serverFor(ctx, d.AccountID))
 	e := xmlText(email)
 	ident := "xcp.mail." + strings.ReplaceAll(strings.ReplaceAll(email, "@", "."), "+", "-")
 	body := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>

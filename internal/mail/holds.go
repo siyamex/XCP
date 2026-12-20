@@ -123,6 +123,11 @@ func (s *Service) SetHold(ctx context.Context, c auth.Client, p *auth.Principal,
 				return err
 			}
 		}
+		if a.NodeID != "" { // a node reads holds from the mail it is given, not from this database (ADR-0160)
+			if _, err := s.EnqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
+				return err
+			}
+		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, action, a.ID, "account", a.ID, map[string]any{"reason": reason}))
 	})
 }
@@ -180,6 +185,11 @@ func (s *Service) CheckHolds(ctx context.Context) ([]string, error) {
 				return err
 			}
 			held = append(held, a.Username)
+			if a.NodeID != "" {
+				if _, err := s.EnqueueApply(ctx, tx, "system", a.ID); err != nil {
+					return err
+				}
+			}
 			return s.audit.RecordTx(ctx, tx, audit.Event{
 				Action: "mail.hold", Result: audit.ResultOK, Role: "system", TargetType: "account", TargetID: acct, AccountID: acct,
 				Details: map[string]any{"reason": reason, "auto": true},

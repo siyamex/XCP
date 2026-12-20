@@ -56,7 +56,7 @@ func (f *Fake) MailFiltersCheck(_ context.Context, req *agentv1.MailFiltersCheck
 }
 
 func mailAccountFrom(req *agentv1.MailAccountApplyRequest) agent.MailAccount {
-	a := agent.MailAccount{Username: req.GetUsername()}
+	a := agent.MailAccount{Username: req.GetUsername(), MailPerHour: req.GetMailPerHour(), MailHeld: req.GetMailHeld()}
 	for _, d := range req.GetDomains() {
 		md := agent.MailDomain{
 			Name: d.GetName(), Routing: d.GetRouting(), AliasOf: d.GetAliasOf(), CatchAll: d.GetCatchAll(), DKIMKey: d.GetDkimKey(),

@@ -126,6 +126,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			PanelCert: cfg.API.TLSCert, PanelKey: cfg.API.TLSKey, Services: agent.Systemctl{Run: runner},
 			Run: runner, SieveDir: agent.DovecotSieveDir, WebmailState: agent.WebmailStateFile,
 			WebmailTickets: agent.WebmailTicketDir, WebmailUser: agent.WebmailUser, CalendarDir: agent.CalendarRoot,
+			LimitsDir: agent.MailLimitsDir, LimitsGroup: cfg.Agent.APIUser,
 		},
 		Cron:    crons,
 		Backups: backups,

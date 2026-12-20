@@ -973,7 +973,7 @@ func TestAccountOnANodeHasTheNodesAddress(t *testing.T) {
 	waitFor(t, func() bool { got, _ := e.accts.Get(ctx, e.admin, a.ID); return got.Status == store.AccountActive })
 	waitFor(t, func() bool { _, ok := e.fake.Zone("nodey.example"); return ok })
 	served := strings.Join(e.served("nodey.example"), "\n")
-	if !strings.Contains(served, "@ A 203.0.113.77") || !strings.Contains(served, "www CNAME") || strings.Contains(served, "@ A 192.0.2.10") || strings.Contains(served, "@ AAAA") || !strings.Contains(served, "mail A 192.0.2.10") {
+	if !strings.Contains(served, "@ A 203.0.113.77") || !strings.Contains(served, "www CNAME") || strings.Contains(served, "@ A 192.0.2.10") || strings.Contains(served, "@ AAAA") || !strings.Contains(served, "mail A 203.0.113.77") || strings.Contains(served, "mail AAAA") {
 		t.Errorf("a node's website records point to the node (no IPv6), and mail stays here:\n%s", served)
 	}
 	// An account here is as before.
@@ -992,7 +992,7 @@ func (n nodeOnline) Online(_ context.Context, id string) (bool, error) {
 	return n[id], nil
 }
 
-// An account that moves to a node (and back) has the records of its websites follow it; the user's own records and mail stay (ADR-0120).
+// An account that moves to a node (and back) has the records of its websites and its mail follow it (ADR-0120, ADR-0160); the user's own records stay.
 func TestAccountMovedRetargetsItsWebsites(t *testing.T) {
 	e := newEnv(t)
 	n := &store.Node{ID: "n1", Name: "N1", Address: "n1.example:2444", PublicIP: "203.0.113.77"}
@@ -1017,8 +1017,8 @@ func TestAccountMovedRetargetsItsWebsites(t *testing.T) {
 		s := strings.Join(r, "\n")
 		return strings.Contains(s, "@ A 203.0.113.77") && !strings.Contains(s, "@ A 192.0.2.10") && !strings.Contains(s, "@ AAAA")
 	})
-	if s := strings.Join(e.served(z.Name), "\n"); !strings.Contains(s, "mail A 192.0.2.10") {
-		t.Errorf("mail stays on this server:\n%s", s)
+	if s := strings.Join(e.served(z.Name), "\n"); !strings.Contains(s, "mail A 203.0.113.77") {
+		t.Errorf("mail goes with the account (ADR-0160):\n%s", s)
 	}
 	move("n1", "")
 	e.waitServed(t, z.Name, func(r []string) bool {

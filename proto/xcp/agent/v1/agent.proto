@@ -1349,6 +1349,9 @@ message MySQLRootPasswordResponse {}
 message MailAccountApplyRequest {
   string username = 1;  // the agent looks up its uid and gid
   repeated MailDomain domains = 2;
+  // The account's sending limit, for xcp-mailpolicy on a node, which has no panel database to read it from (ADR-0160).
+  int64 mail_per_hour = 3;  // recipients per hour; 0: no limit
+  bool mail_held = 4;       // an admin or the panel stopped the account's outgoing mail
 }
 
 message MailDomain {

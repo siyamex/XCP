@@ -48,22 +48,29 @@ func run() error {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	var db *store.DB
-	for {
-		if db, err = store.OpenMigrated(ctx, cfg.DB.Path); !errors.Is(err, store.ErrNotMigrated) {
-			break
+	var decider mailpolicy.Decider
+	if cfg.Agent.Node.Cert != "" {
+		// a node (ADR-0119) has no panel database: the agent writes each account's limit and logins to files (ADR-0160)
+		decider = &mailpolicy.FileDecider{Dir: mailpolicy.LimitsDir}
+	} else {
+		var db *store.DB
+		for {
+			if db, err = store.OpenMigrated(ctx, cfg.DB.Path); !errors.Is(err, store.ErrNotMigrated) {
+				break
+			}
+			log.Info("waiting for xcp-api to update the database", "err", err)
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(5 * time.Second):
+			}
 		}
-		log.Info("waiting for xcp-api to update the database", "err", err)
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(5 * time.Second):
+		if err != nil {
+			return err
 		}
+		defer db.Close()
+		decider = &mailpolicy.DBDecider{DB: db}
 	}
-	if err != nil {
-		return err
-	}
-	defer db.Close()
 
 	_ = os.Remove(*socket)
 	// The folder belongs to the service; Postfix must be able to enter it.
@@ -86,7 +93,7 @@ func run() error {
 		return err
 	}
 	srv := &mailpolicy.Server{
-		Decider: &mailpolicy.DBDecider{DB: db}, Limiter: mailpolicy.NewLimiter(), Now: time.Now,
+		Decider: decider, Limiter: mailpolicy.NewLimiter(), Now: time.Now,
 		Log: func(msg string, args ...any) { log.Warn(msg, args...) },
 	}
 	log.Info("listening", "socket", *socket)

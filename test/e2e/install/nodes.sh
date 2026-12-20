@@ -43,6 +43,7 @@ if echo "$out" | grep -qiE "certificate required|alert|tlsv13 alert|error"; then
 echo "== the account on the node"
 docker exec $CTL python3 /opt/xcp/nodes.py account "$NODEIP"
 docker exec $NODE sh -c 'id nd1 >/dev/null && test -d /home/nd1' && echo "OK   the account's user and home are on the node" || { echo "FAIL the account is not on the node"; exit 1; }
+docker exec $NODE sh -c 'systemctl is-active xcp-mailpolicy >/dev/null && grep -q "box1@nd1.xcp.test" /var/lib/xcp/mail-limits/nd1.json && grep -q "\"per_hour\":200" /var/lib/xcp/mail-limits/nd1.json' && echo "OK   the node knows the mailbox's sending limit and enforces it (ADR-0160)" || { echo "FAIL no sending limit on the node"; docker exec $NODE sh -c "systemctl status xcp-mailpolicy --no-pager | tail -5; cat /var/lib/xcp/mail-limits/nd1.json"; exit 1; }
 docker exec $NODE sh -c 'ls /etc/apache2/xcp/ | grep -q . && grep -rl "nd1.xcp.test" /etc/apache2/ >/dev/null' && echo "OK   its website is configured on the node" || { echo "FAIL no vhost on the node"; exit 1; }
 docker exec $CTL sh -c 'grep -rl "nd1.xcp.test" /etc/apache2/ 2>/dev/null | grep -q .' && { echo "FAIL its website is configured here too"; exit 1; } || echo "OK   and not on the controller"
 docker exec $NODE sh -c 'mkdir -p /home/nd1/public_html && echo node-e2e-marker > /home/nd1/public_html/index.html && chown -R nd1: /home/nd1/public_html && chmod 755 /home/nd1 /home/nd1/public_html'

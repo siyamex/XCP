@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/jobs"
@@ -89,6 +90,17 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	}
 	suspended := a.Status == store.AccountSuspended
 	req := &agentv1.MailAccountApplyRequest{Username: a.Username}
+	// the sending limit, for xcp-mailpolicy on a node, which cannot read this database (ADR-0160)
+	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	if err != nil {
+		return nil, err
+	}
+	if lim.MailPerHour != nil {
+		req.MailPerHour = *lim.MailPerHour
+	}
+	if _, req.MailHeld, err = s.db.MailHoldOf(ctx, a.ID); err != nil {
+		return nil, err
+	}
 	for _, d := range ds {
 		if strings.HasPrefix(d.Name, "*.") {
 			continue
@@ -220,18 +232,53 @@ func (s *Service) settingsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.agent.MailSettingsApply(ctx, &agentv1.MailSettingsApplyRequest{
+	req := &agentv1.MailSettingsApplyRequest{
 		Hostname: m.Hostname, MaxMessageMb: m.MaxMessageMB, RelayHost: m.RelayHost, RelayUser: m.RelayUser,
 		RelayPassword: m.RelayPassword, Rbls: m.RBLs, HeloChecks: m.HeloChecks, Greylisting: m.Greylisting,
 		SpamReject: int32(m.SpamReject), SpamAllow: m.SpamAllow, SpamBlock: m.SpamBlock, //nolint:gosec // G115: 0..100
 		PlusAddressing: m.PlusAddressing, Antivirus: m.Antivirus,
-	})
+	}
+	out := map[string]any{}
+	res, err := s.agent.MailSettingsApply(ctx, req)
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return map[string]string{"skipped": "the mail server is not installed"}, nil
+		out["skipped"] = "the mail server is not installed"
 	case err != nil:
 		return nil, permanentIfRefused(err)
+	default:
+		r.Logf("mail settings applied (changed: %v)", res.GetChanged())
+		out["changed"] = res.GetChanged()
 	}
-	r.Logf("mail settings applied (changed: %v)", res.GetChanged())
-	return map[string]bool{"changed": res.GetChanged()}, nil
+	if nodes := s.settingsOnNodes(ctx, r, req); len(nodes) > 0 {
+		out["nodes"] = nodes
+	}
+	return out, nil
+}
+
+// settingsOnNodes gives every node that answers the same mail settings, with its own host name (its mail server greets and signs as itself;
+// ADR-0160). A node without a mail server, or that does not answer, is noted and does not fail the job.
+func (s *Service) settingsOnNodes(ctx context.Context, r jobs.Reporter, req *agentv1.MailSettingsApplyRequest) map[string]string {
+	ns, err := s.db.Nodes(ctx)
+	if err != nil {
+		return map[string]string{"-": err.Error()}
+	}
+	out := map[string]string{}
+	for _, n := range ns {
+		if n.Status != store.NodeOnline || n.Hostname == "" {
+			continue
+		}
+		nreq := proto.Clone(req).(*agentv1.MailSettingsApplyRequest)
+		nreq.Hostname = n.Hostname
+		_, err := s.agent.MailSettingsApply(store.WithNode(ctx, n.ID), nreq)
+		switch {
+		case status.Code(err) == codes.NotFound:
+			out[n.Name] = "no mail server on the node"
+		case err != nil:
+			out[n.Name] = "failed: " + err.Error()
+		default:
+			out[n.Name] = "applied"
+		}
+		r.Logf("node %s: mail settings %s", n.Name, out[n.Name])
+	}
+	return out
 }

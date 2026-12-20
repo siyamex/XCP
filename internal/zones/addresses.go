@@ -80,6 +80,11 @@ type AddressMove struct {
 // queues the changed zones to be served again. Other records (mail, records
 // the user added for other names) stay. It returns how many records moved.
 func (s *Service) MoveWebAddresses(ctx context.Context, tx *sql.Tx, createdBy, accountID string, moves []AddressMove) (int, error) {
+	return s.moveAddresses(ctx, tx, createdBy, accountID, moves, false)
+}
+
+// moveAddresses is MoveWebAddresses; withMail moves the mail names too (an account that changes server takes its mail along, ADR-0160).
+func (s *Service) moveAddresses(ctx context.Context, tx *sql.Tx, createdBy, accountID string, moves []AddressMove, withMail bool) (int, error) {
 	zs, err := store.AccountZones(ctx, tx, accountID)
 	if err != nil || len(zs) == 0 {
 		return 0, err
@@ -91,6 +96,9 @@ func (s *Service) MoveWebAddresses(ctx context.Context, tx *sql.Tx, createdBy, a
 	moved := 0
 	for _, z := range zs {
 		names := webNames(z.Name, doms)
+		if withMail {
+			addMailNames(names, z.Name, doms)
+		}
 		recs, err := store.ZoneRecords(ctx, tx, z.ID)
 		if err != nil {
 			return 0, err
@@ -174,7 +182,7 @@ func (s *Service) AccountMoved(ctx context.Context, tx *sql.Tx, createdBy, accou
 	if t6 != "" {
 		moves = append(moves, AddressMove{Type: "AAAA", From: f6, To: t6})
 	}
-	n, err := s.MoveWebAddresses(ctx, tx, createdBy, accountID, moves)
+	n, err := s.moveAddresses(ctx, tx, createdBy, accountID, moves, true)
 	if err != nil || t6 != "" || f6 == "" {
 		return n, err
 	}
@@ -189,6 +197,7 @@ func (s *Service) AccountMoved(ctx context.Context, tx *sql.Tx, createdBy, accou
 	}
 	for _, z := range zs {
 		names := webNames(z.Name, doms)
+		addMailNames(names, z.Name, doms)
 		recs, err := store.ZoneRecords(ctx, tx, z.ID)
 		if err != nil {
 			return 0, err
@@ -212,4 +221,14 @@ func (s *Service) AccountMoved(ctx context.Context, tx *sql.Tx, createdBy, accou
 		}
 	}
 	return n, nil
+}
+
+// addMailNames adds the mail names (mail.<domain>) of the account's domains in a zone to names: the mail of an account on a node is the node's,
+// so those records follow the account like its websites (ADR-0160). Moving to a dedicated address of this server leaves them, as mail stays here.
+func addMailNames(names map[string]bool, zone string, doms []store.Domain) {
+	for _, d := range doms {
+		if d.Name == zone || strings.HasSuffix(d.Name, "."+zone) {
+			names["mail."+d.Name] = true
+		}
+	}
 }

@@ -173,9 +173,6 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
-	if gerr := apperr.NotOnNode(a.NodeID, "email"); gerr != nil {
-		return nil, plans.Limits{}, gerr
-	}
 	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
 	if err != nil {
 		return nil, plans.Limits{}, err
@@ -247,7 +244,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{MaxMailboxes: lim.Mailboxes, MaxForwarders: lim.Forwarders, MaxQuotaMB: lim.MailboxMB, Server: s.server(ctx), MaxMailPerHour: lim.MailPerHour}
+	o := Overview{MaxMailboxes: lim.Mailboxes, MaxForwarders: lim.Forwarders, MaxQuotaMB: lim.MailboxMB, Server: s.serverFor(ctx, a.ID), MaxMailPerHour: lim.MailPerHour}
 	ds, err := s.db.ListDomains(ctx, a.ID)
 	if err != nil {
 		return o, err
@@ -784,4 +781,22 @@ func (s *Service) SetDomainForward(ctx context.Context, c auth.Client, p *auth.P
 		return s.audit.RecordTx(ctx, tx, event(c, p, "mail.domain_forward", a.ID, "domain", d.ID, map[string]any{"domain": d.Name, "to": target}))
 	})
 	return jobID, err
+}
+
+// serverFor is the mail server of an account: the host name of its node when it is on one (ADR-0160), else this server's.
+func (s *Service) serverFor(ctx context.Context, accountID string) string {
+	if a, err := s.db.AccountByID(ctx, accountID); err == nil && a.NodeID != "" {
+		if n, err := s.db.NodeByID(ctx, a.NodeID); err == nil && n.Hostname != "" {
+			return n.Hostname
+		}
+	}
+	return s.server(ctx)
+}
+
+// serverForDomain is the mail server of the account that has the domain.
+func (s *Service) serverForDomain(ctx context.Context, name string) string {
+	if d, err := s.db.DomainByName(ctx, name); err == nil {
+		return s.serverFor(ctx, d.AccountID)
+	}
+	return s.server(ctx)
 }

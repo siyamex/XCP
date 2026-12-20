@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/siyamex/XCP/internal/agent"
+	"github.com/siyamex/XCP/internal/mailpolicy"
 )
 
 // Mail files that are not rendered from settings (ADR-0007).
@@ -179,6 +180,7 @@ func (in *installer) mail(ctx context.Context) error {
 	if err := in.makeDirs([]dirSpec{
 		{path.Dir(agent.MailFragmentDir), 0o700, rootRoot},
 		{agent.MailFragmentDir, 0o700, rootRoot},
+		{mailpolicy.LimitsDir, 0o750, rootSvc}, // the sending limits for xcp-mailpolicy on a node (ADR-0160)
 		{mailMaps, 0o755, rootRoot},
 		{agent.DovecotXCPDir, 0o755, rootDovecot},
 		{agent.DovecotSieveDir, 0o755, rootRoot},

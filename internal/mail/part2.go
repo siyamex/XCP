@@ -45,6 +45,14 @@ func (s *Service) Schedule(sched *jobs.Scheduler) error {
 }
 
 func (s *Service) webmailExpireJob(ctx context.Context, _ *jobs.Job, _ jobs.Reporter) (any, error) {
+	// the nodes make webmail sign-ons for their mailboxes (ADR-0160): they expire there too; one that does not answer is tried next time
+	if ns, err := s.db.Nodes(ctx); err == nil {
+		for _, n := range ns {
+			if n.Status == store.NodeOnline {
+				_, _ = s.agent.MailWebmailExpire(store.WithNode(ctx, n.ID), &agentv1.MailWebmailExpireRequest{})
+			}
+		}
+	}
 	_, err := s.agent.MailWebmailExpire(ctx, &agentv1.MailWebmailExpireRequest{})
 	if status.Code(err) == codes.NotFound {
 		return map[string]string{"skipped": "the mail server is not installed"}, nil
@@ -107,36 +115,39 @@ func (s *Service) DeleteAutoresponder(ctx context.Context, c auth.Client, p *aut
 
 // Webmail signs a mailbox in to webmail (USR-MAIL-11): the agent makes a
 // temporary password and a one-time ticket, whose ID it returns.
-func (s *Service) Webmail(ctx context.Context, c auth.Client, p *auth.Principal, mailboxID string) (string, error) {
+func (s *Service) Webmail(ctx context.Context, c auth.Client, p *auth.Principal, mailboxID string) (ticket, host string, err error) {
 	m, a, _, domain, err := s.ownMailbox(ctx, p, mailboxID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if p.Login.Role == store.RoleUser {
 		_, features, err := s.plans.Entitlements(ctx, a.PackageID)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if !slices.Contains(features, FeatureWebmail) {
-			return "", apperr.ErrForbidden
+			return "", "", apperr.ErrForbidden
 		}
 	}
 	switch {
 	case a.Status != store.AccountActive:
-		return "", apperr.NewConflict("bad_status", "webmail opens only for an active account")
+		return "", "", apperr.NewConflict("bad_status", "webmail opens only for an active account")
 	case !m.CanLogin:
-		return "", apperr.NewConflict("login_off", "logging in is switched off for this mailbox")
+		return "", "", apperr.NewConflict("login_off", "logging in is switched off for this mailbox")
 	}
 	address := m.LocalPart + "@" + domain
 	res, err := s.agent.MailWebmailSignon(ctx, &agentv1.MailWebmailSignonRequest{Username: a.Username, Address: address})
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return "", apperr.NewConflict("not_installed", status.Convert(err).Message())
+		return "", "", apperr.NewConflict("not_installed", status.Convert(err).Message())
 	case status.Code(err) == codes.InvalidArgument:
-		return "", apperr.NewConflict("not_ready", "the mailbox is not set up on the mail server yet; try again in a moment")
+		return "", "", apperr.NewConflict("not_ready", "the mailbox is not set up on the mail server yet; try again in a moment")
 	case err != nil:
-		return "", err
+		return "", "", err
 	}
 	_ = s.audit.Record(ctx, event(c, p, "mail.webmail", a.ID, "mailbox", m.ID, map[string]any{"address": address}))
-	return res.GetTicket(), nil
+	if a.NodeID != "" { // the node runs the mailbox and its webmail (ADR-0160)
+		host = s.serverFor(ctx, a.ID)
+	}
+	return res.GetTicket(), host, nil
 }

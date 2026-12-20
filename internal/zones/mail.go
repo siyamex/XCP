@@ -50,6 +50,10 @@ func (s *Service) MailRouting(ctx context.Context, d store.Domain) (string, erro
 	if err != nil {
 		return "", err
 	}
+	// the mail of an account on a node is the node's (ADR-0160): its MX is "ours" when it points to the node
+	if node, err := store.AccountNodeID(ctx, s.db.R, d.AccountID); err == nil && node != "" {
+		set.IPv4, set.IPv6 = s.nodeAddresses(ctx, node, set)
+	}
 	return mailRouting(*z, recs, set), nil
 }
 

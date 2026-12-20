@@ -284,13 +284,18 @@ func (s *Service) Deliverability(ctx context.Context, p *auth.Principal, domainI
 	}
 	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	ips := s.serverIPs(lctx)
+	ips, host := s.serverIPs(lctx), s.server(ctx)
+	if a.NodeID != "" { // the node sends and receives this account's mail (ADR-0160)
+		if n, err := s.db.NodeByID(ctx, a.NodeID); err == nil && n.PublicIP != "" {
+			ips, host = []string{n.PublicIP}, s.serverFor(ctx, a.ID)
+		}
+	}
 	res := Deliverability{DomainID: d.ID, Domain: d.Name, Routing: routing, Checks: []Check{
 		s.checkMX(lctx, d.Name, routing, ips),
 		s.checkSPF(lctx, d.Name, ips),
 		s.checkDKIM(lctx, d.Name, want),
 		s.checkDMARC(lctx, d.Name),
-		s.checkPTR(lctx, ips, s.server(ctx)),
+		s.checkPTR(lctx, ips, host),
 	}}
 	res.Repairable = slices.ContainsFunc(zs, func(z store.Zone) bool { return d.Name == z.Name || strings.HasSuffix(d.Name, "."+z.Name) })
 	return res, nil

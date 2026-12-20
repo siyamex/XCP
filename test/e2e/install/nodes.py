@@ -79,10 +79,53 @@ elif phase == "account":
     # What the node does not do yet is refused, clearly.
     u = Session()
     u.login("nd1", PW)
-    for what, method, path in (("the file manager", "GET", f"/accounts/{a['id']}/files?path=/"), ("a mailbox", "GET", f"/accounts/{a['id']}/mail"),
-                               ("lists", "GET", f"/accounts/{a['id']}/lists"), ("the terminal", "GET", f"/accounts/{a['id']}/terminal?cols=80&rows=24")):
+    for what, method, path in (("lists", "GET", f"/accounts/{a['id']}/lists"),):
         st, r = u.call(method, path)
         check(st in (404, 409) and (st == 404 or r.get("code") == "node_unsupported"), f"{what} is refused for an account on a node", f"{st} {r}")
+    # Mail of an account on a node (ADR-0160): the node holds the mailbox, its mail name points to the node, mail sent to the node is delivered
+    # there and read over IMAP there; mail apps and webmail are told the node's host name. This server has no mail server at all (--no-mail).
+    mail_a = [r for r in zz["records"] if r["name"] in ("mail", "mail.nd1.xcp.test") and r["type"] == "A"]
+    check(mail_a and mail_a[0]["content"] == NODEIP, "its mail name points at the node", f"{mail_a}")
+    st, o = u.call("GET", f"/accounts/{a['id']}/mail")
+    check(st == 200 and o.get("server") == n["hostname"], "mail apps are told the node's host name", f"{st} {o}")
+    st, mb = u.call("POST", f"/accounts/{a['id']}/mailboxes", {"domain_id": o["domains"][0]["id"], "local": "box1", "password": PW})
+    check(st == 202, "a mailbox is made", f"{st} {mb}")
+    j = u.wait_job(mb.get("job_id", ""))
+    check(j.get("status") == "succeeded", "and applied on the node", f"{j}")
+    import imaplib, smtplib, ssl
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = "someone@example.org", "box1@nd1.xcp.test", "to the node"
+    msg.set_content("Hello node.\n")
+    err = None
+    for _ in range(20):  # greylisting or a reload may defer the first try
+        try:
+            with smtplib.SMTP(NODEIP, 25, timeout=30) as c:
+                c.send_message(msg)
+            err = None
+            break
+        except (smtplib.SMTPException, OSError) as e:
+            err = e
+            time.sleep(3)
+    check(err is None, "the node's mail server accepts mail for the mailbox", str(err))
+    insecure = ssl.create_default_context()
+    insecure.check_hostname, insecure.verify_mode = False, ssl.CERT_NONE
+    got = None
+    for _ in range(40):
+        try:
+            with imaplib.IMAP4_SSL(NODEIP, 993, ssl_context=insecure, timeout=30) as m:
+                m.login("box1@nd1.xcp.test", PW)
+                m.select("INBOX")
+                _, ids = m.search(None, "SUBJECT", '"to the node"')
+                if ids[0].split():
+                    got = True
+                    break
+        except (imaplib.IMAP4.error, OSError) as e:
+            got = e
+        time.sleep(1)
+    check(got is True, "and delivers it, read over IMAP on the node", str(got))
+    st, w = u.call("POST", f"/mailboxes/{mb['id']}/webmail")
+    check(st == 200 and w["url"].startswith(f"https://{n['hostname']}/webmail/"), "webmail opens on the node's host name", f"{st} {w}")
     st, r = api("DELETE", f"/server/nodes/{n['id']}")
     check(st == 409 and r.get("code") == "in_use", "a node with an account is not removed", f"{st} {r}")
     st, r = api("POST", f"/accounts/{lc['id']}/rename", {"username": "lc1b"})

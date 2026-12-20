@@ -460,14 +460,14 @@ func TestAutoresponderPipeWebmail(t *testing.T) {
 		t.Errorf("pipe on a mailbox: %v", err)
 	}
 
-	ticket, err := e.svc.Webmail(ctx, client, user, m.ID)
+	ticket, _, err := e.svc.Webmail(ctx, client, user, m.ID)
 	if err != nil || len(ticket) != 64 {
 		t.Fatalf("webmail: %q %v", ticket, err)
 	}
 	if _, err := e.svc.UpdateMailbox(ctx, client, user, m.ID, mail.MailboxUpdate{Login: false, Receive: true, Send: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Webmail(ctx, client, user, m.ID); !conflict(err, "login_off") {
+	if _, _, err := e.svc.Webmail(ctx, client, user, m.ID); !conflict(err, "login_off") {
 		t.Errorf("webmail with login off: %v", err)
 	}
 }
@@ -1135,4 +1135,64 @@ func TestRepairPermissions(t *testing.T) {
 	if _, err := e.svc.RepairPermissions(ctx, client, alice, a.ID); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("a customer: %v", err)
 	}
+}
+
+// Mail of an account on a node (ADR-0160): its MX points to the node, so the mail is the node's; mail apps and webmail are told the node's host
+// name; the sending limit and a hold go with the mail, since the node has no database to read them from; the settings reach the node as itself.
+func TestMailOnANode(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "nodemail")
+	n := &store.Node{ID: "N1", Name: "node1", Address: "10.0.0.2:2444", PublicIP: "203.0.113.70", Hostname: "mx1.example.net"}
+	if err := store.InsertNode(ctx, e.db.W, n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE nodes SET status = 'online', hostname = ? WHERE id = ?`, n.Hostname, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetAccountNode(ctx, tx, a.ID, "N1"); err != nil {
+			return err
+		}
+		_, err := e.zones.AccountMoved(ctx, tx, "test", a.ID, "", "N1")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.db.DomainByName(ctx, "nodemail.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := e.zones.MailRouting(ctx, *d); err != nil || r != store.MailLocal {
+		t.Fatalf("the MX points to the node, so the mail is ours: %q %v", r, err)
+	}
+	ov, err := e.svc.Overview(ctx, user, a.ID)
+	if err != nil || ov.Server != "mx1.example.net" {
+		t.Fatalf("mail apps are told the node: %+v %v", ov, err)
+	}
+	req, err := e.svc.AccountRequest(ctx, mustAccount(t, e, a.ID))
+	if err != nil || req.GetMailPerHour() != 200 || req.GetMailHeld() || len(req.GetDomains()) != 1 {
+		t.Fatalf("the request carries the package's limit: %v %v", req, err)
+	}
+	if err := e.svc.SetHold(ctx, client, e.admin, a.ID, true, "spam"); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, func() bool { m, ok := e.fake.MailAccount("nodemail"); return ok && m.MailHeld && m.MailPerHour == 200 })
+	id, err := e.svc.EnqueueSettings(ctx, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, id)
+	if !slices.Contains(e.fake.Calls(), "MailSettingsApply mx1.example.net") {
+		t.Fatalf("the node gets the settings under its own name: %v", e.fake.Calls())
+	}
+}
+
+func waitUntil(t *testing.T, cond func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if cond() {
+			return
+		}
+	}
+	t.Fatal("timed out")
 }

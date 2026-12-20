@@ -45,12 +45,15 @@ func TestNodeInstall(t *testing.T) {
 		t.Error("a node has no admin")
 	}
 	for _, c := range e.sys.calls {
-		if strings.Contains(c, "xcp-api") && strings.Contains(c, "enable") || strings.HasPrefix(c, "dns ") || strings.HasPrefix(c, "mail ") || c == "health" {
+		if strings.Contains(c, "xcp-api") && strings.Contains(c, "enable") || strings.HasPrefix(c, "dns ") || c == "health" {
 			t.Errorf("the panel's side was set up on a node: %q", c)
 		}
 	}
 	if !slices.Contains(e.sys.calls, "systemctl enable --now xcp-agent.service xcp-logd.service xcp-firewall.service") {
 		t.Errorf("the agent is not started: %q", e.sys.calls)
+	}
+	if !slices.Contains(e.sys.calls, "mail install") {
+		t.Errorf("a node serves its accounts' mail (ADR-0160): %q", e.sys.calls)
 	}
 	if !slices.Contains(e.sys.calls, "web install") || !slices.Contains(e.sys.calls, "systemctl restart xcp-agent.service xcp-logd.service") {
 		t.Errorf("the web server and the agent restart: %q", e.sys.calls)

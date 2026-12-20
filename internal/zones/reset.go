@@ -61,8 +61,12 @@ func (s *Service) Reset(ctx context.Context, c auth.Client, p *auth.Principal, z
 		return ResetResult{}, err
 	}
 	web := s.withNode(ctx, s.db.R, a.ID, set.withDedicated(ded), ded)
-	retarget(want, webNames(z.Name, doms), set, web)
-	want = withoutV6(want, webNames(z.Name, doms), set, web)
+	names := webNames(z.Name, doms)
+	if node, _ := store.AccountNodeID(ctx, s.db.R, a.ID); node != "" && len(ded) == 0 {
+		addMailNames(names, z.Name, doms) // the node has the mail too (ADR-0160)
+	}
+	retarget(want, names, set, web)
+	want = withoutV6(want, names, set, web)
 	var res ResetResult
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		old, err := store.ZoneRecords(ctx, tx, z.ID)

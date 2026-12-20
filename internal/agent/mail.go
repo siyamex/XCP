@@ -48,6 +48,8 @@ type Mail struct {
 	WebmailUser    string        // the user Roundcube runs as
 	ClamdBin       string        // ClamdBin; tests change it
 	ClamDBDir      string        // ClamDBDir; tests change it
+	LimitsDir      string        // MailLimitsDir; empty: no limits files (ADR-0160)
+	LimitsGroup    string        // the group that may read them: the panel's service user
 	Now            func() time.Time
 	mu             sync.Mutex
 }
@@ -83,6 +85,9 @@ type MailAccount struct {
 	Username string
 	UID, GID int
 	Domains  []MailDomain
+	// The sending limit (ADR-0160), written for xcp-mailpolicy on a node.
+	MailPerHour int64
+	MailHeld    bool
 }
 
 // MailDomain is one domain's mail.
@@ -696,6 +701,9 @@ func (m *Mail) ApplyAccount(ctx context.Context, a MailAccount) (bool, error) {
 		}
 		m.purgeCalendars(gone)
 	}
+	if err := m.writeLimits(a); err != nil {
+		return changed || rebuilt, err
+	}
 	return changed || rebuilt, m.writeFilters(a)
 }
 
@@ -728,6 +736,9 @@ func (m *Mail) RemoveAccount(ctx context.Context, username string) (bool, error)
 		return false, err
 	}
 	_, err = m.rebuild(ctx, all)
+	if lerr := m.removeLimits(username); err == nil {
+		err = lerr
+	}
 	if old != nil {
 		m.purgeCalendars(old.addresses())
 	}

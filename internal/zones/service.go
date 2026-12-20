@@ -538,6 +538,9 @@ func (s *Service) DomainAdded(ctx context.Context, tx *sql.Tx, d *store.Domain) 
 			return nil, err
 		}
 		names := map[string]bool{z.Name: true, "www." + z.Name: true}
+		if node, _ := store.AccountNodeID(ctx, tx, d.AccountID); node != "" && len(ded) == 0 {
+			names["mail."+z.Name] = true // the node has the mail too (ADR-0160)
+		}
 		retarget(recs, names, set, web)
 		recs = withoutV6(recs, names, set, web)
 		for _, r := range recs {

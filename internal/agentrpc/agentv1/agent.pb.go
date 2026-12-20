@@ -8110,9 +8110,12 @@ func (*MySQLRootPasswordResponse) Descriptor() ([]byte, []int) {
 }
 
 type MailAccountApplyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"` // the agent looks up its uid and gid
-	Domains       []*MailDomain          `protobuf:"bytes,2,rep,name=domains,proto3" json:"domains,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"` // the agent looks up its uid and gid
+	Domains  []*MailDomain          `protobuf:"bytes,2,rep,name=domains,proto3" json:"domains,omitempty"`
+	// The account's sending limit, for xcp-mailpolicy on a node, which has no panel database to read it from (ADR-0160).
+	MailPerHour   int64 `protobuf:"varint,3,opt,name=mail_per_hour,json=mailPerHour,proto3" json:"mail_per_hour,omitempty"` // recipients per hour; 0: no limit
+	MailHeld      bool  `protobuf:"varint,4,opt,name=mail_held,json=mailHeld,proto3" json:"mail_held,omitempty"`            // an admin or the panel stopped the account's outgoing mail
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8159,6 +8162,20 @@ func (x *MailAccountApplyRequest) GetDomains() []*MailDomain {
 		return x.Domains
 	}
 	return nil
+}
+
+func (x *MailAccountApplyRequest) GetMailPerHour() int64 {
+	if x != nil {
+		return x.MailPerHour
+	}
+	return 0
+}
+
+func (x *MailAccountApplyRequest) GetMailHeld() bool {
+	if x != nil {
+		return x.MailHeld
+	}
+	return false
 }
 
 type MailDomain struct {
@@ -22321,10 +22338,12 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\adropped\x18\x01 \x01(\rR\adropped\"?\n" +
 	"\x18MySQLRootPasswordRequest\x12#\n" +
 	"\rpassword_hash\x18\x01 \x01(\tR\fpasswordHash\"\x1b\n" +
-	"\x19MySQLRootPasswordResponse\"i\n" +
+	"\x19MySQLRootPasswordResponse\"\xaa\x01\n" +
 	"\x17MailAccountApplyRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x122\n" +
-	"\adomains\x18\x02 \x03(\v2\x18.xcp.agent.v1.MailDomainR\adomains\"\x9e\x02\n" +
+	"\adomains\x18\x02 \x03(\v2\x18.xcp.agent.v1.MailDomainR\adomains\x12\"\n" +
+	"\rmail_per_hour\x18\x03 \x01(\x03R\vmailPerHour\x12\x1b\n" +
+	"\tmail_held\x18\x04 \x01(\bR\bmailHeld\"\x9e\x02\n" +
 	"\n" +
 	"MailDomain\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +

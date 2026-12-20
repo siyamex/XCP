@@ -30,6 +30,12 @@ func (s *Service) SyncNodes(ctx context.Context, c auth.Client, p *auth.Principa
 		return nil, err
 	}
 	out := s.syncNodes(ctx)
+	if len(out) > 0 && s.mail != nil {
+		// the mail settings go to the nodes by their own job, which knows each node's host name (ADR-0160)
+		if _, err := s.mail.EnqueueSettings(ctx, p.Login.ID); err != nil {
+			return nil, err
+		}
+	}
 	if len(out) > 0 {
 		failed := 0
 		for _, n := range out {

@@ -116,7 +116,7 @@ type Options struct {
 	NoDB          bool   // skip installing MariaDB and phpMyAdmin
 	NoMail        bool   // skip installing the mail server
 	NoFTP         bool   // skip installing the FTP server
-	Node          bool   // set the server up as a node of another panel (ADR-0119): the agent, the web, database and FTP servers; no panel, no admin, no DNS or mail
+	Node          bool   // set the server up as a node of another panel (ADR-0119): the agent, the web, database, FTP and mail servers (ADR-0160); no panel, no admin, no DNS
 	NodeBundle    string // path of the bundle the panel made for the node (certificate, key, authority)
 	MailingLists  bool   // install Mailman 3 for mailing lists (a server that has it keeps it)
 	DryRun        bool
@@ -154,7 +154,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		o.Out = io.Discard
 	}
 	if o.Node {
-		o.NoDNS, o.NoMail = true, true
+		o.NoDNS = true // a node serves its accounts' mail (ADR-0160); --no-mail leaves it out
 	}
 	in := &installer{o: o, uid: -1, gid: -1}
 	steps := []struct {
