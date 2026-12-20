@@ -37,9 +37,9 @@ func (s *tunnelServer) UserHelperTunnel(stream grpc.BidiStreamingServer[agentv1.
 		return err
 	}
 	if head.GetPath() == terminalPath {
-		return serveTunnel(stream.Context(), stream, head, s.term)
+		return serveTunnel(stream.Context(), stream, head, helperTarget(s.term))
 	}
-	return serveTunnel(stream.Context(), stream, head, s.socket)
+	return serveTunnel(stream.Context(), stream, head, helperTarget(s.socket))
 }
 
 // TestTunnelOverGRPC sends real HTTP requests to a real helper through a real gRPC stream: bodies bigger than one chunk each way, headers, status codes.

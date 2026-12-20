@@ -1007,14 +1007,17 @@ func (x *ListArchiveMessageResponse) GetTruncated() bool {
 }
 
 type TunnelMessage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`                                                                         // first request message: whose helper
-	Method        string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`                                                                             // first request message
-	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`                                                                                 // first request message
-	Query         string                 `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`                                                                               // first request message, already encoded
-	Headers       map[string]string      `protobuf:"bytes,5,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // first reply message: the helper's response headers
-	Status        int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                                                                            // first reply message
-	Data          []byte                 `protobuf:"bytes,7,opt,name=data,proto3" json:"data,omitempty"`                                                                                 // body bytes, either way
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`                                                                         // first request message: whose helper
+	Method   string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`                                                                             // first request message
+	Path     string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`                                                                                 // first request message
+	Query    string                 `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`                                                                               // first request message, already encoded
+	Headers  map[string]string      `protobuf:"bytes,5,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // first reply message: the helper's response headers
+	Status   int32                  `protobuf:"varint,6,opt,name=status,proto3" json:"status,omitempty"`                                                                            // first reply message
+	Data     []byte                 `protobuf:"bytes,7,opt,name=data,proto3" json:"data,omitempty"`                                                                                 // body bytes, either way
+	// first request message: "" the account's file helper (or its terminal, by path); "calendar": this machine's Radicale, as mailbox (ADR-0163)
+	Target        string `protobuf:"bytes,8,opt,name=target,proto3" json:"target,omitempty"`
+	Mailbox       string `protobuf:"bytes,9,opt,name=mailbox,proto3" json:"mailbox,omitempty"` // with target "calendar": the address the panel signed in; the agent adds Radicale's secret itself
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1096,6 +1099,20 @@ func (x *TunnelMessage) GetData() []byte {
 		return x.Data
 	}
 	return nil
+}
+
+func (x *TunnelMessage) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *TunnelMessage) GetMailbox() string {
+	if x != nil {
+		return x.Mailbox
+	}
+	return ""
 }
 
 type ACMEChallengePutRequest struct {
@@ -21968,7 +21985,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x1aListArchiveMessageResponse\x124\n" +
 	"\x05entry\x18\x01 \x01(\v2\x1e.xcp.agent.v1.ListArchiveEntryR\x05entry\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\x99\x02\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\xcb\x02\n" +
 	"\rTunnelMessage\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12\x12\n" +
@@ -21976,7 +21993,9 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x05query\x18\x04 \x01(\tR\x05query\x12B\n" +
 	"\aheaders\x18\x05 \x03(\v2(.xcp.agent.v1.TunnelMessage.HeadersEntryR\aheaders\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12\x12\n" +
-	"\x04data\x18\a \x01(\fR\x04data\x1a:\n" +
+	"\x04data\x18\a \x01(\fR\x04data\x12\x16\n" +
+	"\x06target\x18\b \x01(\tR\x06target\x12\x18\n" +
+	"\amailbox\x18\t \x01(\tR\amailbox\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"_\n" +

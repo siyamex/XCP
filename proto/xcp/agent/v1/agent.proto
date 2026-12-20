@@ -616,6 +616,9 @@ message TunnelMessage {
   map<string, string> headers = 5;   // first reply message: the helper's response headers
   int32 status = 6;                  // first reply message
   bytes data = 7;                    // body bytes, either way
+  // first request message: "" the account's file helper (or its terminal, by path); "calendar": this machine's Radicale, as mailbox (ADR-0163)
+  string target = 8;
+  string mailbox = 9;                // with target "calendar": the address the panel signed in; the agent adds Radicale's secret itself
 }
 
 message ACMEChallengePutRequest {

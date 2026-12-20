@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/calendar"
 	"github.com/siyamex/XCP/internal/plans"
@@ -268,5 +270,50 @@ func TestRadicaleDownIsABadGateway(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusBadGateway {
 		t.Errorf("Radicale not running: %d", resp.StatusCode)
+	}
+}
+
+// A mailbox on a node (ADR-0163): the panel signs it in and passes the request through the node's agent with the calendar target, as the mailbox;
+// the customer's password, cookie and this server's secret do not go along, and the local Radicale sees nothing.
+func TestCalendarsOfAMailboxOnANode(t *testing.T) {
+	e := newEnv(t)
+	fake := agentrpc.NewFake()
+	var got struct {
+		method, path, target, mailbox, auth, cookie, depth, body string
+	}
+	fake.SetHelper(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got.method, got.path, got.target, got.mailbox = r.Method, r.URL.Path, r.Header.Get("X-Fake-Target"), r.Header.Get("X-Fake-Mailbox")
+		got.auth, got.cookie, got.depth, got.body = r.Header.Get("Authorization"), r.Header.Get("Cookie"), r.Header.Get("Depth"), string(b)
+		w.Header().Set("ETag", `"e1"`)
+		w.WriteHeader(207)
+		io.WriteString(w, "from the node")
+	}))
+	e.svc.Agent = fake
+	e.svc.Log = slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := store.InsertNode(ctx, e.db.W, &store.Node{ID: "N1", Name: "n1", Address: "10.0.0.2:2444"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetAccountNode(ctx, e.db.W, "alice", "N1"); err != nil {
+		t.Fatal(err)
+	}
+	before := e.up.count()
+	resp, body := e.do("PROPFIND", "/cal/ann@alice.example/cal1/", "ann@alice.example", pw, "<x/>", "Depth", "1", "Cookie", "xcp_session=abc")
+	if resp.StatusCode != 207 || body != "from the node" || resp.Header.Get("ETag") != `"e1"` {
+		t.Fatalf("answer: %d %q %v", resp.StatusCode, body, resp.Header)
+	}
+	if got.method != "PROPFIND" || got.path != "/ann@alice.example/cal1/" || got.target != "calendar" || got.mailbox != "ann@alice.example" ||
+		got.auth != "" || got.cookie != "" || got.depth != "1" || got.body != "<x/>" {
+		t.Fatalf("what the node got: %+v", got)
+	}
+	if e.up.count() != before {
+		t.Fatal("this server's Radicale was asked")
+	}
+	// the node's agent keeps a mailbox to its own collections, whatever the panel's path
+	if resp, _ := e.do("PROPFIND", "/cal/ann@alice.example/", "bob@alice.example", pw, ""); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("another mailbox's path: %d", resp.StatusCode)
+	}
+	if resp, _ := e.do("PROPFIND", "/cal/ann@alice.example/", "ann@alice.example", "wrong password", ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("a wrong password: %d", resp.StatusCode)
 	}
 }

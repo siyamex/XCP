@@ -126,6 +126,20 @@ elif phase == "account":
     check(got is True, "and delivers it, read over IMAP on the node", str(got))
     st, w = u.call("POST", f"/mailboxes/{mb['id']}/webmail")
     check(st == 200 and w["url"].startswith(f"https://{n['hostname']}/webmail/"), "webmail opens on the node's host name", f"{st} {w}")
+    # Calendars (ADR-0163): CalDAV at the panel's /cal/ reaches the node's Radicale through its agent, as the mailbox.
+    import base64, urllib.error, urllib.request
+    import xcpe2e
+    creq = urllib.request.Request("https://127.0.0.1:2443/cal/box1@nd1.xcp.test/", method="PROPFIND", data=b"",
+                                  headers={"Depth": "0", "Authorization": "Basic " + base64.b64encode(f"box1@nd1.xcp.test:{PW}".encode()).decode()})
+    try:
+        with urllib.request.urlopen(creq, context=xcpe2e._ctx, timeout=30) as cr:
+            cst, cbody = cr.status, cr.read().decode(errors="replace")
+    except urllib.error.HTTPError as e:
+        cst, cbody = e.code, e.read().decode(errors="replace")
+    if cst == 403 and "package" in cbody:
+        print("SKIP calendars: not in the Default package")
+    else:
+        check(cst == 207 and "multistatus" in cbody, "CalDAV reaches the node's Radicale as the mailbox", f"{cst} {cbody[:200]}")
     st, r = api("DELETE", f"/server/nodes/{n['id']}")
     check(st == 409 and r.get("code") == "in_use", "a node with an account is not removed", f"{st} {r}")
     st, r = api("POST", f"/accounts/{lc['id']}/rename", {"username": "lc1b"})

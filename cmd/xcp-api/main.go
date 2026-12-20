@@ -331,6 +331,7 @@ func serve(args []string) error {
 	plug := plugins.NewService(a.DB, a.Audit, a.Cfg.Paths.StateDir+"/plugins")
 	zs.AfterApply = dnsprov.ZoneChanged
 	cal := calendar.NewService(a.DB, a.Plans, "")
+	cal.Agent = agent // calendars of mailboxes on nodes go through the node's agent (ADR-0163)
 	cal.Log = a.Log
 	wds := webdisk.NewService(a.DB, a.Audit, a.Plans, fls)
 	wds.Log = a.Log

@@ -19,35 +19,37 @@ import (
 type Server struct {
 	agentv1.UnimplementedAgentServiceServer
 
-	Services     agent.Services
-	Files        *agent.Files
-	Accounts     *agent.Accounts
-	Web          *agent.Web
-	DNS          agent.DNSDriver
-	HostCert     *agent.HostCert
-	MySQL        *agent.MySQL
-	Overrides    *agent.Overrides
-	Hooks        *agent.Hooks
-	Trees        *agent.TreeCopier
-	PostgreSQL   *agent.PostgreSQL
-	Mail         *agent.Mail
-	FTP          *agent.FTP
-	Cron         *agent.Cron
-	Backups      *agent.Backups
-	Remote       *agent.Remote
-	HostInfo     *agent.HostInfo
-	HostConfig   *agent.HostConfig
-	MailQueue    *agent.MailQueue
-	Firewall     *agent.Firewall
-	NodeCerts    *NodeCerts    // set on a node: where its certificate is (ADR-0121)
-	ChallengeDir string        // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
-	WebLogDir    string        // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
-	FTPLog       string        // Pure-FTPd's transfer log; empty: logd.FTPLog
-	Run          *execx.Runner // runs journalctl for MailLogRead; nil: no mail log (ADR-0161)
-	MailmanDir   string        // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
-	Version      string
-	Hostname     string
-	Log          *slog.Logger
+	Services         agent.Services
+	Files            *agent.Files
+	Accounts         *agent.Accounts
+	Web              *agent.Web
+	DNS              agent.DNSDriver
+	HostCert         *agent.HostCert
+	MySQL            *agent.MySQL
+	Overrides        *agent.Overrides
+	Hooks            *agent.Hooks
+	Trees            *agent.TreeCopier
+	PostgreSQL       *agent.PostgreSQL
+	Mail             *agent.Mail
+	FTP              *agent.FTP
+	Cron             *agent.Cron
+	Backups          *agent.Backups
+	Remote           *agent.Remote
+	HostInfo         *agent.HostInfo
+	HostConfig       *agent.HostConfig
+	MailQueue        *agent.MailQueue
+	Firewall         *agent.Firewall
+	NodeCerts        *NodeCerts    // set on a node: where its certificate is (ADR-0121)
+	ChallengeDir     string        // where HTTP-01 answers are published; empty: DefaultChallengeDir (ADR-0147)
+	WebLogDir        string        // the web server's access logs; empty: DefaultWebLogDir (ADR-0152)
+	FTPLog           string        // Pure-FTPd's transfer log; empty: logd.FTPLog
+	Run              *execx.Runner // runs journalctl for MailLogRead; nil: no mail log (ADR-0161)
+	MailmanDir       string        // Mailman's data directory, which holds the archives; empty: DefaultMailmanDir (ADR-0158)
+	CalendarUpstream string        // the node's Radicale, host:port; empty: DefaultCalendarUpstream (ADR-0163)
+	CalendarSecret   string        // Radicale's secret file; empty: DefaultCalendarSecret
+	Version          string
+	Hostname         string
+	Log              *slog.Logger
 }
 
 // Ping implements agentv1.AgentServiceServer.

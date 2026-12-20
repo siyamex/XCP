@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/pwhash"
@@ -60,6 +61,7 @@ type Service struct {
 	Log        *slog.Logger
 	Now        func() time.Time
 	SecretFile string
+	Agent      agentrpc.Client // the node router: reaches the Radicale of a node (ADR-0163); nil: accounts on nodes have none
 	proxy      *httputil.ReverseProxy
 	ipLimit    *auth.Limiter
 	userLimit  *auth.Limiter
@@ -229,7 +231,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.db.AccountByID(ctx, accountID)
-	if err != nil || !m.CanLogin || a.Status != store.AccountActive || a.NodeID != "" { // mail is not on the node (ADR-0119)
+	if err != nil || !m.CanLogin || a.Status != store.AccountActive {
 		http.Error(w, "this mailbox may not sign in", http.StatusForbidden)
 		return
 	}
@@ -246,6 +248,10 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this account is a read-only demo", http.StatusForbidden)
 		return
 	}
+	if a.NodeID != "" { // the mailbox and its calendars are on the node (ADR-0163)
+		s.serveOnNode(w, r, a, user)
+		return
+	}
 	secret, err := s.secret()
 	if err != nil {
 		if s.Log != nil {
@@ -259,4 +265,31 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r.SetBasicAuth(user, secret)
 	r.Header.Del("Cookie")
 	s.proxy.ServeHTTP(w, r)
+}
+
+// serveOnNode passes the request to the Radicale of the account's node through its agent, as the mailbox the panel just signed in; the agent adds
+// Radicale's secret there (ADR-0163). Nothing of the customer's sign-in goes on.
+func (s *Service) serveOnNode(w http.ResponseWriter, r *http.Request, a *store.Account, mailbox string) {
+	if s.Agent == nil {
+		http.Error(w, "the calendar server is not set up", http.StatusServiceUnavailable)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	r.Header.Del("Authorization")
+	r.Header.Del("Cookie")
+	p := &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.Out.URL.Scheme, pr.Out.URL.Host = "http", "radicale"
+			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, strings.TrimSuffix(Prefix, "/"))
+			pr.Out.URL.RawPath = ""
+		},
+		Transport: &agentrpc.TunnelTransport{Agent: s.Agent, Username: a.Username, Target: agentrpc.TunnelCalendar, Mailbox: mailbox},
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if s.Log != nil {
+				s.Log.Warn("calendar on a node", "node", a.NodeID, "err", err)
+			}
+			http.Error(w, "the calendar server of the node did not answer", http.StatusBadGateway)
+		},
+	}
+	p.ServeHTTP(w, r.WithContext(store.WithNode(r.Context(), a.NodeID)))
 }

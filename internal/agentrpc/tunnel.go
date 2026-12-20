@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,21 +42,53 @@ func (s *Server) UserHelperTunnel(stream grpc.BidiStreamingServer[agentv1.Tunnel
 	if err := checkTunnelHead(head); err != nil {
 		return err
 	}
+	if head.GetTarget() == tunnelCalendar {
+		return s.serveCalendar(ctx, stream, head)
+	}
+	if head.GetTarget() != "" {
+		return status.Error(codes.InvalidArgument, "target")
+	}
 	terminal := head.GetPath() == terminalPath
 	if err := s.Accounts.StartUserHelper(ctx, head.GetUsername(), terminal); err != nil {
 		return s.toStatus(err)
 	}
+	socket := agent.UserHelperSocket(head.GetUsername())
 	if terminal {
-		return serveTunnel(ctx, stream, head, agent.UserTerminalSocket(head.GetUsername()))
+		socket = agent.UserTerminalSocket(head.GetUsername())
 	}
-	return serveTunnel(ctx, stream, head, agent.UserHelperSocket(head.GetUsername()))
+	return serveTunnel(ctx, stream, head, helperTarget(socket))
+}
+
+// helperTarget is an account's file or terminal helper on its Unix socket.
+func helperTarget(socket string) tunnelTarget {
+	return tunnelTarget{
+		base: "http://userd",
+		dial: func(ctx context.Context) (net.Conn, error) {
+			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
+		},
+		reqHeaders:   tunnelRequestHeaders,
+		replyHeaders: tunnelReplyHeaders,
+		hasBody:      func(m string) bool { return m == http.MethodPost || m == http.MethodPut },
+	}
+}
+
+// tunnelTarget is where a tunnelled request goes and what of it is carried.
+type tunnelTarget struct {
+	base         string // scheme and host of the URL the request is made to
+	dial         func(ctx context.Context) (net.Conn, error)
+	reqHeaders   []string          // request headers carried from the panel
+	replyHeaders []string          // response headers carried back
+	set          map[string]string // request headers the agent sets itself
+	hasBody      func(method string) bool
 }
 
 func checkTunnelHead(h *agentv1.TunnelMessage) error {
-	switch h.GetMethod() {
-	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete:
-	default:
-		return status.Error(codes.InvalidArgument, "method")
+	if h.GetTarget() == "" { // the file helper (a calendar request is checked by serveCalendar)
+		switch h.GetMethod() {
+		case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete:
+		default:
+			return status.Error(codes.InvalidArgument, "method")
+		}
 	}
 	if !strings.HasPrefix(h.GetPath(), "/") || strings.HasPrefix(h.GetPath(), "//") || strings.ContainsAny(h.GetPath(), "?#\x00\r\n ") || len(h.GetPath()) > 512 {
 		return status.Error(codes.InvalidArgument, "path")
@@ -66,12 +99,12 @@ func checkTunnelHead(h *agentv1.TunnelMessage) error {
 	return nil
 }
 
-// serveTunnel runs the request against the unix socket and relays the body both ways.
-func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.TunnelMessage, agentv1.TunnelMessage], head *agentv1.TunnelMessage, socket string) error {
+// serveTunnel runs the request against the target and relays the body both ways.
+func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.TunnelMessage, agentv1.TunnelMessage], head *agentv1.TunnelMessage, t tunnelTarget) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var body io.Reader
-	if head.GetMethod() == http.MethodPost || head.GetMethod() == http.MethodPut {
+	if t.hasBody(head.GetMethod()) {
 		pr, pw := io.Pipe()
 		body = pr
 		go func() {
@@ -90,7 +123,7 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 			}
 		}()
 	}
-	u := "http://userd" + head.GetPath()
+	u := t.base + head.GetPath()
 	if head.GetQuery() != "" {
 		u += "?" + head.GetQuery()
 	}
@@ -99,23 +132,25 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
 	upgrade := false
-	for _, k := range tunnelRequestHeaders {
+	for _, k := range t.reqHeaders {
 		if v := head.GetHeaders()[k]; v != "" {
 			req.Header.Set(k, v)
 			upgrade = upgrade || k == "Upgrade"
 		}
 	}
-	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
-	}, DisableKeepAlives: true}
+	for k, v := range t.set {
+		req.Header.Set(k, v)
+	}
+	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return t.dial(ctx) }, DisableKeepAlives: true}
 	defer tr.CloseIdleConnections()
-	res, err := (&http.Client{Transport: tr}).Do(req)
+	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
 	if err != nil {
-		return status.Error(codes.Unavailable, "the file helper did not answer: "+err.Error())
+		return status.Error(codes.Unavailable, "the helper did not answer: "+err.Error())
 	}
 	defer res.Body.Close()
 	hdr := map[string]string{}
-	for _, k := range tunnelReplyHeaders {
+	for _, k := range t.replyHeaders {
 		if v := res.Header.Get(k); v != "" {
 			hdr[k] = v
 		}
@@ -148,6 +183,8 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 type TunnelTransport struct {
 	Agent    Client
 	Username string
+	Target   string // "" the file helper; tunnelCalendar: the node's Radicale (ADR-0163)
+	Mailbox  string // with the calendar target: the mailbox the panel signed in
 }
 
 // RoundTrip implements http.RoundTripper.
@@ -157,7 +194,15 @@ func (t *TunnelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	head := &agentv1.TunnelMessage{Username: t.Username, Method: req.Method, Path: req.URL.EscapedPath(), Query: req.URL.RawQuery}
+	head := &agentv1.TunnelMessage{Username: t.Username, Method: req.Method, Path: req.URL.EscapedPath(), Query: req.URL.RawQuery, Target: t.Target, Mailbox: t.Mailbox}
+	if t.Target == tunnelCalendar {
+		head.Headers = map[string]string{}
+		for _, k := range calendarRequestHeaders {
+			if v := req.Header.Get(k); v != "" {
+				head.Headers[k] = v
+			}
+		}
+	}
 	upgrade := req.Header.Get("Upgrade") != ""
 	if upgrade {
 		head.Headers = map[string]string{}
@@ -311,7 +356,15 @@ func (t *fakeTunnel) Send(m *agentv1.TunnelMessage) error {
 			return err
 		}
 		var body io.Reader
-		if m.GetMethod() == http.MethodPost || m.GetMethod() == http.MethodPut {
+		withBody := m.GetMethod() == http.MethodPost || m.GetMethod() == http.MethodPut
+		if m.GetTarget() == tunnelCalendar { // checked as the real agent does (ADR-0163)
+			if !slices.Contains(calendarMethods, m.GetMethod()) || !calendarPath(m.GetPath(), strings.ToLower(m.GetMailbox())) {
+				close(t.out)
+				return status.Error(codes.PermissionDenied, "a path of another mailbox")
+			}
+			withBody = m.GetMethod() != http.MethodGet && m.GetMethod() != http.MethodHead && m.GetMethod() != http.MethodOptions && m.GetMethod() != http.MethodDelete
+		}
+		if withBody {
 			body = t.pr
 		}
 		u := "http://userd" + m.GetPath()
@@ -323,9 +376,16 @@ func (t *fakeTunnel) Send(m *agentv1.TunnelMessage) error {
 			close(t.out)
 			return err
 		}
+		for k, v := range m.GetHeaders() {
+			req.Header.Set(k, v)
+		}
+		if m.GetTarget() != "" { // for the test's handler: what the real agent would act on
+			req.Header.Set("X-Fake-Target", m.GetTarget())
+			req.Header.Set("X-Fake-Mailbox", m.GetMailbox())
+		}
 		go func() {
 			defer close(t.out)
-			w := &tunnelWriter{out: t.out, h: http.Header{}}
+			w := &tunnelWriter{out: t.out, h: http.Header{}, calendar: m.GetTarget() == tunnelCalendar}
 			t.h.ServeHTTP(w, req)
 			w.head(http.StatusOK)
 		}()
@@ -346,9 +406,10 @@ func (t *fakeTunnel) Recv() (*agentv1.TunnelMessage, error) {
 }
 
 type tunnelWriter struct {
-	out  chan *agentv1.TunnelMessage
-	h    http.Header
-	sent bool
+	calendar bool // the calendar target: Radicale's headers go back
+	out      chan *agentv1.TunnelMessage
+	h        http.Header
+	sent     bool
 }
 
 func (w *tunnelWriter) Header() http.Header { return w.h }
@@ -361,7 +422,11 @@ func (w *tunnelWriter) head(code int) {
 	}
 	w.sent = true
 	hdr := map[string]string{}
-	for _, k := range tunnelReplyHeaders {
+	keep := tunnelReplyHeaders
+	if w.calendar {
+		keep = calendarReplyHeaders
+	}
+	for _, k := range keep {
 		if v := w.h.Get(k); v != "" {
 			hdr[k] = v
 		}
