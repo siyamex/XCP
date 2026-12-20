@@ -7585,6 +7585,7 @@ paths:
     get:
       tags: [mail]
       summary: Mail waiting in Postfix's queue (newest first, at most 500)
+      description: "This server's queue and, since ADR-0162, the queue of every node that answers; a node's messages carry node and node_name."
       operationId: getMailQueue
       responses:
         "200":
@@ -7602,7 +7603,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [action], properties: { action: { type: string, enum: [flush_all, flush, delete, delete_all] }, ids: { type: array, items: { type: string }, description: Message ids, for flush and delete } } }
+            schema: { type: object, additionalProperties: false, required: [action], properties: { action: { type: string, enum: [flush_all, flush, delete, delete_all] }, ids: { type: array, items: { type: string }, description: Message ids, for flush and delete }, node: { type: string, description: "The node whose queue to act on (ADR-0162); empty: this server's" } } }
       responses:
         "204": { description: Done. }
         "400": { $ref: "#/components/responses/Problem" }
@@ -12431,6 +12432,8 @@ components:
         recipients:
           type: array
           items: { type: object, required: [address, reason], properties: { address: { type: string }, reason: { type: string } } }
+        node: { type: string, description: "The node whose queue it is in; absent: this server's." }
+        node_name: { type: string }
     ResellerLimits:
       type: object
       required: [max_accounts, disk_mb, bandwidth_mb, oversell_disk, oversell_bandwidth, privileges]

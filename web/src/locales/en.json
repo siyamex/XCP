@@ -3425,6 +3425,8 @@
     "removeReply": "Remove autoresponder",
     "queue": {
       "title": "Mail queue",
+      "server": "Server",
+      "thisServer": "This server",
       "hint": "Mail Postfix has not delivered yet, and why. Deferred mail is tried again by itself; flush tries it now. Deleting loses the message.",
       "refresh": "Refresh",
       "flushAll": "Try all now",

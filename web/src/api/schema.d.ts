@@ -6808,7 +6808,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mail waiting in Postfix's queue (newest first, at most 500) */
+        /**
+         * Mail waiting in Postfix's queue (newest first, at most 500)
+         * @description This server's queue and, since ADR-0162, the queue of every node that answers; a node's messages carry node and node_name.
+         */
         get: operations["getMailQueue"];
         put?: never;
         /** Flush or delete queued mail */
@@ -11277,6 +11280,9 @@ export interface components {
                 address: string;
                 reason: string;
             }[];
+            /** @description The node whose queue it is in; absent: this server's. */
+            node?: string;
+            node_name?: string;
         };
         ResellerLimits: {
             /** @description What the reseller may do with its customers' accounts; empty in a request: all */
@@ -23829,6 +23835,8 @@ export interface operations {
                     action: "flush_all" | "flush" | "delete" | "delete_all";
                     /** @description Message ids */
                     ids?: string[];
+                    /** @description The node whose queue to act on (ADR-0162); empty: this server's */
+                    node?: string;
                 };
             };
         };

@@ -504,7 +504,7 @@ func TestMailQueueAdminOnly(t *testing.T) {
 	if _, err := e.svc.Queue(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("a user reads the queue: %v", err)
 	}
-	if err := e.svc.QueueAction(ctx, client, user, "delete_all", nil); !errors.Is(err, apperr.ErrForbidden) {
+	if err := e.svc.QueueAction(ctx, client, user, "delete_all", nil, ""); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("a user empties the queue: %v", err)
 	}
 	list, err := e.svc.Queue(ctx, e.admin)
@@ -515,17 +515,17 @@ func TestMailQueueAdminOnly(t *testing.T) {
 		action string
 		ids    []string
 	}{{"delete", nil}, {"delete", []string{"-d"}}, {"flush", []string{"4B1F2C3D4E;x"}}, {"explode", nil}} {
-		if err := e.svc.QueueAction(ctx, client, e.admin, bad.action, bad.ids); err == nil {
+		if err := e.svc.QueueAction(ctx, client, e.admin, bad.action, bad.ids, ""); err == nil {
 			t.Errorf("%v accepted", bad)
 		}
 	}
-	if err := e.svc.QueueAction(ctx, client, e.admin, "delete", []string{"4B1F2C3D4E"}); err != nil {
+	if err := e.svc.QueueAction(ctx, client, e.admin, "delete", []string{"4B1F2C3D4E"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ids := e.fake.QueuedIDs(); len(ids) != 1 || ids[0] != "5C2A3B4D5F" {
 		t.Errorf("left: %v", ids)
 	}
-	if err := e.svc.QueueAction(ctx, client, e.admin, "delete_all", nil); err != nil || len(e.fake.QueuedIDs()) != 0 {
+	if err := e.svc.QueueAction(ctx, client, e.admin, "delete_all", nil, ""); err != nil || len(e.fake.QueuedIDs()) != 0 {
 		t.Errorf("delete_all: %v %v", err, e.fake.QueuedIDs())
 	}
 }
@@ -1195,4 +1195,26 @@ func waitUntil(t *testing.T, cond func() bool) {
 		}
 	}
 	t.Fatal("timed out")
+}
+
+// The queue page shows each node's queue too, marked with the node; an action goes to the node it names (ADR-0162).
+func TestMailQueueOfNodes(t *testing.T) {
+	e := newEnv(t)
+	e.fake.QueueMail("4B1F2C3D4E", "deferred", "a@example.test", "b@remote.test", "connection timed out")
+	if err := store.InsertNode(ctx, e.db.W, &store.Node{ID: "N1", Name: "node1", Address: "10.0.0.2:2444"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.W.ExecContext(ctx, `UPDATE nodes SET status = 'online' WHERE id = 'N1'`); err != nil {
+		t.Fatal(err)
+	}
+	list, err := e.svc.Queue(ctx, e.admin)
+	if err != nil || len(list) != 2 || list[0].Node != "" || list[1].Node != "N1" || list[1].NodeName != "node1" {
+		t.Fatalf("this server's queue and the node's (the fake has one): %+v %v", list, err)
+	}
+	if err := e.svc.QueueAction(ctx, client, e.admin, "delete_all", nil, "nope"); err == nil {
+		t.Fatal("an unknown node was accepted")
+	}
+	if err := e.svc.QueueAction(ctx, client, e.admin, "delete", []string{"4B1F2C3D4E"}, "N1"); err != nil {
+		t.Fatal(err)
+	}
 }
