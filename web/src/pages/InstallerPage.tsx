@@ -29,8 +29,53 @@ export function InstallerPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("installer.title")}</h1>
-      {me.data?.account_id ? <InstallerPanel accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {me.data?.account_id ? <InstallerPanel accountId={me.data.account_id} />
+        : me.data?.role === "admin" || me.data?.role === "reseller" ? <ManagedInstaller />
+          : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
+  );
+}
+
+/** For the admin and resellers (ADR-0174): every install in the accounts they manage, and the installer for any one of them. */
+function ManagedInstaller() {
+  const { t } = useTranslation();
+  const accounts = useQuery({ queryKey: ["accounts", "for-installer"], queryFn: () => unwrap(api.GET("/accounts")), retry: false });
+  const all = useQuery({ queryKey: ["app-installs-all"], queryFn: () => unwrap(api.GET("/app-installs")), retry: false });
+  const [account, setAccount] = useState("");
+  const items = all.data?.items ?? [];
+  return (
+    <>
+      <Card className="space-y-3">
+        <CardTitle>{t("installer.forAccount")}</CardTitle>
+        <p className="text-sm text-slate-500">{t("installer.forAccountHelp")}</p>
+        <select aria-label={t("installer.forAccount")} className={selectClass + " max-w-sm"} value={account} onChange={(e) => setAccount(e.target.value)}>
+          <option value="">{t("installer.pickAccount")}</option>
+          {(accounts.data?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.username} · {a.primary_domain}</option>)}
+        </select>
+        <ErrorAlert error={accounts.error} />
+      </Card>
+      {account && <InstallerPanel key={account} accountId={account} />}
+      <Card className="overflow-x-auto p-0">
+        <div className="px-4 pt-4"><CardTitle>{t("installer.everyInstall")}</CardTitle></div>
+        <ErrorAlert error={all.error} />
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+            <tr>{["installer.colAccount", "installer.colApp", "installer.colAddress", "installer.colState"].map((k) => <th key={k} className="px-4 py-3 font-medium">{t(k)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="px-4 py-3"><button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => setAccount(i.account_id)}>{i.username}</button></td>
+                <td className="px-4 py-3">{i.name || i.recipe} <span className="text-xs text-slate-500">{i.version}{i.can_update && i.latest && i.latest !== i.version ? ` → ${i.latest}` : ""}</span></td>
+                <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={i.url} target="_blank" rel="noreferrer">{i.url}</a></td>
+                <td className="px-4 py-3"><span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[i.status])}>{i.status}</span></td>
+              </tr>
+            ))}
+            {items.length === 0 && <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">{t("installer.noneAnywhere")}</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </>
   );
 }
 

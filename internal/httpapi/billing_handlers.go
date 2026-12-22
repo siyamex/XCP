@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"time"
 
 	"github.com/siyamex/XCP/internal/billing"
+	"github.com/siyamex/XCP/internal/validate"
 )
 
 // The storefront (ADR-0127): public pages for visitors, admin pages for prices, keys and orders.
@@ -578,4 +580,53 @@ func (s *Server) cancelMyAddon(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// reportRange reads ?from= and ?to= (dates, UTC); to is the last day counted. By default: this year so far.
+func reportRange(r *http.Request, now time.Time) (time.Time, time.Time, error) {
+	from := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
+	if v := r.URL.Query().Get("from"); v != "" {
+		t, err := time.Parse(time.DateOnly, v)
+		if err != nil {
+			return from, to, &validate.Error{Field: "from", Code: validate.CodeFormat, Message: "a date such as 2026-01-01"}
+		}
+		from = t
+	}
+	if v := r.URL.Query().Get("to"); v != "" {
+		t, err := time.Parse(time.DateOnly, v)
+		if err != nil {
+			return from, to, &validate.Error{Field: "to", Code: validate.CodeFormat, Message: "a date such as 2026-12-31"}
+		}
+		to = t.AddDate(0, 0, 1)
+	}
+	return from, to, nil
+}
+
+func (s *Server) billingReport(w http.ResponseWriter, r *http.Request) error {
+	from, to, err := reportRange(r, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	v, err := s.Billing.Report(r.Context(), principal(r), from, to)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) billingInvoicesCSV(w http.ResponseWriter, r *http.Request) error {
+	from, to, err := reportRange(r, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer // written whole, so an error is still a proper problem response
+	if err := s.Billing.InvoicesCSV(r.Context(), principal(r), from, to, &buf); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="invoices-`+from.Format(time.DateOnly)+`-`+to.AddDate(0, 0, -1).Format(time.DateOnly)+`.csv"`)
+	_, err = w.Write(buf.Bytes())
+	return err
 }

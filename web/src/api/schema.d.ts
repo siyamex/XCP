@@ -2148,6 +2148,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's figures over a time (admin only)
+         * @description ADR-0173. Invoices paid in the time: by month (refunds counted apart), by package, and tax by buyer country and rate for the tax return; also what is owed now and what renews each month (MRR). Up to five years.
+         */
+        get: operations["billingReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/invoices.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The invoices paid in a time, as CSV for the accountant (admin only)
+         * @description ADR-0173. One line per invoice: number, date, buyer, country, tax, totals, method, refund. Amounts in units with two decimals. Text a spreadsheet would run as a formula starts with an apostrophe.
+         */
+        get: operations["billingInvoicesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/coupons": {
         parameters: {
             query?: never;
@@ -4440,6 +4480,26 @@ export interface paths {
          * @description USR-APP-01, ADR-0060. Reviewed recipes built into XCP, each pinned to a version.
          */
         get: operations["appCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-installs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every installed app in the accounts you manage (admin, reseller)
+         * @description ADR-0174. The admin sees the accounts it owns; a reseller sees its customers'. Each install says which account it is in. Installing, updating and removing in those accounts use the per-account routes, which admins and resellers may call for accounts they manage.
+         */
+        get: operations["listAllAppInstalls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9795,6 +9855,55 @@ export interface components {
             refunded?: boolean;
             /** @description stripe, paypal, bank, credit, free; empty for orders from before ADR-0170. */
             method?: string;
+        };
+        BillingReport: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            months: {
+                /** @description 2026-12 */
+                month: string;
+                currency: string;
+                invoices: number;
+                /** Format: int64 */
+                total_minor: number;
+                /** Format: int64 */
+                net_minor: number;
+                /** Format: int64 */
+                tax_minor: number;
+                /**
+                 * Format: int64
+                 * @description Paid from credit: not new money.
+                 */
+                credit_minor: number;
+                /** Format: int64 */
+                refunded_minor: number;
+            }[];
+            packages: {
+                name: string;
+                kind: string;
+                currency: string;
+                invoices: number;
+                /** Format: int64 */
+                total_minor: number;
+            }[];
+            tax: {
+                /** @description The buyer's country; empty when not given. */
+                country: string;
+                tax_name: string;
+                tax_bp: number;
+                reverse_charge: boolean;
+                currency: string;
+                invoices: number;
+                /** Format: int64 */
+                net_minor: number;
+                /** Format: int64 */
+                tax_minor: number;
+            }[];
+            outstanding: components["schemas"]["StoreMoney"][];
+            overdue: number;
+            mrr: components["schemas"]["StoreMoney"][];
         };
         StoreCoupon: {
             readonly code?: string;
@@ -16503,6 +16612,60 @@ export interface operations {
             429: components["responses"]["RateLimited"];
         };
     };
+    billingReport: {
+        parameters: {
+            query?: {
+                /** @description First day (UTC); the first of this year by default. */
+                from?: string;
+                /** @description Last day counted (UTC); today by default. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingReport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    billingInvoicesCsv: {
+        parameters: {
+            query?: {
+                /** @description First day (UTC); the first of this year by default. */
+                from?: string;
+                /** @description Last day counted (UTC); today by default. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     listCoupons: {
         parameters: {
             query?: never;
@@ -20416,6 +20579,32 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    listAllAppInstalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: (components["schemas"]["AppInstall"] & {
+                            account_id: string;
+                            username: string;
+                        })[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     listAppInstalls: {

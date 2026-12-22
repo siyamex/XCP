@@ -243,8 +243,8 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 	switch {
 	case in.PriceMinor < 0 || in.PriceMinor > 100_000_000:
 		return Plan{}, bad("price_minor", "price must be between 0 and 1000000.00")
-	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
-		return Plan{}, bad("currency", "currency must be a three-letter code such as usd")
+	case !validCurrency(cur):
+		return Plan{}, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	case !validCycle(in.Cycle):
 		return Plan{}, bad("cycle", "once, monthly, quarterly, semiannually, yearly, biennially or triennially")
 	case len(in.Blurb) > 300:

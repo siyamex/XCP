@@ -226,3 +226,67 @@ func TestInstaller(t *testing.T) {
 		t.Errorf("calls: %v", fake.Calls())
 	}
 }
+
+func TestManagedInstalls(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.CreateLogin(ctx, tx, &store.Login{ID: "R1", Username: "res1", Role: store.RoleReseller, PasswordHash: "x"}); err != nil {
+			return err
+		}
+		if err := store.SaveFeatureList(ctx, tx, &store.FeatureList{ID: "FA", Name: "FA", Features: []string{FeatureApps}}, true); err != nil {
+			return err
+		}
+		if err := store.SavePackage(ctx, tx, &store.Package{ID: "PFA", Name: "FA", FeatureListID: "FA", Limits: []byte("{}")}, true); err != nil {
+			return err
+		}
+		for i, u := range []struct{ id, owner string }{{"alice", ""}, {"carol", "R1"}} {
+			if err := store.InsertAccount(ctx, tx, &store.Account{ID: u.id, Username: u.id, UID: 10001 + i, PackageID: "PFA", PrimaryDomain: u.id + ".example", Status: store.AccountActive, OwnerID: u.owner}); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, recipe, folder, url, status, created_at, updated_at) VALUES (?, ?, 'wordpress', 'public_html', ?, 'ok', '2026-01-01T00:00:00.000000000Z', '2026-01-01T00:00:00.000000000Z')`,
+				"I"+u.id, u.id, "https://"+u.id+".example/"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := audit.NewRecorder(db)
+	box, _ := secretbox.New(make([]byte, secretbox.KeySize))
+	s, err := NewService(db, rec, plans.NewService(db, rec), jobs.NewQueue(db), agentrpc.NewFake(), box, &stubDBs{db: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := func(id, role string) *auth.Principal {
+		return &auth.Principal{Login: &store.Login{ID: id, Role: role}, Session: &store.Session{}}
+	}
+	admin, reseller := p("A1", store.RoleAdmin), p("R1", store.RoleReseller)
+	if l, err := s.List(ctx, reseller, "carol"); err != nil || len(l) != 1 {
+		t.Fatalf("reseller's own customer: %v %v", l, err)
+	}
+	if _, err := s.List(ctx, reseller, "alice"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("reseller saw the admin's account: %v", err)
+	}
+	if _, err := s.List(ctx, admin, "carol"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("admin reached a reseller's customer here: %v", err)
+	}
+	for _, c := range []struct {
+		p    *auth.Principal
+		want string
+	}{{admin, "alice"}, {reseller, "carol"}} {
+		all, err := s.All(ctx, c.p)
+		if err != nil || len(all) != 1 || all[0].Username != c.want || all[0].Name == "" {
+			t.Fatalf("%s sees %+v %v", c.p.Login.Role, all, err)
+		}
+	}
+	if _, err := s.All(ctx, &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser, AccountID: "alice"}, Session: &store.Session{}}); !errors.Is(err, apperr.ErrForbidden) {
+		t.Fatalf("a customer listed every install: %v", err)
+	}
+}

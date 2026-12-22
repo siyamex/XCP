@@ -35,8 +35,8 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	}
 	cur := strings.ToLower(strings.TrimSpace(in.Currency))
 	switch {
-	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
-		return Invoice{}, bad("currency", "a three-letter code such as usd")
+	case !validCurrency(cur):
+		return Invoice{}, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	case len(in.Lines) == 0 || len(in.Lines) > 50:
 		return Invoice{}, bad("lines", "1 to 50 lines")
 	case in.DueDays < 0 || in.DueDays > 90:
@@ -275,8 +275,8 @@ func cleanAddon(a Addon) (Addon, error) {
 		return a, bad("name", "a name up to 80 and a description up to 300 characters, without < or >")
 	case a.PriceMinor < 0 || a.PriceMinor > 100_000_000:
 		return a, bad("price_minor", "price must be between 0 and 1000000.00")
-	case len(a.Currency) != 3 || strings.Trim(a.Currency, "abcdefghijklmnopqrstuvwxyz") != "":
-		return a, bad("currency", "a three-letter code such as usd")
+	case !validCurrency(a.Currency):
+		return a, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	case cycleMonths[a.Cycle] == 0:
 		return a, bad("cycle", "monthly, quarterly, semiannually, yearly, biennially or triennially")
 	case len(a.Limits) == 0:

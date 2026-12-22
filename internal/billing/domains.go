@@ -166,8 +166,8 @@ func (s *Service) SetDomainPrice(ctx context.Context, c auth.Client, p *auth.Pri
 	if in.PriceMinor < 0 || in.PriceMinor > 100_000_000 {
 		return in, bad("price_minor", "price must be between 0 and 1000000.00")
 	}
-	if len(in.Currency) != 3 || strings.Trim(in.Currency, "abcdefghijklmnopqrstuvwxyz") != "" {
-		return in, bad("currency", "currency must be a three-letter code such as usd")
+	if !validCurrency(in.Currency) {
+		return in, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	}
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO domain_prices (tld, price_minor, currency, enabled) VALUES (?, ?, ?, ?)

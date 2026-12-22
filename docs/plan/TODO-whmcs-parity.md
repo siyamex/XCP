@@ -27,7 +27,7 @@ What is missing for a hosting business:
   - the customer pays it from the client area or the email link;
   - reminders: issued, due, and 1, 3 and 7 days overdue;
   - suspension after the grace days (exists), and termination after N more days (off unless the admin sets it).
-- [ ] A5 **Printable invoices**: an invoice page that prints cleanly (and saves as PDF), with "unpaid", "paid" or "refunded" on it, linked from the emails.
+- [x] A5 **Printable invoices**: an invoice page that prints cleanly (and saves as PDF), with "unpaid", "paid" or "refunded" on it, linked from the emails.
 - [x] A6 **Payment methods**:
   - Stripe (exists);
   - PayPal (Orders v2 and webhook);
@@ -39,9 +39,11 @@ What is missing for a hosting business:
 - [x] A10 **Add-ons**: extra disk, mailboxes, databases and so on, sold monthly or yearly on top of a package, and applied to the account's limits.
 - [x] A11 **Manual invoices**: the admin bills any account for any lines (setup fees, work done). It can be paid like any other invoice.
 - [ ] A12 **Client area**:
-  - one billing page for the customer: profile, invoices (unpaid first, with "pay"), services with next due date, add-ons, upgrade, credit, cancel;
-  - the same for a reseller's customers.
-- [ ] A13 **Reports**: income by month, unpaid and overdue totals, monthly recurring revenue, new and cancelled services, and income by package.
+  - [x] one billing page for the customer: profile, invoices (unpaid first, with "pay"), services with next due date, add-ons, upgrade, credit, cancel (ADR-0173);
+  - [ ] the same for a reseller's customers (the store sells only the admin's packages; a reseller store needs its own payment keys).
+- [ ] A13 **Reports**:
+  - [x] income by month, unpaid and overdue totals, monthly recurring revenue, income by package, tax by country, CSV export (ADR-0173);
+  - [ ] new and cancelled services per month (cancellations have no date stored yet).
 - [ ] A14 **Domain registrars**:
   - a registrar interface, and one module (Namecheap, which has a sandbox);
   - registration when a domain order is paid, and yearly domain renewals with invoices;
@@ -50,7 +52,7 @@ What is missing for a hosting business:
 
 ## B. App installer
 
-- [ ] B1 **Installer for admins and resellers**: they see the catalogue and every account's installed apps, and install into an account they manage. It is not hidden behind "sign in as the customer".
+- [x] B1 **Installer for admins and resellers**: they see the catalogue and every account's installed apps, and install into an account they manage. It is not hidden behind "sign in as the customer".
 - [ ] B2 **More apps**, pinned by version and SHA-256: Drupal, Nextcloud, PrestaShop, OpenCart, Moodle, phpBB, Matomo, Concrete CMS, Backdrop, MyBB, FreshRSS, Kanboard, YOURLS, Dolibarr and others the engine can run (no Composer at install, no services of their own).
 - [ ] B3 **Installed apps**:
   - one list of every install on the account, with its version and a link to the app's admin;
@@ -73,3 +75,7 @@ What is missing for a hosting business:
 ## D. Findings to fix
 
 (filled in by C)
+
+- [x] D1 Admin orders: the status label showed nothing (`billing.statuses.` lost its placeholder in ADR-0142). Fixed in ADR-0173.
+- [x] D2 Store receipt: the seller's address and tax number were dropped from the line (empty template strings). Replaced by the invoice page (ADR-0173).
+- [x] D3 Zero-decimal currencies (JPY, HUF, TWD, KRW...): prices are entered and shown with two decimals and Stripe gets the same number, so ¥500 entered is charged as ¥50,000. Fixed in ADR-0173: the store refuses currencies without cents (and three-decimal ones); PayPal gets HUF and TWD in whole units and is offered for them only on whole amounts.

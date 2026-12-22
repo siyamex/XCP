@@ -150,7 +150,7 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 		if key != "" && site != "" {
 			x.Methods = append(x.Methods, "stripe")
 		}
-		if s.paypalReady(ctx) {
+		if s.paypalReady(ctx) && paypalPayable(x.DueMinor, x.Currency) {
 			x.Methods = append(x.Methods, "paypal")
 		}
 		if b := s.invoicing(ctx).Bank; b != "" {
@@ -387,8 +387,8 @@ func (s *Service) AddCredit(ctx context.Context, c auth.Client, p *auth.Principa
 	switch {
 	case in.AmountMinor == 0 || in.AmountMinor > 100_000_000 || in.AmountMinor < -100_000_000:
 		return Credit{}, bad("amount_minor", "an amount up to 1000000.00 either way, not 0")
-	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
-		return Credit{}, bad("currency", "a three-letter code such as usd")
+	case !validCurrency(cur):
+		return Credit{}, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	case reason == "" || len(reason) > 200:
 		return Credit{}, bad("reason", "say why, in up to 200 characters")
 	}

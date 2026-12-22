@@ -8,10 +8,11 @@ import { BrandFooter, BrandMark } from "../branding";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
-import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
+import { InvoiceView } from "./InvoiceView";
 
 type Plan = components["schemas"]["StorePlan"];
+type Profile = components["schemas"]["BillingProfile"];
 
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
 export function StorePage() {
@@ -19,39 +20,35 @@ export function StorePage() {
   const words = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
   const page = words.data?.page;
   const params = new URLSearchParams(window.location.search);
-  const orderId = params.get("order");
+  const orderId = params.get("order") ?? params.get("invoice");
+  const returned = params.get("paypal") === "1" ? "paypal" : params.get("canceled") === "1" ? "canceled" : params.get("paid") === "1" ? "paid" : "";
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
       <div className="flex items-center justify-between"><BrandMark /><Link to="/login" className="text-sm text-blue-700 hover:underline dark:text-blue-400">{t("store.signIn")}</Link></div>
       <h1 className="text-3xl font-bold">{page?.title || t("store.title")}</h1>
       {page?.intro && <p className="text-slate-600 dark:text-slate-400">{page.intro}</p>}
-      {orderId ? <Status id={orderId} canceled={params.get("canceled") === "1"} /> : <Shop terms={page?.terms_url} />}
+      {orderId ? <Status id={orderId} returned={returned} /> : <Shop terms={page?.terms_url} />}
       <BrandFooter />
     </div>
   );
 }
 
-/** After Stripe: only the webhook says paid, so the page waits for the order to become an account. */
-function Status({ id, canceled }: { id: string; canceled: boolean }) {
+/** An order or invoice: a new account says when it is ready; everything else is the invoice, to pay or to keep. */
+function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "canceled" | "" }) {
   const { t } = useTranslation();
-  const q = useQuery({
-    queryKey: ["store-order", id], retry: false,
-    queryFn: () => unwrap(api.GET("/store/orders/{id}", { params: { path: { id } } })),
-    refetchInterval: (x) => (x.state.data?.status === "active" ? false : 3000),
-  });
-  if (q.isPending) return <Spinner />;
-  const st = q.data?.status;
+  const q = useQuery({ queryKey: ["store-invoice", id], retry: false, queryFn: () => unwrap(api.GET("/store/orders/{id}/invoice", { params: { path: { id } } })) });
+  const ready = q.data?.kind === "new" && q.data.status === "active";
   return (
-    <Card className="space-y-3">
-      {st === "active" ? <>
-        <CardTitle>{t("store.ready")}</CardTitle><p>{t("store.readyHelp")}</p>
-        <Receipt id={id} />
-        <Link to="/login"><Button>{t("store.signIn")}</Button></Link>
-      </> : st === "paid" ? <><CardTitle>{t("store.setting")}</CardTitle><p>{t("store.settingHelp")}</p><Receipt id={id} /></>
-        : canceled ? <><CardTitle>{t("store.canceled")}</CardTitle><Link to="/store"><Button variant="secondary">{t("store.back")}</Button></Link></>
-        : st === "awaiting_payment" ? <><CardTitle>{t("store.waiting")}</CardTitle><p>{t("store.waitingHelp")}</p></>
-        : <ErrorAlert error={q.error} />}
-    </Card>
+    <div className="space-y-4">
+      {ready && (
+        <Card className="space-y-3">
+          <CardTitle>{t("store.ready")}</CardTitle><p>{t("store.readyHelp")}</p>
+          <Link to="/login"><Button>{t("store.signIn")}</Button></Link>
+        </Card>
+      )}
+      <InvoiceView id={id} returned={returned} />
+      <Link to="/store" className="text-sm text-blue-700 hover:underline print:hidden dark:text-blue-400">{t("store.back")}</Link>
+    </div>
   );
 }
 
@@ -69,6 +66,7 @@ function Shop({ terms }: { terms?: string }) {
           <Card key={p.package_id} className="space-y-2">
             <CardTitle>{p.name}</CardTitle>
             <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}{p.cycle !== "once" && <span className="text-sm font-normal text-slate-500"> {t(`store.per.${p.cycle}`)}</span>}</p>
+            {(p.cycles ?? []).filter((c) => c.cycle !== p.cycle).map((c) => <p key={c.cycle} className="text-sm text-slate-500">{t("store.orCycle", { price: money(c.price_minor, p.currency), per: t(`store.per.${c.cycle}`) })}</p>)}
             <p className="text-sm text-slate-500">{p.blurb}</p>
             <ul className="space-y-0.5 text-sm">
               {LIMIT_ORDER.filter((k) => k in p.limits).map((k) => [k, p.limits[k]] as const).map(([k, v]) => <li key={k}>{t(`store.limit.${k}`, { value: v == null ? t("store.unlimited") : k.endsWith("_mb") ? fmtMB(v) : v })}</li>)}
@@ -88,26 +86,75 @@ function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const cycles = plan.cycles?.length ? plan.cycles : [{ cycle: plan.cycle, price_minor: plan.price_minor }];
+  const [cycle, setCycle] = useState(plan.cycle);
+  const [code, setCode] = useState("");
+  const [coupon, setCoupon] = useState(""); // the code last applied
+  const [profile, setProfile] = useState<Profile>({});
+  const buyer = Object.values(profile).some(Boolean) ? profile : undefined;
+  // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
+  const quote = useQuery({
+    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? ""], retry: false,
+    queryFn: () => unwrap(api.POST("/store/quote", { body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer } })),
+  });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
   });
+  const q = quote.data;
+  const total = q?.total_minor ?? cycles.find((c) => c.cycle === cycle)?.price_minor ?? plan.price_minor;
+  const p = (k: keyof Profile) => (e: { target: { value: string } }) => setProfile({ ...profile, [k]: e.target.value });
   return (
     <Card className="space-y-3">
       <CardTitle>{t("store.orderName", { name: plan.name })}</CardTitle>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); order.mutate(); }}>
+        {cycles.length > 1 && (
+          <Field id="o-cycle" label={t("billing.cycle")}>
+            <select id="o-cycle" className={selectClass} value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>
+              {cycles.map((c) => <option key={c.cycle} value={c.cycle}>{money(c.price_minor, plan.currency)} {t(`store.per.${c.cycle}`)}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field id="o-coupon" label={t("store.coupon")}>
+          <div className="flex gap-2">
+            <Input id="o-coupon" value={code} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
+            <Button type="button" variant="secondary" disabled={!code || code === coupon} onClick={() => setCoupon(code.trim())}>{t("store.apply")}</Button>
+          </div>
+        </Field>
         <Field id="o-email" label={t("store.email")}><Input id="o-email" type="email" required autoComplete="email" value={f.email} onChange={set("email")} /></Field>
         <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} /></Field>
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
         <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
+        <details className="sm:col-span-2">
+          <summary className="cursor-pointer text-sm font-medium">{t("store.details")}</summary>
+          <p className="mt-1 text-xs text-slate-500">{t("store.detailsHelp")}</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Field id="o-name" label={t("profile.name")}><Input id="o-name" autoComplete="name" value={profile.name ?? ""} onChange={p("name")} /></Field>
+            <Field id="o-company" label={t("profile.company")}><Input id="o-company" autoComplete="organization" value={profile.company ?? ""} onChange={p("company")} /></Field>
+            <Field id="o-address" label={t("profile.address")}><Input id="o-address" autoComplete="street-address" value={profile.address ?? ""} onChange={p("address")} /></Field>
+            <Field id="o-city" label={t("profile.city")}><Input id="o-city" autoComplete="address-level2" value={profile.city ?? ""} onChange={p("city")} /></Field>
+            <Field id="o-postcode" label={t("profile.postcode")}><Input id="o-postcode" autoComplete="postal-code" value={profile.postcode ?? ""} onChange={p("postcode")} /></Field>
+            <Field id="o-country" label={t("profile.country")}><Input id="o-country" autoComplete="country" maxLength={2} placeholder="DE" value={profile.country ?? ""} onChange={(e) => setProfile({ ...profile, country: e.target.value.toUpperCase() })} /></Field>
+            <Field id="o-taxid" label={t("billing.taxId")}><Input id="o-taxid" value={profile.tax_id ?? ""} onChange={p("tax_id")} /></Field>
+          </div>
+        </details>
+        {q && (
+          <div className="space-y-0.5 text-sm sm:col-span-2">
+            {q.discount_minor > 0 && <div>{t("store.discount", { amount: money(q.discount_minor, plan.currency) })}</div>}
+            {q.tax_minor > 0 && <div className="text-slate-500">{t("store.taxIncluded", { tax: money(q.tax_minor, plan.currency), name: q.tax_name, rate: q.tax_bp / 100, net: money(q.net_minor, plan.currency) })}</div>}
+            {q.reverse_charge && <div className="text-slate-500">{t("invoice.reverseCharge")}</div>}
+          </div>
+        )}
         {terms && <p className="text-xs text-slate-500 sm:col-span-2">{t("store.acceptTerms")} <a className="underline" href={terms} target="_blank" rel="noreferrer">{t("store.terms")}</a></p>}
-        <div className="sm:col-span-2"><ErrorAlert error={order.error} /></div>
-        <div><Button type="submit" disabled={order.isPending}>{plan.price_minor ? t("store.pay", { price: money(plan.price_minor, plan.currency) }) : t("store.create")}</Button></div>
+        <div className="sm:col-span-2"><ErrorAlert error={order.error ?? (coupon ? quote.error : null)} /></div>
+        <div><Button type="submit" disabled={order.isPending}>{total ? t("store.pay", { price: money(total, plan.currency) }) : t("store.create")}</Button></div>
       </form>
     </Card>
   );
 }
+
+const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Renewing needs no login (a suspended customer cannot sign in): the username and the email of the order. */
 function RenewCard() {
@@ -128,25 +175,6 @@ function RenewCard() {
         <div><Button type="submit" variant="secondary" disabled={renew.isPending}>{t("store.renew")}</Button></div>
       </form>
     </Card>
-  );
-}
-
-/** The receipt of a paid order, printable. */
-function Receipt({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const q = useQuery({ queryKey: ["store-receipt", id], retry: false, queryFn: () => unwrap(api.GET("/store/orders/{id}/receipt", { params: { path: { id } } })) });
-  if (!q.data) return null;
-  const r = q.data;
-  return (
-    <div className="space-y-1 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
-      <div className="font-semibold">{t("store.receipt", { n: r.number })}</div>
-      <div>{fmtDate(r.date)} · {r.email}</div>
-      <div>{r.package}{r.domain ? ` · ${r.domain}` : ""}{r.kind === "renewal" ? ` (${t("billing.renewal")})` : ""}</div>
-      {r.seller.name && <div className="text-slate-500">{r.seller.name}{r.seller.address ? `, ` : ""}{r.seller.tax_id ? ` · ` : ""}</div>}
-      <div className="font-medium">{money(r.amount_minor, r.currency)}</div>
-      {r.tax_minor > 0 && <div className="text-slate-500">{t("store.taxIncluded", { tax: money(r.tax_minor, r.currency), name: r.seller.tax_name, rate: r.seller.tax_bp / 100, net: money(r.net_minor, r.currency) })}</div>}
-      <Button type="button" variant="ghost" onClick={() => window.print()}>{t("store.print")}</Button>
-    </div>
   );
 }
 
@@ -183,7 +211,7 @@ function DomainCard() {
             <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); buy.mutate(); }}>
               <Field id="d-email" label={t("store.email")}><Input id="d-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
               <Field id="d-years" label={t("store.years")}>
-                <select id="d-years" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={years} onChange={(e) => setYears(Number(e.target.value))}>
+                <select id="d-years" className={selectClass} value={years} onChange={(e) => setYears(Number(e.target.value))}>
                   {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </Field>

@@ -39,7 +39,7 @@ func cleanCoupon(c Coupon) (Coupon, error) {
 		return c, bad("value", "a percentage from 0.01 to 100")
 	case c.Kind == "fixed" && (c.Value <= 0 || c.Value > 100_000_000):
 		return c, bad("value", "an amount up to 1000000.00")
-	case c.Kind == "fixed" && (len(c.Currency) != 3 || strings.Trim(c.Currency, "abcdefghijklmnopqrstuvwxyz") != ""):
+	case c.Kind == "fixed" && !validCurrency(c.Currency):
 		return c, bad("currency", "a fixed amount needs its currency")
 	case c.MaxUses < 0 || len(c.Packages) > 200:
 		return c, bad("coupon", "check the limits")

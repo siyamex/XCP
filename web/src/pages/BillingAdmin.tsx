@@ -1,0 +1,357 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
+import { ErrorAlert } from "../components/ErrorAlert";
+import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDate } from "../lib/format";
+import { money } from "./BillingPage";
+import { ProfileCard } from "./MyPlanPage";
+
+type Coupon = components["schemas"]["StoreCoupon"];
+type Addon = components["schemas"]["StoreAddon"];
+type Tax = components["schemas"]["StoreTax"];
+type Invoicing = components["schemas"]["StoreInvoicing"];
+
+export const RECURRING = ["monthly", "quarterly", "semiannually", "yearly", "biennially", "triennially"] as const;
+const selectClass = "rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const toMinor = (s: string) => Math.round(parseFloat(s || "0") * 100);
+
+/** Tax by country, invoicing times and PayPal (ADR-0170, ADR-0171). Saved with the rest of the store settings. */
+export function MoreSettingsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-settings"], queryFn: () => unwrap(api.GET("/billing/settings")), retry: false });
+  const [tax, setTax] = useState<Tax>();
+  const [inv, setInv] = useState<Invoicing>();
+  const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
+  const save = useMutation({
+    mutationFn: () => {
+      const s = q.data!;
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp } }));
+    },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+  });
+  if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
+  const s = q.data;
+  const tx: Tax = tax ?? s.tax ?? { exclusive: false, country: "", reverse_charge: false, rules: [] };
+  const iv: Invoicing = inv ?? s.invoicing ?? { days_before: 0, grace_days: 3, terminate_days: 0, bank: "" };
+  const p = pp ?? { client_id: s.paypal?.client_id ?? "", secret: "", sandbox: s.paypal?.sandbox ?? false };
+  const rules = tx.rules ?? [];
+  const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
+  const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
+  return (
+    <Card className="space-y-4">
+      <CardTitle>{t("billing2.moreTitle")}</CardTitle>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <fieldset className="space-y-2">
+          <legend className="font-medium">{t("billing2.tax")}</legend>
+          <p className="text-sm text-slate-500">{t("billing2.taxHelp")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!tx.exclusive} onChange={(e) => setTax({ ...tx, exclusive: e.target.checked })} />{t("billing2.exclusive")}</label>
+            <Field id="tx-country" label={t("billing2.homeCountry")}><Input id="tx-country" className="w-20" maxLength={2} placeholder="DE" value={tx.country ?? ""} onChange={(e) => setTax({ ...tx, country: e.target.value.toUpperCase() })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!tx.reverse_charge} onChange={(e) => setTax({ ...tx, reverse_charge: e.target.checked })} />{t("billing2.reverseCharge")}</label>
+          </div>
+          {rules.map((r, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Input aria-label={t("profile.country")} className="w-20" maxLength={2} placeholder="*" value={r.country} onChange={(e) => setRule(i, { country: e.target.value.toUpperCase() })} />
+              <Input aria-label={t("billing.taxName")} className="w-28" maxLength={20} placeholder="VAT" value={r.name} onChange={(e) => setRule(i, { name: e.target.value })} />
+              <Input aria-label={t("billing.taxRate")} className="w-20" inputMode="decimal" value={String(r.bp / 100)} onChange={(e) => setRule(i, { bp: Math.round((parseFloat(e.target.value) || 0) * 100) })} />
+              <span className="text-sm">%</span>
+              <Button type="button" variant="ghost" onClick={() => setTax({ ...tx, rules: rules.filter((_, j) => j !== i) })}>{t("billing.remove")}</Button>
+            </div>
+          ))}
+          <Button type="button" variant="secondary" onClick={() => setTax({ ...tx, rules: [...rules, { country: "", name: "VAT", bp: 2000 }] })}>{t("billing2.addRule")}</Button>
+        </fieldset>
+        <fieldset className="grid gap-3 sm:grid-cols-3">
+          <legend className="mb-1 font-medium">{t("billing2.invoicing")}</legend>
+          <Field id="iv-before" label={t("billing2.daysBefore")}><Input id="iv-before" inputMode="numeric" value={iv.days_before} onChange={(e) => setInv({ ...iv, days_before: num(e.target.value) })} /></Field>
+          <Field id="iv-grace" label={t("billing2.graceDays")}><Input id="iv-grace" inputMode="numeric" value={iv.grace_days} onChange={(e) => setInv({ ...iv, grace_days: num(e.target.value) })} /></Field>
+          <Field id="iv-term" label={t("billing2.terminateDays")}><Input id="iv-term" inputMode="numeric" value={iv.terminate_days} onChange={(e) => setInv({ ...iv, terminate_days: num(e.target.value) })} /></Field>
+          <p className="text-sm text-slate-500 sm:col-span-3">{t("billing2.invoicingHelp")}</p>
+          <div className="sm:col-span-3">
+            <Field id="iv-bank" label={t("billing2.bank")}>
+              <textarea id="iv-bank" rows={3} maxLength={1000} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t("billing2.bankPlaceholder")} value={iv.bank} onChange={(e) => setInv({ ...iv, bank: e.target.value })} />
+            </Field>
+          </div>
+        </fieldset>
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-1 font-medium">PayPal</legend>
+          <p className="text-sm text-slate-500 sm:col-span-2">{t("billing2.paypalHelp")}</p>
+          {s.paypal?.secret_set && <div className="sm:col-span-2"><Alert kind="info">{t("billing2.paypalSet")}</Alert></div>}
+          <Field id="pp-id" label={t("billing2.paypalClient")}><Input id="pp-id" autoComplete="off" value={p.client_id} onChange={(e) => setPP({ ...p, client_id: e.target.value })} /></Field>
+          <Field id="pp-secret" label={t("billing2.paypalSecret")}><Input id="pp-secret" type="password" autoComplete="new-password" placeholder={s.paypal?.secret_set ? t("billing.keep") : ""} value={p.secret} onChange={(e) => setPP({ ...p, secret: e.target.value })} /></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sandbox} onChange={(e) => setPP({ ...p, sandbox: e.target.checked })} />{t("billing2.sandbox")}</label>
+        </fieldset>
+        <ErrorAlert error={save.error} />
+        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp)}>{t("billing.save")}</Button>
+      </form>
+    </Card>
+  );
+}
+
+const emptyCoupon = { code: "", kind: "percent" as Coupon["kind"], value: "10", currency: "usd", recurring: false, expires: "", max_uses: "0", packages: [] as string[], cycles: [] as string[] };
+
+/** Coupons for the order form (ADR-0172). */
+export function CouponsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-coupons"], queryFn: () => unwrap(api.GET("/billing/coupons")), retry: false });
+  const plans = useQuery({ queryKey: ["billing-prices"], queryFn: () => unwrap(api.GET("/billing/prices")), retry: false });
+  const [f, setF] = useState(emptyCoupon);
+  const toggle = (k: "packages" | "cycles", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
+  const done = () => void qc.invalidateQueries({ queryKey: ["billing-coupons"] });
+  const put = useMutation({
+    mutationFn: () => unwrap(api.PUT("/billing/coupons/{code}", {
+      params: { path: { code: f.code.trim() } },
+      body: {
+        kind: f.kind, value: f.kind === "percent" ? Math.round(parseFloat(f.value || "0") * 100) : toMinor(f.value), currency: f.kind === "fixed" ? f.currency : "",
+        recurring: f.recurring, max_uses: parseInt(f.max_uses || "0", 10) || 0, expires_at: f.expires ? new Date(`${f.expires}T23:59:59Z`).toISOString() : undefined,
+        packages: f.packages, cycles: f.cycles,
+      },
+    })),
+    onSuccess: () => { setF(emptyCoupon); done(); },
+  });
+  const del = useMutation({ mutationFn: (code: string) => unwrap(api.DELETE("/billing/coupons/{code}", { params: { path: { code } } })), onSuccess: done });
+  const set = (k: "code" | "value" | "expires" | "max_uses") => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const off = (c: Coupon) => (c.kind === "percent" ? `${c.value / 100}%` : money(c.value, c.currency || "usd"));
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("billing2.coupons")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("billing2.couponsHelp")}</p>
+      <ErrorAlert error={put.error ?? del.error} />
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <tbody>
+            {q.data.items.map((c) => (
+              <tr key={c.code} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-2 font-mono font-medium">{c.code}</td>
+                <td className="py-2">{t("billing2.off", { off: off(c) })}{c.recurring ? ` · ${t("billing2.recurring")}` : ""}</td>
+                <td className="py-2 text-slate-500">{t("billing2.used", { n: c.uses, max: c.max_uses || "∞" })}{c.expires_at ? ` · ${t("billing2.until", { date: fmtDate(c.expires_at) })}` : ""}</td>
+                <td className="py-2 text-right"><Button variant="ghost" disabled={del.isPending} onClick={() => window.confirm(t("billing2.confirmDeleteCoupon", { code: c.code })) && del.mutate(c.code ?? "")}>{t("billing.remove")}</Button></td>
+              </tr>
+            ))}
+            {q.data.items.length === 0 && <tr><td className="py-3 text-slate-500">{t("billing2.noCoupons")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+      <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); put.mutate(); }}>
+        <Field id="cp-code" label={t("billing2.code")}><Input id="cp-code" required maxLength={40} placeholder="SPRING10" value={f.code} onChange={set("code")} /></Field>
+        <Field id="cp-kind" label={t("billing2.kind")}>
+          <select id="cp-kind" className={selectClass + " w-full"} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Coupon["kind"] })}>
+            <option value="percent">{t("billing2.percent")}</option><option value="fixed">{t("billing2.fixed")}</option>
+          </select>
+        </Field>
+        <Field id="cp-value" label={f.kind === "percent" ? t("billing2.percentOff") : t("billing2.amountOff")}><Input id="cp-value" inputMode="decimal" value={f.value} onChange={set("value")} /></Field>
+        {f.kind === "fixed" ? <Field id="cp-cur" label={t("billing.currency")}><Input id="cp-cur" maxLength={3} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toLowerCase() })} /></Field> : <span />}
+        <Field id="cp-exp" label={t("billing2.expires")}><Input id="cp-exp" type="date" value={f.expires} onChange={set("expires")} /></Field>
+        <Field id="cp-max" label={t("billing2.maxUses")}><Input id="cp-max" inputMode="numeric" value={f.max_uses} onChange={set("max_uses")} /></Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm font-medium">{t("billing2.onlyPackages")}</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {(plans.data?.items ?? []).filter((p) => p.for_sale).map((p) => <label key={p.package_id} className="flex items-center gap-1"><input type="checkbox" checked={f.packages.includes(p.package_id)} onChange={() => toggle("packages", p.package_id)} />{p.name}</label>)}
+          </div>
+        </fieldset>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm font-medium">{t("billing2.onlyCycles")}</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {["once", ...RECURRING].map((c) => <label key={c} className="flex items-center gap-1"><input type="checkbox" checked={f.cycles.includes(c)} onChange={() => toggle("cycles", c)} />{t(`billing.cycles.${c}`)}</label>)}
+          </div>
+        </fieldset>
+        <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />{t("billing2.recurringHelp")}</label>
+        <div><Button type="submit" disabled={put.isPending}>{t("billing.addTld")}</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+/** Add-ons for sale on top of packages (ADR-0172). */
+export function AddonsAdminCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-addons"], queryFn: () => unwrap(api.GET("/billing/addons")), retry: false });
+  const blank = { id: "", name: "", description: "", price: "5.00", currency: "usd", cycle: "monthly" as Addon["cycle"], limit: "disk_mb", amount: "10240", for_sale: true };
+  const [f, setF] = useState(blank);
+  const done = () => void qc.invalidateQueries({ queryKey: ["billing-addons"] });
+  const save = useMutation({
+    mutationFn: (a: Addon & { id?: string }) => {
+      const body = { name: a.name, description: a.description, price_minor: a.price_minor, currency: a.currency, cycle: a.cycle, limits: a.limits, for_sale: a.for_sale };
+      return unwrap(a.id ? api.PUT("/billing/addons/{id}", { params: { path: { id: a.id } }, body }) : api.POST("/billing/addons", { body }));
+    },
+    onSuccess: () => { setF(blank); done(); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/billing/addons/{id}", { params: { path: { id } } })), onSuccess: done });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("addons.adminTitle")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("addons.adminHelp")}</p>
+      <ErrorAlert error={save.error ?? del.error} />
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <tbody>
+            {q.data.items.map((a) => (
+              <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-2 font-medium">{a.name}<div className="text-xs font-normal text-slate-500">{Object.entries(a.limits).map(([k, v]) => `+${v} ${t(`addons.keys.${k}`, { defaultValue: k })}`).join(", ")}</div></td>
+                <td className="py-2">{money(a.price_minor, a.currency)} {t(`store.per.${a.cycle}`)}</td>
+                <td className="py-2"><label className="flex items-center gap-2"><input type="checkbox" checked={a.for_sale} onChange={(e) => save.mutate({ ...a, for_sale: e.target.checked })} />{t("billing.forSale")}</label></td>
+                <td className="py-2 text-right"><Button variant="ghost" disabled={del.isPending} onClick={() => window.confirm(t("addons.confirmDelete", { name: a.name })) && del.mutate(a.id ?? "")}>{t("billing.remove")}</Button></td>
+              </tr>
+            ))}
+            {q.data.items.length === 0 && <tr><td className="py-3 text-slate-500">{t("addons.none")}</td></tr>}
+          </tbody>
+        </table>
+      )}
+      <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ name: f.name, description: f.description, price_minor: toMinor(f.price), currency: f.currency, cycle: f.cycle, limits: { [f.limit]: parseInt(f.amount || "0", 10) || 0 }, for_sale: f.for_sale }); }}>
+        <Field id="ad-name" label={t("addons.name")}><Input id="ad-name" required maxLength={80} placeholder="10 GB more disk" value={f.name} onChange={set("name")} /></Field>
+        <Field id="ad-limit" label={t("addons.raises")}>
+          <select id="ad-limit" className={selectClass + " w-full"} value={f.limit} onChange={set("limit")}>
+            {ADDON_KEYS.map((k) => <option key={k} value={k}>{t(`addons.keys.${k}`, { defaultValue: k })}</option>)}
+          </select>
+        </Field>
+        <Field id="ad-amount" label={t("addons.by")}><Input id="ad-amount" inputMode="numeric" value={f.amount} onChange={set("amount")} /></Field>
+        <Field id="ad-cycle" label={t("billing.cycle")}>
+          <select id="ad-cycle" className={selectClass + " w-full"} value={f.cycle} onChange={(e) => setF({ ...f, cycle: e.target.value as Addon["cycle"] })}>
+            {RECURRING.map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}
+          </select>
+        </Field>
+        <Field id="ad-price" label={t("billing.price")}><Input id="ad-price" inputMode="decimal" value={f.price} onChange={set("price")} /></Field>
+        <Field id="ad-cur" label={t("billing.currency")}><Input id="ad-cur" maxLength={3} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value.toLowerCase() })} /></Field>
+        <div className="sm:col-span-2"><Field id="ad-desc" label={t("billing.blurb")}><Input id="ad-desc" maxLength={300} value={f.description} onChange={set("description")} /></Field></div>
+        <div><Button type="submit" disabled={save.isPending}>{t("addons.add")}</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+const ADDON_KEYS = ["disk_mb", "bandwidth_mb", "inodes", "mailboxes", "aliases", "forwarders", "mail_per_hour", "databases", "db_users", "addon_domains", "subdomains", "ftp_accounts", "cron_jobs", "cpu_percent", "memory_mb", "processes", "io_mbps", "php_workers"];
+
+/** Everything billing about one account, for the admin: credit, add-ons, details on invoices, and a new invoice. */
+export function AccountBilling({ accountId, currency }: { accountId: string; currency: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const credit = useQuery({ queryKey: ["billing-credit", accountId], queryFn: () => unwrap(api.GET("/billing/accounts/{id}/credit", { params: { path: { id: accountId } } })), retry: false });
+  const addons = useQuery({ queryKey: ["billing-account-addons", accountId], queryFn: () => unwrap(api.GET("/billing/accounts/{id}/addons", { params: { path: { id: accountId } } })), retry: false });
+  const [c, setC] = useState({ amount: "", reason: "" });
+  const add = useMutation({
+    mutationFn: () => unwrap(api.POST("/billing/accounts/{id}/credit", { params: { path: { id: accountId } }, body: { amount_minor: toMinor(c.amount), currency, reason: c.reason } })),
+    onSuccess: () => { setC({ amount: "", reason: "" }); void qc.invalidateQueries({ queryKey: ["billing-credit", accountId] }); },
+  });
+  const [lines, setLines] = useState([{ description: "", amount: "" }]);
+  const [due, setDue] = useState("7");
+  const [made, setMade] = useState("");
+  const invoice = useMutation({
+    mutationFn: () => unwrap(api.POST("/billing/invoices", { body: { account_id: accountId, currency, due_days: parseInt(due || "0", 10) || 0, lines: lines.filter((l) => l.description).map((l) => ({ description: l.description, amount_minor: toMinor(l.amount) })) } })),
+    onSuccess: (v) => { setLines([{ description: "", amount: "" }]); setMade(v.id); void qc.invalidateQueries({ queryKey: ["billing-orders"] }); void qc.invalidateQueries({ queryKey: ["billing-credit", accountId] }); },
+  });
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="space-y-2">
+        <CardTitle>{t("billing2.credit")}</CardTitle>
+        {credit.data && <div className="text-lg font-semibold">{credit.data.balance.length ? credit.data.balance.map((m) => money(m.amount_minor, m.currency)).join(" · ") : money(0, currency)}</div>}
+        <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs text-slate-500">
+          {credit.data?.entries.map((e) => <li key={e.id}>{fmtDate(e.created_at)} · {money(e.amount_minor, e.currency)} · {e.reason}</li>)}
+        </ul>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          <Field id={`cr-amt-${accountId}`} label={t("billing2.creditAmount", { cur: currency.toUpperCase() })}><Input id={`cr-amt-${accountId}`} className="w-28" inputMode="decimal" required placeholder="-5.00" value={c.amount} onChange={(e) => setC({ ...c, amount: e.target.value })} /></Field>
+          <Field id={`cr-why-${accountId}`} label={t("billing2.reason")}><Input id={`cr-why-${accountId}`} required maxLength={200} value={c.reason} onChange={(e) => setC({ ...c, reason: e.target.value })} /></Field>
+          <Button type="submit" variant="secondary" disabled={add.isPending}>{t("billing2.addCredit")}</Button>
+        </form>
+        <ErrorAlert error={add.error ?? credit.error} />
+      </Card>
+      <Card className="space-y-2">
+        <CardTitle>{t("billing2.newInvoice")}</CardTitle>
+        {lines.map((l, i) => (
+          <div key={i} className="flex gap-2">
+            <Input aria-label={t("invoice.item")} placeholder={t("billing2.linePlaceholder")} maxLength={200} value={l.description} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+            <Input aria-label={t("myPlan.amount")} className="w-28" inputMode="decimal" placeholder="0.00" value={l.amount} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
+          </div>
+        ))}
+        <div className="flex flex-wrap items-end gap-2">
+          <Button type="button" variant="ghost" disabled={lines.length >= 50} onClick={() => setLines([...lines, { description: "", amount: "" }])}>{t("billing2.addLine")}</Button>
+          <Field id={`inv-due-${accountId}`} label={t("billing2.dueDays")}><Input id={`inv-due-${accountId}`} className="w-20" inputMode="numeric" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+          <Button disabled={invoice.isPending || !lines.some((l) => l.description)} onClick={() => invoice.mutate()}>{t("billing2.sendInvoice", { cur: currency.toUpperCase() })}</Button>
+        </div>
+        {made && <Alert kind="success">{t("billing2.invoiceSent")} <a className="underline" href={`/store?invoice=${made}`} target="_blank" rel="noreferrer">{t("myPlan.open")}</a></Alert>}
+        <ErrorAlert error={invoice.error} />
+      </Card>
+      {addons.data && addons.data.items.length > 0 && (
+        <Card className="space-y-2">
+          <CardTitle>{t("addons.title")}</CardTitle>
+          <ul className="text-sm">
+            {addons.data.items.map((a) => <li key={a.id}>{a.name} · {money(a.amount_minor, a.currency)} {t(`store.per.${a.cycle}`)} · {a.state === "active" ? (a.cancelled ? t("addons.ends", { date: fmtDate(a.paid_until) }) : t("billing.paidUntil") + " " + fmtDate(a.paid_until)) : t(`addons.states.${a.state}`)}</li>)}
+          </ul>
+        </Card>
+      )}
+      <ProfileCard accountId={accountId} />
+    </div>
+  );
+}
+
+/** What came in, the tax to declare, what is owed, and an export for the accountant (ADR-0173). */
+export function ReportsCard() {
+  const { t } = useTranslation();
+  const year = new Date().getUTCFullYear();
+  const [from, setFrom] = useState(`${year}-01-01`);
+  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const q = useQuery({ queryKey: ["billing-report", from, to], retry: false, queryFn: () => unwrap(api.GET("/billing/report", { params: { query: { from, to } } })) });
+  const sum = (l: { amount_minor: number; currency: string }[]) => (l.length ? l.map((m) => money(m.amount_minor, m.currency)).join(" · ") : "-");
+  const r = q.data;
+  const th = "px-3 py-2 font-medium";
+  const td = "px-3 py-2";
+  return (
+    <Card className="space-y-3 overflow-x-auto">
+      <CardTitle>{t("reports.title")}</CardTitle>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field id="rp-from" label={t("reports.from")}><Input id="rp-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field id="rp-to" label={t("reports.to")}><Input id="rp-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <a href={`/api/v1/billing/invoices.csv?from=${from}&to=${to}`} download><Button type="button" variant="secondary">{t("reports.csv")}</Button></a>
+      </div>
+      <ErrorAlert error={q.error} />
+      {r && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">{t("reports.mrr")}</div><div className="text-lg font-semibold">{sum(r.mrr)}</div></div>
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">{t("reports.outstanding")}</div><div className="text-lg font-semibold">{sum(r.outstanding)}</div></div>
+            <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="text-xs text-slate-500">{t("reports.overdue")}</div><div className="text-lg font-semibold">{r.overdue}</div></div>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>{["month", "invoices", "total", "net", "tax", "credit", "refunded"].map((k) => <th key={k} className={th}>{t(`reports.${k}`)}</th>)}</tr></thead>
+            <tbody>
+              {r.months.map((m) => (
+                <tr key={m.month + m.currency} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className={td}>{m.month}</td><td className={td}>{m.invoices}</td><td className={td}>{money(m.total_minor, m.currency)}</td><td className={td}>{money(m.net_minor, m.currency)}</td>
+                  <td className={td}>{money(m.tax_minor, m.currency)}</td><td className={td}>{money(m.credit_minor, m.currency)}</td><td className={td}>{money(m.refunded_minor, m.currency)}</td>
+                </tr>
+              ))}
+              {r.months.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-slate-500">{t("reports.none")}</td></tr>}
+            </tbody>
+          </table>
+          {r.tax.length > 0 && (
+            <>
+              <div className="font-medium">{t("reports.taxTitle")}</div>
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>{["country", "rate", "invoices", "net", "tax"].map((k) => <th key={k} className={th}>{t(`reports.${k}`)}</th>)}</tr></thead>
+                <tbody>
+                  {r.tax.map((x, i) => (
+                    <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                      <td className={td}>{x.country || t("reports.noCountry")}</td>
+                      <td className={td}>{x.reverse_charge ? t("reports.reverse") : x.tax_bp ? `${x.tax_name} ${x.tax_bp / 100}%` : t("reports.noTax")}</td>
+                      <td className={td}>{x.invoices}</td><td className={td}>{money(x.net_minor, x.currency)}</td><td className={td}>{money(x.tax_minor, x.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          {r.packages.length > 0 && (
+            <ul className="text-sm text-slate-600 dark:text-slate-300">
+              {r.packages.map((p, i) => <li key={i}>{p.name} <span className="text-xs text-slate-500">({t(`invoice.kinds.${p.kind}`, { defaultValue: p.kind })})</span>: {money(p.total_minor, p.currency)} · {t("reports.nInvoices", { count: p.invoices })}</li>)}
+            </ul>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

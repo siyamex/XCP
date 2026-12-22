@@ -86,6 +86,18 @@ func cleanCycles(in []CyclePrice) ([]CyclePrice, error) {
 	return in, nil
 }
 
+// noCents are currencies without two decimals (Stripe's zero- and three-decimal lists). The store keeps every amount in cents, so it does
+// not sell in them: a price of 500.00 would reach Stripe as 50000 yen.
+var noCents = map[string]bool{
+	"bif": true, "clp": true, "djf": true, "gnf": true, "jpy": true, "kmf": true, "krw": true, "mga": true, "pyg": true, "rwf": true, "ugx": true,
+	"vnd": true, "vuv": true, "xaf": true, "xof": true, "xpf": true, "bhd": true, "jod": true, "kwd": true, "omr": true, "tnd": true,
+}
+
+// validCurrency is a lower-case three-letter code with cents.
+func validCurrency(c string) bool {
+	return len(c) == 3 && strings.Trim(c, "abcdefghijklmnopqrstuvwxyz") == "" && !noCents[c]
+}
+
 // priceFor is the price of a cycle of a plan; ok is false when the plan is not sold on that cycle.
 func priceFor(p Plan, cycle string) (int64, bool) {
 	for _, c := range p.Cycles {

@@ -341,7 +341,7 @@ func TestPayPalValues(t *testing.T) {
 		minor int64
 		cur   string
 		want  string
-	}{{1250, "eur", "12.50"}, {5, "usd", "0.05"}, {1250, "jpy", "1250"}} {
+	}{{1250, "eur", "12.50"}, {5, "usd", "0.05"}, {125000, "huf", "1250"}} {
 		if got := paypalValue(c.minor, c.cur); got != c.want {
 			t.Errorf("%d %s: %s", c.minor, c.cur, got)
 		}
@@ -351,5 +351,13 @@ func TestPayPalValues(t *testing.T) {
 	}
 	if _, ok := parsePayPalValue("12.5", "eur"); ok {
 		t.Error("one decimal")
+	}
+	if paypalPayable(12550, "huf") || !paypalPayable(12500, "huf") || !paypalPayable(12550, "eur") {
+		t.Error("PayPal offered for forints with cents, or refused a whole amount")
+	}
+	for _, c := range []string{"jpy", "krw", "kwd", "US", "usdd"} {
+		if validCurrency(c) {
+			t.Errorf("%s was taken as a currency the store can sell in", c)
+		}
 	}
 }

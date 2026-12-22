@@ -64,12 +64,17 @@ func (s *Service) paypalReady(ctx context.Context) bool {
 	return err == nil && id != "" && site != ""
 }
 
-// paypalDecimals: PayPal wants these currencies in whole units.
-var paypalWhole = map[string]bool{"jpy": true, "huf": true, "twd": true}
+// paypalWhole: the store keeps these in cents like any other, but PayPal takes them in whole units only.
+var paypalWhole = map[string]bool{"huf": true, "twd": true}
+
+// paypalPayable reports whether PayPal can take this amount: not one with cents in a currency PayPal takes in whole units.
+func paypalPayable(minor int64, cur string) bool {
+	return !paypalWhole[strings.ToLower(cur)] || minor%100 == 0
+}
 
 func paypalValue(minor int64, cur string) string {
 	if paypalWhole[strings.ToLower(cur)] {
-		return strconv.FormatInt(minor, 10)
+		return strconv.FormatInt(minor/100, 10)
 	}
 	return fmt.Sprintf("%d.%02d", minor/100, minor%100)
 }
@@ -77,7 +82,7 @@ func paypalValue(minor int64, cur string) string {
 func parsePayPalValue(v, cur string) (int64, bool) {
 	if paypalWhole[strings.ToLower(cur)] {
 		n, err := strconv.ParseInt(v, 10, 64)
-		return n, err == nil
+		return n * 100, err == nil
 	}
 	whole, frac, ok := strings.Cut(v, ".")
 	if !ok || len(frac) != 2 {

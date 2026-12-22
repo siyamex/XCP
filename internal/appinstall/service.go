@@ -144,6 +144,10 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 		if a.OwnerID != "" {
 			return nil, store.ErrNotFound
 		}
+	case store.RoleReseller: // their own customers, as the admin has the rest (ADR-0174)
+		if a.OwnerID != p.Login.ID {
+			return nil, store.ErrNotFound
+		}
 	case store.RoleUser:
 		if p.Login.AccountID != a.ID {
 			return nil, store.ErrNotFound
@@ -191,6 +195,53 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, accountID string)
 			}
 		}
 		out = append(out, s.view(i, name))
+	}
+	return out, nil
+}
+
+// AccountInstall is an install with the account it is in.
+type AccountInstall struct {
+	Install
+	AccountID string `json:"account_id"`
+	Username  string `json:"username"`
+}
+
+// All lists the installs in every account the admin or reseller manages: the admin's own accounts, or the reseller's customers.
+func (s *Service) All(ctx context.Context, p *auth.Principal) ([]AccountInstall, error) {
+	if p == nil || (p.Login.Role != store.RoleAdmin && p.Login.Role != store.RoleReseller) {
+		return nil, apperr.ErrForbidden
+	}
+	owner := ""
+	if p.Login.Role == store.RoleReseller {
+		owner = p.Login.ID
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, username FROM accounts WHERE COALESCE(owner_id, '') = ? ORDER BY username`, owner)
+	if err != nil {
+		return nil, err
+	}
+	type acct struct{ id, user string }
+	var accts []acct
+	for rows.Next() {
+		var a acct
+		if err := rows.Scan(&a.id, &a.user); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		accts = append(accts, a)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := []AccountInstall{}
+	for _, a := range accts {
+		is, err := store.ListAppInstalls(ctx, s.db.R, a.id)
+		if err != nil {
+			return nil, err
+		}
+		for _, i := range is {
+			out = append(out, AccountInstall{Install: s.view(i, ""), AccountID: a.id, Username: a.user})
+		}
 	}
 	return out, nil
 }

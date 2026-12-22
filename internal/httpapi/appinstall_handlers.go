@@ -22,6 +22,15 @@ func (s *Server) listAppInstalls(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) listAllAppInstalls(w http.ResponseWriter, r *http.Request) error {
+	items, err := s.Installer.All(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return nil
+}
+
 func (s *Server) installFromRecipe(w http.ResponseWriter, r *http.Request) error {
 	var in appinstall.InstallInput
 	if err := decodeJSON(w, r, &in); err != nil {

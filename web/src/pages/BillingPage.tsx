@@ -7,6 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
+import { AccountBilling, AddonsAdminCard, CouponsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -21,8 +22,12 @@ export function BillingPage() {
       <h1 className="text-2xl font-bold">{t("billing.title")}</h1>
       <p className="text-sm text-slate-500">{t("billing.intro", { path: "/store" })}</p>
       <SummaryCard />
+      <ReportsCard />
       <SettingsCard />
+      <MoreSettingsCard />
       <PricesCard />
+      <AddonsAdminCard />
+      <CouponsCard />
       <SubscriptionsCard />
       <DomainPricesCard />
       <OrdersCard />
@@ -80,20 +85,42 @@ function PriceRow({ plan }: { plan: Plan }) {
   const [sale, setSale] = useState(plan.for_sale);
   const [cycle, setCycle] = useState(plan.cycle);
   const [blurb, setBlurb] = useState(plan.blurb);
+  const [more, setMore] = useState(false);
+  // The other cycles the package is sold on: empty means not sold on it.
+  const [others, setOthers] = useState<Record<string, string>>(() => Object.fromEntries((plan.cycles ?? []).filter((c) => c.cycle !== plan.cycle).map((c) => [c.cycle, (c.price_minor / 100).toFixed(2)])));
+  const extra = cycle === "once" ? [] : RECURRING.filter((c) => c !== cycle && others[c]).map((c) => ({ cycle: c, price_minor: Math.round(parseFloat(others[c] ?? "0") * 100) }));
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: Math.round(parseFloat(price || "0") * 100), currency: cur, for_sale: sale, blurb, cycle } })),
+    mutationFn: () => {
+      const main = Math.round(parseFloat(price || "0") * 100);
+      return unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: main, currency: cur, for_sale: sale, blurb, cycle, cycles: [{ cycle, price_minor: main }, ...extra] } }));
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-prices"] }),
   });
   return (
-    <tr className="border-t border-slate-100 align-top dark:border-slate-800">
-      <td className="px-4 py-3 font-medium">{plan.name}</td>
-      <td className="px-4 py-3"><Input aria-label={t("billing.price")} className="w-24" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></td>
-      <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
-      <td className="px-4 py-3"><select aria-label={t("billing.cycle")} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", "monthly", "yearly"].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select></td>
-      <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
-      <td className="px-4 py-3"><label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
-      <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
-    </tr>
+    <>
+      <tr className="border-t border-slate-100 align-top dark:border-slate-800">
+        <td className="px-4 py-3 font-medium">{plan.name}{extra.length > 0 && <div className="text-xs font-normal text-slate-500">{t("billing2.alsoSold", { n: extra.length })}</div>}</td>
+        <td className="px-4 py-3"><Input aria-label={t("billing.price")} className="w-24" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></td>
+        <td className="px-4 py-3"><Input aria-label={t("billing.currency")} className="w-20" maxLength={3} value={cur} onChange={(e) => setCur(e.target.value.toLowerCase())} /></td>
+        <td className="px-4 py-3">
+          <select aria-label={t("billing.cycle")} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", ...RECURRING].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select>
+          {cycle !== "once" && <button type="button" className="mt-1 block text-xs text-blue-700 hover:underline dark:text-blue-400" onClick={() => setMore(!more)}>{t("billing2.otherCycles")}</button>}
+        </td>
+        <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
+        <td className="px-4 py-3"><label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
+        <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
+      </tr>
+      {more && cycle !== "once" && (
+        <tr><td colSpan={7} className="px-4 pb-3">
+          <p className="mb-2 text-xs text-slate-500">{t("billing2.otherCyclesHelp")}</p>
+          <div className="flex flex-wrap gap-3">
+            {RECURRING.filter((c) => c !== cycle).map((c) => (
+              <label key={c} className="text-xs">{t(`billing.cycles.${c}`)}<Input className="mt-1 w-24" inputMode="decimal" placeholder="-" value={others[c] ?? ""} onChange={(e) => setOthers({ ...others, [c]: e.target.value })} /></label>
+            ))}
+          </div>
+        </td></tr>
+      )}
+    </>
   );
 }
 
@@ -109,7 +136,7 @@ function PricesCard() {
             <tr>{["billing.package", "billing.price", "billing.currency", "billing.cycle", "billing.blurb", "billing.forSale", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
-            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale + p.cycle} plan={p} />)}
+            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale + p.cycle + (p.cycles?.length ?? 0)} plan={p} />)}
             {q.data.items.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-500">{t("billing.noPackages")}</td></tr>}
           </tbody>
         </table>
@@ -127,26 +154,31 @@ function OrdersCard() {
   const clear = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/dispute-cleared", { params: { path: { id } } })), onSuccess: done });
   const retry = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/retry", { params: { path: { id } } })), onSuccess: done });
   const registered = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/registered", { params: { path: { id } } })), onSuccess: done });
-  const refund = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id } } })), onSuccess: done });
+  const refund = useMutation({ mutationFn: (v: { id: string; toCredit: boolean }) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id: v.id } }, body: { to_credit: v.toCredit } })), onSuccess: done });
+  const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/cancel", { params: { path: { id } } })), onSuccess: done });
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
-      <td className="px-4 py-3">{o.package}{o.kind === "renewal" && <span className="text-xs text-slate-500"> ({t("billing.renewal")})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
+      <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
-      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`billing.statuses.`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
+        {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
         {o.kind === "domain" && o.status === "paid" && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
-        {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate(o.id)}>{t("billing.refund")}</Button>}
+        {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && o.status !== "cancelled" && <>
+          <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: false })}>{t("billing.refund")}</Button>
+          {o.account_id && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing2.confirmRefundCredit", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: true })}>{t("billing2.refundCredit")}</Button>}
+        </>}
       </td>
     </tr>
   );
   return (
     <Card className="overflow-x-auto p-0">
       <div className="px-4 pt-4"><CardTitle>{t("billing.orders")}</CardTitle></div>
-      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error ?? registered.error ?? clear.error} /></div>
+      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error ?? registered.error ?? clear.error ?? cancel.error} /></div>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
@@ -174,7 +206,8 @@ function SubscriptionsCard() {
     onSuccess: done,
   });
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/billing/subscriptions/{id}", { params: { path: { id } } })), onSuccess: done });
-  const row = (s: Sub) => (
+  const [open, setOpen] = useState("");
+  const row = (s: Sub) => [
     <tr key={s.account_id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{s.username}<div className="text-xs text-slate-500">{s.email}</div></td>
       <td className="px-4 py-3">{s.package}<div className="text-xs text-slate-500">{money(s.amount_minor, s.currency)} · {t(`billing.cycles.${s.cycle}`)}</div></td>
@@ -183,9 +216,13 @@ function SubscriptionsCard() {
           defaultValue={s.paid_until.slice(0, 10)} onChange={(e) => e.target.value && window.confirm(t("billing.confirmMove", { user: s.username, date: e.target.value })) && move.mutate({ id: s.account_id, until: e.target.value })} />
       </td>
       <td className="px-4 py-3">{t(`billing.subStates.${s.state}`)}</td>
-      <td className="px-4 py-3 text-right"><Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button></td>
-    </tr>
-  );
+      <td className="whitespace-nowrap px-4 py-3 text-right">
+        <Button variant="ghost" aria-expanded={open === s.account_id} onClick={() => setOpen(open === s.account_id ? "" : s.account_id)}>{t("billing2.accountBilling")}</Button>
+        <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button>
+      </td>
+    </tr>,
+    open === s.account_id && <tr key={s.account_id + "-b"}><td colSpan={5} className="bg-slate-50 p-4 dark:bg-slate-900/40"><AccountBilling accountId={s.account_id} currency={s.currency} /></td></tr>,
+  ];
   return (
     <Card className="overflow-x-auto p-0">
       <div className="px-4 pt-4"><CardTitle>{t("billing.subscriptions")}</CardTitle></div>

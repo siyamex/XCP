@@ -116,6 +116,7 @@ GET /accounts/{id}/wordpress listWordPress 200
 GET /accounts/{id}/wordpress/details wordPressDetails 200
 GET /announcements listAnnouncements 200
 GET /app-catalog appCatalog 200
+GET /app-installs listAllAppInstalls 200
 GET /apps/{id}/logs appLogs 200
 GET /archives/{address} getPublicArchive 200
 GET /archives/{address}/{key} getPublicArchivePost 200
@@ -137,8 +138,10 @@ GET /billing/accounts/{id}/profile getAccountBillingProfile 200
 GET /billing/addons listAddons 200
 GET /billing/coupons listCoupons 200
 GET /billing/domain-prices listDomainPrices 200
+GET /billing/invoices.csv billingInvoicesCsv 200
 GET /billing/orders listBillingOrders 200
 GET /billing/prices listBillingPrices 200
+GET /billing/report billingReport 200
 GET /billing/settings getBillingSettings 200
 GET /billing/subscriptions listSubscriptions 200
 GET /billing/summary getBillingSummary 200

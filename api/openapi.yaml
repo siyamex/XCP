@@ -2307,6 +2307,30 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /billing/report:
+    get:
+      tags: [server]
+      summary: The store's figures over a time (admin only)
+      description: "ADR-0173. Invoices paid in the time: by month (refunds counted apart), by package, and tax by buyer country and rate for the tax return; also what is owed now and what renews each month (MRR). Up to five years."
+      operationId: billingReport
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string, format: date }, description: "First day (UTC); the first of this year by default." }, { name: to, in: query, schema: { type: string, format: date }, description: "Last day counted (UTC); today by default." }]
+      responses:
+        "200": { description: The report., content: { application/json: { schema: { $ref: "#/components/schemas/BillingReport" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/invoices.csv:
+    get:
+      tags: [server]
+      summary: The invoices paid in a time, as CSV for the accountant (admin only)
+      description: "ADR-0173. One line per invoice: number, date, buyer, country, tax, totals, method, refund. Amounts in units with two decimals. Text a spreadsheet would run as a formula starts with an apostrophe."
+      operationId: billingInvoicesCsv
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string, format: date }, description: "First day (UTC); the first of this year by default." }, { name: to, in: query, schema: { type: string, format: date }, description: "Last day counted (UTC); today by default." }]
+      responses:
+        "200": { description: The CSV file., content: { text/csv: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/coupons:
     get:
       tags: [server]
@@ -4806,6 +4830,29 @@ paths:
             application/json:
               schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AppRecipe" } } } }
 
+  /app-installs:
+    get:
+      tags: [apps]
+      summary: Every installed app in the accounts you manage (admin, reseller)
+      description: "ADR-0174. The admin sees the accounts it owns; a reseller sees its customers'. Each install says which account it is in. Installing, updating and removing in those accounts use the per-account routes, which admins and resellers may call for accounts they manage."
+      operationId: listAllAppInstalls
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The installs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/AppInstall" }
+                        - { type: object, required: [account_id, username], properties: { account_id: { type: string }, username: { type: string } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/app-installs:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -10841,6 +10888,49 @@ components:
         buyer: { $ref: "#/components/schemas/BillingProfile" }
         refunded: { type: boolean }
         method: { type: string, description: "stripe, paypal, bank, credit, free; empty for orders from before ADR-0170." }
+    BillingReport:
+      type: object
+      required: [from, to, months, packages, tax, outstanding, overdue, mrr]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, currency, invoices, total_minor, net_minor, tax_minor, credit_minor, refunded_minor]
+            properties:
+              month: { type: string, description: "2026-12" }
+              currency: { type: string }
+              invoices: { type: integer }
+              total_minor: { type: integer, format: int64 }
+              net_minor: { type: integer, format: int64 }
+              tax_minor: { type: integer, format: int64 }
+              credit_minor: { type: integer, format: int64, description: "Paid from credit: not new money." }
+              refunded_minor: { type: integer, format: int64 }
+        packages:
+          type: array
+          items:
+            type: object
+            required: [name, kind, currency, invoices, total_minor]
+            properties: { name: { type: string }, kind: { type: string }, currency: { type: string }, invoices: { type: integer }, total_minor: { type: integer, format: int64 } }
+        tax:
+          type: array
+          items:
+            type: object
+            required: [country, tax_name, tax_bp, reverse_charge, currency, invoices, net_minor, tax_minor]
+            properties:
+              country: { type: string, description: "The buyer's country; empty when not given." }
+              tax_name: { type: string }
+              tax_bp: { type: integer }
+              reverse_charge: { type: boolean }
+              currency: { type: string }
+              invoices: { type: integer }
+              net_minor: { type: integer, format: int64 }
+              tax_minor: { type: integer, format: int64 }
+        outstanding: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
+        overdue: { type: integer }
+        mrr: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
     StoreCoupon:
       type: object
       required: [kind, value]
