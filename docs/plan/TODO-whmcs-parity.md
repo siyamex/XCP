@@ -83,3 +83,8 @@ What is missing for a hosting business:
 - [x] D3 Zero-decimal currencies (JPY, HUF, TWD, KRW...): prices are entered and shown with two decimals and Stripe gets the same number, so ¥500 entered is charged as ¥50,000. Fixed in ADR-0173: the store refuses currencies without cents (and three-decimal ones); PayPal gets HUF and TWD in whole units and is offered for them only on whole amounts.
 - [x] D4 (provider, app installer) phpBB's download (Cloudflare bot check) refuses the installer's client: the recipe failed on the test
   server and was taken out of the catalogue (ADR-0175 addendum).
+- [x] D5 (reseller, app installer) The domain menu for a customer's account was empty: the domain list refused resellers (403).
+  Fixed (ADR-0174 addendum).
+- [x] D6 (reseller, every job) Job progress never showed: `GET /jobs/{id}` refused resellers (403). Fixed (ADR-0174 addendum).
+- [x] D7 (reseller, app installer) "Every installed app" stayed stale after an install until a reload. Fixed (ADR-0174 addendum).
+- [x] D8 (customer, affiliates) The affiliate card showed a bare "0" before any referral; it now says "nothing yet".

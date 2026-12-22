@@ -253,7 +253,7 @@ function AffiliateCard() {
   const [copied, setCopied] = useState(false);
   const a = q.data;
   if (!a?.program) return null;
-  const sum = (l: { currency: string; minor: number }[]) => l.map((x) => money(x.minor, x.currency)).join(" · ") || "0";
+  const sum = (l: { currency: string; minor: number }[]) => l.map((x) => money(x.minor, x.currency)).join(" · ") || t("affiliate.nothing");
   return (
     <Card className="space-y-3">
       <CardTitle>{t("affiliate.title")}</CardTitle>

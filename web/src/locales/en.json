@@ -3800,6 +3800,7 @@
     "link": "Your link",
     "copy": "Copy",
     "copied": "Copied",
+    "nothing": "nothing yet",
     "stats": "{{referrals}} referred · earned, not yet paid: {{pending}} · paid to you: {{paid}}",
     "status": { "pending": "not yet paid", "paid": "paid" },
     "adminTitle": "Affiliates",

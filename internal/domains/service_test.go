@@ -366,6 +366,26 @@ func TestUserReachesOnlyOwnAccountWithTheFeature(t *testing.T) {
 	}
 }
 
+// A reseller lists the domains of its own customers (for the installer, ADR-0174) and of no one else's.
+func TestResellerListsOwnCustomersDomains(t *testing.T) {
+	e := newEnv(t)
+	a, _ := e.account(t, "carol", "carol.example")
+	b, _ := e.account(t, "dave", "dave.example")
+	if err := store.CreateLogin(ctx, e.db.W, &store.Login{ID: "R1", Username: "res1", Role: store.RoleReseller, PasswordHash: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.W.Exec(`UPDATE accounts SET owner_id = 'R1' WHERE id = ?`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	r1 := &auth.Principal{Login: &store.Login{ID: "R1", Role: store.RoleReseller}, Session: &store.Session{}}
+	if list, err := e.svc.List(ctx, r1, a.ID); err != nil || len(list) != 1 || list[0].Name != "carol.example" {
+		t.Fatalf("own customer's domains: %+v %v", list, err)
+	}
+	if _, err := e.svc.List(ctx, r1, b.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("someone else's customer: %v", err)
+	}
+}
+
 func TestVerificationStopsTakeover(t *testing.T) {
 	e := newEnv(t)
 	_, alice := e.account(t, "alice", "example.com")

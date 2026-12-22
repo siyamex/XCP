@@ -225,6 +225,10 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID, feat
 		if !slices.Contains(features, feature) {
 			return nil, apperr.ErrForbidden
 		}
+	case store.RoleReseller: // only routes open to resellers reach here: listing, for the installer (ADR-0174)
+		if a.OwnerID != p.Login.ID {
+			return nil, store.ErrNotFound
+		}
 	default:
 		return nil, apperr.ErrForbidden
 	}

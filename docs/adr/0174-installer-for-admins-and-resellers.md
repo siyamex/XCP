@@ -26,3 +26,12 @@ customer to install WordPress for them. A reseller could not use it at all. Duri
   customer, as for the rest of that account's contents.
 - The customer's feature list ("apps") limits only the customer. The admin and the reseller can install into an account whose package
   leaves the installer out.
+
+## Addendum: found when a reseller tried it (TODO D5 to D7)
+
+- A reseller got 403 from the domain list of their customer's account, so the installer's domain menu stayed empty. The domain list
+  now lets a reseller read the domains of the accounts they own (others are "not found").
+- A reseller got 403 from `GET /jobs/{id}`, so no progress showed for any job they started, here or elsewhere. A reseller now sees
+  the jobs they started and the jobs of the accounts they own.
+- The "Every installed app" table didn't show a new install until the page was reloaded. It now refreshes after an install and while
+  an app is installing or being removed.

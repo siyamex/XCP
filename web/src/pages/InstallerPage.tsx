@@ -40,7 +40,10 @@ export function InstallerPage() {
 function ManagedInstaller() {
   const { t } = useTranslation();
   const accounts = useQuery({ queryKey: ["accounts", "for-installer"], queryFn: () => unwrap(api.GET("/accounts")), retry: false });
-  const all = useQuery({ queryKey: ["app-installs-all"], queryFn: () => unwrap(api.GET("/app-installs")), retry: false });
+  const all = useQuery({
+    queryKey: ["app-installs-all"], queryFn: () => unwrap(api.GET("/app-installs")), retry: false,
+    refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "installing" || i.status === "removing") ? 2000 : false),
+  });
   const [account, setAccount] = useState("");
   const items = all.data?.items ?? [];
   return (
@@ -97,7 +100,7 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
     queryFn: () => unwrap(api.GET("/accounts/{id}/app-installs", { params: { path: { id: accountId } } })),
     refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "installing" || i.status === "removing") ? 2000 : false),
   });
-  const refresh = () => void qc.invalidateQueries({ queryKey: key });
+  const refresh = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["app-installs-all"] }); };
   const started = (r: { job_id?: string }) => { setJobId(r.job_id); refresh(); };
   return (
     <>

@@ -227,12 +227,21 @@ type jobJSON struct {
 
 func (s *Server) getJob(w http.ResponseWriter, r *http.Request) error {
 	p := principal(r)
-	if p.Login.Role != store.RoleAdmin && p.Login.Role != store.RoleUser {
+	if p.Login.Role != store.RoleAdmin && p.Login.Role != store.RoleUser && p.Login.Role != store.RoleReseller {
 		return apperr.ErrForbidden
 	}
 	j, err := s.Jobs.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		return err
+	}
+	if p.Login.Role == store.RoleReseller && j.CreatedBy != p.Login.ID {
+		// A reseller sees the jobs it started and those of the accounts it may see.
+		if j.AccountID == "" {
+			return store.ErrNotFound
+		}
+		if _, err := s.Accounts.Get(r.Context(), p, j.AccountID); err != nil {
+			return store.ErrNotFound
+		}
 	}
 	if p.Login.Role == store.RoleUser && (j.AccountID == "" || j.AccountID != p.Login.AccountID) {
 		return store.ErrNotFound // users see only their own account's jobs
