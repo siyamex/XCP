@@ -177,3 +177,28 @@ func mustField(t *testing.T, raw []byte, key string) json.RawMessage {
 	}
 	return m[key]
 }
+
+func TestEntitlementsOfAddsActiveAddons(t *testing.T) {
+	s, _ := newService(t)
+	if err := s.EnsureDefaults(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pkgs, _ := s.ListPackages(ctx, admin)
+	pk := pkgs[0].ID
+	add := func(id, state, limits string) {
+		if _, err := s.db.W.ExecContext(ctx, `INSERT INTO account_addons (id, account_id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, created_at)
+			VALUES (?, 'ACC', 'AD', 'x', ?, 100, 'usd', 'monthly', '2030-01-01T00:00:00Z', ?, '2026-01-01T00:00:00Z')`, id, limits, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("1", "active", `{"disk_mb": 1000, "shell": 5}`)
+	add("2", "active", `{"disk_mb": 24}`)
+	add("3", "lapsed", `{"disk_mb": 99999}`)
+	l, _, err := s.EntitlementsOf(ctx, pk, "ACC")
+	if err != nil || *l.DiskMB != 10240+1024 || l.Shell != ShellNone {
+		t.Fatalf("with add-ons: %+v %v", l, err)
+	}
+	if l, _, _ := s.EntitlementsOf(ctx, pk, "OTHER"); *l.DiskMB != 10240 {
+		t.Fatalf("another account got the add-on: %d", *l.DiskMB)
+	}
+}

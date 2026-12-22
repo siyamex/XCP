@@ -91,7 +91,7 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	suspended := a.Status == store.AccountSuspended
 	req := &agentv1.MailAccountApplyRequest{Username: a.Username}
 	// the sending limit, for xcp-mailpolicy on a node, which cannot read this database (ADR-0160)
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, err
 	}

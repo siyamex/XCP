@@ -35,7 +35,7 @@ func (s *Service) spamAllowed(ctx context.Context, p *auth.Principal, a *store.A
 	if p.Login.Role != store.RoleUser {
 		return nil
 	}
-	_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return err
 	}

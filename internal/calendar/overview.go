@@ -38,7 +38,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 		if p.Login.AccountID != a.ID {
 			return Overview{}, store.ErrNotFound
 		}
-		if _, feats, err := s.plans.Entitlements(ctx, a.PackageID); err != nil {
+		if _, feats, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err != nil {
 			return Overview{}, err
 		} else if !slices.Contains(feats, Feature) {
 			return Overview{}, apperr.ErrForbidden

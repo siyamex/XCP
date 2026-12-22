@@ -131,7 +131,7 @@ func (s *Service) History(ctx context.Context, p *auth.Principal, accountID stri
 	if days < 1 || days > maxHistory {
 		return History{}, &validate.Error{Field: "days", Code: validate.CodeFormat, Message: "1 to 366 days"}
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return History{}, err
 	}

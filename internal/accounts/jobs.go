@@ -101,7 +101,7 @@ func (s *Service) applyJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 		return map[string]string{"skipped": "account is being terminated"}, nil
 	}
 	// The package of a reseller's customer is not the admins' to "get": read its limits directly.
-	limits, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	limits, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	pk := struct{ Limits plans.Limits }{limits}
 	if err != nil {
 		return nil, s.fail(ctx, j, a, fmt.Errorf("package: %w", err))

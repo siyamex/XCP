@@ -359,7 +359,7 @@ func (s *Service) checkQuota(ctx context.Context, c *cycle, _ Settings) ([]Findi
 		if a.Status != store.AccountActive || s.plans == nil {
 			continue
 		}
-		lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+		lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil || lim.DiskMB == nil || *lim.DiskMB <= 0 {
 			continue
 		}
@@ -389,7 +389,7 @@ func (s *Service) checkBandwidth(ctx context.Context, _ *cycle, _ Settings) ([]F
 		if a.Status != store.AccountActive || s.plans == nil {
 			continue
 		}
-		lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+		lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil || lim.BandwidthMB == nil || *lim.BandwidthMB <= 0 {
 			continue
 		}

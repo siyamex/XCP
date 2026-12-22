@@ -67,7 +67,7 @@ func (s *Service) SetWebInclude(ctx context.Context, c auth.Client, p *auth.Prin
 	if err := agent.CheckWebInclude(content); err != nil {
 		return WebInclude{}, badField("content", validate.CodeFormat, err.Error())
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return WebInclude{}, err
 	}

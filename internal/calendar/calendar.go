@@ -235,7 +235,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this mailbox may not sign in", http.StatusForbidden)
 		return
 	}
-	if _, feats, err := s.plans.Entitlements(ctx, a.PackageID); err != nil || !slices.Contains(feats, Feature) {
+	if _, feats, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err != nil || !slices.Contains(feats, Feature) {
 		http.Error(w, "calendars and contacts are not part of this account's package", http.StatusForbidden)
 		return
 	}

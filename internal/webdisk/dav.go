@@ -189,7 +189,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this Web Disk login is switched off", http.StatusForbidden)
 		return
 	}
-	if _, feats, err := s.plans.Entitlements(ctx, a.PackageID); err != nil || !slices.Contains(feats, Feature) {
+	if _, feats, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err != nil || !slices.Contains(feats, Feature) {
 		http.Error(w, "Web Disk is not part of this account's package", http.StatusForbidden)
 		return
 	}

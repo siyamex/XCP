@@ -2307,6 +2307,178 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /billing/coupons:
+    get:
+      tags: [server]
+      summary: The coupons (admin only)
+      operationId: listCoupons
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The coupons., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreCoupon" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/coupons/{code}:
+    put:
+      tags: [server]
+      summary: Add or change a coupon
+      description: "ADR-0172. percent takes value in basis points (1000 = 10%); fixed takes minor units in currency. A recurring coupon also takes its discount off renewals. Empty packages or cycles: all of them. The use count is kept."
+      operationId: putCoupon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StoreCoupon" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCoupon" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a coupon
+      operationId: deleteCoupon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/invoices:
+    post:
+      tags: [server]
+      summary: Bill an account for anything (admin only)
+      description: "ADR-0172. Tax from the account's billing details; the account's credit is used first; the customer is emailed a link to pay. 1 to 50 lines, due in 0 to 90 days."
+      operationId: createInvoice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account_id, currency, lines]
+              properties:
+                account_id: { type: string }
+                currency: { type: string }
+                due_days: { type: integer, minimum: 0, maximum: 90 }
+                lines: { type: array, minItems: 1, maxItems: 50, items: { type: object, additionalProperties: false, required: [description, amount_minor], properties: { description: { type: string, maxLength: 200 }, amount_minor: { type: integer, format: int64 } } } }
+      responses:
+        "201": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/addons:
+    get:
+      tags: [server]
+      summary: The add-ons (admin only)
+      operationId: listAddons
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The add-ons., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add an add-on to the store
+      description: "ADR-0172. limits says what it adds on top of the package, such as disk_mb or mailboxes; only numeric limits."
+      operationId: createAddon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StoreAddon" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/StoreAddon" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/addons/{id}:
+    put:
+      tags: [server]
+      summary: Change an add-on; accounts that have it keep what they bought
+      operationId: putAddon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StoreAddon" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/StoreAddon" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Take an add-on out of the store; accounts keep it until they stop it
+      operationId: deleteAddon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/addons:
+    get:
+      tags: [server]
+      summary: An account's add-ons (admin only)
+      operationId: accountAddons
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The add-ons., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreAccountAddon" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /store/quote:
+    post:
+      tags: [server]
+      summary: What an order would cost, with a coupon and tax (public)
+      description: "ADR-0172. 400 for a coupon that does not apply; rate limited when a coupon is given."
+      operationId: storeQuote
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" } } } } }
+      responses:
+        "200": { description: The charge., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCharge" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /me/billing/upgrade:
+    post:
+      tags: [server]
+      summary: Move to a bigger package now
+      description: "ADR-0172. An invoice for the difference in price over the rest of the paid period; the account moves when it is paid. Same cycle and currency, and a higher price, only: a smaller package is chosen for the next renewal (PUT /me/billing/plan). A newer upgrade replaces an open one. 409 no_subscription, suspended."
+      operationId: upgradeMine
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string } } } } } }
+      responses:
+        "201": { description: The upgrade invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /me/billing/addons:
+    get:
+      tags: [server]
+      summary: Add-ons for sale and the ones the account has
+      operationId: myAddons
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The add-ons.
+          content: { application/json: { schema: { type: object, required: [for_sale, mine], properties: { for_sale: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } }, mine: { type: array, items: { $ref: "#/components/schemas/StoreAccountAddon" } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Order an add-on
+      description: "ADR-0172. An invoice due now; the add-on works from when it is paid and renews on its own cycle. 409 no_subscription for an account not billed here."
+      operationId: buyAddon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [addon_id], properties: { addon_id: { type: string } } } } } }
+      responses:
+        "201": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /me/billing/addons/{id}/cancel:
+    post:
+      tags: [server]
+      summary: Stop an add-on at the end of its paid time
+      operationId: cancelMyAddon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Stopped. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /billing/domain-prices:
     get:
       tags: [server]
@@ -10620,6 +10792,7 @@ components:
         password: { type: string, maxLength: 1024 }
         cycle: { type: string, enum: [once, monthly, quarterly, semiannually, yearly, biennially, triennially], description: "One of the package's cycles; left out for its default." }
         profile: { $ref: "#/components/schemas/BillingProfile" }
+        coupon: { type: string, description: "A coupon code (ADR-0172); 400 when it does not apply." }
     StoreOrderResult:
       type: object
       required: [id, status]
@@ -10668,6 +10841,58 @@ components:
         buyer: { $ref: "#/components/schemas/BillingProfile" }
         refunded: { type: boolean }
         method: { type: string, description: "stripe, paypal, bank, credit, free; empty for orders from before ADR-0170." }
+    StoreCoupon:
+      type: object
+      required: [kind, value]
+      properties:
+        code: { type: string, readOnly: true }
+        kind: { type: string, enum: [percent, fixed] }
+        value: { type: integer, format: int64, description: "Basis points for percent (1000 = 10%), minor units for fixed." }
+        currency: { type: string, description: "For fixed only." }
+        recurring: { type: boolean, description: "Also off every renewal." }
+        packages: { type: array, items: { type: string } }
+        cycles: { type: array, items: { type: string } }
+        expires_at: { type: string, format: date-time }
+        max_uses: { type: integer, description: "0 for no limit." }
+        uses: { type: integer, readOnly: true }
+    StoreCharge:
+      type: object
+      required: [price_minor, discount_minor, net_minor, tax_minor, total_minor, tax_name, tax_bp, reverse_charge]
+      properties:
+        price_minor: { type: integer, format: int64 }
+        discount_minor: { type: integer, format: int64 }
+        net_minor: { type: integer, format: int64 }
+        tax_minor: { type: integer, format: int64 }
+        total_minor: { type: integer, format: int64 }
+        tax_name: { type: string }
+        tax_bp: { type: integer }
+        reverse_charge: { type: boolean }
+    StoreAddon:
+      type: object
+      required: [name, price_minor, currency, cycle, limits]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 300 }
+        price_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        cycle: { type: string, enum: [monthly, quarterly, semiannually, yearly, biennially, triennially] }
+        limits: { type: object, additionalProperties: { type: integer, format: int64 }, description: "What it adds: {\"disk_mb\": 10240}." }
+        for_sale: { type: boolean }
+    StoreAccountAddon:
+      type: object
+      required: [id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, cancelled]
+      properties:
+        id: { type: string }
+        addon_id: { type: string }
+        name: { type: string }
+        limits: { type: object, additionalProperties: { type: integer, format: int64 } }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        cycle: { type: string }
+        paid_until: { type: string, format: date-time }
+        state: { type: string, enum: [active, cancelled, lapsed] }
+        cancelled: { type: boolean, description: "Stopped by the customer: it ends with its paid time." }
     StoreInvoice:
       allOf:
         - { $ref: "#/components/schemas/StoreReceipt" }

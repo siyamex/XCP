@@ -224,7 +224,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 		if p.Login.AccountID != a.ID {
 			return nil, store.ErrNotFound
 		}
-		_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+		_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -246,7 +246,7 @@ func (s *Service) Account(ctx context.Context, p *auth.Principal, accountID, rng
 	if !ok {
 		return Series{}, &validate.Error{Field: "range", Code: validate.CodeFormat, Message: "hour, day or week"}
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return Series{}, err
 	}
@@ -395,7 +395,7 @@ func (s *Service) Server(ctx context.Context, p *auth.Principal, minutes int) (O
 			r.ThrottledPercent = float64(t.ThrottledMs) / 10 / float64(t.Seconds)
 		}
 		if a, err := s.db.AccountByID(ctx, t.AccountID); err == nil {
-			if lim, _, err := s.plans.Entitlements(ctx, a.PackageID); err == nil {
+			if lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err == nil {
 				r.CPUPercentLimit, r.MemoryMBLimit = lim.CPUPercent, lim.MemoryMB
 			}
 		}

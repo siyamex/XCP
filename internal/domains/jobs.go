@@ -109,7 +109,7 @@ func (s *Service) siteRequest(ctx context.Context, a *store.Account, lim plans.L
 		patch(&acctInc, domInc)
 	}
 	// The customer's own directives come after the admin's, if the package allows them (USR-DOM-10).
-	_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (s *Service) siteJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (an
 		// The account's own job configures the websites once it is set up.
 		return map[string]string{"skipped": "account is " + a.Status}, nil
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, err
 	}

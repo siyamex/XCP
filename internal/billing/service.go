@@ -51,6 +51,7 @@ type Provisioner interface {
 	Get(ctx context.Context, p *auth.Principal, id string) (accounts.Account, error)
 	Terminate(ctx context.Context, c auth.Client, p *auth.Principal, id, confirm string) (accounts.Account, error)
 	Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, in accounts.UpdateInput) (accounts.Account, error)
+	ApplyNow(ctx context.Context, accountID string) error // re-applies limits after an add-on starts or ends
 }
 
 // Service is the storefront.
@@ -506,6 +507,7 @@ type OrderInput struct {
 	Password  string   `json:"password"`
 	Cycle     string   `json:"cycle,omitempty"`   // one of the package's cycles; empty for its default
 	Profile   *Profile `json:"profile,omitempty"` // the customer's billing details, for the invoice and its tax
+	Coupon    string   `json:"coupon,omitempty"`
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -556,7 +558,11 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 			return OrderResult{}, err
 		}
 	}
-	ch, err := s.chargeFor(ctx, price, 0, buyer)
+	discount, err := s.discountFor(ctx, in.Coupon, plan.PackageID, in.Cycle, plan.Currency, price, true)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	ch, err := s.chargeFor(ctx, price, discount, buyer)
 	if err != nil {
 		return OrderResult{}, err
 	}
@@ -588,9 +594,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: ch.TotalMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon)); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
@@ -674,6 +680,9 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders), seller = ?, method = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), s.sellerJSON(ctx), method, orderID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE coupons SET uses = uses + 1 WHERE code = (SELECT coupon FROM orders WHERE id = ? AND kind = 'new')`, orderID); err != nil {
 			return err
 		}
 		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
@@ -844,8 +853,16 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	if err != nil {
 		return nil, err
 	}
-	if o.Kind == "renewal" {
+	switch o.Kind {
+	case "renewal":
 		return nil, s.renewed(ctx, owner, in.OrderID, o.AccountID, r)
+	case "manual": // nothing to set up: paid is the end of it
+		_, err := s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '' WHERE id = ?`, Active, in.OrderID)
+		return nil, err
+	case "upgrade":
+		return nil, s.upgraded(ctx, owner, in.OrderID, o.AccountID, o.PackageID, r)
+	case "addon":
+		return nil, s.addonPaid(ctx, in.OrderID, o.AccountID, o.PackageID, o.Domain, o.Cycle, r)
 	}
 	pw, err := s.box.Open(o.Sealed, []byte(orderAD+in.OrderID))
 	if err != nil {
@@ -901,3 +918,5 @@ func setCharge(ctx context.Context, tx *sql.Tx, id string, c Charge) error {
 		c.PriceMinor, c.DiscountMinor, c.NetMinor, c.TaxMinor, c.TaxName, c.TaxBP, c.ReverseCharge, c.TotalMinor, id)
 	return err
 }
+
+func couponCode(c string) string { return strings.ToUpper(strings.TrimSpace(c)) }

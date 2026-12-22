@@ -2148,6 +2148,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The coupons (admin only) */
+        get: operations["listCoupons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/coupons/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or change a coupon
+         * @description ADR-0172. percent takes value in basis points (1000 = 10%); fixed takes minor units in currency. A recurring coupon also takes its discount off renewals. Empty packages or cycles: all of them. The use count is kept.
+         */
+        put: operations["putCoupon"];
+        post?: never;
+        /** Remove a coupon */
+        delete: operations["deleteCoupon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bill an account for anything (admin only)
+         * @description ADR-0172. Tax from the account's billing details; the account's credit is used first; the customer is emailed a link to pay. 1 to 50 lines, due in 0 to 90 days.
+         */
+        post: operations["createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The add-ons (admin only) */
+        get: operations["listAddons"];
+        put?: never;
+        /**
+         * Add an add-on to the store
+         * @description ADR-0172. limits says what it adds on top of the package, such as disk_mb or mailboxes; only numeric limits.
+         */
+        post: operations["createAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/addons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an add-on; accounts that have it keep what they bought */
+        put: operations["putAddon"];
+        post?: never;
+        /** Take an add-on out of the store; accounts keep it until they stop it */
+        delete: operations["deleteAddon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's add-ons (admin only) */
+        get: operations["accountAddons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an order would cost, with a coupon and tax (public)
+         * @description ADR-0172. 400 for a coupon that does not apply; rate limited when a coupon is given.
+         */
+        post: operations["storeQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move to a bigger package now
+         * @description ADR-0172. An invoice for the difference in price over the rest of the paid period; the account moves when it is paid. Same cycle and currency, and a higher price, only: a smaller package is chosen for the next renewal (PUT /me/billing/plan). A newer upgrade replaces an open one. 409 no_subscription, suspended.
+         */
+        post: operations["upgradeMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Add-ons for sale and the ones the account has */
+        get: operations["myAddons"];
+        put?: never;
+        /**
+         * Order an add-on
+         * @description ADR-0172. An invoice due now; the add-on works from when it is paid and renews on its own cycle. 409 no_subscription for an account not billed here.
+         */
+        post: operations["buyAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/addons/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an add-on at the end of its paid time */
+        post: operations["cancelMyAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/domain-prices": {
         parameters: {
             query?: never;
@@ -9531,6 +9723,8 @@ export interface components {
              */
             cycle?: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
             profile?: components["schemas"]["BillingProfile"];
+            /** @description A coupon code (ADR-0172); 400 when it does not apply. */
+            coupon?: string;
         };
         StoreOrderResult: {
             id: string;
@@ -9601,6 +9795,75 @@ export interface components {
             refunded?: boolean;
             /** @description stripe, paypal, bank, credit, free; empty for orders from before ADR-0170. */
             method?: string;
+        };
+        StoreCoupon: {
+            readonly code?: string;
+            /** @enum {string} */
+            kind: "percent" | "fixed";
+            /**
+             * Format: int64
+             * @description Basis points for percent (1000 = 10%), minor units for fixed.
+             */
+            value: number;
+            /** @description For fixed only. */
+            currency?: string;
+            /** @description Also off every renewal. */
+            recurring?: boolean;
+            packages?: string[];
+            cycles?: string[];
+            /** Format: date-time */
+            expires_at?: string;
+            /** @description 0 for no limit. */
+            max_uses?: number;
+            readonly uses?: number;
+        };
+        StoreCharge: {
+            /** Format: int64 */
+            price_minor: number;
+            /** Format: int64 */
+            discount_minor: number;
+            /** Format: int64 */
+            net_minor: number;
+            /** Format: int64 */
+            tax_minor: number;
+            /** Format: int64 */
+            total_minor: number;
+            tax_name: string;
+            tax_bp: number;
+            reverse_charge: boolean;
+        };
+        StoreAddon: {
+            readonly id?: string;
+            name: string;
+            description?: string;
+            /** Format: int64 */
+            price_minor: number;
+            currency: string;
+            /** @enum {string} */
+            cycle: "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
+            /** @description What it adds: {"disk_mb": 10240}. */
+            limits: {
+                [key: string]: number;
+            };
+            for_sale?: boolean;
+        };
+        StoreAccountAddon: {
+            id: string;
+            addon_id: string;
+            name: string;
+            limits: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+            cycle: string;
+            /** Format: date-time */
+            paid_until: string;
+            /** @enum {string} */
+            state: "active" | "cancelled" | "lapsed";
+            /** @description Stopped by the customer: it ends with its paid time. */
+            cancelled: boolean;
         };
         StoreInvoice: components["schemas"]["StoreReceipt"] & {
             id: string;
@@ -16238,6 +16501,376 @@ export interface operations {
             400: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    listCoupons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coupons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreCoupon"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreCoupon"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCoupon"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    account_id: string;
+                    currency: string;
+                    due_days?: number;
+                    lines: {
+                        description: string;
+                        /** Format: int64 */
+                        amount_minor: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The invoice. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listAddons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The add-ons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreAddon"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreAddon"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreAddon"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    putAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreAddon"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreAddon"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    accountAddons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The add-ons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreAccountAddon"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    storeQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    package_id: string;
+                    cycle?: string;
+                    coupon?: string;
+                    profile?: components["schemas"]["BillingProfile"];
+                };
+            };
+        };
+        responses: {
+            /** @description The charge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCharge"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    upgradeMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    package_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The upgrade invoice. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    myAddons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The add-ons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        for_sale: components["schemas"]["StoreAddon"][];
+                        mine: components["schemas"]["StoreAccountAddon"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    buyAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    addon_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The invoice. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    cancelMyAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listDomainPrices: {

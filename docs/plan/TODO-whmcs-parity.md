@@ -34,10 +34,10 @@ What is missing for a hosting business:
   - bank transfer with the admin's instructions, which the admin marks paid;
   - credit balance.
 - [x] A7 **Credit balance**: the admin adds or removes credit with a reason, refunds can go to credit, and new invoices use credit first.
-- [ ] A8 **Coupons**: percent or fixed, once or recurring, expiry date, number of uses, which packages and cycles.
-- [ ] A9 **Upgrade now with proration**: a bigger plan mid-period costs the difference for the rest of the period, and the account moves when it is paid. Downgrades wait for the renewal (exists).
-- [ ] A10 **Add-ons**: extra disk, mailboxes, databases and so on, sold monthly or yearly on top of a package, and applied to the account's limits.
-- [ ] A11 **Manual invoices**: the admin bills any account for any lines (setup fees, work done). It can be paid like any other invoice.
+- [x] A8 **Coupons**: percent or fixed, once or recurring, expiry date, number of uses, which packages and cycles.
+- [x] A9 **Upgrade now with proration**: a bigger plan mid-period costs the difference for the rest of the period, and the account moves when it is paid. Downgrades wait for the renewal (exists).
+- [x] A10 **Add-ons**: extra disk, mailboxes, databases and so on, sold monthly or yearly on top of a package, and applied to the account's limits.
+- [x] A11 **Manual invoices**: the admin bills any account for any lines (setup fees, work done). It can be paid like any other invoice.
 - [ ] A12 **Client area**:
   - one billing page for the customer: profile, invoices (unpaid first, with "pay"), services with next due date, add-ons, upgrade, credit, cancel;
   - the same for a reseller's customers.

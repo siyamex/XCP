@@ -105,7 +105,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
-	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
@@ -301,7 +301,7 @@ func (s *Service) keysFor(ctx context.Context, a *store.Account) ([]string, erro
 	if a.Status == store.AccountSuspended {
 		return nil, nil
 	}
-	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, err
 	}

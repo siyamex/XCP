@@ -106,7 +106,7 @@ func (s *Service) usage(ctx context.Context, ownerID string) (Usage, error) {
 		case store.AccountSuspended:
 			u.Suspended++
 		}
-		l, _, err := s.plans.Entitlements(ctx, a.PackageID)
+		l, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return u, err
 		}

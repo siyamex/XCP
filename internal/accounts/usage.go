@@ -54,7 +54,7 @@ func (s *Service) Usage(ctx context.Context, p *auth.Principal, minPercent int64
 	for i := range list {
 		a := &list[i]
 		row := UsageRow{ID: a.ID, Username: a.Username, Domain: a.PrimaryDomain, Status: a.Status, DiskMeasuredAt: measured, BandwidthStarted: first}
-		lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+		lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return nil, err
 		}

@@ -148,7 +148,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 		if p.Login.AccountID != a.ID {
 			return nil, store.ErrNotFound
 		}
-		_, feats, err := s.plans.Entitlements(ctx, a.PackageID)
+		_, feats, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return nil, err
 		}

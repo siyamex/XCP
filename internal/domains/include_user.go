@@ -52,7 +52,7 @@ func (s *Service) SetUserDirectives(ctx context.Context, c auth.Client, p *auth.
 	if err := agent.CheckUserInclude(content); err != nil {
 		return UserInclude{}, badField("content", validate.CodeFormat, err.Error())
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return UserInclude{}, err
 	}

@@ -563,7 +563,7 @@ func (s *Service) quotaJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 		if !wantDisk && !wantTraffic {
 			continue
 		}
-		lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+		lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			continue
 		}

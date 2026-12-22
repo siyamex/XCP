@@ -121,7 +121,7 @@ func (s *Service) Webmail(ctx context.Context, c auth.Client, p *auth.Principal,
 		return "", "", err
 	}
 	if p.Login.Role == store.RoleUser {
-		_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+		_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return "", "", err
 		}

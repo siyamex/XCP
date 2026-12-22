@@ -115,7 +115,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID strin
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
-	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}

@@ -49,7 +49,7 @@ func (s *Service) ownerOf(ctx context.Context, p *auth.Principal) (string, error
 		if err != nil {
 			return "", err
 		}
-		_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+		_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return "", err
 		}

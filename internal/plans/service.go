@@ -474,3 +474,64 @@ func (s *Service) EnsureDefaults(ctx context.Context) error {
 		return s.audit.RecordTx(ctx, tx, event(auth.Client{}, nil, "package.defaults", "package", pk.ID, map[string]any{"name": "Default"}))
 	})
 }
+
+// addonLimits are the limits an add-on may raise (ADR-0172).
+var addonLimits = map[string]bool{
+	"disk_mb": true, "inodes": true, "bandwidth_mb": true, "addon_domains": true, "subdomains": true, "aliases": true, "mailboxes": true,
+	"forwarders": true, "mail_per_hour": true, "databases": true, "db_users": true, "ftp_accounts": true, "cron_jobs": true, "cpu_percent": true,
+	"memory_mb": true, "processes": true, "io_mbps": true, "php_workers": true,
+}
+
+// AddonLimitKeys reports whether an add-on may raise this limit.
+func AddonLimitKeys(k string) bool { return addonLimits[k] }
+
+// EntitlementsOf is Entitlements for one account: the package's limits with the account's active add-ons added on top. A limit the package
+// leaves unlimited stays unlimited; one it leaves at the server's default (php_workers) gets no add-on.
+func (s *Service) EntitlementsOf(ctx context.Context, packageID, accountID string) (Limits, []string, error) {
+	l, f, err := s.Entitlements(ctx, packageID)
+	if err != nil || accountID == "" {
+		return l, f, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT limits FROM account_addons WHERE account_id = ? AND state = 'active'`, accountID)
+	if err != nil {
+		return l, f, err
+	}
+	defer rows.Close()
+	extra := map[string]int64{}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return l, f, err
+		}
+		var m map[string]int64
+		if json.Unmarshal([]byte(raw), &m) == nil {
+			for k, v := range m {
+				if addonLimits[k] && v > 0 {
+					extra[k] += v
+				}
+			}
+		}
+	}
+	if err := rows.Err(); err != nil || len(extra) == 0 {
+		return l, f, err
+	}
+	b, err := json.Marshal(l)
+	if err != nil {
+		return l, f, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return l, f, err
+	}
+	for k, v := range extra {
+		if cur, ok := m[k].(float64); ok {
+			m[k] = int64(cur) + v
+		}
+	}
+	b, _ = json.Marshal(m)
+	var out Limits
+	if err := json.Unmarshal(b, &out); err != nil {
+		return l, f, err
+	}
+	return out, f, nil
+}

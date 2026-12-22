@@ -437,3 +437,145 @@ func (s *Server) useMyCredit(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+func (s *Server) listCoupons(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Coupons(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) putCoupon(w http.ResponseWriter, r *http.Request) error {
+	var in billing.Coupon
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	in.Code = r.PathValue("code")
+	v, err := s.Billing.SaveCoupon(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) deleteCoupon(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteCoupon(r.Context(), client(r), principal(r), r.PathValue("code")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) storeQuote(w http.ResponseWriter, r *http.Request) error {
+	var in billing.QuoteInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.Quote(r.Context(), client(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) createInvoice(w http.ResponseWriter, r *http.Request) error {
+	var in billing.ManualInvoiceInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.CreateInvoice(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Server) upgradeMine(w http.ResponseWriter, r *http.Request) error {
+	var in billing.UpgradeInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.UpgradeMine(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Server) listAddons(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Addons(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) saveAddon(w http.ResponseWriter, r *http.Request) error {
+	var in billing.Addon
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	in.ID = r.PathValue("id") // empty on POST: a new one
+	v, err := s.Billing.SaveAddon(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) deleteAddon(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteAddon(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) accountAddons(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.AccountAddons(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) myAddons(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.AddonsMine(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) buyAddon(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		AddonID string `json:"addon_id"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.BuyAddon(r.Context(), client(r), principal(r), in.AddonID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Server) cancelMyAddon(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.CancelMyAddon(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

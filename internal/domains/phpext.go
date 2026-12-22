@@ -109,7 +109,7 @@ func (s *Service) SetPHPExtensions(ctx context.Context, c auth.Client, p *auth.P
 			return PHPExtensions{}, badField("extensions", validate.CodeFormat, n+" is not one the server lets you turn on or off")
 		}
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return PHPExtensions{}, err
 	}

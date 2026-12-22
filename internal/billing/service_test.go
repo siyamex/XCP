@@ -36,6 +36,7 @@ type fakeAccts struct {
 	fail              error
 	suspendErr        error
 	suspended, lifted []string
+	applied           []string
 	terminated        []string
 	nextN             int
 	updateErr         error
@@ -97,6 +98,13 @@ func (f *fakeAccts) Update(_ context.Context, _ auth.Client, p *auth.Principal, 
 	}
 	f.updated = append(f.updated, in)
 	return accounts.Account{ID: id}, nil
+}
+
+func (f *fakeAccts) ApplyNow(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.applied = append(f.applied, id)
+	return nil
 }
 
 func (f *fakeAccts) Terminate(_ context.Context, _ auth.Client, p *auth.Principal, id, confirm string) (accounts.Account, error) {

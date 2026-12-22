@@ -31,7 +31,7 @@ func (s *Service) allowedPHP(ctx context.Context, a *store.Account) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, err
 	}

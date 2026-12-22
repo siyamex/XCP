@@ -218,7 +218,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID, feat
 		if p.Login.AccountID != a.ID {
 			return nil, store.ErrNotFound
 		}
-		_, features, err := s.plans.Entitlements(ctx, a.PackageID)
+		_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -362,7 +362,7 @@ func (s *Service) Add(ctx context.Context, c auth.Client, p *auth.Principal, acc
 			return Domain{}, fieldErr(err, "docroot")
 		}
 	}
-	lim, _, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return Domain{}, err
 	}

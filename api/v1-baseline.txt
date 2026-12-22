@@ -10,6 +10,8 @@ DELETE /app-installs/{id} removeAppInstall 202
 DELETE /apps/{id} deleteApp 202
 DELETE /backup-destinations/{id} deleteOwnBackupDestination 204
 DELETE /backups/{id} deleteBackup 204
+DELETE /billing/addons/{id} deleteAddon 204
+DELETE /billing/coupons/{code} deleteCoupon 204
 DELETE /billing/domain-prices/{tld} deleteDomainPrice 204
 DELETE /billing/subscriptions/{id} deleteSubscription 204
 DELETE /branding/settings/{image} deleteBrandingImage 200
@@ -129,8 +131,11 @@ GET /backup-destinations listOwnBackupDestinations 200
 GET /backup-schedule getOwnBackupSchedule 200
 GET /backups/{id}/browse browseBackup 200
 GET /backups/{id}/download downloadBackup 200
+GET /billing/accounts/{id}/addons accountAddons 200
 GET /billing/accounts/{id}/credit getAccountCredit 200
 GET /billing/accounts/{id}/profile getAccountBillingProfile 200
+GET /billing/addons listAddons 200
+GET /billing/coupons listCoupons 200
 GET /billing/domain-prices listDomainPrices 200
 GET /billing/orders listBillingOrders 200
 GET /billing/prices listBillingPrices 200
@@ -169,6 +174,7 @@ GET /mailboxes/{id}/usage mailboxUsage 200
 GET /me getMe 200
 GET /me/announcements myAnnouncements 200
 GET /me/billing getMyBilling 200
+GET /me/billing/addons myAddons 200
 GET /me/billing/profile getMyBillingProfile 200
 GET /me/branding myBranding 200
 GET /me/passkeys listPasskeys 200
@@ -341,6 +347,8 @@ POST /backup-destinations/{id}/test testOwnBackupDestination 204
 POST /backups/{id}/restore-files restoreBackupFiles 202
 POST /backups/{id}/upload uploadBackupToDestination 202
 POST /billing/accounts/{id}/credit addAccountCredit 200
+POST /billing/addons createAddon 200
+POST /billing/invoices createInvoice 201
 POST /billing/orders/{id}/cancel cancelInvoice 204
 POST /billing/orders/{id}/dispute-cleared clearDispute 204
 POST /billing/orders/{id}/paid markOrderPaid 204
@@ -377,10 +385,13 @@ POST /me/2fa/confirm confirm2FA 200
 POST /me/2fa/disable disable2FA 204
 POST /me/2fa/setup setup2FA 200
 POST /me/announcements/{id}/dismiss dismissAnnouncement 204
+POST /me/billing/addons buyAddon 201
+POST /me/billing/addons/{id}/cancel cancelMyAddon 204
 POST /me/billing/cancel cancelMine 204
 POST /me/billing/invoices/{id}/credit useMyCredit 200
 POST /me/billing/renew renewMine 201
 POST /me/billing/resume resumeMine 204
+POST /me/billing/upgrade upgradeMine 201
 POST /me/passkeys/begin beginPasskeyRegistration 200
 POST /me/passkeys/finish finishPasskeyRegistration 201
 POST /me/password changePassword 204
@@ -451,6 +462,7 @@ POST /store/domain-orders orderDomain 201
 POST /store/orders storeOrder 201
 POST /store/orders/{id}/pay storePay 201
 POST /store/orders/{id}/paypal-capture storePayPalCapture 200
+POST /store/quote storeQuote 200
 POST /store/renew storeRenew 201
 POST /store/stripe-webhook storeWebhook 204
 POST /support-links createSupportLink 201
@@ -483,6 +495,8 @@ PUT /apps/{id} updateApp 202
 PUT /backup-destinations/{id} updateOwnBackupDestination 200
 PUT /backup-schedule putOwnBackupSchedule 200
 PUT /billing/accounts/{id}/profile putAccountBillingProfile 200
+PUT /billing/addons/{id} putAddon 200
+PUT /billing/coupons/{code} putCoupon 200
 PUT /billing/domain-prices/{tld} putDomainPrice 200
 PUT /billing/prices/{id} putBillingPrice 200
 PUT /billing/settings putBillingSettings 200

@@ -165,7 +165,7 @@ func (s *Service) access(ctx context.Context, p *auth.Principal, accountID, feat
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
-	lim, features, err := s.plans.Entitlements(ctx, a.PackageID)
+	lim, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
 	if err != nil {
 		return nil, plans.Limits{}, err
 	}
@@ -340,7 +340,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 	pgFeature := true
 	if p.Login.Role == store.RoleAdmin {
 		o.PHPMyAdmin = true
-	} else if _, features, err := s.plans.Entitlements(ctx, a.PackageID); err == nil {
+	} else if _, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err == nil {
 		o.PHPMyAdmin = slices.Contains(features, FeaturePHPMyAdmin)
 		pgFeature = slices.Contains(features, FeaturePostgreSQL)
 	}
