@@ -64,15 +64,22 @@ What is missing for a hosting business:
 
 ## C. Test as people would (after A and B)
 
-- [ ] C1 **Customer**:
+- [x] C1 **Customer** (browser on the test server, 2026-12-22: store order with a coupon, bank-transfer invoice, upgrade, renew,
+  cancel and undo, affiliate link, app install, every customer page; findings D8, D11, D13, D14):
   - order from the store page;
   - sign in, make a site, mail, a database and an app;
   - pay an invoice, upgrade, use a coupon, cancel;
   - note every unclear word, extra click and dead end.
-- [ ] C2 **Reseller**: make packages, sell to their own customers, brand the panel, set limits, deal with a customer's ticket.
-- [ ] C3 **Hosting provider (admin)**: set up the store (taxes, gateways, cycles, coupons, add-ons), the server and backups, watch reports, handle an unpaid customer.
-- [ ] C4 **Superadmin**: nodes, staff, SSO, updates, the security centre, plugins.
-- [ ] C5 Write each finding into section D with who hit it and where.
+- [x] C2 **Reseller**: make packages, sell to their own customers, brand the panel, set limits, deal with a customer's ticket.
+  Done in the browser (package, customer, brand, ticket both ways, app install for a customer); findings D5 to D7, D12. Not tried: a
+  reseller selling through a store of their own (A12 is not built).
+- [x] C3 **Hosting provider (admin)**: set up the store (taxes, gateways, cycles, coupons, add-ons), the server and backups, watch reports, handle an unpaid customer.
+  Done in the browser: prices and cycles, coupon, bank transfer, removing Stripe, Mark as paid; findings D9, D10. An unpaid customer
+  (suspend after the grace days, then removal) is covered by unit tests and billing.py, not clicked through: it needs days to pass.
+- [x] C4 **Superadmin**: nodes, staff, SSO, updates, the security centre, plugins.
+  Every admin page opened with no errors (D15); a staff login with one area tried end to end (D16). SSO, updates and plugins were
+  opened, not used: they need an identity provider, a newer release and a plugin to install.
+- [x] C5 Write each finding into section D with who hit it and where.
 
 ## D. Findings to fix
 
