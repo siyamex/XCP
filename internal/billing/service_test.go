@@ -36,6 +36,7 @@ type fakeAccts struct {
 	fail              error
 	suspendErr        error
 	suspended, lifted []string
+	terminated        []string
 	nextN             int
 	updateErr         error
 	updated           []accounts.UpdateInput
@@ -95,6 +96,16 @@ func (f *fakeAccts) Update(_ context.Context, _ auth.Client, p *auth.Principal, 
 		return accounts.Account{}, f.updateErr
 	}
 	f.updated = append(f.updated, in)
+	return accounts.Account{ID: id}, nil
+}
+
+func (f *fakeAccts) Terminate(_ context.Context, _ auth.Client, p *auth.Principal, id, confirm string) (accounts.Account, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p.Login.ID != "ADM" || confirm == "" {
+		return accounts.Account{}, apperr.ErrForbidden
+	}
+	f.terminated = append(f.terminated, id)
 	return accounts.Account{ID: id}, nil
 }
 
@@ -698,7 +709,7 @@ func TestRefund(t *testing.T) {
 	r.configure()
 	ctx, c := context.Background(), auth.Client{}
 	o := r.order("PBIG", "ned")
-	if err := r.s.Refund(ctx, c, r.admin, o.ID); err == nil {
+	if err := r.s.Refund(ctx, c, r.admin, o.ID, RefundInput{}); err == nil {
 		t.Fatal("an unpaid order was refunded")
 	}
 	body := fmt.Sprintf(`{"id":"evt_n1","type":"checkout.session.completed","data":{"object":{"id":"cs_1","payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_123"}}}`, o.ID)
@@ -706,20 +717,20 @@ func TestRefund(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser}, Session: &store.Session{}}
-	if err := r.s.Refund(ctx, c, user, o.ID); !errors.Is(err, apperr.ErrForbidden) {
+	if err := r.s.Refund(ctx, c, user, o.ID, RefundInput{}); !errors.Is(err, apperr.ErrForbidden) {
 		t.Fatal(err)
 	}
-	if err := r.s.Refund(ctx, c, r.admin, "nope"); !errors.Is(err, store.ErrNotFound) {
+	if err := r.s.Refund(ctx, c, r.admin, "nope", RefundInput{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal(err)
 	}
-	if err := r.s.Refund(ctx, c, r.admin, o.ID); err != nil {
+	if err := r.s.Refund(ctx, c, r.admin, o.ID, RefundInput{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.refunds) != 1 || r.refunds[0] != "pi_123|refund-"+o.ID {
 		t.Fatalf("refund calls: %v", r.refunds)
 	}
 	var cf *apperr.Conflict
-	if err := r.s.Refund(ctx, c, r.admin, o.ID); !errors.As(err, &cf) || cf.Code != "already_refunded" || len(r.refunds) != 1 {
+	if err := r.s.Refund(ctx, c, r.admin, o.ID, RefundInput{}); !errors.As(err, &cf) || cf.Code != "already_refunded" || len(r.refunds) != 1 {
 		t.Fatalf("%v %v", err, r.refunds)
 	}
 	os, _ := r.s.Orders(ctx, r.admin)
@@ -728,14 +739,14 @@ func TestRefund(t *testing.T) {
 	}
 	// a free order has no payment to give back
 	free := r.order("PFREE", "oli")
-	if err := r.s.Refund(ctx, c, r.admin, free.ID); !errors.As(err, &cf) || cf.Code != "not_refundable" {
+	if err := r.s.Refund(ctx, c, r.admin, free.ID, RefundInput{}); !errors.As(err, &cf) || cf.Code != "not_refundable" {
 		t.Fatalf("%v", err)
 	}
 	// a payment intent in an event for a session that is not the order's is not kept
 	p := r.order("PBIG", "pat")
 	bad := fmt.Sprintf(`{"id":"evt_n2","type":"checkout.session.completed","data":{"object":{"id":"cs_other","payment_status":"paid","amount_total":500,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_evil"}}}`, p.ID)
 	_ = r.hook(bad)
-	if err := r.s.Refund(ctx, c, r.admin, p.ID); !errors.As(err, &cf) || cf.Code != "not_refundable" {
+	if err := r.s.Refund(ctx, c, r.admin, p.ID, RefundInput{}); !errors.As(err, &cf) || cf.Code != "not_refundable" {
 		t.Fatalf("%v", err)
 	}
 }
@@ -1138,7 +1149,7 @@ func TestSummary(t *testing.T) {
 	if err := r.hook(completed("evt_s9", d.ID, "cs_wrong", 500, "usd")); err != nil { // wrong session: needs a person
 		t.Fatal(err)
 	}
-	if err := r.s.Refund(ctx, c, r.admin, b.ID); err != nil {
+	if err := r.s.Refund(ctx, c, r.admin, b.ID, RefundInput{}); err != nil {
 		t.Fatal(err)
 	}
 	sm, err := r.s.Summary(ctx, r.admin)
@@ -1226,7 +1237,7 @@ func TestStripeRefundAndDisputeEvents(t *testing.T) {
 	if !view(a.ID).Refunded {
 		t.Fatal("a full refund in Stripe was not seen")
 	}
-	if r.s.Refund(ctx, auth.Client{}, r.admin, a.ID) == nil {
+	if r.s.Refund(ctx, auth.Client{}, r.admin, a.ID, RefundInput{}) == nil {
 		t.Fatal("refunded again")
 	}
 	// a partial refund is only noted

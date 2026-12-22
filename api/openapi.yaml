@@ -2184,6 +2184,102 @@ paths:
       responses:
         "200": { description: The receipt., content: { application/json: { schema: { $ref: "#/components/schemas/StoreReceipt" } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/invoice:
+    get:
+      tags: [server]
+      summary: An order as an invoice, paid or not (public)
+      description: "ADR-0171. The order id is the secret. Shows what is due, when, and how it can be paid now (methods); bank_instructions when bank transfer is offered."
+      operationId: storeInvoice
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/pay:
+    post:
+      tags: [server]
+      summary: Open the payment page of an unpaid invoice (public)
+      description: "ADR-0171. method is stripe or paypal (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed."
+      operationId: storePay
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [method], properties: { method: { type: string, enum: [stripe, paypal] } } } } } }
+      responses:
+        "201": { description: The payment page., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/paypal-capture:
+    post:
+      tags: [server]
+      summary: Take the money of an approved PayPal payment (public)
+      description: "ADR-0171. The store page calls it when the customer comes back from PayPal. A payment for another amount than the invoice leaves the order for the admin (needs_attention). Calling it again changes nothing."
+      operationId: storePayPalCapture
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The order's status now., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/cancel:
+    post:
+      tags: [server]
+      summary: Cancel an unpaid invoice
+      description: "ADR-0171. Credit used on it goes back to the account. 409 not_awaiting_payment."
+      operationId: cancelInvoice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Cancelled. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/credit:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: "The account." }
+    get:
+      tags: [server]
+      summary: An account's credit and its history
+      operationId: getAccountCredit
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The credit., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCredit" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add credit to an account, or take some away
+      description: "ADR-0171. A negative amount takes credit away; the balance cannot fall below zero. New invoices use credit first."
+      operationId: addAccountCredit
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount_minor, currency, reason]
+              properties:
+                amount_minor: { type: integer, format: int64 }
+                currency: { type: string }
+                reason: { type: string, maxLength: 200 }
+      responses:
+        "200": { description: The credit now., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCredit" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /me/billing/invoices/{id}/credit:
+    post:
+      tags: [server]
+      summary: Pay one of your invoices from your credit
+      description: "ADR-0171. Uses as much credit as there is; the invoice is paid when the credit covers it."
+      operationId: useMyCredit
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The invoice now., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /store/domains/search:
     get:
       tags: [server]
@@ -2413,11 +2509,14 @@ paths:
   /billing/orders/{id}/refund:
     post:
       tags: [server]
-      summary: Refund an order's Stripe payment in full
-      description: "ADR-0134. Asks Stripe to return the payment of this order (one refund per order, even if the call is repeated). It does not change the account or its subscription: suspend it or move its paid date yourself. 409 not_refundable when no Stripe payment is recorded (free order, bank transfer, or an order paid before refunds existed), already_refunded, refund_failed."
+      summary: Refund an order's payment in full
+      description: "ADR-0134, ADR-0171. Returns the payment of this order to the card (Stripe) or to PayPal, or with to_credit to the account's credit (one refund per order). Credit used on the order always goes back to credit. It does not change the account or its subscription. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed."
       operationId: refundOrder
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { to_credit: { type: boolean } } } } }
       responses:
         "204": { description: Refunded. }
         "403": { $ref: "#/components/responses/Problem" }
@@ -10569,6 +10668,46 @@ components:
         buyer: { $ref: "#/components/schemas/BillingProfile" }
         refunded: { type: boolean }
         method: { type: string, description: "stripe, paypal, bank, credit, free; empty for orders from before ADR-0170." }
+    StoreInvoice:
+      allOf:
+        - { $ref: "#/components/schemas/StoreReceipt" }
+        - type: object
+          required: [id, status, created_at, due_minor, lines, methods]
+          properties:
+            id: { type: string }
+            status: { type: string, enum: [awaiting_payment, paid, active, needs_attention, cancelled] }
+            created_at: { type: string, format: date-time }
+            due_at: { type: string, format: date-time }
+            due_minor: { type: integer, format: int64, description: "Still to pay: the total less credit; 0 once paid." }
+            lines: { type: array, items: { type: object, required: [description, amount_minor], properties: { description: { type: string }, amount_minor: { type: integer, format: int64 } } } }
+            methods: { type: array, items: { type: string, enum: [stripe, paypal, bank] }, description: "How it can be paid now; empty unless awaiting payment." }
+            bank_instructions: { type: string }
+    StoreCredit:
+      type: object
+      required: [balance, entries]
+      properties:
+        balance: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [id, amount_minor, currency, reason, created_at]
+            properties:
+              id: { type: string }
+              amount_minor: { type: integer, format: int64 }
+              currency: { type: string }
+              reason: { type: string }
+              order_id: { type: string }
+              created_at: { type: string, format: date-time }
+    StoreInvoicing:
+      type: object
+      additionalProperties: false
+      required: [days_before, grace_days, terminate_days, bank]
+      properties:
+        days_before: { type: integer, minimum: 0, maximum: 60, description: "Raise the renewal invoice this many days before the paid time ends; 0 only when the customer renews." }
+        grace_days: { type: integer, minimum: 0, maximum: 60, description: "Suspend this many days after the paid time ended." }
+        terminate_days: { type: integer, minimum: 0, maximum: 365, description: "Remove a suspended account this many days later (7 or more); 0 never." }
+        bank: { type: string, maxLength: 1000, description: "Bank transfer instructions; empty offers no bank transfer." }
     StoreSeller:
       type: object
       additionalProperties: false
@@ -10581,9 +10720,11 @@ components:
         tax_bp: { type: integer, minimum: 0, maximum: 10000, description: "The rate in basis points (2000 = 20%). Prices already include it." }
     MyBilling:
       type: object
-      required: [receipts]
+      required: [receipts, invoices, credit]
       properties:
         subscription: { $ref: "#/components/schemas/StoreSubscription" }
+        invoices: { type: array, items: { $ref: "#/components/schemas/StoreInvoice" }, description: "Unpaid, the oldest first." }
+        credit: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }
         receipts:
           type: array
           items:
@@ -10661,7 +10802,7 @@ components:
         domain: { type: string }
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
-        status: { type: string, enum: [awaiting_payment, paid, active, needs_attention] }
+        status: { type: string, enum: [awaiting_payment, paid, active, needs_attention, cancelled] }
         kind: { type: string, enum: [new, renewal, domain, domain_renewal, manual, upgrade, addon] }
         detail: { type: string }
         account_id: { type: string }
@@ -10679,6 +10820,14 @@ components:
         seller: { $ref: "#/components/schemas/StoreSeller" }
         page: { $ref: "#/components/schemas/StorePageText" }
         tax: { $ref: "#/components/schemas/StoreTax" }
+        invoicing: { $ref: "#/components/schemas/StoreInvoicing" }
+        paypal:
+          type: object
+          required: [client_id, secret_set, sandbox]
+          properties:
+            client_id: { type: string }
+            secret_set: { type: boolean }
+            sandbox: { type: boolean }
     BillingSettingsInput:
       type: object
       additionalProperties: false
@@ -10690,6 +10839,15 @@ components:
         seller: { $ref: "#/components/schemas/StoreSeller", description: "Left out: the saved one is kept. Each receipt keeps the seller block it was paid under." }
         page: { $ref: "#/components/schemas/StorePageText", description: "Left out: the saved words are kept." }
         tax: { $ref: "#/components/schemas/StoreTax", description: "Left out: the saved tax settings are kept." }
+        invoicing: { $ref: "#/components/schemas/StoreInvoicing" }
+        paypal:
+          type: object
+          additionalProperties: false
+          description: "ADR-0171. Your PayPal REST app. An empty secret keeps the saved one; an empty client_id turns PayPal off."
+          properties:
+            client_id: { type: string }
+            secret: { type: string }
+            sandbox: { type: boolean }
     BillingPriceInput:
       type: object
       additionalProperties: false

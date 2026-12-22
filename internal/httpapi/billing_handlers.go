@@ -181,7 +181,13 @@ func (s *Server) storeReceipt(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) refundOrder(w http.ResponseWriter, r *http.Request) error {
-	if err := s.Billing.Refund(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+	var in billing.RefundInput
+	if r.ContentLength != 0 { // the body is optional: none refunds to the card or PayPal
+		if err := decodeJSON(w, r, &in); err != nil {
+			return err
+		}
+	}
+	if err := s.Billing.Refund(r.Context(), client(r), principal(r), r.PathValue("id"), in); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -353,6 +359,78 @@ func (s *Server) putAccountBillingProfile(w http.ResponseWriter, r *http.Request
 		return err
 	}
 	v, err := s.Billing.SetAccountProfile(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+// Invoices, payment and credit (ADR-0171).
+
+func (s *Server) storeInvoice(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Invoice(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) storePay(w http.ResponseWriter, r *http.Request) error {
+	var in billing.PayInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	res, err := s.Billing.Pay(r.Context(), client(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, res)
+	return nil
+}
+
+func (s *Server) storePayPalCapture(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Billing.CapturePayPal(r.Context(), client(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": st})
+	return nil
+}
+
+func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.CancelInvoice(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) getAccountCredit(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.AccountCredit(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) addAccountCredit(w http.ResponseWriter, r *http.Request) error {
+	var in billing.CreditInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.AddCredit(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) useMyCredit(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.UseMyCredit(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {
 		return err
 	}

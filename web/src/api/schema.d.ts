@@ -1984,6 +1984,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/orders/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An order as an invoice, paid or not (public)
+         * @description ADR-0171. The order id is the secret. Shows what is due, when, and how it can be paid now (methods); bank_instructions when bank transfer is offered.
+         */
+        get: operations["storeInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the payment page of an unpaid invoice (public)
+         * @description ADR-0171. method is stripe or paypal (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed.
+         */
+        post: operations["storePay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{id}/paypal-capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the money of an approved PayPal payment (public)
+         * @description ADR-0171. The store page calls it when the customer comes back from PayPal. A payment for another amount than the invoice leaves the order for the admin (needs_attention). Calling it again changes nothing.
+         */
+        post: operations["storePayPalCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an unpaid invoice
+         * @description ADR-0171. Credit used on it goes back to the account. 409 not_awaiting_payment.
+         */
+        post: operations["cancelInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** An account's credit and its history */
+        get: operations["getAccountCredit"];
+        put?: never;
+        /**
+         * Add credit to an account, or take some away
+         * @description ADR-0171. A negative amount takes credit away; the balance cannot fall below zero. New invoices use credit first.
+         */
+        post: operations["addAccountCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/invoices/{id}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay one of your invoices from your credit
+         * @description ADR-0171. Uses as much credit as there is; the invoice is paid when the credit covers it.
+         */
+        post: operations["useMyCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/domains/search": {
         parameters: {
             query?: never;
@@ -2311,8 +2435,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Refund an order's Stripe payment in full
-         * @description ADR-0134. Asks Stripe to return the payment of this order (one refund per order, even if the call is repeated). It does not change the account or its subscription: suspend it or move its paid date yourself. 409 not_refundable when no Stripe payment is recorded (free order, bank transfer, or an order paid before refunds existed), already_refunded, refund_failed.
+         * Refund an order's payment in full
+         * @description ADR-0134, ADR-0171. Returns the payment of this order to the card (Stripe) or to PayPal, or with to_credit to the account's credit (one refund per order). Credit used on the order always goes back to credit. It does not change the account or its subscription. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed.
          */
         post: operations["refundOrder"];
         delete?: never;
@@ -9478,6 +9602,51 @@ export interface components {
             /** @description stripe, paypal, bank, credit, free; empty for orders from before ADR-0170. */
             method?: string;
         };
+        StoreInvoice: components["schemas"]["StoreReceipt"] & {
+            id: string;
+            /** @enum {string} */
+            status: "awaiting_payment" | "paid" | "active" | "needs_attention" | "cancelled";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            due_at?: string;
+            /**
+             * Format: int64
+             * @description Still to pay: the total less credit; 0 once paid.
+             */
+            due_minor: number;
+            lines: {
+                description: string;
+                /** Format: int64 */
+                amount_minor: number;
+            }[];
+            /** @description How it can be paid now; empty unless awaiting payment. */
+            methods: ("stripe" | "paypal" | "bank")[];
+            bank_instructions?: string;
+        };
+        StoreCredit: {
+            balance: components["schemas"]["StoreMoney"][];
+            entries: {
+                id: string;
+                /** Format: int64 */
+                amount_minor: number;
+                currency: string;
+                reason: string;
+                order_id?: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        StoreInvoicing: {
+            /** @description Raise the renewal invoice this many days before the paid time ends; 0 only when the customer renews. */
+            days_before: number;
+            /** @description Suspend this many days after the paid time ended. */
+            grace_days: number;
+            /** @description Remove a suspended account this many days later (7 or more); 0 never. */
+            terminate_days: number;
+            /** @description Bank transfer instructions; empty offers no bank transfer. */
+            bank: string;
+        };
         StoreSeller: {
             name: string;
             address: string;
@@ -9489,6 +9658,9 @@ export interface components {
         };
         MyBilling: {
             subscription?: components["schemas"]["StoreSubscription"];
+            /** @description Unpaid, the oldest first. */
+            invoices: components["schemas"]["StoreInvoice"][];
+            credit: components["schemas"]["StoreMoney"][];
             receipts: {
                 order_id: string;
                 /** Format: int64 */
@@ -9562,7 +9734,7 @@ export interface components {
             amount_minor: number;
             currency: string;
             /** @enum {string} */
-            status: "awaiting_payment" | "paid" | "active" | "needs_attention";
+            status: "awaiting_payment" | "paid" | "active" | "needs_attention" | "cancelled";
             /** @enum {string} */
             kind?: "new" | "renewal" | "domain" | "domain_renewal" | "manual" | "upgrade" | "addon";
             detail: string;
@@ -9582,6 +9754,12 @@ export interface components {
             seller: components["schemas"]["StoreSeller"];
             page: components["schemas"]["StorePageText"];
             tax?: components["schemas"]["StoreTax"];
+            invoicing?: components["schemas"]["StoreInvoicing"];
+            paypal?: {
+                client_id: string;
+                secret_set: boolean;
+                sandbox: boolean;
+            };
         };
         BillingSettingsInput: {
             stripe_key?: string;
@@ -9593,6 +9771,13 @@ export interface components {
             page?: components["schemas"]["StorePageText"];
             /** @description Left out: the saved tax settings are kept. */
             tax?: components["schemas"]["StoreTax"];
+            invoicing?: components["schemas"]["StoreInvoicing"];
+            /** @description ADR-0171. Your PayPal REST app. An empty secret keeps the saved one; an empty client_id turns PayPal off. */
+            paypal?: {
+                client_id?: string;
+                secret?: string;
+                sandbox?: boolean;
+            };
         };
         BillingPriceInput: {
             /** Format: int64 */
@@ -15813,6 +15998,193 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    storeInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    storePay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "stripe" | "paypal";
+                };
+            };
+        };
+        responses: {
+            /** @description The payment page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    storePayPalCapture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order's status now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    cancelInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getAccountCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCredit"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addAccountCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    amount_minor: number;
+                    currency: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The credit now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCredit"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    useMyCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     searchDomain: {
         parameters: {
             query: {
@@ -16293,7 +16665,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    to_credit?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Refunded. */
             204: {

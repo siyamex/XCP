@@ -129,6 +129,7 @@ GET /backup-destinations listOwnBackupDestinations 200
 GET /backup-schedule getOwnBackupSchedule 200
 GET /backups/{id}/browse browseBackup 200
 GET /backups/{id}/download downloadBackup 200
+GET /billing/accounts/{id}/credit getAccountCredit 200
 GET /billing/accounts/{id}/profile getAccountBillingProfile 200
 GET /billing/domain-prices listDomainPrices 200
 GET /billing/orders listBillingOrders 200
@@ -266,6 +267,7 @@ GET /ssl/certificates listCertificates 200
 GET /staff listStaff 200
 GET /store/domains/search searchDomain 200
 GET /store/orders/{id} storeOrderStatus 200
+GET /store/orders/{id}/invoice storeInvoice 200
 GET /store/orders/{id}/receipt storeReceipt 200
 GET /store/plans storePlans 200
 GET /support-links listSupportLinks 200
@@ -338,6 +340,8 @@ POST /backup-destinations createOwnBackupDestination 201
 POST /backup-destinations/{id}/test testOwnBackupDestination 204
 POST /backups/{id}/restore-files restoreBackupFiles 202
 POST /backups/{id}/upload uploadBackupToDestination 202
+POST /billing/accounts/{id}/credit addAccountCredit 200
+POST /billing/orders/{id}/cancel cancelInvoice 204
 POST /billing/orders/{id}/dispute-cleared clearDispute 204
 POST /billing/orders/{id}/paid markOrderPaid 204
 POST /billing/orders/{id}/refund refundOrder 204
@@ -374,6 +378,7 @@ POST /me/2fa/disable disable2FA 204
 POST /me/2fa/setup setup2FA 200
 POST /me/announcements/{id}/dismiss dismissAnnouncement 204
 POST /me/billing/cancel cancelMine 204
+POST /me/billing/invoices/{id}/credit useMyCredit 200
 POST /me/billing/renew renewMine 201
 POST /me/billing/resume resumeMine 204
 POST /me/passkeys/begin beginPasskeyRegistration 200
@@ -444,6 +449,8 @@ POST /server/terminal/unlock unlockRootTerminal 200
 POST /staff addStaff 201
 POST /store/domain-orders orderDomain 201
 POST /store/orders storeOrder 201
+POST /store/orders/{id}/pay storePay 201
+POST /store/orders/{id}/paypal-capture storePayPalCapture 200
 POST /store/renew storeRenew 201
 POST /store/stripe-webhook storeWebhook 204
 POST /support-links createSupportLink 201

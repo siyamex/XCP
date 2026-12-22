@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,18 +76,50 @@ func (s *Service) RenewMine(ctx context.Context, c auth.Client, p *auth.Principa
 type subRow struct {
 	AccountID, Username, Email, Name, Currency, Cycle string
 	Amount                                            int64
-	PackageID, NextPackageID                          string
+	PackageID, NextPackageID, Coupon                  string
 }
 
 func (s *Service) subscriptionWhere(ctx context.Context, where string, args ...any) (subRow, error) {
 	var sub subRow
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor, package_id, next_package_id FROM subscriptions WHERE `+where, args...).
-		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount, &sub.PackageID, &sub.NextPackageID)
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor, package_id, next_package_id, coupon FROM subscriptions WHERE `+where, args...).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount, &sub.PackageID, &sub.NextPackageID, &sub.Coupon)
 	return sub, err
 }
 
-// startRenewal records a renewal order for the subscription and opens its payment.
+// startRenewal is a customer asking to pay the next period: the renewal invoice (the open one, or a new one), and its Stripe page when Stripe is set
+// up. Without Stripe the store page shows the invoice's other ways to pay.
 func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (OrderResult, error) {
+	id, err := s.raiseRenewal(ctx, c, sub, false)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	inv, err := s.Invoice(ctx, id)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	if inv.Status != AwaitingPayment {
+		return OrderResult{ID: id, Status: Paid}, nil
+	}
+	if !slices.Contains(inv.Methods, "stripe") {
+		if len(inv.Methods) == 0 {
+			return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
+		}
+		return OrderResult{ID: id, Status: AwaitingPayment}, nil
+	}
+	return s.Pay(ctx, c, id, PayInput{Method: "stripe"})
+}
+
+// raiseRenewal returns the subscription's open renewal invoice, or makes one due when the paid time ends, with the account's credit used on it.
+// issued says the daily run made it, which writes to the customer.
+func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, issued bool) (string, error) {
+	var open string
+	err := s.db.R.QueryRowContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND kind = 'renewal' AND status = ? ORDER BY created_at DESC LIMIT 1`, sub.AccountID, AwaitingPayment).Scan(&open)
+	if err == nil {
+		return open, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
 	if sub.NextPackageID != "" { // the customer chose another package from this renewal on: it is charged at that package's price
 		if pl, err := s.plans(ctx, true, sub.NextPackageID); err == nil && len(pl) == 1 && pl[0].Cycle != "once" {
 			price, ok := priceFor(pl[0], sub.Cycle) // the same cycle when the new package has it, else its default
@@ -99,57 +132,71 @@ func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (
 	}
 	buyer, err := profileOf(ctx, s.db.R, sub.AccountID)
 	if err != nil {
-		return OrderResult{}, err
+		return "", err
 	}
-	ch, err := s.chargeFor(ctx, sub.Amount, 0, buyer)
+	discount, err := s.renewalDiscount(ctx, sub)
 	if err != nil {
-		return OrderResult{}, err
+		return "", err
 	}
-	key, _, site, err := s.secrets(ctx)
+	ch, err := s.chargeFor(ctx, sub.Amount, discount, buyer)
 	if err != nil {
-		return OrderResult{}, err
+		return "", err
 	}
-	if ch.TotalMinor > 0 && (key == "" || site == "") {
-		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
+	var open1h int
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND created_at > ?`, AwaitingPayment, store.FormatTime(s.now().Add(-time.Hour))).Scan(&open1h); err != nil {
+		return "", err
 	}
-	var open int
-	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND created_at > ?`, AwaitingPayment, store.FormatTime(s.now().Add(-time.Hour))).Scan(&open); err != nil {
-		return OrderResult{}, err
+	if !issued && open1h >= maxOpenOrders {
+		return "", apperr.NewConflict("busy", "too many orders are open right now; try again later")
 	}
-	if open >= maxOpenOrders {
-		return OrderResult{}, apperr.NewConflict("busy", "too many orders are open right now; try again later")
+	var until string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT paid_until FROM subscriptions WHERE account_id = ?`, sub.AccountID).Scan(&until); err != nil {
+		return "", err
+	}
+	due := until
+	if t, err := store.ParseTime(until); err == nil && t.Before(s.now()) {
+		due = store.FormatTime(s.now()) // already late: due now
 	}
 	id := ids.New()
+	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer)
-			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": sub.Amount}))
+		if left, err = s.applyCredit(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": ch.TotalMinor}))
 	})
 	if err != nil {
-		return OrderResult{}, err
+		return "", err
 	}
-	if ch.TotalMinor == 0 {
-		if err := s.markPaid(ctx, c, system, id, "", "", 0, ""); err != nil {
-			return OrderResult{}, err
+	if left == 0 {
+		method := "credit"
+		if ch.TotalMinor == 0 {
+			method = "free"
 		}
-		return OrderResult{ID: id, Status: Paid}, nil
+		return id, s.markPaid(ctx, c, system, id, "", "", 0, "", method)
 	}
-	addr, err := s.openCheckout(ctx, key, site, id, sub.Email, sub.Name+" hosting, renewal", sub.Currency, ch.TotalMinor)
-	if err != nil {
-		return OrderResult{}, err
+	if issued {
+		d, _ := store.ParseTime(due)
+		s.notify(ctx, sub.Email, "New invoice: "+sub.Name+" hosting", "Your invoice for the next period of your "+sub.Name+" hosting ("+sub.Username+") is ready: "+
+			money(left, sub.Currency)+", due on "+d.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
-	return OrderResult{ID: id, Status: AwaitingPayment, CheckoutURL: addr}, nil
+	return id, nil
 }
 
 // MyBilling is what a customer sees of their own billing.
 type MyBilling struct {
 	Subscription *Subscription `json:"subscription,omitempty"`
 	Receipts     []MyReceipt   `json:"receipts"`
+	Invoices     []Invoice     `json:"invoices"` // unpaid, the oldest first (ADR-0171)
+	Credit       []Money       `json:"credit"`   // the account's credit, per currency
 }
 
 // MyReceipt is one paid order of the account; its order id opens the receipt on the store page.
@@ -166,7 +213,7 @@ type MyReceipt struct {
 
 // Billing returns the signed-in customer's subscription and receipts; an account that was never sold here gets nothing.
 func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, error) {
-	out := MyBilling{Receipts: []MyReceipt{}}
+	out := MyBilling{Receipts: []MyReceipt{}, Invoices: []Invoice{}, Credit: []Money{}}
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return out, apperr.ErrForbidden
 	}
@@ -200,7 +247,37 @@ func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, er
 		}
 		out.Receipts = append(out.Receipts, x)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	rows.Close()
+	cr, err := s.credit(ctx, p.Login.AccountID)
+	if err != nil {
+		return out, err
+	}
+	out.Credit = cr.Balance
+	open, err := s.db.R.QueryContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND status = ? ORDER BY created_at`, p.Login.AccountID, AwaitingPayment)
+	if err != nil {
+		return out, err
+	}
+	var list []string
+	for open.Next() {
+		var id string
+		if err := open.Scan(&id); err != nil {
+			open.Close()
+			return out, err
+		}
+		list = append(list, id)
+	}
+	open.Close()
+	for _, id := range list {
+		inv, err := s.Invoice(ctx, id)
+		if err != nil {
+			return out, err
+		}
+		out.Invoices = append(out.Invoices, inv)
+	}
+	return out, open.Err()
 }
 
 // renewed adds a period to the subscription and lets a suspended account back in, once: the order turns active in the same transaction.
@@ -307,7 +384,12 @@ func (s *Service) SetNextPlan(ctx context.Context, c auth.Client, p *auth.Princi
 
 // renewalsJob suspends the accounts that are past their paid time and the grace days.
 func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -graceDays)))
+	inv := s.invoicing(ctx)
+	issued, err := s.issueInvoices(ctx, inv.DaysBefore)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -inv.GraceDays)))
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +429,7 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 			var ended bool
 			_ = s.db.R.QueryRowContext(ctx, `SELECT email, cancelled FROM subscriptions WHERE account_id = ?`, id).Scan(&to, &ended)
 			if ended {
-				s.notify(ctx, to, "Your hosting has ended", "As you asked, your hosting was not renewed and has now been suspended.\n\nChanged your mind? Pay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+				s.notify(ctx, to, "Your hosting has ended", "As you asked, your hosting was not renewed and has now been suspended.\n\nChanged your mind? Renew at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
 			} else {
 				s.notify(ctx, to, "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
 			}
@@ -357,11 +439,21 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 			return nil, err
 		}
 	}
-	reminded, err := s.remind(ctx)
+	reminded := 0
+	if inv.DaysBefore == 0 { // no early invoices: the reminder before the end is the only one
+		if reminded, err = s.remind(ctx); err != nil {
+			return nil, err
+		}
+	}
+	nudged, err := s.remindInvoices(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"suspended": done, "reminded": reminded}, nil
+	removed, err := s.terminateLapsed(ctx, inv)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"issued": issued, "suspended": done, "reminded": reminded + nudged, "removed": removed}, nil
 }
 
 // renewHint is the sentence about renewing in an email; "" for a package that is paid once.
@@ -395,7 +487,7 @@ func (s *Service) remind(ctx context.Context) (int, error) {
 	}
 	for _, d := range list {
 		t, _ := store.ParseTime(d.until)
-		s.notify(ctx, d.email, "Your hosting renews soon", "Your "+d.pkg+" hosting ("+d.user+") is paid until "+t.Format("2 January 2006")+".\n\nPay the next period at "+s.storeURL(ctx)+" with your username and this email address. If it is not paid "+strconv.Itoa(graceDays)+" days after that date, the account is suspended until it is.\n")
+		s.notify(ctx, d.email, "Your hosting renews soon", "Your "+d.pkg+" hosting ("+d.user+") is paid until "+t.Format("2 January 2006")+".\n\nPay the next period at "+s.storeURL(ctx)+" with your username and this email address. If it is not paid "+strconv.Itoa(s.grace(ctx))+" days after that date, the account is suspended until it is.\n")
 		if _, err := s.db.W.ExecContext(ctx, `UPDATE subscriptions SET reminded = ? WHERE account_id = ?`, d.until, d.id); err != nil {
 			return 0, err
 		}
@@ -496,6 +588,9 @@ func (s *Service) CancelSubscription(ctx context.Context, c auth.Client, p *auth
 		}
 		if n, _ := r.RowsAffected(); n == 0 {
 			return store.ErrNotFound
+		}
+		if err := s.cancelOpenRenewals(ctx, tx, accountID, p.Login.ID); err != nil {
+			return err
 		}
 		e := event(c, p, "store.cancel", accountID, nil)
 		e.TargetType = "subscription"
@@ -608,42 +703,72 @@ func showLimits(raw string) map[string]*int64 {
 	}
 }
 
-// Refund gives the money of an order back through Stripe, in full. It does not touch the account or the subscription: what happens to the
-// service is the admin's decision (suspend it, move the paid date, or leave it).
-func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+// RefundInput says where the money goes back to.
+type RefundInput struct {
+	ToCredit bool `json:"to_credit"` // the account's credit instead of the card or PayPal
+}
+
+// Refund gives the money of an order back in full: to the card (Stripe), to PayPal, or to the account's credit. Credit used on the order always
+// goes back to credit. It does not touch the account or the subscription: what happens to the service is the admin's decision.
+func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, id string, in RefundInput) error {
 	if err := admin(p); err != nil {
 		return err
 	}
-	var pi string
+	var pi, account, cur, method string
 	var done sql.NullString
-	err := s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at FROM orders WHERE id = ?`, id).Scan(&pi, &done)
+	var amount, credit int64
+	var invoiced sql.NullInt64
+	err := s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at, account_id, currency, amount_minor, credit_minor, method, invoice_no FROM orders WHERE id = ?`, id).
+		Scan(&pi, &done, &account, &cur, &amount, &credit, &method, &invoiced)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if done.Valid {
+	switch {
+	case done.Valid:
 		return apperr.NewConflict("already_refunded", "this order was refunded already")
+	case !invoiced.Valid || amount == 0:
+		return apperr.NewConflict("not_refundable", "nothing was paid for this order")
+	case in.ToCredit && account == "":
+		return apperr.NewConflict("not_refundable", "this order has no account to hold credit")
+	case !in.ToCredit && pi == "" && amount-credit > 0:
+		return apperr.NewConflict("not_refundable", "no Stripe or PayPal payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed): refund it to credit")
 	}
-	if pi == "" {
-		return apperr.NewConflict("not_refundable", "no Stripe payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed)")
-	}
-	key, _, _, err := s.secrets(ctx)
-	if err != nil {
-		return err
-	}
-	if key == "" {
-		return apperr.NewConflict("payments_off", "the Stripe key is not saved")
-	}
-	if err := refund(ctx, s.hc, s.api, key, pi, id); err != nil {
-		return apperr.NewConflict("refund_failed", err.Error())
+	paid := amount - credit // what came from outside the store
+	if !in.ToCredit && paid > 0 {
+		if capture, ok := strings.CutPrefix(pi, "paypal:"); ok {
+			if err := s.refundPayPal(ctx, capture, id); err != nil {
+				return apperr.NewConflict("refund_failed", err.Error())
+			}
+		} else {
+			key, _, _, err := s.secrets(ctx)
+			if err != nil {
+				return err
+			}
+			if key == "" {
+				return apperr.NewConflict("payments_off", "the Stripe key is not saved")
+			}
+			if err := refund(ctx, s.hc, s.api, key, pi, id); err != nil {
+				return apperr.NewConflict("refund_failed", err.Error())
+			}
+		}
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = ? WHERE id = ?`, store.FormatTime(s.now()), id); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi}))
+		back := credit
+		if in.ToCredit {
+			back = amount
+		}
+		if back > 0 && account != "" {
+			if err := s.ledger(ctx, tx, account, back, cur, "Refund", id, p.Login.ID); err != nil {
+				return err
+			}
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi, "to_credit": in.ToCredit, "method": method}))
 	})
 }
 
@@ -660,6 +785,11 @@ func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Princ
 		}
 		if n, _ := r.RowsAffected(); n == 0 {
 			return apperr.NewConflict("no_subscription", "this account does not renew: nothing to cancel")
+		}
+		if cancelled {
+			if err := s.cancelOpenRenewals(ctx, tx, p.Login.AccountID, p.Login.ID); err != nil {
+				return err
+			}
 		}
 		action := "store.cancel_at_end"
 		if !cancelled {

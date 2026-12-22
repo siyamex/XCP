@@ -329,7 +329,7 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 		return OrderResult{}, err
 	}
 	if amount == 0 {
-		if err := s.markPaid(ctx, c, system, id, "", "", 0, ""); err != nil {
+		if err := s.markPaid(ctx, c, system, id, "", "", 0, "", "free"); err != nil {
 			return OrderResult{}, err
 		}
 		return OrderResult{ID: id, Status: Paid}, nil

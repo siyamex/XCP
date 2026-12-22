@@ -16,24 +16,24 @@ The store today (ADR-0127 to ADR-0145) has these pieces:
 
 What is missing for a hosting business:
 
-- [ ] A1 **Billing cycles**: monthly, quarterly, half-yearly, yearly, two-yearly and three-yearly, each with its own price per package; the customer picks one when ordering.
-- [ ] A2 **Billing profile**: name, company, address, country, tax ID and phone per account. It is asked for when ordering and can be changed in the client area.
-- [ ] A3 **Tax**:
+- [x] A1 **Billing cycles**: monthly, quarterly, half-yearly, yearly, two-yearly and three-yearly, each with its own price per package; the customer picks one when ordering.
+- [x] A2 **Billing profile**: name, company, address, country, tax ID and phone per account. It is asked for when ordering and can be changed in the client area.
+- [x] A3 **Tax**:
   - tax rules by country (name and rate), and prices with or without tax;
   - EU reverse charge for businesses with a tax ID;
   - the tax line, seller and buyer on every invoice.
-- [ ] A4 **Invoices before payment**:
+- [x] A4 **Invoices before payment**:
   - the daily job raises the renewal invoice N days before the paid time ends, with a due date;
   - the customer pays it from the client area or the email link;
   - reminders: issued, due, and 1, 3 and 7 days overdue;
   - suspension after the grace days (exists), and termination after N more days (off unless the admin sets it).
 - [ ] A5 **Printable invoices**: an invoice page that prints cleanly (and saves as PDF), with "unpaid", "paid" or "refunded" on it, linked from the emails.
-- [ ] A6 **Payment methods**:
+- [x] A6 **Payment methods**:
   - Stripe (exists);
   - PayPal (Orders v2 and webhook);
   - bank transfer with the admin's instructions, which the admin marks paid;
   - credit balance.
-- [ ] A7 **Credit balance**: the admin adds or removes credit with a reason, refunds can go to credit, and new invoices use credit first.
+- [x] A7 **Credit balance**: the admin adds or removes credit with a reason, refunds can go to credit, and new invoices use credit first.
 - [ ] A8 **Coupons**: percent or fixed, once or recurring, expiry date, number of uses, which packages and cycles.
 - [ ] A9 **Upgrade now with proration**: a bigger plan mid-period costs the difference for the rest of the period, and the account moves when it is paid. Downgrades wait for the renewal (exists).
 - [ ] A10 **Add-ons**: extra disk, mailboxes, databases and so on, sold monthly or yearly on top of a package, and applied to the account's limits.

@@ -321,6 +321,7 @@ func serve(args []string) error {
 		lsts.PurgeAccount(ctx, a.ID, a.NodeID, a.Username)
 	})
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
+	storefront.UsePayPalAPI(os.Getenv("XCP_PAYPAL_API")) // tests and staging; empty for PayPal's own
 	als.Store = storefront.AlertCounts
 	nodeTraffic := nodetraffic.New(a.DB, agent, a.Log)
 	nodeTraffic.Brute = &logd.Brute{DB: a.DB, Queue: queue, Audit: a.Audit, Log: a.Log} // failed logins on the nodes ban too (ADR-0166)

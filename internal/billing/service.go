@@ -49,6 +49,7 @@ type Provisioner interface {
 	Suspend(ctx context.Context, c auth.Client, p *auth.Principal, id, reason string) (accounts.Account, error)
 	Unsuspend(ctx context.Context, c auth.Client, p *auth.Principal, id string) (accounts.Account, error)
 	Get(ctx context.Context, p *auth.Principal, id string) (accounts.Account, error)
+	Terminate(ctx context.Context, c auth.Client, p *auth.Principal, id, confirm string) (accounts.Account, error)
 	Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, in accounts.UpdateInput) (accounts.Account, error)
 }
 
@@ -66,7 +67,12 @@ type Service struct {
 	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
 	rdap  *rdap
 	now   func() time.Time
+	// paypalAPI replaces PayPal's address (tests).
+	paypalAPI string
 }
+
+// UsePayPalAPI points PayPal calls at another address ("" for PayPal's own).
+func (s *Service) UsePayPalAPI(base string) { s.paypalAPI = strings.TrimRight(base, "/") }
 
 // NewService returns the storefront; api is Stripe's address ("" for the real one).
 func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox.Box, accts Provisioner, api string, log *slog.Logger) *Service {
@@ -276,32 +282,42 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 // ---- Stripe settings ----
 
 type stored struct {
-	KeySealed     []byte `json:"key"`
-	WebhookSealed []byte `json:"webhook"`
-	SiteURL       string `json:"site_url"`
-	Seller        Seller `json:"seller"`
-	Page          Page   `json:"page"`
-	Tax           Tax    `json:"tax"`
+	KeySealed     []byte     `json:"key"`
+	WebhookSealed []byte     `json:"webhook"`
+	SiteURL       string     `json:"site_url"`
+	Seller        Seller     `json:"seller"`
+	Page          Page       `json:"page"`
+	Tax           Tax        `json:"tax"`
+	Invoicing     *Invoicing `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
+	PayPal        *PayPal    `json:"paypal,omitempty"`
 }
 
 // Settings is what the admin sees: never the secrets.
 type Settings struct {
-	KeySet     bool   `json:"stripe_key_set"`
-	WebhookSet bool   `json:"stripe_webhook_set"`
-	SiteURL    string `json:"site_url"`
-	Seller     Seller `json:"seller"`
-	Page       Page   `json:"page"`
-	Tax        Tax    `json:"tax"`
+	KeySet     bool      `json:"stripe_key_set"`
+	WebhookSet bool      `json:"stripe_webhook_set"`
+	SiteURL    string    `json:"site_url"`
+	Seller     Seller    `json:"seller"`
+	Page       Page      `json:"page"`
+	Tax        Tax       `json:"tax"`
+	Invoicing  Invoicing `json:"invoicing"`
+	PayPal     struct {
+		ClientID  string `json:"client_id"`
+		SecretSet bool   `json:"secret_set"`
+		Sandbox   bool   `json:"sandbox"`
+	} `json:"paypal"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
 type SettingsInput struct {
-	StripeKey     string  `json:"stripe_key"`
-	StripeWebhook string  `json:"stripe_webhook_secret"`
-	SiteURL       string  `json:"site_url"`
-	Seller        *Seller `json:"seller"` // nil keeps the saved one
-	Page          *Page   `json:"page"`   // nil keeps the saved one
-	Tax           *Tax    `json:"tax"`    // nil keeps the saved one
+	StripeKey     string       `json:"stripe_key"`
+	StripeWebhook string       `json:"stripe_webhook_secret"`
+	SiteURL       string       `json:"site_url"`
+	Seller        *Seller      `json:"seller"`    // nil keeps the saved one
+	Page          *Page        `json:"page"`      // nil keeps the saved one
+	Tax           *Tax         `json:"tax"`       // nil keeps the saved one
+	Invoicing     *Invoicing   `json:"invoicing"` // nil keeps the saved one
+	PayPal        *PayPalInput `json:"paypal"`    // nil keeps the saved one
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -319,7 +335,11 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax}, err
+	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx)}
+	if st.PayPal != nil {
+		out.PayPal.ClientID, out.PayPal.SecretSet, out.PayPal.Sandbox = st.PayPal.ClientID, len(st.PayPal.SecretSealed) > 0, st.PayPal.Sandbox
+	}
+	return out, err
 }
 
 // SaveSettings stores the keys sealed.
@@ -353,6 +373,18 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 			return Settings{}, err
 		}
 		st.Seller = sl
+	}
+	if in.Invoicing != nil {
+		iv, err := cleanInvoicing(*in.Invoicing)
+		if err != nil {
+			return Settings{}, err
+		}
+		st.Invoicing = &iv
+	}
+	if in.PayPal != nil {
+		if err := s.setPayPal(&st, *in.PayPal); err != nil {
+			return Settings{}, err
+		}
 	}
 	if in.Tax != nil {
 		t, err := cleanTax(*in.Tax)
@@ -570,7 +602,7 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		return OrderResult{}, err
 	}
 	if ch.TotalMinor == 0 {
-		if err := s.markPaid(ctx, c, system, o.ID, "", "", 0, ""); err != nil {
+		if err := s.markPaid(ctx, c, system, o.ID, "", "", 0, "", "free"); err != nil {
 			return OrderResult{}, err
 		}
 		return OrderResult{ID: o.ID, Status: Paid}, nil
@@ -614,7 +646,7 @@ func (s *Service) PublicStatus(ctx context.Context, id string) (string, error) {
 
 // markPaid moves an order from awaiting_payment to paid and queues its account, once: a replayed event or a second click changes nothing.
 // A Stripe event is remembered by id in the same transaction.
-func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal, orderID, eventID, session string, amount int64, currency string) error {
+func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal, orderID, eventID, session string, amount int64, currency, method string) error {
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if eventID != "" {
 			r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, eventID, store.FormatTime(s.now()))
@@ -641,7 +673,7 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 				fmt.Sprintf("Stripe reported %d %s on session %s; the order is %d %s", amount, currency, session, o.AmountMinor, o.Currency), orderID)
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders), seller = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), s.sellerJSON(ctx), orderID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders), seller = ?, method = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), s.sellerJSON(ctx), method, orderID); err != nil {
 			return err
 		}
 		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
@@ -666,7 +698,7 @@ func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal
 	if st != AwaitingPayment {
 		return apperr.NewConflict("not_awaiting_payment", "this order is not waiting for payment")
 	}
-	return s.markPaid(ctx, c, p, id, "", "", 0, "")
+	return s.markPaid(ctx, c, p, id, "", "", 0, "", "bank")
 }
 
 // Retry queues a needs_attention order again, after the admin fixed what was wrong (a taken name, say).
@@ -724,7 +756,7 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 	switch raw.Type {
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		if o.PaymentStatus == "paid" && o.ClientReferenceID != "" {
-			if err := s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency); err != nil {
+			if err := s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency, "stripe"); err != nil {
 				return err
 			}
 			if o.PaymentIntent != "" { // kept so the admin can refund; only an order's own session may set it
