@@ -137,7 +137,7 @@ SSL, backups, apps, billing and multiple servers, all managed from the browser o
 |:---:|---|---|
 | <img src="docs/images/icons/domains.svg" width="32" alt=""> | **Domains** | Addon domains, subdomains, wildcards, aliases, redirects, HTTPS only, HSTS, error pages, caching, IP blocks, protected folders, maintenance page, previews, environment variables |
 | <img src="docs/images/icons/mail.svg" width="32" alt=""> | **Email** | Mailboxes with quotas, forwarders, autoresponders, spam filter, mail filters (rules or Sieve), webmail single sign-on, mail app setup, delivery search, CSV import |
-| <img src="docs/images/icons/apps.svg" width="32" alt=""> | **Apps** | One-click installer (WordPress, Joomla, MediaWiki, Grav, DokuWiki, PrivateBin, phpMyAdmin, Roundcube) from reviewed, SHA-256-pinned recipes; a WordPress manager; Node.js and Python apps |
+| <img src="docs/images/icons/apps.svg" width="32" alt=""> | **Apps** | One-click installer (WordPress, Joomla, MediaWiki, Grav, DokuWiki, PrivateBin, phpBB, FreshRSS, phpMyAdmin, Roundcube) from reviewed, SHA-256-pinned recipes; a WordPress manager; Node.js and Python apps |
 | <img src="docs/images/icons/migration.svg" width="32" alt=""> | **Migration** | Transfer from a cPanel server over SSH; import cPanel and DirectAdmin backups with domains, files, databases, mailboxes, forwarders and cron |
 | <img src="docs/images/icons/databases.svg" width="32" alt=""> | **Databases** | MariaDB and PostgreSQL databases and users, remote access, phpMyAdmin single sign-on, a one-step wizard, a private Redis |
 | <img src="docs/images/icons/files.svg" width="32" alt=""> | **Files** | File manager with editor, archives, permissions, trash and disk usage; Web Disk (WebDAV); FTP/FTPS logins |

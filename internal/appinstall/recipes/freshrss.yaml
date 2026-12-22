@@ -1,0 +1,33 @@
+# FreshRSS (USR-APP-01, ADR-0175): a feed reader. The release is the project's GitHub tag archive; its SHA-256 was computed from the download
+# over https (the project publishes none). SQLite, so there is no database password to hand over: the database lives in data/, which the app's
+# own data/.htaccess denies to the web. FreshRSS's create-user command takes the password as an argument, so the second step calls the same
+# function in-process with the password from standard input. The app itself is served from p/; the folder's index.php redirects there.
+id: freshrss
+name: FreshRSS
+category: Utilities
+tags: [rss, feeds, reader, news, no-database]
+version: "1.31.0"
+php_min: "8.2"
+php_ext: [pdo_sqlite, curl, xml, mbstring, intl, zip]
+description: "A self-hosted feed reader: follow sites and blogs by RSS or Atom and read them in one place."
+homepage: https://freshrss.org/
+archive:
+  url: https://github.com/FreshRSS/FreshRSS/archive/refs/tags/1.31.0.tar.gz
+  sha256: 028e763d573dcbc3e3f5e6ba7c03a2de5da373ada598aac07f4f43810c8ada84
+  strip: 1
+inputs:
+  - name: site_title
+    label: Name shown on the page
+    default: FreshRSS
+    pattern: "^[A-Za-z0-9][A-Za-z0-9 .,-]{0,39}$"
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_]{3,30}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+install:
+  - argv: [php, cli/do-install.php, "--default-user={{admin_user}}", --auth-type=form, --db-type=sqlite, --environment=production, "--base-url={{url}}/p", "--title={{site_title}}"]
+  - argv: [php, -r, 'require "cli/_cli.php"; $p = rtrim((string) fgets(STDIN), "\r\n"); exit(FreshRSS_user_Controller::createUser("{{admin_user}}", null, $p) ? 0 : 1);']
+    stdin: "{{admin_password}}"

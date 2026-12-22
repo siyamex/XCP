@@ -54,6 +54,8 @@ What is missing for a hosting business:
 
 - [x] B1 **Installer for admins and resellers**: they see the catalogue and every account's installed apps, and install into an account they manage. It is not hidden behind "sign in as the customer".
 - [ ] B2 **More apps**, pinned by version and SHA-256: Drupal, Nextcloud, PrestaShop, OpenCart, Moodle, phpBB, Matomo, Concrete CMS, Backdrop, MyBB, FreshRSS, Kanboard, YOURLS, Dolibarr and others the engine can run (no Composer at install, no services of their own).
+  - [x] phpBB, FreshRSS (ADR-0175);
+  - [ ] the rest; why each is harder: see ADR-0175 (CLI installers that take the password as an argument, web-only installers, no CLI).
 - [ ] B3 **Installed apps**:
   - one list of every install on the account, with its version and a link to the app's admin;
   - a backup of an install (files and database) before an upgrade;
