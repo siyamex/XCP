@@ -25,6 +25,14 @@ type Report struct {
 	Outstanding []Money      `json:"outstanding"` // open invoices, less the credit already on them
 	Overdue     int          `json:"overdue"`     // open invoices past their due date
 	MRR         []Money      `json:"mrr"`         // active subscriptions and add-ons, as a monthly amount
+	Services    []ServiceRow `json:"services"`    // new and cancelled services by month
+}
+
+// ServiceRow counts one month's new services (first orders paid, not refunded) and cancellations (customers who stopped the renewing).
+type ServiceRow struct {
+	Month     string `json:"month"`
+	New       int    `json:"new"`
+	Cancelled int    `json:"cancelled"`
 }
 
 // MonthRow is one month's paid invoices in one currency.
@@ -76,7 +84,7 @@ func reportRange(from, to time.Time) error {
 
 // Report returns the store's figures for invoices paid in [from, to).
 func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.Time) (Report, error) {
-	out := Report{From: from, To: to, Months: []MonthRow{}, Packages: []PackageRow{}, Tax: []TaxRow{}, Outstanding: []Money{}, MRR: []Money{}}
+	out := Report{From: from, To: to, Months: []MonthRow{}, Packages: []PackageRow{}, Tax: []TaxRow{}, Outstanding: []Money{}, MRR: []Money{}, Services: []ServiceRow{}}
 	if err := admin(p); err != nil {
 		return out, err
 	}
@@ -134,8 +142,31 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at < ?`, AwaitingPayment, store.FormatTime(s.now())).Scan(&out.Overdue); err != nil {
 		return out, err
 	}
-	out.MRR, err = s.mrr(ctx)
+	if out.MRR, err = s.mrr(ctx); err != nil {
+		return out, err
+	}
+	out.Services, err = s.serviceCounts(ctx, f, t)
 	return out, err
+}
+
+func (s *Service) serviceCounts(ctx context.Context, f, t string) ([]ServiceRow, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT m, SUM(n), SUM(c) FROM (
+		SELECT substr(paid_at, 1, 7) AS m, 1 AS n, 0 AS c FROM orders WHERE kind = 'new' AND refunded_at IS NULL AND paid_at >= ? AND paid_at < ?
+		UNION ALL SELECT substr(at, 1, 7), 0, 1 FROM subscription_cancellations WHERE at >= ? AND at < ?)
+		GROUP BY m ORDER BY m`, f, t, f, t)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ServiceRow{}
+	for rows.Next() {
+		var r ServiceRow
+		if err := rows.Scan(&r.Month, &r.New, &r.Cancelled); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (s *Service) sums(ctx context.Context, q string, args ...any) ([]Money, error) {

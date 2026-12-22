@@ -41,9 +41,9 @@ What is missing for a hosting business:
 - [ ] A12 **Client area**:
   - [x] one billing page for the customer: profile, invoices (unpaid first, with "pay"), services with next due date, add-ons, upgrade, credit, cancel (ADR-0173);
   - [ ] the same for a reseller's customers (the store sells only the admin's packages; a reseller store needs its own payment keys).
-- [ ] A13 **Reports**:
+- [x] A13 **Reports**:
   - [x] income by month, unpaid and overdue totals, monthly recurring revenue, income by package, tax by country, CSV export (ADR-0173);
-  - [ ] new and cancelled services per month (cancellations have no date stored yet).
+  - [x] new and cancelled services per month (ADR-0173 addendum; cancellation dates kept from now on).
 - [x] A14 **Domain registrars** (ADR-0177):
   - [x] a registrar interface, and one module (Namecheap, which has a sandbox; not tried against it: needs an account);
   - [x] registration when a domain order is paid, and yearly domain renewals with invoices;

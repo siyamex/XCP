@@ -10946,8 +10946,18 @@ components:
         method: { type: string, description: "stripe, paypal, bank, credit, free; empty for orders from before ADR-0170." }
     BillingReport:
       type: object
-      required: [from, to, months, packages, tax, outstanding, overdue, mrr]
+      required: [from, to, months, packages, tax, outstanding, overdue, mrr, services]
       properties:
+        services:
+          type: array
+          description: "New services (first orders paid, not refunded) and cancellations (customers who stopped the renewing) by month."
+          items:
+            type: object
+            required: [month, new, cancelled]
+            properties:
+              month: { type: string }
+              new: { type: integer }
+              cancelled: { type: integer }
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
         months:

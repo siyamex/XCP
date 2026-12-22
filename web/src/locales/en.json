@@ -3954,6 +3954,9 @@
   },
   "reports": {
     "title": "Reports",
+    "servicesTitle": "New and cancelled services",
+    "newServices": "New",
+    "cancelled": "Cancelled",
     "from": "From",
     "to": "To",
     "csv": "Download invoices (CSV)",

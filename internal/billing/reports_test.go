@@ -38,6 +38,9 @@ func TestReportAndCSV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(rep.Services) != 1 || rep.Services[0].New != 1 || rep.Services[0].Cancelled != 0 || rep.Services[0].Month != now.Format("2006-01") {
+		t.Fatalf("services: %+v", rep.Services)
+	}
 	if len(rep.Months) != 1 || rep.Months[0].Invoices != 2 || rep.Months[0].TotalMinor != 1690 || rep.Months[0].TaxMinor != 190 {
 		t.Fatalf("months: %+v", rep.Months)
 	}
@@ -64,5 +67,15 @@ func TestReportAndCSV(t *testing.T) {
 	last := lines[2]
 	if last[6] != `'=HYPERLINK("x")` || last[8] != "DE" || last[11] != "10.00" || last[14] != "1.90" || last[15] != "11.90" {
 		t.Fatalf("csv line: %q", last)
+	}
+	// A cancellation counts in its month; taking it back removes it.
+	for _, cancel := range []bool{true, false} {
+		if err := r.s.SetCancelled(ctx, c, customer(acc), cancel); err != nil {
+			t.Fatal(err)
+		}
+		rep, err := r.s.Report(ctx, r.admin, from, to)
+		if want := map[bool]int{true: 1, false: 0}[cancel]; err != nil || rep.Services[0].Cancelled != want {
+			t.Fatalf("cancelled %v: %+v %v", cancel, rep.Services, err)
+		}
 	}
 }

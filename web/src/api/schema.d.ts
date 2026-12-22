@@ -9943,6 +9943,12 @@ export interface components {
             method?: string;
         };
         BillingReport: {
+            /** @description New services (first orders paid, not refunded) and cancellations (customers who stopped the renewing) by month. */
+            services: {
+                month: string;
+                new: number;
+                cancelled: number;
+            }[];
             /** Format: date-time */
             from: string;
             /** Format: date-time */

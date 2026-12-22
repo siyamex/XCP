@@ -93,3 +93,10 @@ The page now has these cards:
   - Prices saved earlier in such a currency stay until they are next saved.
 - PayPal takes HUF and TWD in whole units only. It now gets `amount / 100` for them (it got the amount in cents before), and it is offered
   for them only when the amount has no cents.
+
+## Addendum (2026-12-22): new and cancelled services
+
+The report also counts, by month, new services (first orders paid and not refunded) and cancellations (customers who stopped the
+renewing). A subscription's row goes with its account, so the date a customer cancelled is kept in its own table
+(`subscription_cancellations`, migration 0107); taking the cancellation back removes it. Cancellations made before this change have no
+date and are not counted.

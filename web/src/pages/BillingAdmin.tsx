@@ -355,6 +355,17 @@ export function ReportsCard() {
               {r.months.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-slate-500">{t("reports.none")}</td></tr>}
             </tbody>
           </table>
+          {r.services.length > 0 && (
+            <>
+              <div className="font-medium">{t("reports.servicesTitle")}</div>
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>{["month", "newServices", "cancelled"].map((k) => <th key={k} className={th}>{t(`reports.${k}`)}</th>)}</tr></thead>
+                <tbody>
+                  {r.services.map((m) => <tr key={m.month} className="border-t border-slate-100 dark:border-slate-800"><td className={td}>{m.month}</td><td className={td}>{m.new}</td><td className={td}>{m.cancelled}</td></tr>)}
+                </tbody>
+              </table>
+            </>
+          )}
           {r.tax.length > 0 && (
             <>
               <div className="font-medium">{t("reports.taxTitle")}</div>

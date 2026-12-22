@@ -806,8 +806,13 @@ func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Princ
 			}
 		}
 		action := "store.cancel_at_end"
+		q := `INSERT OR REPLACE INTO subscription_cancellations (account_id, at) VALUES (?, ?)`
 		if !cancelled {
 			action = "store.resume"
+			q = `DELETE FROM subscription_cancellations WHERE account_id = ? AND ? <> ''`
+		}
+		if _, err := tx.ExecContext(ctx, q, p.Login.AccountID, store.FormatTime(s.now())); err != nil {
+			return err
 		}
 		e := event(c, p, action, p.Login.AccountID, nil)
 		e.TargetType = "subscription"
