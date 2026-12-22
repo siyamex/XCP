@@ -50,6 +50,10 @@ function SettingsCard() {
     mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_key: key, stripe_webhook_secret: hook, site_url: site ?? q.data?.site_url ?? "", seller: seller ?? q.data?.seller, page: page ?? q.data?.page } })),
     onSuccess: () => { setKey(""); setHook(""); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
+  const remove = useMutation({
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { stripe_remove: true, site_url: q.data?.site_url ?? "" } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-settings"] }),
+  });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
   const s = q.data;
@@ -72,8 +76,11 @@ function SettingsCard() {
         </Field>
         <SellerFields value={seller ?? s.seller} onChange={setSeller} />
         <PageFields value={page ?? s.page} onChange={setPage} />
-        <div className="sm:col-span-2"><ErrorAlert error={save.error} /></div>
-        <div><Button type="submit" disabled={save.isPending}>{t("billing.save")}</Button></div>
+        <div className="sm:col-span-2"><ErrorAlert error={save.error ?? remove.error} /></div>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={save.isPending}>{t("billing.save")}</Button>
+          {(s.stripe_key_set || s.stripe_webhook_set) && <Button type="button" variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("billing.confirmRemoveStripe")) && remove.mutate()}>{t("billing.removeStripe")}</Button>}
+        </div>
       </form>
     </Card>
   );

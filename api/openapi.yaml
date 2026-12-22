@@ -11285,6 +11285,7 @@ components:
       properties:
         stripe_key: { type: string }
         stripe_webhook_secret: { type: string }
+        stripe_remove: { type: boolean, description: "Forget both saved Stripe secrets: the store stops taking cards (PayPal and bank transfers stay)." }
         site_url: { type: string }
         seller: { $ref: "#/components/schemas/StoreSeller", description: "Left out: the saved one is kept. Each receipt keeps the seller block it was paid under." }
         page: { $ref: "#/components/schemas/StorePageText", description: "Left out: the saved words are kept." }

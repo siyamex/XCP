@@ -2328,6 +2328,8 @@
       "cancelled": "Cancelled"
     },
     "markPaid": "Mark as paid",
+    "removeStripe": "Remove the Stripe keys",
+    "confirmRemoveStripe": "Stop taking cards through Stripe? Unpaid invoices can still be paid by PayPal or bank transfer if those are set up.",
     "retry": "Try again",
     "confirmPaid": "Mark the order of {{email}} as paid and make the account?",
     "confirmRetry": "Try this order again? It counts as paid, so check Stripe first.",

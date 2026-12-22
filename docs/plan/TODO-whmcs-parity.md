@@ -90,3 +90,5 @@ What is missing for a hosting business:
 - [x] D8 (customer, affiliates) The affiliate card showed a bare "0" before any referral; it now says "nothing yet".
 - [x] D9 (provider, store) Without Stripe the store refused every paid order, though invoices take PayPal and bank transfers: a
   bank-transfer-only provider could not sell. Fixed (ADR-0171 addendum).
+- [x] D10 (provider, store settings) A saved Stripe key could not be removed (an empty field keeps it). Added "Remove the Stripe keys"
+  (ADR-0171 addendum). Tried in the browser: bank-only store, order, invoice with bank details, Mark as paid, the customer signs in.

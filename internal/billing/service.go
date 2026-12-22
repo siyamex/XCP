@@ -321,6 +321,7 @@ type Settings struct {
 type SettingsInput struct {
 	StripeKey     string          `json:"stripe_key"`
 	StripeWebhook string          `json:"stripe_webhook_secret"`
+	StripeRemove  bool            `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
 	SiteURL       string          `json:"site_url"`
 	Seller        *Seller         `json:"seller"`     // nil keeps the saved one
 	Page          *Page           `json:"page"`       // nil keeps the saved one
@@ -364,6 +365,9 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	st, err := s.stored(ctx)
 	if err != nil {
 		return Settings{}, err
+	}
+	if in.StripeRemove {
+		st.KeySealed, st.WebhookSealed = nil, nil
 	}
 	if k := strings.TrimSpace(in.StripeKey); k != "" {
 		if !strings.HasPrefix(k, "sk_") && !strings.HasPrefix(k, "rk_") {

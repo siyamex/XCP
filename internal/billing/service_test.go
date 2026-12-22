@@ -414,8 +414,12 @@ func TestBankTransferOnlyStore(t *testing.T) {
 	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.s.SaveSettings(ctx, auth.Client{}, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 7, GraceDays: 3, Bank: "IBAN DE00 1234"}}); err != nil {
+	r.configure() // Stripe was set up once, then the provider turns it off
+	if _, err := r.s.SaveSettings(ctx, auth.Client{}, r.admin, SettingsInput{StripeRemove: true, SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 7, GraceDays: 3, Bank: "IBAN DE00 1234"}}); err != nil {
 		t.Fatal(err)
+	}
+	if g, _ := r.s.GetSettings(ctx, r.admin); g.KeySet || g.WebhookSet {
+		t.Fatalf("Stripe still set: %+v", g)
 	}
 	res, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PBIG", Email: "e@example.com", Username: "fay", Domain: "fay.example.com", Password: "a long enough password 1"})
 	if err != nil || res.Status != AwaitingPayment || res.CheckoutURL != "" {

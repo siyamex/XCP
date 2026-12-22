@@ -97,3 +97,8 @@ the same: without Stripe, an order that PayPal or a bank transfer can pay is rec
 makes the account as before. Only when no way to pay is set up is the order refused (409 payments_off).
 
 Unpaid orders are not cancelled after a while, so a bank transfer can take days; the admin cancels one by hand.
+
+Also found then (TODO D10): once a Stripe key was saved it could not be removed, because an empty field keeps the saved key. The settings
+take `stripe_remove`, and the Stripe card has a "Remove the Stripe keys" button; PayPal is turned off by clearing its client id, as
+before. When Stripe is set up but can't open a payment page, the order still goes to "needs attention" rather than falling back to the
+invoice; that's left as it was.

@@ -10291,6 +10291,8 @@ export interface components {
         BillingSettingsInput: {
             stripe_key?: string;
             stripe_webhook_secret?: string;
+            /** @description Forget both saved Stripe secrets: the store stops taking cards (PayPal and bank transfers stay). */
+            stripe_remove?: boolean;
             site_url: string;
             /** @description Left out: the saved one is kept. Each receipt keeps the seller block it was paid under. */
             seller?: components["schemas"]["StoreSeller"];
