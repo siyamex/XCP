@@ -138,6 +138,7 @@ GET /billing/accounts/{id}/profile getAccountBillingProfile 200
 GET /billing/addons listAddons 200
 GET /billing/coupons listCoupons 200
 GET /billing/domain-prices listDomainPrices 200
+GET /billing/domain-registrations listDomainRegistrations 200
 GET /billing/invoices.csv billingInvoicesCsv 200
 GET /billing/orders listBillingOrders 200
 GET /billing/prices listBillingPrices 200

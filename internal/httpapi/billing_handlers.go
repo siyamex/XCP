@@ -275,6 +275,15 @@ func (s *Server) listDomainPrices(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+func (s *Server) listDomainRegistrations(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.DomainRegistrations(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
 func (s *Server) putDomainPrice(w http.ResponseWriter, r *http.Request) error {
 	var in billing.DomainPrice
 	if err := decodeJSON(w, r, &in); err != nil {

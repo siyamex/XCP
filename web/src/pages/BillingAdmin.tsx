@@ -26,18 +26,20 @@ export function MoreSettingsCard() {
   const [tax, setTax] = useState<Tax>();
   const [inv, setInv] = useState<Invoicing>();
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
+  const [rg, setRG] = useState<{ kind: string; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp } }));
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, registrar: rg } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setRG(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
   const tx: Tax = tax ?? s.tax ?? { exclusive: false, country: "", reverse_charge: false, rules: [] };
   const iv: Invoicing = inv ?? s.invoicing ?? { days_before: 0, grace_days: 3, terminate_days: 0, bank: "" };
   const p = pp ?? { client_id: s.paypal?.client_id ?? "", secret: "", sandbox: s.paypal?.sandbox ?? false };
+  const g = rg ?? { kind: s.registrar?.kind ?? "", api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
@@ -84,8 +86,25 @@ export function MoreSettingsCard() {
           <Field id="pp-secret" label={t("billing2.paypalSecret")}><Input id="pp-secret" type="password" autoComplete="new-password" placeholder={s.paypal?.secret_set ? t("billing.keep") : ""} value={p.secret} onChange={(e) => setPP({ ...p, secret: e.target.value })} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sandbox} onChange={(e) => setPP({ ...p, sandbox: e.target.checked })} />{t("billing2.sandbox")}</label>
         </fieldset>
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-1 font-medium">{t("registrar.title")}</legend>
+          <p className="text-sm text-slate-500 sm:col-span-2">{t("registrar.help")}</p>
+          <Field id="rg-kind" label={t("registrar.kind")}>
+            <select id="rg-kind" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={g.kind} onChange={(e) => setRG({ ...g, kind: e.target.value })}>
+              <option value="">{t("registrar.byHand")}</option>
+              <option value="namecheap">Namecheap</option>
+            </select>
+          </Field>
+          {g.kind === "namecheap" && <>
+            <Field id="rg-user" label={t("registrar.apiUser")}><Input id="rg-user" autoComplete="off" value={g.api_user} onChange={(e) => setRG({ ...g, api_user: e.target.value })} /></Field>
+            <Field id="rg-name" label={t("registrar.username")}><Input id="rg-name" autoComplete="off" placeholder={g.api_user} value={g.username} onChange={(e) => setRG({ ...g, username: e.target.value })} /></Field>
+            <Field id="rg-ip" label={t("registrar.clientIP")}><Input id="rg-ip" autoComplete="off" placeholder="203.0.113.5" value={g.client_ip} onChange={(e) => setRG({ ...g, client_ip: e.target.value })} /></Field>
+            <Field id="rg-key" label={t("registrar.apiKey")}><Input id="rg-key" type="password" autoComplete="new-password" placeholder={s.registrar?.key_set ? t("billing.keep") : ""} value={g.api_key} onChange={(e) => setRG({ ...g, api_key: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.sandbox} onChange={(e) => setRG({ ...g, sandbox: e.target.checked })} />{t("registrar.sandbox")}</label>
+          </>}
+        </fieldset>
         <ErrorAlert error={save.error} />
-        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp)}>{t("billing.save")}</Button>
+        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !rg)}>{t("billing.save")}</Button>
       </form>
     </Card>
   );
@@ -351,6 +370,34 @@ export function ReportsCard() {
             </ul>
           )}
         </>
+      )}
+    </Card>
+  );
+}
+
+/** The domains sold here and when each ends (ADR-0177). */
+export function DomainRegistrationsCard() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["billing-domain-registrations"], queryFn: () => unwrap(api.GET("/billing/domain-registrations")), retry: false });
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("registrar.listTitle")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("registrar.listHelp")}</p>
+      {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
+        <table className="w-full text-left text-sm">
+          <thead className="text-slate-500"><tr>{["colDomain", "colHolder", "colRegistrar", "colEnds"].map((k) => <th key={k} className="py-2 font-medium">{t(`registrar.${k}`)}</th>)}</tr></thead>
+          <tbody>
+            {q.data.items.map((d) => (
+              <tr key={d.domain} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-2 font-medium">{d.domain}{d.status === "expired" && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("registrar.expired")}</span>}</td>
+                <td className="py-2">{d.email}</td>
+                <td className="py-2">{d.registrar || t("registrar.byHand")}</td>
+                <td className="py-2">{fmtDate(d.expires_at)}</td>
+              </tr>
+            ))}
+            {q.data.items.length === 0 && <tr><td colSpan={4} className="py-3 text-slate-500">{t("registrar.none")}</td></tr>}
+          </tbody>
+        </table>
       )}
     </Card>
   );

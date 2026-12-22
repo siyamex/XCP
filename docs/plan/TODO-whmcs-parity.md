@@ -44,10 +44,10 @@ What is missing for a hosting business:
 - [ ] A13 **Reports**:
   - [x] income by month, unpaid and overdue totals, monthly recurring revenue, income by package, tax by country, CSV export (ADR-0173);
   - [ ] new and cancelled services per month (cancellations have no date stored yet).
-- [ ] A14 **Domain registrars**:
-  - a registrar interface, and one module (Namecheap, which has a sandbox);
-  - registration when a domain order is paid, and yearly domain renewals with invoices;
-  - with no registrar, it stays manual (exists).
+- [x] A14 **Domain registrars** (ADR-0177):
+  - [x] a registrar interface, and one module (Namecheap, which has a sandbox; not tried against it: needs an account);
+  - [x] registration when a domain order is paid, and yearly domain renewals with invoices;
+  - [x] with no registrar, it stays manual (exists; now also for renewals).
 - [ ] A15 **Affiliates**: a referral link per customer, a commission (percent of the first payment or of every payment), and a balance the admin pays out by hand.
 
 ## B. App installer

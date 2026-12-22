@@ -7,7 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
-import { AccountBilling, AddonsAdminCard, CouponsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
+import { AccountBilling, AddonsAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -30,6 +30,7 @@ export function BillingPage() {
       <CouponsCard />
       <SubscriptionsCard />
       <DomainPricesCard />
+      <DomainRegistrationsCard />
       <OrdersCard />
     </div>
   );
@@ -167,7 +168,7 @@ function OrdersCard() {
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
-        {o.kind === "domain" && o.status === "paid" && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
+        {(o.kind === "domain" || o.kind === "domain_renewal") && (o.status === "paid" || o.status === "needs_attention") && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
         {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && o.status !== "cancelled" && <>
           <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: false })}>{t("billing.refund")}</Button>
           {o.account_id && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing2.confirmRefundCredit", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: true })}>{t("billing2.refundCredit")}</Button>}

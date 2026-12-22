@@ -2296,12 +2296,12 @@ paths:
     post:
       tags: [server]
       summary: Buy a domain for some years (public)
-      description: "ADR-0141. Opens a Stripe Checkout like a hosting order. The domain is registered by hand at the owner's registrar after the payment: the order stays paid until the admin marks it registered, and the customer is written to at both steps. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked."
+      description: "ADR-0141, ADR-0177. Opens a Stripe Checkout like a hosting order. After the payment the registrar set in the billing settings registers the domain; with none, it is registered by hand and the order stays paid until the admin marks it registered. The customer is written to at both steps. With a registrar, buyer is required with a name, address, city, postcode, country and a phone like +1.5555551234. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked."
       operationId: orderDomain
       security: []
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 }, buyer: { $ref: "#/components/schemas/BillingProfile" } } } } }
       responses:
         "201": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -2536,11 +2536,21 @@ paths:
         "204": { description: Removed. }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /billing/domain-registrations:
+    get:
+      tags: [server]
+      summary: The domains sold here, those ending soonest first (admin only)
+      description: "ADR-0177. Each domain's holder email, registrar ('' when registered by hand), state and end. A renewal invoice is raised 30 days before the end; past it, unpaid, the domain is expired."
+      operationId: listDomainRegistrations
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The domains., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DomainRegistration" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/orders/{id}/registered:
     post:
       tags: [server]
-      summary: Mark a paid domain order as registered
-      description: "After registering the name at the registrar. The order turns active and the customer gets a mail. 409 not_paid for an order that is not a paid, unregistered domain order."
+      summary: Mark a paid domain order or domain renewal as done
+      description: "After registering or renewing the name at the registrar by hand, or after the registrar refused and the admin did it there. The order turns active, the domain's paid time is extended and the customer gets a mail. 409 not_paid for an order that is not a paid (or needs-attention) domain order."
       operationId: markDomainRegistered
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
@@ -11147,6 +11157,27 @@ components:
             client_id: { type: string }
             secret_set: { type: boolean }
             sandbox: { type: boolean }
+        registrar:
+          type: object
+          required: [kind, api_user, username, client_ip, key_set, sandbox]
+          properties:
+            kind: { type: string, description: "namecheap, or empty when domains are registered by hand" }
+            api_user: { type: string }
+            username: { type: string }
+            client_ip: { type: string }
+            key_set: { type: boolean }
+            sandbox: { type: boolean }
+    DomainRegistration:
+      type: object
+      required: [domain, email, account_id, registrar, status, registered_at, expires_at]
+      properties:
+        domain: { type: string }
+        email: { type: string }
+        account_id: { type: string }
+        registrar: { type: string }
+        status: { type: string, enum: [active, expired] }
+        registered_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
     BillingSettingsInput:
       type: object
       additionalProperties: false
@@ -11166,6 +11197,17 @@ components:
           properties:
             client_id: { type: string }
             secret: { type: string }
+            sandbox: { type: boolean }
+        registrar:
+          type: object
+          additionalProperties: false
+          description: "ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user."
+          properties:
+            kind: { type: string }
+            api_user: { type: string }
+            username: { type: string }
+            client_ip: { type: string }
+            api_key: { type: string }
             sandbox: { type: boolean }
     BillingPriceInput:
       type: object

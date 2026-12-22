@@ -19,6 +19,7 @@ import (
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/ids"
+	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
 )
@@ -257,13 +258,14 @@ func (s *Service) SearchDomain(ctx context.Context, c auth.Client, name string) 
 
 // DomainOrderInput is a visitor buying a domain for some years.
 type DomainOrderInput struct {
-	Domain string `json:"domain"`
-	Email  string `json:"email"`
-	Years  int    `json:"years"`
+	Domain string   `json:"domain"`
+	Email  string   `json:"email"`
+	Years  int      `json:"years"`
+	Buyer  *Profile `json:"buyer"` // the domain holder; required, with an address and phone, when a registrar is set
 }
 
-// PlaceDomain records the order and opens the Stripe page. The domain is registered by hand at the owner's registrar after the payment (see
-// ADR-0141): the order stays "paid" until the admin marks it registered.
+// PlaceDomain records the order and opens the Stripe page. After the payment the registrar that is set registers the domain (ADR-0177); with
+// none, it is registered by hand (ADR-0141) and the order stays "paid" until the admin marks it registered.
 func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrderInput) (OrderResult, error) {
 	if err := s.limit(c); err != nil {
 		return OrderResult{}, err
@@ -277,6 +279,21 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	}
 	if in.Years < 1 || in.Years > 10 {
 		return OrderResult{}, bad("years", "1 to 10 years")
+	}
+	var buyer Profile
+	if in.Buyer != nil {
+		if buyer, err = cleanProfile(*in.Buyer); err != nil {
+			return OrderResult{}, err
+		}
+	}
+	reg, _, err := s.registrar(ctx)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	if reg != nil {
+		if err := checkRegistrant(buyer); err != nil {
+			return OrderResult{}, err
+		}
 	}
 	domain, tld, err := registrable(in.Domain)
 	if err != nil {
@@ -319,8 +336,8 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	id := ids.New()
 	name := "Domain " + domain
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind)
-			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain')`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now())); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer)
+			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer)); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.domain_order", id, map[string]any{"domain": domain, "years": in.Years, "amount_minor": amount}))
@@ -348,32 +365,232 @@ func yearsText(n int) string {
 	return strconv.Itoa(n) + " years"
 }
 
-// MarkRegistered is the admin saying the domain was registered at the registrar: the order turns active and the customer is written to.
+// MarkRegistered is the admin saying the domain was registered, or renewed, at the registrar by hand: the order turns active, the domain's
+// paid time is extended and the customer is written to.
 func (s *Service) MarkRegistered(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
 	if err := admin(p); err != nil {
 		return err
 	}
-	var email, domain string
-	err := s.db.R.QueryRowContext(ctx, `SELECT email, domain FROM orders WHERE id = ? AND kind = 'domain'`, id).Scan(&email, &domain)
+	return s.domainDone(ctx, c, p, id, "")
+}
+
+// domainPaid registers or renews a paid domain at the registrar; with none, it waits for the admin.
+func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email string, r jobs.Reporter) (any, error) {
+	reg, name, err := s.registrar(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if reg == nil {
+		if kind == "domain" {
+			s.notify(ctx, email, "Payment received for "+domain, "We received your payment for the domain "+domain+" and are registering it. You will get another email when it is done.\n")
+		} else {
+			s.notify(ctx, email, "Payment received for "+domain, "We received your payment for renewing the domain "+domain+". You will get another email when it is done.\n")
+		}
+		return "waiting for the registration", nil
+	}
+	var years int
+	var raw string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT years, buyer FROM orders WHERE id = ?`, orderID).Scan(&years, &raw); err != nil {
+		return nil, err
+	}
+	if kind == "domain" {
+		var buyer Profile
+		if raw != "" {
+			if err := json.Unmarshal([]byte(raw), &buyer); err != nil {
+				return nil, jobs.Permanent(err)
+			}
+		}
+		r.Logf("registering %s for %d years at %s", domain, years, name)
+		err = reg.Register(ctx, domain, years, buyer, email)
+	} else {
+		r.Logf("renewing %s for %d years at %s", domain, years, name)
+		err = reg.Renew(ctx, domain, years)
+	}
+	if err != nil {
+		// Not retried: the registrar may have done it after all. The admin checks there and marks it done by hand.
+		return nil, jobs.Permanent(s.attentionErr(ctx, orderID, "the registrar: "+err.Error()))
+	}
+	return nil, s.domainDone(ctx, auth.Client{RequestID: "registrar"}, system, orderID, name)
+}
+
+// domainDone records a registered or renewed domain: the order turns active and the domain's paid time is extended by the order's years.
+func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Principal, id, registrar string) error {
+	var kind, domain, email, account, buyer string
+	var years int
+	err := s.db.R.QueryRowContext(ctx, `SELECT kind, domain, email, account_id, buyer, years FROM orders WHERE id = ? AND kind IN ('domain', 'domain_renewal')`, id).
+		Scan(&kind, &domain, &email, &account, &buyer, &years)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	now := s.now()
+	var until time.Time
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ? WHERE id = ? AND status = ?`, Active, id, Paid)
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '' WHERE id = ? AND status IN (?, ?)`, Active, id, Paid, NeedsAttention)
 		if err != nil {
 			return err
 		}
 		if n, _ := r.RowsAffected(); n == 0 {
 			return apperr.NewConflict("not_paid", "only a paid, not yet registered domain order can be marked registered")
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "store.domain_registered", id, map[string]any{"domain": domain}))
+		action := "store.domain_registered"
+		if kind == "domain" {
+			until = now.AddDate(years, 0, 0)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO domain_registrations (domain, email, account_id, buyer, registrar, status, registered_at, expires_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
+				ON CONFLICT (domain) DO UPDATE SET email = excluded.email, account_id = excluded.account_id, buyer = excluded.buyer, registrar = excluded.registrar,
+				status = 'active', registered_at = excluded.registered_at, expires_at = excluded.expires_at`,
+				domain, email, account, buyer, registrar, store.FormatTime(now), store.FormatTime(until)); err != nil {
+				return err
+			}
+		} else {
+			action = "store.domain_renewed"
+			var exp string
+			if err := tx.QueryRowContext(ctx, `SELECT expires_at FROM domain_registrations WHERE domain = ?`, domain).Scan(&exp); err != nil {
+				return err
+			}
+			from, err := store.ParseTime(exp)
+			if err != nil {
+				return err
+			}
+			until = from.AddDate(years, 0, 0) // a renewal adds to the old end, even when it is paid late
+			if _, err := tx.ExecContext(ctx, `UPDATE domain_registrations SET status = 'active', expires_at = ? WHERE domain = ?`, store.FormatTime(until), domain); err != nil {
+				return err
+			}
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, action, id, map[string]any{"domain": domain, "registrar": registrar, "until": store.FormatTime(until)}))
 	})
 	if err != nil {
 		return err
 	}
-	s.notify(ctx, email, "Your domain "+domain+" is registered", "Your domain "+domain+" is registered.\n\nPoint its name servers where this host tells you, or ask us to set it up.\n")
+	if kind == "domain" {
+		s.notify(ctx, email, "Your domain "+domain+" is registered", "Your domain "+domain+" is registered until "+until.Format("2 January 2006")+".\n\nPoint its name servers where this host tells you, or ask us to set it up.\n")
+	} else {
+		s.notify(ctx, email, "Your domain "+domain+" is renewed", "Your domain "+domain+" is renewed until "+until.Format("2 January 2006")+".\n")
+	}
 	return nil
+}
+
+// domainNoticeDays: a domain's renewal invoice is raised this long before it expires, whatever the hosting invoices' setting, so a late
+// payment never loses the name.
+const domainNoticeDays = 30
+
+// domainRenewals marks domains past their end as expired and raises the renewal invoice of each domain that ends within domainNoticeDays,
+// once per period (the invoice is due the day the domain ends).
+func (s *Service) domainRenewals(ctx context.Context, r jobs.Reporter) (int, error) {
+	now := s.now()
+	if _, err := s.db.W.ExecContext(ctx, `UPDATE domain_registrations SET status = 'expired' WHERE status = 'active' AND expires_at < ?`, store.FormatTime(now)); err != nil {
+		return 0, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT domain, email, account_id, buyer, expires_at FROM domain_registrations d WHERE status = 'active' AND expires_at < ?
+		AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.kind = 'domain_renewal' AND o.domain = d.domain AND (o.due_at = d.expires_at OR o.status IN (?, ?, ?)))`,
+		store.FormatTime(now.AddDate(0, 0, domainNoticeDays)), AwaitingPayment, Paid, NeedsAttention)
+	if err != nil {
+		return 0, err
+	}
+	type due struct{ domain, email, account, buyer, expires string }
+	var list []due
+	for rows.Next() {
+		var d due
+		if err := rows.Scan(&d.domain, &d.email, &d.account, &d.buyer, &d.expires); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		list = append(list, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, d := range list {
+		_, tld, err := registrable(d.domain)
+		if err != nil {
+			r.Logf("domain %s: %v", d.domain, err)
+			continue
+		}
+		pr, ok, err := s.domainPrice(ctx, tld)
+		if err != nil {
+			return n, err
+		}
+		if !ok {
+			r.Logf("domain %s: .%s has no price, so no renewal invoice was raised", d.domain, tld)
+			continue
+		}
+		var buyer Profile
+		if d.buyer != "" {
+			_ = json.Unmarshal([]byte(d.buyer), &buyer)
+		}
+		ch, err := s.chargeFor(ctx, pr.PriceMinor, 0, buyer)
+		if err != nil {
+			return n, err
+		}
+		lines, _ := json.Marshal([]Line{{Description: "Domain renewal: " + d.domain + ", 1 year", AmountMinor: pr.PriceMinor}})
+		id := ids.New()
+		var left int64
+		err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, lines, years)
+				VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain_renewal', ?, ?, ?, ?, 1)`, id, "Domain "+d.domain, d.email, d.domain, ch.TotalMinor, pr.Currency, AwaitingPayment,
+				store.FormatTime(now), d.account, d.buyer, d.expires, string(lines)); err != nil {
+				return err
+			}
+			if err := setCharge(ctx, tx, id, ch); err != nil {
+				return err
+			}
+			if left, err = s.applyCredit(ctx, tx, id); err != nil {
+				return err
+			}
+			return s.audit.RecordTx(ctx, tx, event(auth.Client{RequestID: "invoices"}, system, "store.domain_renewal_invoice", id, map[string]any{"domain": d.domain}))
+		})
+		if err != nil {
+			return n, err
+		}
+		n++
+		if left == 0 {
+			if err := s.markPaid(ctx, auth.Client{RequestID: "invoices"}, system, id, "", "", 0, "", "credit"); err != nil {
+				return n, err
+			}
+			continue
+		}
+		until, _ := store.ParseTime(d.expires)
+		s.notify(ctx, d.email, "New invoice: renewal of "+d.domain, "Your domain "+d.domain+" ends on "+until.Format("2 January 2006")+". Renewing it for a year costs "+money(left, pr.Currency)+
+			".\n\nView and pay the invoice at "+s.payURL(ctx, id)+"\n\nIf it is not paid by then, the domain may be lost.\n")
+	}
+	return n, nil
+}
+
+// DomainRegistration is a domain sold here.
+type DomainRegistration struct {
+	Domain       string    `json:"domain"`
+	Email        string    `json:"email"`
+	AccountID    string    `json:"account_id"`
+	Registrar    string    `json:"registrar"` // "" when registered by hand
+	Status       string    `json:"status"`    // active or expired
+	RegisteredAt time.Time `json:"registered_at"`
+	ExpiresAt    time.Time `json:"expires_at"`
+}
+
+// DomainRegistrations lists the domains sold here, those ending soonest first, for the admin.
+func (s *Service) DomainRegistrations(ctx context.Context, p *auth.Principal) ([]DomainRegistration, error) {
+	if err := admin(p); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT domain, email, account_id, registrar, status, registered_at, expires_at FROM domain_registrations ORDER BY expires_at, domain`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DomainRegistration{}
+	for rows.Next() {
+		var d DomainRegistration
+		var reg, exp string
+		if err := rows.Scan(&d.Domain, &d.Email, &d.AccountID, &d.Registrar, &d.Status, &reg, &exp); err != nil {
+			return nil, err
+		}
+		d.RegisteredAt, _ = store.ParseTime(reg)
+		d.ExpiresAt, _ = store.ParseTime(exp)
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }

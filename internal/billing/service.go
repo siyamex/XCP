@@ -68,9 +68,13 @@ type Service struct {
 	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
 	rdap  *rdap
 	now   func() time.Time
-	// paypalAPI replaces PayPal's address (tests).
-	paypalAPI string
+	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
+	paypalAPI    string
+	registrarAPI string
 }
+
+// UseRegistrarAPI points registrar calls at another address ("" for the registrar's own).
+func (s *Service) UseRegistrarAPI(base string) { s.registrarAPI = base }
 
 // UsePayPalAPI points PayPal calls at another address ("" for PayPal's own).
 func (s *Service) UsePayPalAPI(base string) { s.paypalAPI = strings.TrimRight(base, "/") }
@@ -283,14 +287,15 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 // ---- Stripe settings ----
 
 type stored struct {
-	KeySealed     []byte     `json:"key"`
-	WebhookSealed []byte     `json:"webhook"`
-	SiteURL       string     `json:"site_url"`
-	Seller        Seller     `json:"seller"`
-	Page          Page       `json:"page"`
-	Tax           Tax        `json:"tax"`
-	Invoicing     *Invoicing `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
-	PayPal        *PayPal    `json:"paypal,omitempty"`
+	KeySealed     []byte         `json:"key"`
+	WebhookSealed []byte         `json:"webhook"`
+	SiteURL       string         `json:"site_url"`
+	Seller        Seller         `json:"seller"`
+	Page          Page           `json:"page"`
+	Tax           Tax            `json:"tax"`
+	Invoicing     *Invoicing     `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
+	PayPal        *PayPal        `json:"paypal,omitempty"`
+	Registrar     *RegistrarConf `json:"registrar,omitempty"`
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -307,18 +312,20 @@ type Settings struct {
 		SecretSet bool   `json:"secret_set"`
 		Sandbox   bool   `json:"sandbox"`
 	} `json:"paypal"`
+	Registrar RegistrarView `json:"registrar"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
 type SettingsInput struct {
-	StripeKey     string       `json:"stripe_key"`
-	StripeWebhook string       `json:"stripe_webhook_secret"`
-	SiteURL       string       `json:"site_url"`
-	Seller        *Seller      `json:"seller"`    // nil keeps the saved one
-	Page          *Page        `json:"page"`      // nil keeps the saved one
-	Tax           *Tax         `json:"tax"`       // nil keeps the saved one
-	Invoicing     *Invoicing   `json:"invoicing"` // nil keeps the saved one
-	PayPal        *PayPalInput `json:"paypal"`    // nil keeps the saved one
+	StripeKey     string          `json:"stripe_key"`
+	StripeWebhook string          `json:"stripe_webhook_secret"`
+	SiteURL       string          `json:"site_url"`
+	Seller        *Seller         `json:"seller"`    // nil keeps the saved one
+	Page          *Page           `json:"page"`      // nil keeps the saved one
+	Tax           *Tax            `json:"tax"`       // nil keeps the saved one
+	Invoicing     *Invoicing      `json:"invoicing"` // nil keeps the saved one
+	PayPal        *PayPalInput    `json:"paypal"`    // nil keeps the saved one
+	Registrar     *RegistrarInput `json:"registrar"` // nil keeps the saved one
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -336,7 +343,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx)}
+	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar)}
 	if st.PayPal != nil {
 		out.PayPal.ClientID, out.PayPal.SecretSet, out.PayPal.Sandbox = st.PayPal.ClientID, len(st.PayPal.SecretSealed) > 0, st.PayPal.Sandbox
 	}
@@ -384,6 +391,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.PayPal != nil {
 		if err := s.setPayPal(&st, *in.PayPal); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Registrar != nil {
+		if err := s.setRegistrar(&st, *in.Registrar); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -845,9 +857,8 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	if o.Status != Paid {
 		return "nothing to do", nil
 	}
-	if o.Kind == "domain" { // registered by hand at the registrar: the order stays "paid" until the admin marks it registered
-		s.notify(ctx, o.Email, "Payment received for "+o.Domain, "We received your payment for the domain "+o.Domain+" and are registering it. You will get another email when it is done.\n")
-		return "waiting for the registration", nil
+	if o.Kind == "domain" || o.Kind == "domain_renewal" {
+		return s.domainPaid(ctx, in.OrderID, o.Kind, o.Domain, o.Email, r)
 	}
 	owner, err := s.owner(ctx)
 	if err != nil {

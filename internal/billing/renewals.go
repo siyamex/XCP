@@ -394,6 +394,11 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 		return nil, err
 	}
 	issued += addons
+	domains, err := s.domainRenewals(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	issued += domains
 	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -inv.GraceDays)))
 	if err != nil {
 		return nil, err

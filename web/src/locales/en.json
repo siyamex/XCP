@@ -2271,7 +2271,7 @@
     "sumAttention": "Orders needing attention",
     "sumRegister": "Domains to register",
     "domains": "Domains for sale",
-    "domainsHelp": "Visitors can search a name on the store page (asked of the public registries) and buy it for a year or more. After the payment the order waits here: register the name at your registrar, then mark it registered, and the customer is written to.",
+    "domainsHelp": "Visitors can search a name on the store page (asked of the public registries) and buy it for a year or more. With a registrar set (above, with tax and PayPal), it is registered after the payment. Without one, the order waits here: register the name at your registrar, then mark it registered, and the customer is written to.",
     "perYear": "per year",
     "tld": "Ending",
     "addTld": "Add or change",
@@ -2279,7 +2279,7 @@
     "noDomains": "No endings for sale yet. Add com, for example.",
     "confirmDeleteTld": "Stop selling .{{tld}}?",
     "markRegistered": "Mark registered",
-    "confirmRegistered": "Have you registered {{domain}} at your registrar? The customer will be told it is done.",
+    "confirmRegistered": "Have you registered or renewed {{domain}} at your registrar? The customer will be told it is done.",
     "refund": "Refund",
     "refunded": "Refunded",
     "confirmRefund": "Give {{amount}} back to {{email}} by the way it was paid (card or PayPal)? This does not suspend or change the account.",
@@ -2405,6 +2405,9 @@
     "coupon": "Coupon code",
     "apply": "Apply",
     "details": "Details for the invoice (optional)",
+    "holder": "Who holds the domain",
+    "holderHelp": "The domain is registered in this name. Registrars need the name, street address, city, postcode, country and a phone number.",
+    "holderPhone": "Phone, like +1.5555551234",
     "detailsHelp": "A company with a valid EU VAT number in another EU country pays no VAT here (reverse charge). You can add or change these later under My plan.",
     "discount": "Coupon: {{amount}} off"
   },
@@ -3789,6 +3792,25 @@
     "country": "Country (2 letters)",
     "phone": "Phone"
   },
+  "registrar": {
+    "title": "Domain registrar",
+    "help": "With a registrar, a paid domain is registered there at once, and a paid renewal renews it. Without one, you register it by hand and mark the order done. Namecheap: turn on API access in your account, allow this server's public IPv4 address, and try it first with a sandbox account.",
+    "kind": "Registrar",
+    "byHand": "None: by hand",
+    "apiUser": "API user",
+    "username": "User name (if not the API user)",
+    "clientIP": "This server's public IPv4 address",
+    "apiKey": "API key",
+    "sandbox": "Sandbox (test) account",
+    "listTitle": "Domains sold",
+    "listHelp": "A renewal invoice goes out 30 days before a domain ends, due on the day it ends. Unpaid past its end, a domain is marked expired.",
+    "colDomain": "Domain",
+    "colHolder": "Holder",
+    "colRegistrar": "Registrar",
+    "colEnds": "Ends",
+    "expired": "expired",
+    "none": "No domains sold yet."
+  },
   "addons": {
     "title": "Add-ons",
     "buy": "Add",
@@ -3851,7 +3873,7 @@
     "add": "Add add-on"
   },
   "billing2": {
-    "moreTitle": "Tax, invoices and PayPal",
+    "moreTitle": "Tax, invoices, PayPal and domain registrar",
     "tax": "Tax",
     "taxHelp": "One rate per country (two letters), or * for everyone else. Prices include the tax unless you tick the box. With your own country set, a company from another EU country with a VAT number pays no VAT (reverse charge).",
     "exclusive": "Add tax on top of prices",

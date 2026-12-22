@@ -2139,7 +2139,7 @@ export interface paths {
         put?: never;
         /**
          * Buy a domain for some years (public)
-         * @description ADR-0141. Opens a Stripe Checkout like a hosting order. The domain is registered by hand at the owner's registrar after the payment: the order stays paid until the admin marks it registered, and the customer is written to at both steps. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked.
+         * @description ADR-0141, ADR-0177. Opens a Stripe Checkout like a hosting order. After the payment the registrar set in the billing settings registers the domain; with none, it is registered by hand and the order stays paid until the admin marks it registered. The customer is written to at both steps. With a registrar, buyer is required with a name, address, city, postcode, country and a phone like +1.5555551234. 409 domain_unavailable when the name is taken, being bought by someone else, or its availability could not be checked.
          */
         post: operations["orderDomain"];
         delete?: never;
@@ -2415,6 +2415,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/domain-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The domains sold here, those ending soonest first (admin only)
+         * @description ADR-0177. Each domain's holder email, registrar ('' when registered by hand), state and end. A renewal invoice is raised 30 days before the end; past it, unpaid, the domain is expired.
+         */
+        get: operations["listDomainRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/orders/{id}/registered": {
         parameters: {
             query?: never;
@@ -2425,8 +2445,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark a paid domain order as registered
-         * @description After registering the name at the registrar. The order turns active and the customer gets a mail. 409 not_paid for an order that is not a paid, unregistered domain order.
+         * Mark a paid domain order or domain renewal as done
+         * @description After registering or renewing the name at the registrar by hand, or after the registrar refused and the admin did it there. The order turns active, the domain's paid time is extended and the customer gets a mail. 409 not_paid for an order that is not a paid (or needs-attention) domain order.
          */
         post: operations["markDomainRegistered"];
         delete?: never;
@@ -10135,6 +10155,27 @@ export interface components {
                 secret_set: boolean;
                 sandbox: boolean;
             };
+            registrar?: {
+                /** @description namecheap, or empty when domains are registered by hand */
+                kind: string;
+                api_user: string;
+                username: string;
+                client_ip: string;
+                key_set: boolean;
+                sandbox: boolean;
+            };
+        };
+        DomainRegistration: {
+            domain: string;
+            email: string;
+            account_id: string;
+            registrar: string;
+            /** @enum {string} */
+            status: "active" | "expired";
+            /** Format: date-time */
+            registered_at: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         BillingSettingsInput: {
             stripe_key?: string;
@@ -10151,6 +10192,15 @@ export interface components {
             paypal?: {
                 client_id?: string;
                 secret?: string;
+                sandbox?: boolean;
+            };
+            /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
+            registrar?: {
+                kind?: string;
+                api_user?: string;
+                username?: string;
+                client_ip?: string;
+                api_key?: string;
                 sandbox?: boolean;
             };
         };
@@ -16601,6 +16651,7 @@ export interface operations {
                     domain: string;
                     email: string;
                     years?: number;
+                    buyer?: components["schemas"]["BillingProfile"];
                 };
             };
         };
@@ -17119,6 +17170,29 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listDomainRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DomainRegistration"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     markDomainRegistered: {

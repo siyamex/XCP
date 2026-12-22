@@ -188,9 +188,11 @@ function DomainCard() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [years, setYears] = useState(1);
+  const [holder, setHolder] = useState<Profile>({});
+  const h = (k: keyof Profile) => (e: { target: { value: string } }) => setHolder({ ...holder, [k]: e.target.value });
   const search = useMutation({ mutationFn: () => unwrap(api.GET("/store/domains/search", { params: { query: { name } } })) });
   const buy = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years } })),
+    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years, buyer: Object.values(holder).some(Boolean) ? holder : undefined } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
   });
   const r = search.data;
@@ -215,6 +217,18 @@ function DomainCard() {
                   {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </Field>
+              <fieldset className="grid gap-3 sm:col-span-3 sm:grid-cols-3">
+                <legend className="text-sm font-medium">{t("store.holder")}</legend>
+                <p className="text-xs text-slate-500 sm:col-span-3">{t("store.holderHelp")}</p>
+                <Field id="d-hname" label={t("profile.name")}><Input id="d-hname" autoComplete="name" value={holder.name ?? ""} onChange={h("name")} /></Field>
+                <Field id="d-hcompany" label={t("profile.company")}><Input id="d-hcompany" autoComplete="organization" value={holder.company ?? ""} onChange={h("company")} /></Field>
+                <Field id="d-hphone" label={t("store.holderPhone")}><Input id="d-hphone" autoComplete="tel" placeholder="+1.5555551234" value={holder.phone ?? ""} onChange={h("phone")} /></Field>
+                <Field id="d-haddress" label={t("profile.address")}><Input id="d-haddress" autoComplete="street-address" value={holder.address ?? ""} onChange={h("address")} /></Field>
+                <Field id="d-hcity" label={t("profile.city")}><Input id="d-hcity" autoComplete="address-level2" value={holder.city ?? ""} onChange={h("city")} /></Field>
+                <Field id="d-hregion" label={t("profile.region")}><Input id="d-hregion" autoComplete="address-level1" value={holder.region ?? ""} onChange={h("region")} /></Field>
+                <Field id="d-hpostcode" label={t("profile.postcode")}><Input id="d-hpostcode" autoComplete="postal-code" value={holder.postcode ?? ""} onChange={h("postcode")} /></Field>
+                <Field id="d-hcountry" label={t("profile.country")}><Input id="d-hcountry" autoComplete="country" maxLength={2} placeholder="DE" value={holder.country ?? ""} onChange={(e) => setHolder({ ...holder, country: e.target.value.toUpperCase() })} /></Field>
+              </fieldset>
               <div className="flex items-end"><Button type="submit" disabled={buy.isPending}>{t("store.pay", { price: money(r.price_minor * years, r.currency) })}</Button></div>
               <div className="sm:col-span-3"><ErrorAlert error={buy.error} /></div>
             </form>
