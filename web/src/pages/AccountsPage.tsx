@@ -185,7 +185,8 @@ export function AccountCreatePage() {
   const navigate = useNavigate();
   const packages = usePackages();
   const [form, setForm] = useState({ username: "", domain: "", package_id: "", email: "", password: "", php_version: "", node_id: "" });
-  const nodes = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false }); // only an admin gets the list
+  const isAdmin = useMe().data?.role === "admin";
+  const nodes = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false, enabled: isAdmin }); // only an admin gets the list
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   useEffect(() => {
     if (!form.package_id && packages.data?.items[0]) setForm((f) => ({ ...f, package_id: packages.data!.items[0]!.id }));
@@ -298,10 +299,10 @@ export function AccountDetailPage() {
   const demo = useMutation({ mutationFn: (on: boolean) => unwrap(api.PUT("/accounts/{id}/demo", { ...path, body: { demo: on } })), onSuccess: refresh });
   const [newName, setNewName] = useState("");
   const rename = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/rename", { ...path, body: { username: newName } })), onSuccess: (r) => { setNewName(""); started(r); } });
-  const nodeList = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false }); // only an admin gets the list
+  const nodeList = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false, enabled: isAdminHere }); // only an admin gets the list
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const move = useMutation({ mutationFn: (to: string) => unwrap(api.POST("/accounts/{id}/node", { ...path, body: { node_id: to } })), onSuccess: (r) => { setMoveTo(null); started(r); } });
-  const dbServers = useQuery({ queryKey: ["db-servers"], queryFn: () => unwrap(api.GET("/server/db-servers")), retry: false });
+  const dbServers = useQuery({ queryKey: ["db-servers"], queryFn: () => unwrap(api.GET("/server/db-servers")), retry: false, enabled: isAdminHere });
   const [dbTo, setDbTo] = useState<string | null>(null);
   const moveDb = useMutation({ mutationFn: (to: string) => unwrap(api.POST("/accounts/{id}/db-server", { ...path, body: { db_server_id: to } })), onSuccess: (r) => { setDbTo(null); started(r); } });
   const terminate = useMutation({
@@ -334,14 +335,14 @@ export function AccountDetailPage() {
         </dl>
       </Card>
 
-      {(a.status === "active" || a.status === "suspended") && <DomainsPanel accountId={a.id} />}
-      {(a.status === "active" || a.status === "suspended") && (
+      {(a.status === "active" || a.status === "suspended") && <DomainsPanel accountId={a.id} readOnly={!isAdminHere} />}
+      {isAdminHere && (a.status === "active" || a.status === "suspended") && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t("dns.title")}</h2>
           <ZoneList accountId={a.id} />
         </div>
       )}
-      {(a.status === "active" || a.status === "suspended") && <AccountSSL accountId={a.id} />}
+      {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountSSL accountId={a.id} />}
       {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountIncludeCard accountId={a.id} />}
 
       <UsageHistoryCard accountId={a.id} />

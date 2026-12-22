@@ -35,3 +35,7 @@ customer to install WordPress for them. A reseller could not use it at all. Duri
   the jobs they started and the jobs of the accounts they own.
 - The "Every installed app" table didn't show a new install until the page was reloaded. It now refreshes after an install and while
   an app is installing or being removed.
+- A reseller opening a customer's account saw seven red "You do not have permission" cards (web settings, maintenance, preview, env,
+  PHP, protected folders, DNS, SSL): those routes are for the admin and the customer. For a reseller the page now lists the domains
+  read-only and leaves those cards out; the reseller changes them signed in as the customer, which the page offers. The page and the
+  account form no longer ask for the server's nodes and database servers unless an admin is looking (TODO D12).

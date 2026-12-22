@@ -46,13 +46,14 @@ export function MyDomainsPage() {
 }
 
 /** Domains and redirects of one account: on the account page for admins and on a user's Domains page. */
-export function DomainsPanel({ accountId }: { accountId: string }) {
+/** readOnly: a reseller looking at a customer's account sees the domains only; the rest is done signed in as the customer. */
+export function DomainsPanel({ accountId, readOnly }: { accountId: string; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [jobId, setJobId] = useState<string>();
   const path = { params: { path: { id: accountId } } };
   const domains = useQuery({ queryKey: ["domains", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/domains", path)), retry: false });
   // 403 when the package's feature list has no "redirects": the section is hidden then.
-  const redirects = useQuery({ queryKey: ["redirects", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/redirects", path)), retry: false });
+  const redirects = useQuery({ queryKey: ["redirects", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/redirects", path)), retry: false, enabled: !readOnly });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["domains", accountId] });
     void qc.invalidateQueries({ queryKey: ["redirects", accountId] });
@@ -68,7 +69,8 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
   return (
     <>
       <JobNotice jobId={jobId} onDone={refresh} />
-      <DomainList domains={list} onStarted={started} />
+      <DomainList domains={list} onStarted={started} readOnly={readOnly} />
+      {!readOnly && <>
       <AddDomain accountId={accountId} domains={list} onStarted={started} />
       <WebSettingsCard domains={list} onStarted={started} />
       <MaintenanceCard domains={list} onStarted={started} />
@@ -79,11 +81,12 @@ export function DomainsPanel({ accountId }: { accountId: string }) {
       <PHPExtensionsCard accountId={accountId} onStarted={started} />
       <ProtectedDirsCard domains={list} onStarted={started} />
       {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}
+      </>}
     </>
   );
 }
 
-function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {
+function DomainList({ domains, onStarted, readOnly }: { domains: Domain[]; onStarted: (r: { job_id?: string }) => void; readOnly?: boolean }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<string>();
   const role = useMe().data?.role;
@@ -118,11 +121,11 @@ function DomainList({ domains, onStarted }: { domains: Domain[]; onStarted: (r: 
               </td>
               <td className="px-4 py-3">{editing === d.id ? null : t(`domains.canonicals.${d.canonical || "both"}`)}</td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
-                {editing !== d.id && <Button variant="ghost" onClick={() => setEditing(d.id)}>{t("common.edit")}</Button>}
+                {!readOnly && editing !== d.id && <Button variant="ghost" onClick={() => setEditing(d.id)}>{t("common.edit")}</Button>}
                 {d.kind === "addon" && editing !== d.id && (role === "admin" || role === "reseller") && (
                   <Button variant="ghost" onClick={() => setConverting(converting === d.id ? undefined : d.id)}>{t("convert.action")}</Button>
                 )}
-                {d.kind !== "primary" && editing !== d.id && (
+                {!readOnly && d.kind !== "primary" && editing !== d.id && (
                   <Button variant="ghost" disabled={remove.isPending}
                     onClick={() => window.confirm(t("domains.confirmDelete", { name: d.display_name })) && remove.mutate(d.id)}>
                     {t("common.delete")}

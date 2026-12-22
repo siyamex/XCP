@@ -96,3 +96,6 @@ What is missing for a hosting business:
   Cancelling now withdraws open upgrade and add-on invoices too (ADR-0172 addendum). The rest of the customer walk was clean: a 20%
   coupon took $5.00 to $4.00 on the order and the invoice, the upgrade was invoiced for the rest of the month, Renew now opened a
   bank-transfer invoice, and Keep my plan undoes the cancel.
+- [x] D12 (reseller, account page) Seven red "You do not have permission" cards on a customer's account. The page is now read-only
+  for domains and leaves the admin cards out (ADR-0174 addendum). The rest of the reseller walk was clean: a package with a 500 MB
+  disk, a customer on it, the brand name on the customer's panel, and a ticket from the customer answered by the reseller.
