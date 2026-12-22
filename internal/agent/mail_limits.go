@@ -71,3 +71,6 @@ func (m *Mail) removeLimits(username string) error {
 // legacyPostfix tells whether this machine's Postfix predates 3.6 (RHEL 9's 3.5): compatibility_level 3.6 and the ">=TLSv1.2" form are refused there.
 // A variable so tests can render either.
 var legacyPostfix = osinfo.RHEL
+
+// newDovecot tells whether this machine's Dovecot is 2.4 (Debian 13, ADR-0169): its TLS files and a mailbox's limit have other names there.
+var newDovecot = osinfo.NewDovecot

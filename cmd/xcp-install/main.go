@@ -152,17 +152,17 @@ func preflight(dryRun, skipOS bool) error {
 			return fmt.Errorf("cannot read /etc/os-release: %w", err)
 		}
 		if !supportedOS(string(b)) {
-			return fmt.Errorf("this is %s %s; supported now: Ubuntu 24.04, Debian 12, AlmaLinux 9 and Rocky Linux 9 (use --skip-os-check to try anyway)",
+			return fmt.Errorf("this is %s %s; supported now: Ubuntu 24.04, Debian 12 and 13, AlmaLinux 9 and Rocky Linux 9 (use --skip-os-check to try anyway)",
 				osField(string(b), "ID"), osField(string(b), "VERSION_ID"))
 		}
 	}
 	return nil
 }
 
-// supportedOS reports whether /etc/os-release names a system XCP installs on: Ubuntu 24.04 or Debian 12 (ADR-0157).
+// supportedOS reports whether /etc/os-release names a system XCP installs on: Ubuntu 24.04, Debian 12 (ADR-0157) or 13 (ADR-0169), AlmaLinux or Rocky Linux 9.
 func supportedOS(osRelease string) bool {
 	id, ver := osField(osRelease, "ID"), osField(osRelease, "VERSION_ID")
-	return (id == "ubuntu" && ver == "24.04") || (id == "debian" && ver == "12") || install.RHELFamily(osRelease)
+	return (id == "ubuntu" && ver == "24.04") || (id == "debian" && (ver == "12" || ver == "13")) || install.RHELFamily(osRelease)
 }
 
 func osField(osRelease, key string) string {

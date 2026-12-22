@@ -12,3 +12,13 @@ func TestRHELFamily(t *testing.T) {
 		}
 	}
 }
+
+func TestDovecot24(t *testing.T) {
+	for osr, want := range map[string]bool{
+		"ID=debian\nVERSION_ID=\"13\"\n": true, "ID=debian\nVERSION_ID=\"12\"\n": false, "ID=ubuntu\nVERSION_ID=\"24.04\"\n": false, "": false,
+	} {
+		if Dovecot24(osr) != want {
+			t.Errorf("%q: want %v", osr, want)
+		}
+	}
+}

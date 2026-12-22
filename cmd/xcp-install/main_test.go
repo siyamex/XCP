@@ -7,6 +7,7 @@ func TestSupportedOS(t *testing.T) {
 		"ID=ubuntu\nVERSION_ID=\"24.04\"\n":                                              true,
 		"PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\nID=debian\nVERSION_ID=\"12\"\n": true,
 		"ID=ubuntu\nVERSION_ID=\"22.04\"\n":                                              false,
+		"ID=debian\nVERSION_ID=\"13\"\n":                                                 true,
 		"ID=debian\nVERSION_ID=\"11\"\n":                                                 false,
 		"ID=almalinux\nVERSION_ID=\"9.4\"\n":                                             true,
 		"ID=\"rocky\"\nVERSION_ID=\"9.5\"\n":                                             true,

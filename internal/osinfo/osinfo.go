@@ -1,5 +1,5 @@
 // Package osinfo tells which family of Linux this is, for the few places the installer and the agent differ between Debian-like systems and the RHEL
-// family (ADR-0167, ADR-0168).
+// family (ADR-0167, ADR-0168), and between Dovecot 2.3 and 2.4 (ADR-0169).
 package osinfo
 
 import (
@@ -24,8 +24,22 @@ func Field(osRelease, key string) string {
 	return ""
 }
 
-// RHEL tells whether this machine is of the RHEL family (read once).
-var RHEL = sync.OnceValue(func() bool {
-	b, err := os.ReadFile("/etc/os-release")
-	return err == nil && RHELFamily(string(b))
-})
+// Dovecot24 tells whether an os-release text names a system whose Dovecot is 2.4, with its new configuration: Debian 13.
+func Dovecot24(osRelease string) bool {
+	return Field(osRelease, "ID") == "debian" && Field(osRelease, "VERSION_ID") == "13"
+}
+
+// here applies f to this machine's /etc/os-release, read once.
+func here(f func(string) bool) func() bool {
+	return sync.OnceValue(func() bool {
+		b, err := os.ReadFile("/etc/os-release")
+		return err == nil && f(string(b))
+	})
+}
+
+var (
+	// RHEL tells whether this machine is of the RHEL family.
+	RHEL = here(RHELFamily)
+	// NewDovecot tells whether this machine's Dovecot is 2.4.
+	NewDovecot = here(Dovecot24)
+)

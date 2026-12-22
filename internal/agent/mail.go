@@ -347,7 +347,11 @@ func renderMail(accounts []MailAccount, homesRoot string) mailFiles {
 				home := filepath.ToSlash(filepath.Join(homesRoot, a.Username, "mail", d.Name, m.Local))
 				extra := ""
 				if m.QuotaMB > 0 {
-					extra += " userdb_quota_rule=*:storage=" + strconv.FormatInt(m.QuotaMB, 10) + "M"
+					limit := "userdb_quota_rule=*:storage="
+					if newDovecot() {
+						limit = "userdb_quota_storage_size="
+					}
+					extra += " " + limit + strconv.FormatInt(m.QuotaMB, 10) + "M"
 				}
 				if !m.Login {
 					extra += " nologin=y"
@@ -561,6 +565,9 @@ func renderMainCFWith(s MailSettings, cert, key string, mailman bool) string {
 }
 
 func renderDovecotSSL(cert, key string) string {
+	if newDovecot() {
+		return "# Managed by XCP (ADR-0007). Do not edit.\nssl_server_cert_file = " + cert + "\nssl_server_key_file = " + key + "\n"
+	}
 	return "# Managed by XCP (ADR-0007). Do not edit.\nssl_cert = <" + cert + "\nssl_key = <" + key + "\n"
 }
 

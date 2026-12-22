@@ -114,6 +114,107 @@ ssl_min_protocol = TLSv1.2
 !include_try /etc/dovecot/xcp/99-xcp-custom.conf
 `
 
+// dovecot24Conf is dovecotConf in Dovecot 2.4's language (Debian 13, ADR-0169): the same mail folders, files and sockets.
+const dovecot24Conf = `# Managed by XCP (xcp-install; ADR-0007, ADR-0169). Changes are overwritten.
+dovecot_config_version = 2.4.0
+dovecot_storage_version = 2.4.0
+protocols = imap pop3 lmtp
+listen = *, ::
+log_path = syslog
+mail_driver = maildir
+mail_path = ~/Maildir
+mail_plugins {
+  quota = yes
+}
+# Mailboxes belong to account users (UID 10000 and up).
+first_valid_uid = 10000
+first_valid_gid = 10000
+auth_mechanisms = plain login
+auth_allow_cleartext = no
+auth_username_format = %{user | lower}
+auth_cache_size = 10M
+auth_cache_ttl = 1 hour
+auth_cache_negative_ttl = 1 min
+
+passdb passwd-file {
+  passwd_file_path = /etc/dovecot/xcp/passwd
+}
+# Temporary passwords for webmail sign-on (ADR-0008), tried after the real one.
+passdb tokens {
+  driver = passwd-file
+  passwd_file_path = /etc/dovecot/xcp/tokens
+}
+userdb passwd-file {
+  passwd_file_path = /etc/dovecot/xcp/passwd
+}
+
+namespace inbox {
+  inbox = yes
+  separator = /
+  mailbox Drafts {
+    special_use = \Drafts
+    auto = subscribe
+  }
+  mailbox Junk {
+    special_use = \Junk
+    auto = subscribe
+  }
+  mailbox Sent {
+    special_use = \Sent
+    auto = subscribe
+  }
+  mailbox Trash {
+    special_use = \Trash
+    auto = subscribe
+  }
+}
+
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    mode = 0600
+    user = postfix
+    group = postfix
+  }
+}
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
+    mode = 0660
+    user = postfix
+    group = postfix
+  }
+}
+
+# The limit of a mailbox comes from its line in the passwd file (quota_storage_size).
+quota "User quota" {
+  quota_driver = count
+}
+# Autoresponders (ADR-0008), written by xcp-agent; then the user's own filters.
+sieve_script before {
+  type = before
+  path = /etc/dovecot/xcp/sieve/%{user | domain}/%{user | username}.sieve
+}
+sieve_script personal {
+  driver = file
+  path = ~/sieve
+  active_path = ~/.dovecot.sieve
+}
+protocol lmtp {
+  mail_plugins {
+    sieve = yes
+  }
+}
+protocol imap {
+  mail_plugins {
+    imap_quota = yes
+  }
+}
+
+ssl = required
+ssl_min_protocol = TLSv1.2
+!include /etc/dovecot/xcp/ssl.conf
+!include_try /etc/dovecot/xcp/99-xcp-custom.conf
+`
+
 const rspamdDKIM = `# Managed by XCP (xcp-install; ADR-0007). Changes are overwritten.
 # Keys per domain, written by xcp-agent; domains not in the map are not signed.
 enabled = true;
@@ -242,7 +343,7 @@ func (in *installer) mail(ctx context.Context) error {
 	}{
 		{agent.PostfixConfDir + "/main.cf", mainCF, "postfix.service", 0o644, rootRoot},
 		{PostfixMasterCF, masterCF, "postfix.service", 0o644, rootRoot},
-		{DovecotConf, dovecotConfig(osinfo.RHEL()), "dovecot.service", 0o644, rootRoot},
+		{DovecotConf, dovecotConfig(osinfo.RHEL(), osinfo.NewDovecot()), "dovecot.service", 0o644, rootRoot},
 		{agent.DovecotXCPDir + "/ssl.conf", sslConf, "dovecot.service", 0o644, rootRoot},
 		{rspamdLocal + "/dkim_signing.conf", rspamdDKIM, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/redis.conf", rspamdRedis, "rspamd.service", 0o644, rootRoot},
@@ -301,8 +402,11 @@ const rhelPassdbs = `passdb {
 }
 `
 
-// dovecotConfig is Dovecot's configuration for this system.
-func dovecotConfig(rhel bool) string {
+// dovecotConfig is Dovecot's configuration for this system: RHEL 9's Dovecot is 2.3 without Argon2, Debian 13's is 2.4.
+func dovecotConfig(rhel, v24 bool) string {
+	if v24 {
+		return dovecot24Conf
+	}
 	if !rhel {
 		return dovecotConf
 	}

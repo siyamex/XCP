@@ -76,3 +76,16 @@ func TestMainCFForOldPostfix(t *testing.T) {
 		t.Error("Postfix 3.5 gets 3.6's settings")
 	}
 }
+
+// Dovecot 2.4 (Debian 13, ADR-0169) names the TLS files and a mailbox's limit otherwise.
+func TestDovecot24Names(t *testing.T) {
+	old := newDovecot
+	t.Cleanup(func() { newDovecot = old })
+	newDovecot = func() bool { return true }
+	if got := renderDovecotSSL("/c.pem", "/k.pem"); !strings.Contains(got, "ssl_server_cert_file = /c.pem\nssl_server_key_file = /k.pem\n") || strings.Contains(got, "<") {
+		t.Errorf("ssl.conf:\n%s", got)
+	}
+	if p := renderMail([]MailAccount{testMailAccount(t)}, "/home").passwd; !strings.Contains(p, "::userdb_quota_storage_size=500M\n") || strings.Contains(p, "quota_rule") {
+		t.Errorf("passwd:\n%s", p)
+	}
+}

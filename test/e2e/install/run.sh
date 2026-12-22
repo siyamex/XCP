@@ -12,8 +12,8 @@ done
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.1
 gobin=$(go env GOBIN); [ -n "$gobin" ] || gobin="$(go env GOPATH)/bin"
 cp "$gobin/linux_amd64/pebble" "$OUT/pebble" 2>/dev/null || cp "$gobin/pebble" "$OUT/pebble"
-# XCP_E2E_OS=debian12 runs the same steps on Debian 12 (ADR-0157); the default is Ubuntu 24.04.
-DF=Dockerfile; [ "${XCP_E2E_OS:-}" = debian12 ] && DF=Dockerfile.debian12
+# XCP_E2E_OS=debian12 or debian13 runs the same steps on Debian 12 (ADR-0157) or 13 (ADR-0169); the default is Ubuntu 24.04.
+DF=Dockerfile; case "${XCP_E2E_OS:-}" in debian12|debian13) DF=Dockerfile.$XCP_E2E_OS ;; esac
 IMG="xcp-systemd${XCP_E2E_OS:+-$XCP_E2E_OS}"
 docker build -q -f "test/e2e/install/$DF" -t "$IMG" test/e2e/install >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
