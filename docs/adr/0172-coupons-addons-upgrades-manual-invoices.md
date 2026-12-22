@@ -75,3 +75,9 @@ The store sold a package at one price and nothing else. A hosting business also 
   - a coupon that applies to add-ons;
   - proration for add-ons (they start a full period when paid);
   - downgrade refunds.
+
+## Addendum: cancelling withdraws open upgrade and add-on invoices (TODO D11)
+
+Found in the customer walkthrough: after "Cancel at the end of the period" My plan said "No more payments are asked" but still listed the
+unpaid upgrade invoice with a Pay button. Cancelling (by the customer or the admin) and removing an unpaid account now withdraw the
+account's unpaid upgrade and add-on invoices as well as its renewal ones; credit used on them goes back, as for any cancelled invoice.

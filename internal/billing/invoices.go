@@ -273,9 +273,9 @@ func (s *Service) cancelInvoice(ctx context.Context, tx *sql.Tx, id, actor strin
 	return 1, nil
 }
 
-// cancelOpenRenewals cancels the account's unpaid renewal invoices (the customer stopped renewing).
+// cancelOpenRenewals cancels the account's unpaid renewal, upgrade and add-on invoices (the hosting stops renewing or is gone).
 func (s *Service) cancelOpenRenewals(ctx context.Context, tx *sql.Tx, accountID, actor string) error {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND kind = 'renewal' AND status = ?`, accountID, AwaitingPayment)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND kind IN ('renewal', 'upgrade', 'addon') AND status = ?`, accountID, AwaitingPayment)
 	if err != nil {
 		return err
 	}

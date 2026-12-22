@@ -129,6 +129,28 @@ func TestUpgradeNowIsProrated(t *testing.T) {
 	}
 }
 
+// Cancelling withdraws an unpaid upgrade too: the customer was told no more payments are asked.
+func TestCancelWithdrawsAnOpenUpgrade(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	acc, _ := r.monthlyCustomer("uma")
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PHIDDEN", PriceInput{PriceMinor: 1100, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	me := customer(acc)
+	up, err := r.s.UpgradeMine(ctx, c, me, UpgradeInput{PackageID: "PHIDDEN"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.SetCancelled(ctx, c, me, true); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := r.status(up.ID); st != Cancelled {
+		t.Fatalf("the upgrade invoice is %s after cancelling", st)
+	}
+}
+
 func TestProrate(t *testing.T) {
 	until := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {

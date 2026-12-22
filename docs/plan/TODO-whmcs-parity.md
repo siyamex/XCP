@@ -92,3 +92,7 @@ What is missing for a hosting business:
   bank-transfer-only provider could not sell. Fixed (ADR-0171 addendum).
 - [x] D10 (provider, store settings) A saved Stripe key could not be removed (an empty field keeps it). Added "Remove the Stripe keys"
   (ADR-0171 addendum). Tried in the browser: bank-only store, order, invoice with bank details, Mark as paid, the customer signs in.
+- [x] D11 (customer, My plan) After cancelling, an unpaid upgrade invoice still asked to be paid under "No more payments are asked".
+  Cancelling now withdraws open upgrade and add-on invoices too (ADR-0172 addendum). The rest of the customer walk was clean: a 20%
+  coupon took $5.00 to $4.00 on the order and the invoice, the upgrade was invoiced for the rest of the month, Renew now opened a
+  bank-transfer invoice, and Keep my plan undoes the cancel.
