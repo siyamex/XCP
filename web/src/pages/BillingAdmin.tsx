@@ -26,19 +26,21 @@ export function MoreSettingsCard() {
   const [tax, setTax] = useState<Tax>();
   const [inv, setInv] = useState<Invoicing>();
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
+  const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
   const [rg, setRG] = useState<{ kind: string; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, registrar: rg } }));
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, registrar: rg, affiliates: af } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setRG(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setRG(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
   const tx: Tax = tax ?? s.tax ?? { exclusive: false, country: "", reverse_charge: false, rules: [] };
   const iv: Invoicing = inv ?? s.invoicing ?? { days_before: 0, grace_days: 3, terminate_days: 0, bank: "" };
   const p = pp ?? { client_id: s.paypal?.client_id ?? "", secret: "", sandbox: s.paypal?.sandbox ?? false };
+  const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
   const g = rg ?? { kind: s.registrar?.kind ?? "", api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
@@ -103,8 +105,14 @@ export function MoreSettingsCard() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.sandbox} onChange={(e) => setRG({ ...g, sandbox: e.target.checked })} />{t("registrar.sandbox")}</label>
           </>}
         </fieldset>
+        <fieldset className="flex flex-wrap items-end gap-3">
+          <legend className="mb-1 font-medium">{t("affiliate.adminTitle")}</legend>
+          <p className="w-full text-sm text-slate-500">{t("affiliate.adminHelp")}</p>
+          <Field id="af-pct" label={t("affiliate.percent")}><Input id="af-pct" className="w-24" inputMode="decimal" value={String(fa.percent_bp / 100)} onChange={(e) => setAF({ ...fa, percent_bp: Math.round((parseFloat(e.target.value) || 0) * 100) })} /></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fa.recurring} onChange={(e) => setAF({ ...fa, recurring: e.target.checked })} />{t("affiliate.recurring")}</label>
+        </fieldset>
         <ErrorAlert error={save.error} />
-        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !rg)}>{t("billing.save")}</Button>
+        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !rg && !af)}>{t("billing.save")}</Button>
       </form>
     </Card>
   );
@@ -399,6 +407,39 @@ export function DomainRegistrationsCard() {
           </tbody>
         </table>
       )}
+    </Card>
+  );
+}
+
+/** Affiliates and what each is owed; the admin pays by hand, then marks it paid (ADR-0178). */
+export function AffiliatesAdminCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-affiliates"], queryFn: () => unwrap(api.GET("/billing/affiliates")), retry: false });
+  const pay = useMutation({
+    mutationFn: (id: string) => unwrap(api.POST("/billing/affiliates/{id}/payout", { params: { path: { id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-affiliates"] }),
+  });
+  const sum = (l: { currency: string; minor: number }[]) => l.map((x) => money(x.minor, x.currency)).join(" · ") || "-";
+  if (!q.data?.items.length) return null;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("affiliate.listTitle")}</CardTitle>
+      <ErrorAlert error={pay.error} />
+      <table className="w-full text-left text-sm">
+        <thead className="text-slate-500"><tr>{["colWho", "colReferrals", "colOwed", "colPaid", ""].map((k) => <th key={k} className="py-2 font-medium">{k && t(`affiliate.${k}`)}</th>)}</tr></thead>
+        <tbody>
+          {q.data.items.map((a) => (
+            <tr key={a.account_id} className="border-t border-slate-100 dark:border-slate-800">
+              <td className="py-2 font-medium">{a.username || a.account_id}<div className="text-xs font-normal text-slate-500">{a.code}</div></td>
+              <td className="py-2">{a.referrals}</td>
+              <td className="py-2">{sum(a.pending)}</td>
+              <td className="py-2">{sum(a.paid_out)}</td>
+              <td className="py-2 text-right">{a.pending.length > 0 && <Button variant="ghost" disabled={pay.isPending} onClick={() => window.confirm(t("affiliate.confirmPaid", { who: a.username || a.account_id, amount: sum(a.pending) })) && pay.mutate(a.account_id)}>{t("affiliate.markPaid")}</Button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Card>
   );
 }

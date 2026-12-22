@@ -296,6 +296,7 @@ type stored struct {
 	Invoicing     *Invoicing     `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
 	PayPal        *PayPal        `json:"paypal,omitempty"`
 	Registrar     *RegistrarConf `json:"registrar,omitempty"`
+	Affiliates    *AffiliateConf `json:"affiliates,omitempty"`
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -312,7 +313,8 @@ type Settings struct {
 		SecretSet bool   `json:"secret_set"`
 		Sandbox   bool   `json:"sandbox"`
 	} `json:"paypal"`
-	Registrar RegistrarView `json:"registrar"`
+	Registrar  RegistrarView `json:"registrar"`
+	Affiliates AffiliateConf `json:"affiliates"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -320,12 +322,13 @@ type SettingsInput struct {
 	StripeKey     string          `json:"stripe_key"`
 	StripeWebhook string          `json:"stripe_webhook_secret"`
 	SiteURL       string          `json:"site_url"`
-	Seller        *Seller         `json:"seller"`    // nil keeps the saved one
-	Page          *Page           `json:"page"`      // nil keeps the saved one
-	Tax           *Tax            `json:"tax"`       // nil keeps the saved one
-	Invoicing     *Invoicing      `json:"invoicing"` // nil keeps the saved one
-	PayPal        *PayPalInput    `json:"paypal"`    // nil keeps the saved one
-	Registrar     *RegistrarInput `json:"registrar"` // nil keeps the saved one
+	Seller        *Seller         `json:"seller"`     // nil keeps the saved one
+	Page          *Page           `json:"page"`       // nil keeps the saved one
+	Tax           *Tax            `json:"tax"`        // nil keeps the saved one
+	Invoicing     *Invoicing      `json:"invoicing"`  // nil keeps the saved one
+	PayPal        *PayPalInput    `json:"paypal"`     // nil keeps the saved one
+	Registrar     *RegistrarInput `json:"registrar"`  // nil keeps the saved one
+	Affiliates    *AffiliateConf  `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -344,6 +347,9 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 	}
 	st, err := s.stored(ctx)
 	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar)}
+	if st.Affiliates != nil {
+		out.Affiliates = *st.Affiliates
+	}
 	if st.PayPal != nil {
 		out.PayPal.ClientID, out.PayPal.SecretSet, out.PayPal.Sandbox = st.PayPal.ClientID, len(st.PayPal.SecretSealed) > 0, st.PayPal.Sandbox
 	}
@@ -396,6 +402,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Registrar != nil {
 		if err := s.setRegistrar(&st, *in.Registrar); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Affiliates != nil {
+		if st.Affiliates, err = cleanAffiliates(*in.Affiliates); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -520,6 +531,7 @@ type OrderInput struct {
 	Cycle     string   `json:"cycle,omitempty"`   // one of the package's cycles; empty for its default
 	Profile   *Profile `json:"profile,omitempty"` // the customer's billing details, for the invoice and its tax
 	Coupon    string   `json:"coupon,omitempty"`
+	Ref       string   `json:"ref,omitempty"` // an affiliate's code, from their link
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -606,9 +618,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: ch.TotalMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon, affiliate)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon), referrer(ctx, tx, in.Ref)); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
@@ -695,6 +707,9 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE coupons SET uses = uses + 1 WHERE code = (SELECT coupon FROM orders WHERE id = ? AND kind = 'new')`, orderID); err != nil {
+			return err
+		}
+		if err := s.commission(ctx, tx, orderID); err != nil {
 			return err
 		}
 		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
@@ -893,6 +908,11 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	r.Logf("order %s became account %s", in.OrderID, a.ID)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID); err != nil {
+			return err
+		}
+		// The account remembers who referred it, for commissions on its later payments.
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO affiliate_referrals (account_id, affiliate_id, created_at) SELECT ?, affiliate, ? FROM orders WHERE id = ? AND affiliate <> ''`,
+			a.ID, store.FormatTime(s.now()), in.OrderID); err != nil {
 			return err
 		}
 		if o.Buyer != "" {

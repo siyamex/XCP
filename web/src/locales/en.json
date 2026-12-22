@@ -3792,6 +3792,28 @@
     "country": "Country (2 letters)",
     "phone": "Phone"
   },
+  "affiliate": {
+    "title": "Earn by referring",
+    "helpFirst": "Share your link. When someone orders hosting through it, you earn {{percent}}% of their first payment, before tax.",
+    "helpEvery": "Share your link. When someone orders hosting through it, you earn {{percent}}% of every payment they make, before tax.",
+    "join": "Get my link",
+    "link": "Your link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "stats": "{{referrals}} referred · earned, not yet paid: {{pending}} · paid to you: {{paid}}",
+    "status": { "pending": "not yet paid", "paid": "paid" },
+    "adminTitle": "Affiliates",
+    "adminHelp": "Customers can get a link to the store and earn this percent of what the people they refer pay, before tax. 0 turns it off. You pay them by hand and mark it paid below.",
+    "percent": "Commission %",
+    "recurring": "On every payment, not only the first",
+    "listTitle": "Affiliates",
+    "colWho": "Affiliate",
+    "colReferrals": "Referred",
+    "colOwed": "Owed",
+    "colPaid": "Paid out",
+    "markPaid": "Mark paid out",
+    "confirmPaid": "Have you paid {{who}} {{amount}}? It will be marked paid."
+  },
   "registrar": {
     "title": "Domain registrar",
     "help": "With a registrar, a paid domain is registered there at once, and a paid renewal renews it. Without one, you register it by hand and mark the order done. Namecheap: turn on API access in your account, allow this server's public IPv4 address, and try it first with a sandbox account.",
@@ -3873,7 +3895,7 @@
     "add": "Add add-on"
   },
   "billing2": {
-    "moreTitle": "Tax, invoices, PayPal and domain registrar",
+    "moreTitle": "Tax, invoices, PayPal, registrar and affiliates",
     "tax": "Tax",
     "taxHelp": "One rate per country (two letters), or * for everyone else. Prices include the tax unless you tick the box. With your own country set, a company from another EU country with a VAT number pays no VAT (reverse charge).",
     "exclusive": "Add tax on top of prices",

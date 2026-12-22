@@ -136,6 +136,7 @@ GET /billing/accounts/{id}/addons accountAddons 200
 GET /billing/accounts/{id}/credit getAccountCredit 200
 GET /billing/accounts/{id}/profile getAccountBillingProfile 200
 GET /billing/addons listAddons 200
+GET /billing/affiliates listAffiliates 200
 GET /billing/coupons listCoupons 200
 GET /billing/domain-prices listDomainPrices 200
 GET /billing/domain-registrations listDomainRegistrations 200
@@ -179,6 +180,7 @@ GET /me getMe 200
 GET /me/announcements myAnnouncements 200
 GET /me/billing getMyBilling 200
 GET /me/billing/addons myAddons 200
+GET /me/billing/affiliate getMyAffiliate 200
 GET /me/billing/profile getMyBillingProfile 200
 GET /me/branding myBranding 200
 GET /me/passkeys listPasskeys 200
@@ -352,6 +354,7 @@ POST /backups/{id}/restore-files restoreBackupFiles 202
 POST /backups/{id}/upload uploadBackupToDestination 202
 POST /billing/accounts/{id}/credit addAccountCredit 200
 POST /billing/addons createAddon 200
+POST /billing/affiliates/{id}/payout payOutAffiliate 200
 POST /billing/invoices createInvoice 201
 POST /billing/orders/{id}/cancel cancelInvoice 204
 POST /billing/orders/{id}/dispute-cleared clearDispute 204
@@ -391,6 +394,7 @@ POST /me/2fa/setup setup2FA 200
 POST /me/announcements/{id}/dismiss dismissAnnouncement 204
 POST /me/billing/addons buyAddon 201
 POST /me/billing/addons/{id}/cancel cancelMyAddon 204
+POST /me/billing/affiliate joinAffiliates 200
 POST /me/billing/cancel cancelMine 204
 POST /me/billing/invoices/{id}/credit useMyCredit 200
 POST /me/billing/renew renewMine 201

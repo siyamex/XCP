@@ -262,6 +262,7 @@ type DomainOrderInput struct {
 	Email  string   `json:"email"`
 	Years  int      `json:"years"`
 	Buyer  *Profile `json:"buyer"` // the domain holder; required, with an address and phone, when a registrar is set
+	Ref    string   `json:"ref,omitempty"`
 }
 
 // PlaceDomain records the order and opens the Stripe page. After the payment the registrar that is set registers the domain (ADR-0177); with
@@ -336,8 +337,8 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	id := ids.New()
 	name := "Domain " + domain
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer)
-			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer, affiliate)
+			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer), referrer(ctx, tx, in.Ref)); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.domain_order", id, map[string]any{"domain": domain, "years": in.Years, "amount_minor": amount}))

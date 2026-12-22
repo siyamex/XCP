@@ -2071,6 +2071,47 @@ paths:
         "200": { description: The saved details., content: { application/json: { schema: { $ref: "#/components/schemas/BillingProfile" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/affiliate:
+    get:
+      tags: [server]
+      summary: The signed-in customer's affiliate link and earnings
+      description: "ADR-0178. program is false when the store runs none; code is empty until the customer joins."
+      operationId: getMyAffiliate
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The customer's side of the program., content: { application/json: { schema: { $ref: "#/components/schemas/MyAffiliate" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Join the affiliate program
+      description: "Gives the customer a code and a link to the store; joining again returns the same. 409 no_program when the store runs none."
+      operationId: joinAffiliates
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200": { description: The customer's side of the program., content: { application/json: { schema: { $ref: "#/components/schemas/MyAffiliate" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/affiliates:
+    get:
+      tags: [server]
+      summary: The affiliates and what each is owed (admin only)
+      operationId: listAffiliates
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The affiliates., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/AffiliateRow" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/affiliates/{id}/payout:
+    post:
+      tags: [server]
+      summary: Mark an affiliate's balance as paid out
+      description: "After paying the affiliate by hand. Every pending commission turns paid; the amounts are returned. 409 nothing_owed."
+      operationId: payOutAffiliate
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string }, description: The affiliate's account id }]
+      responses:
+        "200": { description: What was marked paid., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/MoneyAmount" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/accounts/{id}/profile:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string }, description: "The account." }
@@ -2301,7 +2342,7 @@ paths:
       security: []
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 }, buyer: { $ref: "#/components/schemas/BillingProfile" } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 }, buyer: { $ref: "#/components/schemas/BillingProfile" }, ref: { type: string } } } } }
       responses:
         "201": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -10854,6 +10895,7 @@ components:
         cycle: { type: string, enum: [once, monthly, quarterly, semiannually, yearly, biennially, triennially], description: "One of the package's cycles; left out for its default." }
         profile: { $ref: "#/components/schemas/BillingProfile" }
         coupon: { type: string, description: "A coupon code (ADR-0172); 400 when it does not apply." }
+        ref: { type: string, description: "An affiliate's code from their link (ADR-0178); an unknown one is ignored." }
     StoreOrderResult:
       type: object
       required: [id, status]
@@ -11157,6 +11199,7 @@ components:
             client_id: { type: string }
             secret_set: { type: boolean }
             sandbox: { type: boolean }
+        affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
           required: [kind, api_user, username, client_ip, key_set, sandbox]
@@ -11167,6 +11210,53 @@ components:
             client_ip: { type: string }
             key_set: { type: boolean }
             sandbox: { type: boolean }
+    AffiliateProgram:
+      type: object
+      additionalProperties: false
+      description: "ADR-0178. percent_bp is the commission in basis points of an order's amount before tax (1000 = 10%, at most 5000); 0 is no program. recurring: every payment of a referred account earns it, not only the first."
+      required: [percent_bp, recurring]
+      properties:
+        percent_bp: { type: integer, minimum: 0, maximum: 5000 }
+        recurring: { type: boolean }
+    MoneyAmount:
+      type: object
+      required: [currency, minor]
+      properties:
+        currency: { type: string }
+        minor: { type: integer, format: int64 }
+    MyAffiliate:
+      type: object
+      required: [program, percent_bp, recurring, code, link, referrals, pending, paid_out, commissions]
+      properties:
+        program: { type: boolean, description: The store runs an affiliate program }
+        percent_bp: { type: integer }
+        recurring: { type: boolean }
+        code: { type: string, description: Empty until the customer joins }
+        link: { type: string }
+        referrals: { type: integer }
+        pending: { type: array, items: { $ref: "#/components/schemas/MoneyAmount" } }
+        paid_out: { type: array, items: { $ref: "#/components/schemas/MoneyAmount" } }
+        commissions:
+          type: array
+          items:
+            type: object
+            required: [amount_minor, currency, status, created_at]
+            properties:
+              amount_minor: { type: integer, format: int64 }
+              currency: { type: string }
+              status: { type: string, enum: [pending, paid] }
+              created_at: { type: string, format: date-time }
+    AffiliateRow:
+      type: object
+      required: [account_id, username, code, referrals, pending, paid_out, created_at]
+      properties:
+        account_id: { type: string }
+        username: { type: string }
+        code: { type: string }
+        referrals: { type: integer }
+        pending: { type: array, items: { $ref: "#/components/schemas/MoneyAmount" } }
+        paid_out: { type: array, items: { $ref: "#/components/schemas/MoneyAmount" } }
+        created_at: { type: string, format: date-time }
     DomainRegistration:
       type: object
       required: [domain, email, account_id, registrar, status, registered_at, expires_at]
@@ -11198,6 +11288,7 @@ components:
             client_id: { type: string }
             secret: { type: string }
             sandbox: { type: boolean }
+        affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
           additionalProperties: false

@@ -48,7 +48,7 @@ What is missing for a hosting business:
   - [x] a registrar interface, and one module (Namecheap, which has a sandbox; not tried against it: needs an account);
   - [x] registration when a domain order is paid, and yearly domain renewals with invoices;
   - [x] with no registrar, it stays manual (exists; now also for renewals).
-- [ ] A15 **Affiliates**: a referral link per customer, a commission (percent of the first payment or of every payment), and a balance the admin pays out by hand.
+- [x] A15 **Affiliates** (ADR-0178): a referral link per customer, a commission (percent of the first payment or of every payment), and a balance the admin pays out by hand.
 
 ## B. App installer
 

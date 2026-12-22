@@ -769,6 +769,10 @@ func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = ? WHERE id = ?`, store.FormatTime(s.now()), id); err != nil {
 			return err
 		}
+		// A refunded order earns nothing; a commission already paid out stays the admin's business.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM affiliate_commissions WHERE order_id = ? AND status = 'pending'`, id); err != nil {
+			return err
+		}
 		back := credit
 		if in.ToCredit {
 			back = amount

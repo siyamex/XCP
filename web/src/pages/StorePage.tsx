@@ -15,11 +15,26 @@ type Plan = components["schemas"]["StorePlan"];
 type Profile = components["schemas"]["BillingProfile"];
 
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
+const refKey = "xcp-store-ref";
+
+/** The affiliate code from a link (ADR-0178), kept for 60 days so a visitor who comes back later still counts. */
+function storeRef(): string | undefined {
+  const fromLink = new URLSearchParams(window.location.search).get("ref");
+  try {
+    if (fromLink) localStorage.setItem(refKey, JSON.stringify({ code: fromLink, at: Date.now() }));
+    const saved = JSON.parse(localStorage.getItem(refKey) ?? "null") as { code: string; at: number } | null;
+    return saved && Date.now() - saved.at < 60 * 864e5 ? saved.code : undefined;
+  } catch {
+    return fromLink ?? undefined;
+  }
+}
+
 export function StorePage() {
   const { t } = useTranslation();
   const words = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
   const page = words.data?.page;
   const params = new URLSearchParams(window.location.search);
+  useState(storeRef); // saves a ?ref= from the link once, on the first render
   const orderId = params.get("order") ?? params.get("invoice");
   const returned = params.get("paypal") === "1" ? "paypal" : params.get("canceled") === "1" ? "canceled" : params.get("paid") === "1" ? "paid" : "";
   return (
@@ -98,7 +113,7 @@ function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
     queryFn: () => unwrap(api.POST("/store/quote", { body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeRef() } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
   });
   const q = quote.data;
@@ -192,7 +207,7 @@ function DomainCard() {
   const h = (k: keyof Profile) => (e: { target: { value: string } }) => setHolder({ ...holder, [k]: e.target.value });
   const search = useMutation({ mutationFn: () => unwrap(api.GET("/store/domains/search", { params: { query: { name } } })) });
   const buy = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years, buyer: Object.values(holder).some(Boolean) ? holder : undefined } })),
+    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years, buyer: Object.values(holder).some(Boolean) ? holder : undefined, ref: storeRef() } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
   });
   const r = search.data;

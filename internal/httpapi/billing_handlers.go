@@ -284,6 +284,42 @@ func (s *Server) listDomainRegistrations(w http.ResponseWriter, r *http.Request)
 	return nil
 }
 
+func (s *Server) listAffiliates(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Affiliates(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) payOutAffiliate(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.PayOutAffiliate(r.Context(), client(r), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) getMyAffiliate(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.MyAffiliate(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) joinAffiliates(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.JoinAffiliates(r.Context(), client(r), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) putDomainPrice(w http.ResponseWriter, r *http.Request) error {
 	var in billing.DomainPrice
 	if err := decodeJSON(w, r, &in); err != nil {

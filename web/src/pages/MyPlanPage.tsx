@@ -54,6 +54,7 @@ export function MyPlanPage() {
       )}
       {s && <AddonsCard />}
       {(s || receipts.length > 0) && <ProfileCard />}
+      <AffiliateCard />
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>
@@ -242,3 +243,42 @@ export function ProfileCard({ accountId }: { accountId?: string }) {
 }
 
 type Profile = components["schemas"]["BillingProfile"];
+
+/** The customer's affiliate link and earnings (ADR-0178); hidden when the store runs no program. */
+function AffiliateCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["my-affiliate"], queryFn: () => unwrap(api.GET("/me/billing/affiliate")), retry: false });
+  const join = useMutation({ mutationFn: () => unwrap(api.POST("/me/billing/affiliate")), onSuccess: (v) => qc.setQueryData(["my-affiliate"], v) });
+  const [copied, setCopied] = useState(false);
+  const a = q.data;
+  if (!a?.program) return null;
+  const sum = (l: { currency: string; minor: number }[]) => l.map((x) => money(x.minor, x.currency)).join(" · ") || "0";
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("affiliate.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t(a.recurring ? "affiliate.helpEvery" : "affiliate.helpFirst", { percent: a.percent_bp / 100 })}</p>
+      <ErrorAlert error={join.error} />
+      {!a.code ? <Button disabled={join.isPending} onClick={() => join.mutate()}>{t("affiliate.join")}</Button> : <>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1"><Field id="aff-link" label={t("affiliate.link")}><Input id="aff-link" readOnly value={a.link} onFocus={(e) => e.target.select()} /></Field></div>
+          <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(a.link).then(() => setCopied(true))}>{copied ? t("affiliate.copied") : t("affiliate.copy")}</Button>
+        </div>
+        <p className="text-sm">{t("affiliate.stats", { referrals: a.referrals, pending: sum(a.pending), paid: sum(a.paid_out) })}</p>
+        {a.commissions.length > 0 && (
+          <table className="w-full text-left text-sm">
+            <tbody>
+              {a.commissions.map((c, i) => (
+                <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-1.5">{fmtDate(c.created_at)}</td>
+                  <td className="py-1.5">{money(c.amount_minor, c.currency)}</td>
+                  <td className="py-1.5 text-slate-500">{t(`affiliate.status.${c.status}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </>}
+    </Card>
+  );
+}

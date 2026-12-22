@@ -1806,6 +1806,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/affiliate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in customer's affiliate link and earnings
+         * @description ADR-0178. program is false when the store runs none; code is empty until the customer joins.
+         */
+        get: operations["getMyAffiliate"];
+        put?: never;
+        /**
+         * Join the affiliate program
+         * @description Gives the customer a code and a link to the store; joining again returns the same. 409 no_program when the store runs none.
+         */
+        post: operations["joinAffiliates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/affiliates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The affiliates and what each is owed (admin only) */
+        get: operations["listAffiliates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/affiliates/{id}/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an affiliate's balance as paid out
+         * @description After paying the affiliate by hand. Every pending commission turns paid; the amounts are returned. 409 nothing_owed.
+         */
+        post: operations["payOutAffiliate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/accounts/{id}/profile": {
         parameters: {
             query?: never;
@@ -9808,6 +9869,8 @@ export interface components {
             profile?: components["schemas"]["BillingProfile"];
             /** @description A coupon code (ADR-0172); 400 when it does not apply. */
             coupon?: string;
+            /** @description An affiliate's code from their link (ADR-0178); an unknown one is ignored. */
+            ref?: string;
         };
         StoreOrderResult: {
             id: string;
@@ -10155,6 +10218,7 @@ export interface components {
                 secret_set: boolean;
                 sandbox: boolean;
             };
+            affiliates?: components["schemas"]["AffiliateProgram"];
             registrar?: {
                 /** @description namecheap, or empty when domains are registered by hand */
                 kind: string;
@@ -10164,6 +10228,47 @@ export interface components {
                 key_set: boolean;
                 sandbox: boolean;
             };
+        };
+        /** @description ADR-0178. percent_bp is the commission in basis points of an order's amount before tax (1000 = 10%, at most 5000); 0 is no program. recurring: every payment of a referred account earns it, not only the first. */
+        AffiliateProgram: {
+            percent_bp: number;
+            recurring: boolean;
+        };
+        MoneyAmount: {
+            currency: string;
+            /** Format: int64 */
+            minor: number;
+        };
+        MyAffiliate: {
+            /** @description The store runs an affiliate program */
+            program: boolean;
+            percent_bp: number;
+            recurring: boolean;
+            /** @description Empty until the customer joins */
+            code: string;
+            link: string;
+            referrals: number;
+            pending: components["schemas"]["MoneyAmount"][];
+            paid_out: components["schemas"]["MoneyAmount"][];
+            commissions: {
+                /** Format: int64 */
+                amount_minor: number;
+                currency: string;
+                /** @enum {string} */
+                status: "pending" | "paid";
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        AffiliateRow: {
+            account_id: string;
+            username: string;
+            code: string;
+            referrals: number;
+            pending: components["schemas"]["MoneyAmount"][];
+            paid_out: components["schemas"]["MoneyAmount"][];
+            /** Format: date-time */
+            created_at: string;
         };
         DomainRegistration: {
             domain: string;
@@ -10194,6 +10299,7 @@ export interface components {
                 secret?: string;
                 sandbox?: boolean;
             };
+            affiliates?: components["schemas"]["AffiliateProgram"];
             /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
             registrar?: {
                 kind?: string;
@@ -16188,6 +16294,99 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    getMyAffiliate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer's side of the program. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAffiliate"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    joinAffiliates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer's side of the program. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAffiliate"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listAffiliates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The affiliates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AffiliateRow"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    payOutAffiliate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The affiliate's account id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was marked paid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MoneyAmount"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getAccountBillingProfile: {
         parameters: {
             query?: never;
@@ -16652,6 +16851,7 @@ export interface operations {
                     email: string;
                     years?: number;
                     buyer?: components["schemas"]["BillingProfile"];
+                    ref?: string;
                 };
             };
         };

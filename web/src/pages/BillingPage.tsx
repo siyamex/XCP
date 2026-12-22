@@ -7,7 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
-import { AccountBilling, AddonsAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
+import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -28,6 +28,7 @@ export function BillingPage() {
       <PricesCard />
       <AddonsAdminCard />
       <CouponsCard />
+      <AffiliatesAdminCard />
       <SubscriptionsCard />
       <DomainPricesCard />
       <DomainRegistrationsCard />
