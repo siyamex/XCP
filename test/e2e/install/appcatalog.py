@@ -23,7 +23,6 @@ APPS = {
     "grav": ({"site_title": "E2E Grav"}, "/", "__GRAV_CONFIG__"),  # a fresh Grav shows its first-run admin until the owner signs up
     "privatebin": ({"site_name": "E2E Bin"}, "/", "E2E Bin"),
     "dokuwiki": ({"wiki_title": "E2E Doku", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/doku.php?id=start", "E2E Doku"),
-    "phpbb": ({"board_name": "E2E Forum", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Forum"),
     "freshrss": ({"site_title": "E2E Feeds", "admin_user": "boss", "admin_password": ADMIN_PW}, "/p/", "E2E Feeds"),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
@@ -81,6 +80,9 @@ for rid, (inputs, probe, marker) in APPS.items():
             check("boss:$2y$" in users and ADMIN_PW not in users and not os.path.exists(f"{HOME}/public_html/install.php"), "dokuwiki: the administrator has a bcrypt hash and install.php is gone", users[:120])
         st, items = u.call("GET", f"/accounts/{A}/app-installs")
         check(items["items"] and items["items"][0]["status"] == "ok", f"{rid}: listed as installed", str(items)[:200])
+        if have[rid].get("admin_path"):
+            got = items["items"][0].get("admin_url", "")
+            check(got.endswith(have[rid]["admin_path"]), f"{rid}: the install links to its admin", got)
     st, r = u.call("DELETE", f"/app-installs/{inst['id']}")
     check(st == 202, f"{rid}: uninstall", f"{st} {r}")
     u.wait_job(r["job_id"])

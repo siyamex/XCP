@@ -30,6 +30,15 @@ Left for later, each needing more than these two did:
 - Drupal: its CLI installer is meant for development.
 - Kanboard: creates admin/admin, which must be changed in-process.
 
+## Addendum (2026-12-22): phpBB taken out
+
+On the test server the e2e run failed for phpBB. download.phpbb.com, and www.phpbb.com/files, are behind a Cloudflare bot check: it
+answers curl but challenges other clients, including the installer's "XCP app installer" (403, `cf-mitigated: challenge`). phpBB attaches
+no files to its GitHub releases, and the tag archives lack the `vendor/` folder. XCP does not pretend to be another client to get past a
+site's bot check, so the recipe was removed. FreshRSS passed the e2e run (install, page shown, files owned by the customer, no password in
+the folder, admin link, uninstall). phpBB can come back as a drop-in recipe (`/etc/xcp/recipes.d`) pointing at a mirror the admin trusts,
+or in the catalogue once phpBB serves its download to clients that are not browsers.
+
 ## Consequences
 
 - The catalogue has eleven apps.

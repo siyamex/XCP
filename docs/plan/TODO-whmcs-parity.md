@@ -54,7 +54,7 @@ What is missing for a hosting business:
 
 - [x] B1 **Installer for admins and resellers**: they see the catalogue and every account's installed apps, and install into an account they manage. It is not hidden behind "sign in as the customer".
 - [ ] B2 **More apps**, pinned by version and SHA-256: Drupal, Nextcloud, PrestaShop, OpenCart, Moodle, phpBB, Matomo, Concrete CMS, Backdrop, MyBB, FreshRSS, Kanboard, YOURLS, Dolibarr and others the engine can run (no Composer at install, no services of their own).
-  - [x] phpBB, FreshRSS (ADR-0175);
+  - [x] FreshRSS (ADR-0175); phpBB was written but taken out: download.phpbb.com challenges non-browser clients (D4);
   - [ ] the rest; why each is harder: see ADR-0175 (CLI installers that take the password as an argument, web-only installers, no CLI).
 - [ ] B3 **Installed apps**:
   - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);
@@ -81,3 +81,5 @@ What is missing for a hosting business:
 - [x] D1 Admin orders: the status label showed nothing (`billing.statuses.` lost its placeholder in ADR-0142). Fixed in ADR-0173.
 - [x] D2 Store receipt: the seller's address and tax number were dropped from the line (empty template strings). Replaced by the invoice page (ADR-0173).
 - [x] D3 Zero-decimal currencies (JPY, HUF, TWD, KRW...): prices are entered and shown with two decimals and Stripe gets the same number, so ¥500 entered is charged as ¥50,000. Fixed in ADR-0173: the store refuses currencies without cents (and three-decimal ones); PayPal gets HUF and TWD in whole units and is offered for them only on whole amounts.
+- [x] D4 (provider, app installer) phpBB's download (Cloudflare bot check) refuses the installer's client: the recipe failed on the test
+  server and was taken out of the catalogue (ADR-0175 addendum).
