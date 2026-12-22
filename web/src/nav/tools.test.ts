@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
-import { allTools, matches, subUserHas, toolGroups } from "./tools";
+import { allTools, matches, subUserHas, toolFeatures, toolGroups } from "./tools";
 
 const router = readFileSync(new URL("../router.tsx", import.meta.url), "utf8");
 const pages = ["EmailPage", "MailImportCard", "MailStatsCard", "MailTraceCard", "MailPermissionsCard", "WebServerCard", "WebStatusCard", "LogRotationCard", "LanguagesCard", "HooksCard", "PHPExtensionsCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "MySQLProcessesCard", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "MaintenanceCard", "EnvCard", "PreviewCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
@@ -51,5 +51,20 @@ describe("tools", () => {
     expect(matches(fw, "Forwarders", "Email", "forw")).toBe(true);
     expect(matches(fw, "Forwarders", "Email", "email alias")).toBe(true);
     expect(matches(fw, "Forwarders", "Email", "database")).toBe(false);
+  });
+});
+
+describe("package features", () => {
+  it("names only customer tools", () => {
+    const keys = new Set(allTools("user").map((t) => t.key));
+    expect(Object.keys(toolFeatures).filter((k) => !keys.has(k))).toEqual([]);
+  });
+  it("leaves out what the package lacks, and only for customers", () => {
+    const keys = (f?: string[]) => allTools("user", undefined, false, f).map((t) => t.key);
+    expect(keys(["email"])).not.toContain("redis");
+    expect(keys(["email"])).toContain("forwarders");
+    expect(keys(["redis"])).toContain("redis");
+    expect(keys()).toContain("redis");
+    expect(allTools("reseller", undefined, false, []).map((t) => t.key)).toContain("backups");
   });
 });

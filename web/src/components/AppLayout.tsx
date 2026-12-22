@@ -94,7 +94,7 @@ export function AppLayout() {
           <Search className="h-4 w-4 text-sky-300" /><span className="flex-1">{t("tools.searchPages")}</span>
           <kbd className="rounded-md bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
         </button>
-        <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} path={path} hash={hash} />
+        <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} features={me.data.features} path={path} hash={hash} />
         <div className="m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-sky-300 to-blue-500 text-sm font-semibold uppercase text-white ring-2 ring-white/20">{me.data.username.slice(0, 1)}</span>
           <span className="min-w-0 flex-1">
@@ -146,15 +146,15 @@ export function AppLayout() {
         </main>
         <BrandFooter />
       </div>
-      {palette && <CommandPalette role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} onClose={() => setPalette(false)} />}
+      {palette && <CommandPalette role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} features={me.data.features} onClose={() => setPalette(false)} />}
     </div>
   );
 }
 
 /** The sidebar: home, then each section of tools; the section of the current page is open. */
-function SideNav({ role, permissions, staff, path, hash }: { role: string; permissions?: string[]; staff: boolean; path: string; hash: string }) {
+function SideNav({ role, permissions, staff, features, path, hash }: { role: string; permissions?: string[]; staff: boolean; features?: string[]; path: string; hash: string }) {
   const { t } = useTranslation();
-  const groups = toolGroups(role, permissions, staff);
+  const groups = toolGroups(role, permissions, staff, features);
   const branding = useBranding().data;
   const links = branding?.links ?? [];
   const plugins = useQuery({ queryKey: ["my-plugins"], queryFn: () => unwrap(api.GET("/me/plugins")), staleTime: 60_000, retry: false }).data?.items ?? [];
@@ -229,15 +229,15 @@ function SideNav({ role, permissions, staff, path, hash }: { role: string; permi
 }
 
 /** Ctrl+K: find any tool by name or keyword and go there. */
-function CommandPalette({ role, permissions, staff, onClose }: { role: string; permissions?: string[]; staff: boolean; onClose: () => void }) {
+function CommandPalette({ role, permissions, staff, features, onClose }: { role: string; permissions?: string[]; staff: boolean; features?: string[]; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const items = useMemo(
-    () => allTools(role, permissions, staff).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
-    [role, permissions, staff, q, t],
+    () => allTools(role, permissions, staff, features).filter((x) => matches(x, t(`tools.items.${x.key}`), t(`tools.groups.${x.group}`), q)).slice(0, 12),
+    [role, permissions, staff, features, q, t],
   );
   const [debounced, setDebounced] = useState("");
   useEffect(() => { const id = setTimeout(() => setDebounced(q.trim()), 200); return () => clearTimeout(id); }, [q]);

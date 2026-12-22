@@ -1,6 +1,23 @@
 package agent
 
-import "testing"
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"github.com/siyamex/XCP/internal/execx"
+)
+
+// Before the first FTP connection there is no scoreboard: no sessions, and pure-ftpwho is not run.
+func TestFTPSessionsBeforeAnyConnection(t *testing.T) {
+	old := ftpScoreboard
+	ftpScoreboard = filepath.Join(t.TempDir(), "none")
+	t.Cleanup(func() { ftpScoreboard = old })
+	l, err := (&FTP{Run: &execx.Runner{}}).Sessions(context.Background())
+	if err != nil || len(l) != 0 {
+		t.Fatalf("%v %v", l, err)
+	}
+}
 
 func TestParseFTPWho(t *testing.T) {
 	out := []byte("4321|deploy@alice.example|12|IDLE|-|203.0.113.5|192.0.2.1|21|0|0|0|0\n" +

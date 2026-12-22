@@ -11163,6 +11163,8 @@ export interface components {
             permissions?: string[];
             /** @description A staff login: an admin that may use only these areas of the admin's panel (ADM-RSL-07). Absent for a full admin. */
             staff_areas?: string[];
+            /** @description A user login: the features its account's package allows (the menu leaves the rest out). Absent for other logins. */
+            features?: string[];
         };
         Session: {
             id: string;

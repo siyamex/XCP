@@ -305,21 +305,39 @@ export function subUserHas(permissions: readonly string[], to: string): boolean 
   return area !== undefined && (area === "" || permissions.includes(area));
 }
 
-/** The tool sections of a role; a sub-user's only have what it was given. */
-export function toolGroups(role: string | undefined, permissions?: readonly string[], staff = false): ToolGroup[] {
+/** The package feature a customer's tool needs (the server refuses it without); tools not listed need none. */
+export const toolFeatures: Record<string, string> = {
+  calendar: "calendar", mailboxes: "email", webmail: "webmail", spam: "spam_filter",
+  domains: "domains", addDomain: "domains", redirects: "redirects", phpExtensions: "php_extensions", dns: "dns_editor", ssl: "ssl",
+  fileManager: "file_manager", webDisk: "webdisk", ftp: "ftp", backups: "backups", restoreFiles: "backups", redis: "redis",
+  cron: "cron", sshKeys: "ssh", terminal: "ssh", devtools: "apps", git: "git", installer: "apps", wordpress: "apps", apps: "apps",
+  bandwidth: "stats", visitors: "stats", logs: "logs", resourceUse: "stats", waf: "waf", malware: "malware_scanner",
+};
+
+/** Whether a customer whose package has these features can use a tool. */
+export function featureHas(features: readonly string[], key: string): boolean {
+  const f = toolFeatures[key];
+  return f === undefined || features.includes(f);
+}
+
+/**
+ * The tool sections of a role; a sub-user's only have what it was given, and a customer's
+ * only what its package allows (features, when known).
+ */
+export function toolGroups(role: string | undefined, permissions?: readonly string[], staff = false, features?: readonly string[]): ToolGroup[] {
   const groups = role === "admin" ? admin : role === "reseller" ? reseller : user;
-  if (!permissions) return groups;
+  if (!permissions && !features) return groups;
   const has = staff ? staffHas : subUserHas;
   return groups
-    .map((g) => ({ ...g, tools: g.tools.filter((t) => has(permissions, t.to)) }))
+    .map((g) => ({ ...g, tools: g.tools.filter((t) => (!permissions || has(permissions, t.to)) && (!features || groups !== user || featureHas(features, t.key))) }))
     .filter((g) => g.tools.length > 0);
 }
 
 /** Every tool of a role once (the first section that has it). */
-export function allTools(role: string | undefined, permissions?: readonly string[], staff = false): (Tool & { group: string })[] {
+export function allTools(role: string | undefined, permissions?: readonly string[], staff = false, features?: readonly string[]): (Tool & { group: string })[] {
   const seen = new Set<string>();
   const out: (Tool & { group: string })[] = [];
-  for (const g of toolGroups(role, permissions, staff)) {
+  for (const g of toolGroups(role, permissions, staff, features)) {
     for (const t of g.tools) {
       const id = `${g.key}:${t.key}`;
       if (!seen.has(id)) {

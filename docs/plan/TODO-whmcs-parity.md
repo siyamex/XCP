@@ -99,3 +99,9 @@ What is missing for a hosting business:
 - [x] D12 (reseller, account page) Seven red "You do not have permission" cards on a customer's account. The page is now read-only
   for domains and leaves the admin cards out (ADR-0174 addendum). The rest of the reseller walk was clean: a package with a 500 MB
   disk, a customer on it, the brand name on the customer's panel, and a ticket from the customer answered by the reseller.
+- [x] D13 (customer, menu) The menu offered every tool, also those the package leaves out; each opened a "no permission" page. The menu
+  now follows the package's features (ADR-0179).
+- [x] D14 (customer, FTP) The FTP page failed with a server error until someone had connected over FTP once (no Pure-FTPd scoreboard
+  yet). Fixed in the agent (ADR-0026 addendum).
+- [x] D15 (superadmin) Every admin page opened as the admin with no errors and no failed calls, except two pages that belong to
+  other roles (the reseller's DNS template, the customer's My plan) when opened by typing their address.

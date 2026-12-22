@@ -12144,6 +12144,7 @@ components:
         sub_user: { type: boolean, description: "A sub-user of the account. It is shown as role user, with only the areas in permissions." }
         permissions: { type: array, items: { type: string }, description: "A sub-user's areas" }
         staff_areas: { type: array, items: { type: string }, description: "A staff login: an admin that may use only these areas of the admin's panel (ADM-RSL-07). Absent for a full admin." }
+        features: { type: array, items: { type: string }, description: "A user login: the features its account's package allows (the menu leaves the rest out). Absent for other logins." }
 
     Session:
       type: object

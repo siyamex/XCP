@@ -485,6 +485,16 @@ var addonLimits = map[string]bool{
 // AddonLimitKeys reports whether an add-on may raise this limit.
 func AddonLimitKeys(k string) bool { return addonLimits[k] }
 
+// AccountFeatures is the feature list of an account's package, for the customer's menu.
+func (s *Service) AccountFeatures(ctx context.Context, accountID string) ([]string, error) {
+	a, err := s.db.AccountByID(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	_, f, err := s.Entitlements(ctx, a.PackageID)
+	return f, err
+}
+
 // EntitlementsOf is Entitlements for one account: the package's limits with the account's active add-ons added on top. A limit the package
 // leaves unlimited stays unlimited; one it leaves at the server's default (php_workers) gets no add-on.
 func (s *Service) EntitlementsOf(ctx context.Context, packageID, accountID string) (Limits, []string, error) {

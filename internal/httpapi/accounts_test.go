@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -64,6 +65,11 @@ func TestAccountsOverHTTP(t *testing.T) {
 	user := h.browser()
 	user.login("alice", rootPW)
 	wantProblem(t, user.do("GET", "/accounts", nil), 403, "forbidden")
+	var me meResponse // the menu shows only what the package allows
+	json.NewDecoder(user.do("GET", "/me", nil).Body).Decode(&me)
+	if !slices.Contains(me.Features, "email") {
+		t.Fatalf("features = %v", me.Features)
+	}
 	if j := user.waitJob(t, a.JobID); j.AccountID != a.ID {
 		t.Fatalf("own job = %+v", j)
 	}

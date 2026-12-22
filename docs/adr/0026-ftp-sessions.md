@@ -22,3 +22,9 @@
 
 Admin view of all sessions, limits on simultaneous connections per login,
 kicking by address.
+
+## Addendum (2026-12-22, TODO D14)
+
+On a server where nobody had connected over FTP yet, the customer's FTP page failed with a server error: Pure-FTPd makes its scoreboard
+folder (`/var/run/pure-ftpd`) with the first connection, and `pure-ftpwho` exits with code 255 until then. The agent now answers "no
+sessions" when that folder doesn't exist, without running `pure-ftpwho`.

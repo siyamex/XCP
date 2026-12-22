@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -16,6 +18,10 @@ import (
 
 // PureFTPWhoPath lists the connected FTP sessions (ADR-0026).
 const PureFTPWhoPath = "/usr/sbin/pure-ftpwho" //nolint:gosec // G101: a program path
+
+// ftpScoreboard is where Pure-FTPd keeps its sessions; it makes the folder with the first connection, and
+// pure-ftpwho fails (exit 255) until then.
+var ftpScoreboard = "/var/run/pure-ftpd"
 
 // FTPSession is one connection to the FTP server.
 type FTPSession struct {
@@ -58,6 +64,9 @@ func ParseFTPWho(out []byte) []FTPSession {
 func (f *FTP) Sessions(ctx context.Context) ([]FTPSession, error) {
 	if f.Run == nil {
 		return nil, fmt.Errorf("%w: pure-ftpwho", ErrNotInstalled)
+	}
+	if _, err := os.Stat(ftpScoreboard); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil // nobody has connected since the server started
 	}
 	res, err := f.Run.Run(ctx, execx.Cmd{Path: PureFTPWhoPath, Args: []string{"-s", "-n"}, Timeout: 10 * time.Second, MaxOutput: 1 << 20})
 	if err != nil {
