@@ -27,6 +27,7 @@ type Recipe struct {
 	Version     string   `yaml:"version" json:"version"`
 	Description string   `yaml:"description" json:"description"`
 	Homepage    string   `yaml:"homepage" json:"homepage"`
+	AdminPath   string   `yaml:"admin_path" json:"admin_path,omitempty"` // where the app's admin is, under the install's address: "/wp-admin/"
 	Archive     Archive  `yaml:"archive" json:"-"`
 	Database    string   `yaml:"database" json:"database"` // "mysql" or ""
 	Category    string   `yaml:"category" json:"category"`
@@ -174,6 +175,9 @@ func (r *Recipe) check() error {
 			return fmt.Errorf("recipe %s: php_ext %q", r.ID, e)
 		}
 	}
+	if r.AdminPath != "" && !adminPathRe.MatchString(r.AdminPath) {
+		return fmt.Errorf("recipe %s: admin_path is a path like /wp-admin/", r.ID)
+	}
 	if r.Category == "" || len(r.Category) > 40 || len(r.Tags) > 8 {
 		return fmt.Errorf("recipe %s: a category, and at most 8 tags", r.ID)
 	}
@@ -210,6 +214,8 @@ func (r *Recipe) check() error {
 // DropInDir is where an admin adds recipes of their own: one <id>.yaml
 // each, checked like the built-in ones.
 const DropInDir = "/etc/xcp/recipes.d"
+
+var adminPathRe = regexp.MustCompile(`^/[A-Za-z0-9._~/?=&:-]{0,100}$`)
 
 func parseRecipe(name string, b []byte) (*Recipe, error) {
 	var r Recipe

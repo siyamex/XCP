@@ -10,6 +10,7 @@ php_min: "8.3"
 php_ext: [gd, zip]
 description: "A fast flat-file CMS with an admin panel. No database: pages are files."
 homepage: https://getgrav.org/
+admin_path: "/admin"
 archive:
   url: https://github.com/getgrav/grav/releases/download/2.2.45/grav-admin-v2.2.45.zip
   sha256: 1bf319a02ecf005adaa6d995908bef31d046729ed0114b60b6e77a7b40653bd9

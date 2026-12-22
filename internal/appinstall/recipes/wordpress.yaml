@@ -9,6 +9,7 @@ name: WordPress
 version: "7.1.5"
 description: The blog and website builder that runs a large part of the web.
 homepage: https://wordpress.org/
+admin_path: "/wp-admin/"
 archive:
   url: https://wordpress.org/wordpress-7.1.5.tar.gz
   sha256: 053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79

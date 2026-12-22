@@ -10,6 +10,7 @@ version: "2026-07-14d"
 php_min: "8.2"
 description: "A simple wiki that keeps its pages as plain files. No database: easy to back up."
 homepage: https://www.dokuwiki.org/
+admin_path: "/doku.php?do=admin"
 archive:
   url: https://github.com/dokuwiki/dokuwiki/releases/download/release-2026-07-14d/dokuwiki-2026-07-14d.tgz
   sha256: 7fcbffd115f53155525f243e591b492198df47c7244fc67a47cbe767e4a608b1

@@ -135,9 +135,16 @@ func (s *Service) installJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 }
 
 func (s *Service) updateJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
-	_, i, a, err := s.load(ctx, j)
+	pl, i, a, err := s.load(ctx, j)
 	if err != nil {
 		return nil, err
+	}
+	if pl.BackupID != "" {
+		b, err := s.db.BackupByID(ctx, pl.BackupID)
+		if err != nil || b.Status != store.BackupOK {
+			return nil, jobs.Permanent(errors.New("the backup made before the update did not finish, so the app was not updated"))
+		}
+		r.Logf("backed up first: %s", b.ID)
 	}
 	rc := s.recipe(i.Recipe)
 	if rc == nil {

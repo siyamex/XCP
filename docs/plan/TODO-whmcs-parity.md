@@ -57,10 +57,10 @@ What is missing for a hosting business:
   - [x] phpBB, FreshRSS (ADR-0175);
   - [ ] the rest; why each is harder: see ADR-0175 (CLI installers that take the password as an argument, web-only installers, no CLI).
 - [ ] B3 **Installed apps**:
-  - one list of every install on the account, with its version and a link to the app's admin;
-  - a backup of an install (files and database) before an upgrade;
-  - cloning an install to another folder or domain;
-  - removal (exists?).
+  - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);
+  - [x] a backup of the account's files and databases before an update; the update runs only if it worked (ADR-0176);
+  - [ ] cloning an install to another folder or domain (needs an app-specific step per recipe, see ADR-0176);
+  - [x] removal (exists: folder emptied, database and user deleted).
 
 ## C. Test as people would (after A and B)
 

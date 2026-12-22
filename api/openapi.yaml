@@ -4901,8 +4901,12 @@ paths:
     post:
       tags: [apps]
       summary: Update an installed app with its recipe's update steps
+      description: With backup, the account's files and databases are backed up first (one of the account's own backups); the update runs only if that backup worked.
       operationId: updateAppInstall
       security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { backup: { type: boolean } } } } }
       responses:
         "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
         "403": { $ref: "#/components/responses/Problem" }
@@ -12537,6 +12541,7 @@ components:
         category: { type: string }
         tags: { type: array, items: { type: string } }
         php_min: { type: string, description: "The least PHP version the app runs on, like 8.1; empty when any will do" }
+        admin_path: { type: string, description: "Where the app's admin is, under the install's address, like /wp-admin/" }
         php_ext: { type: array, items: { type: string }, description: "PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise" }
         can_update: { type: boolean }
         inputs:
@@ -12561,6 +12566,7 @@ components:
         latest: { type: string, description: The version XCP's recipe installs }
         folder: { type: string }
         url: { type: string }
+        admin_url: { type: string, description: "The app's admin page, when the app has one" }
         database: { type: string }
         status: { type: string, enum: [installing, ok, failed, removing] }
         detail: { type: string }

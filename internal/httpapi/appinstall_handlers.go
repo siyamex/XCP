@@ -45,7 +45,15 @@ func (s *Server) installFromRecipe(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Server) updateAppInstall(w http.ResponseWriter, r *http.Request) error {
-	jobID, err := s.Installer.Update(r.Context(), client(r), principal(r), r.PathValue("id"))
+	var in struct {
+		Backup bool `json:"backup"`
+	}
+	if r.ContentLength != 0 { // the body is optional: none updates without a backup first
+		if err := decodeJSON(w, r, &in); err != nil {
+			return err
+		}
+	}
+	jobID, err := s.Installer.Update(r.Context(), client(r), principal(r), r.PathValue("id"), in.Backup)
 	if err != nil {
 		return err
 	}

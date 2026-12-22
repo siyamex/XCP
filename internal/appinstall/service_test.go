@@ -17,6 +17,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
@@ -200,8 +201,37 @@ func TestInstaller(t *testing.T) {
 		t.Error("uninstalling a refused install emptied the folder")
 	}
 
+	if v.AdminURL != "http://alice.example/blog/wp-admin/" {
+		t.Errorf("admin link: %q", v.AdminURL)
+	}
+
+	// An update with a backup first runs only if the backup worked.
+	if _, err := s.Update(ctx, c, alice, v.ID, true); err == nil {
+		t.Error("updated with a backup when there are no backups")
+	}
+	backupStatus := store.BackupFailed
+	s.UseBackup(func(ctx context.Context, _ auth.Client, _ *auth.Principal, accountID string) (string, error) {
+		b := store.Backup{ID: ids.New(), AccountID: accountID, Username: accountID, Kind: store.BackupManual, Status: backupStatus}
+		return b.ID, store.InsertBackup(ctx, db.W, &b)
+	})
+	job, err = s.Update(ctx, c, alice, v.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusFailed || !strings.Contains(j.Error, "not updated") {
+		t.Fatalf("update after a failed backup: %+v", j)
+	}
+	backupStatus = store.BackupOK
+	job, err = s.Update(ctx, c, alice, v.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("update after a backup: %+v", j)
+	}
+
 	// Update, remove.
-	job, err = s.Update(ctx, c, alice, v.ID)
+	job, err = s.Update(ctx, c, alice, v.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}

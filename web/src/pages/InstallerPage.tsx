@@ -67,7 +67,7 @@ function ManagedInstaller() {
               <tr key={i.id} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="px-4 py-3"><button type="button" className="text-blue-700 hover:underline dark:text-blue-400" onClick={() => setAccount(i.account_id)}>{i.username}</button></td>
                 <td className="px-4 py-3">{i.name || i.recipe} <span className="text-xs text-slate-500">{i.version}{i.can_update && i.latest && i.latest !== i.version ? ` → ${i.latest}` : ""}</span></td>
-                <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={i.url} target="_blank" rel="noreferrer">{i.url}</a></td>
+                <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={i.url} target="_blank" rel="noreferrer">{i.url}</a>{i.admin_url && <> · <a className="text-blue-700 hover:underline dark:text-blue-400" href={i.admin_url} target="_blank" rel="noreferrer">{t("installer.admin")}</a></>}</td>
                 <td className="px-4 py-3"><span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[i.status])}>{i.status}</span></td>
               </tr>
             ))}
@@ -158,13 +158,14 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
 function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInstall"]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const path = { params: { path: { id: item.id } } };
-  const update = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/update", path)), onSuccess: onStarted });
+  const [backup, setBackup] = useState(true);
+  const update = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/update", { ...path, body: { backup } })), onSuccess: onStarted });
   const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/app-installs/{id}", path)), onSuccess: onStarted });
   const busy = item.status === "installing" || item.status === "removing";
   return (
     <tr className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3 font-medium">{item.name} <span className="font-normal text-slate-500">{item.version}</span></td>
-      <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={item.url} target="_blank" rel="noreferrer">{item.url}</a><div className="text-xs text-slate-500">~/{item.folder}</div></td>
+      <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>{item.admin_url && <> · <a className="text-blue-700 hover:underline dark:text-blue-400" href={item.admin_url} target="_blank" rel="noreferrer">{t("installer.admin")}</a></>}<div className="text-xs text-slate-500">~/{item.folder}</div></td>
       <td className="px-4 py-3">{item.database || "-"}</td>
       <td className="px-4 py-3">
         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", statusStyle[item.status])}>{t(`installer.statuses.${item.status}`)}</span>
@@ -172,7 +173,10 @@ function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInsta
         <ErrorAlert error={update.error ?? remove.error} />
       </td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
-        {item.can_update && <Button variant="ghost" disabled={busy || update.isPending} onClick={() => update.mutate()}>{t("installer.update")}</Button>}
+        {item.can_update && <>
+          <label className="mr-2 inline-flex items-center gap-1 text-xs text-slate-500" title={t("installer.backupFirstHelp")}><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />{t("installer.backupFirst")}</label>
+          <Button variant="ghost" disabled={busy || update.isPending} onClick={() => update.mutate()}>{t("installer.update")}</Button>
+        </>}
         <Button variant="ghost" disabled={item.status === "removing" || remove.isPending}
           onClick={() => window.confirm(t("installer.confirmRemove", { name: item.name, folder: item.folder })) && remove.mutate()}>{t("installer.remove")}</Button>
       </td>

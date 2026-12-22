@@ -8,6 +8,7 @@ version: "6.2.2"
 php_min: "8.3"
 description: "A flexible content management system for websites, blogs and portals, with users, menus, extensions and templates."
 homepage: https://www.joomla.org/
+admin_path: "/administrator/"
 archive:
   url: https://github.com/joomla/joomla-cms/releases/download/6.2.2/Joomla_6.2.2-Stable-Full_Package.tar.gz
   sha256: b8987dfdef77427af23f5133670d847411f922fceefac24154a191905fb32283

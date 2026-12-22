@@ -11,6 +11,7 @@ php_min: "8.2"
 php_ext: [pdo_sqlite, curl, xml, mbstring, intl, zip]
 description: "A self-hosted feed reader: follow sites and blogs by RSS or Atom and read them in one place."
 homepage: https://freshrss.org/
+admin_path: "/p/"
 archive:
   url: https://github.com/FreshRSS/FreshRSS/archive/refs/tags/1.31.0.tar.gz
   sha256: 028e763d573dcbc3e3f5e6ba7c03a2de5da373ada598aac07f4f43810c8ada84

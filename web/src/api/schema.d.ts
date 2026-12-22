@@ -4542,7 +4542,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Update an installed app with its recipe's update steps */
+        /**
+         * Update an installed app with its recipe's update steps
+         * @description With backup, the account's files and databases are backed up first (one of the account's own backups); the update runs only if that backup worked.
+         */
         post: operations["updateAppInstall"];
         delete?: never;
         options?: never;
@@ -11496,6 +11499,8 @@ export interface components {
             tags: string[];
             /** @description The least PHP version the app runs on, like 8.1; empty when any will do */
             php_min?: string;
+            /** @description Where the app's admin is, under the install's address, like /wp-admin/ */
+            admin_path?: string;
             /** @description PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise */
             php_ext?: string[];
             can_update: boolean;
@@ -11515,6 +11520,8 @@ export interface components {
             latest: string;
             folder: string;
             url: string;
+            /** @description The app's admin page, when the app has one */
+            admin_url?: string;
             database: string;
             /** @enum {string} */
             status: "installing" | "ok" | "failed" | "removing";
@@ -20681,7 +20688,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    backup?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Queued. */
             202: {

@@ -56,6 +56,12 @@ type Service struct {
 	box     *secretbox.Box
 	dbs     Databases
 	recipes []*Recipe
+	backup  func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)
+}
+
+// UseBackup sets how a backup of an account's files and databases is started before an update; it returns the backup's id.
+func (s *Service) UseBackup(f func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)) {
+	s.backup = f
 }
 
 // NewService returns the installer; the recipes are checked here.
@@ -87,6 +93,7 @@ type Install struct {
 	Latest    string    `json:"latest"` // the recipe's version
 	Folder    string    `json:"folder"`
 	URL       string    `json:"url"`
+	AdminURL  string    `json:"admin_url,omitempty"`
 	Database  string    `json:"database"`
 	Status    string    `json:"status"`
 	Detail    string    `json:"detail"`
@@ -172,6 +179,9 @@ func (s *Service) view(i store.AppInstall, dbName string) Install {
 	}
 	if r := s.recipe(i.Recipe); r != nil {
 		v.Name, v.Latest, v.CanUpdate = r.Name, r.Version, r.CanUpdate
+		if r.AdminPath != "" {
+			v.AdminURL = strings.TrimSuffix(i.URL, "/") + r.AdminPath
+		}
 	}
 	return v
 }
@@ -273,6 +283,7 @@ func randomString(n int) string {
 type stepsPayload struct {
 	InstallID string `json:"install_id"`
 	StepsEnc  []byte `json:"steps_enc,omitempty"`
+	BackupID  string `json:"backup_id,omitempty"` // an update waits for this backup and runs only if it worked
 }
 
 func stepsAD(id string) []byte { return []byte("xcp app install steps " + id) }
@@ -392,7 +403,8 @@ func (s *Service) own(ctx context.Context, p *auth.Principal, id string) (*store
 }
 
 // Update runs the recipe's update steps.
-func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, id string) (string, error) {
+// With backup, the account's files and databases are backed up first; the update runs after it, and only if it worked.
+func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, id string, backup bool) (string, error) {
 	i, a, err := s.own(ctx, p, id)
 	if err != nil {
 		return "", err
@@ -404,16 +416,26 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if i.Status == store.InstallInstalling || i.Status == store.InstallRemoving {
 		return "", apperr.NewConflict("busy", "the app is being "+i.Status)
 	}
+	var backupID string
+	if backup {
+		if s.backup == nil {
+			return "", apperr.NewConflict("no_backup", "backups are not available here")
+		}
+		if backupID, err = s.backup(ctx, c, p, a.ID); err != nil {
+			return "", err
+		}
+	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		jobID, err = s.jobs.EnqueueTx(ctx, tx, JobUpdate, stepsPayload{InstallID: i.ID}, jobs.EnqueueOptions{
-			AccountID: a.ID, LockKey: "app-install:" + i.ID, MaxAttempts: 1, CreatedBy: p.Login.ID,
+		// The account's lock key: the backup job holds it too, so the update runs after it.
+		jobID, err = s.jobs.EnqueueTx(ctx, tx, JobUpdate, stepsPayload{InstallID: i.ID, BackupID: backupID}, jobs.EnqueueOptions{
+			AccountID: a.ID, LockKey: "account:" + a.ID, MaxAttempts: 1, CreatedBy: p.Login.ID,
 		})
 		if err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "app.update", a.ID, i.ID, map[string]any{"recipe": i.Recipe, "from": i.Version}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "app.update", a.ID, i.ID, map[string]any{"recipe": i.Recipe, "from": i.Version, "backup": backupID}))
 	})
 	return jobID, err
 }

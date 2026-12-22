@@ -9,6 +9,7 @@ version: "1.47.1"
 php_min: "8.2"
 description: "The wiki software behind Wikipedia: pages, history, categories, users and permissions."
 homepage: https://www.mediawiki.org/
+admin_path: "/index.php?title=Special:UserLogin"
 archive:
   url: https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.1.tar.gz
   sha256: 70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e
