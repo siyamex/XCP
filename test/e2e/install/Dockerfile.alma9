@@ -1,4 +1,4 @@
-# AlmaLinux 9 with systemd as PID 1, to test xcp-install's stage 1 there (ADR-0167): web server, PHP and MariaDB. Used by alma.sh.
+# AlmaLinux 9 with systemd as PID 1, to test xcp-install there (ADR-0167, ADR-0168). Used by alma.sh.
 FROM almalinux:9
 ENV container=docker
 RUN dnf -y install --setopt=install_weak_deps=False systemd procps-ng python3 curl openssl bind-utils iproute ca-certificates \

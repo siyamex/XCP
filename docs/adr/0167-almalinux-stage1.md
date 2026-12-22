@@ -30,8 +30,7 @@ and mail, DNS and FTP packages with other configuration layouts. Teaching the ag
 
 ## Not done
 
-Mail (Postfix, Dovecot and Rspamd from their own repository, Roundcube), DNS (PowerDNS from EPEL, `/etc/pdns`), FTP (Pure-FTPd from EPEL, one
-configuration file instead of Debian's folder), Nginx in front, Redis, PostgreSQL, ClamAV, Node.js and Python apps, the WAF (mod_security), PHP extension
+Mail, DNS and FTP: done in ADR-0168 (Redis with it). Nginx in front, PostgreSQL, ClamAV, Node.js and Python apps, the WAF (mod_security), PHP extension
 switching (Remi's `php.d` instead of `mods-available`), more PHP versions than 8.3, an SELinux policy, and AlmaLinux 8.
 
 ## Verification

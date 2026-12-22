@@ -482,7 +482,11 @@ func renderMainCFWith(s MailSettings, cert, key string, mailman bool) string {
 	var b strings.Builder
 	w := func(k, v string) { fmt.Fprintf(&b, "%s = %s\n", k, v) }
 	b.WriteString("# Managed by XCP (ADR-0007): rendered from the panel's mail settings. Do not edit.\n")
-	w("compatibility_level", "3.6")
+	compat, protocols := "3.6", ">=TLSv1.2"
+	if legacyPostfix() { // RHEL 9 has Postfix 3.5, which knows neither (ADR-0168)
+		compat, protocols = "2", "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+	}
+	w("compatibility_level", compat)
 	w("myhostname", s.Hostname)
 	w("myorigin", "$myhostname")
 	w("mydestination", "localhost")
@@ -537,8 +541,8 @@ func renderMainCFWith(s MailSettings, cert, key string, mailman bool) string {
 	w("smtpd_tls_key_file", key)
 	w("smtpd_tls_security_level", "may")
 	w("smtpd_tls_auth_only", "yes")
-	w("smtpd_tls_mandatory_protocols", ">=TLSv1.2")
-	w("smtpd_tls_protocols", ">=TLSv1.2")
+	w("smtpd_tls_mandatory_protocols", protocols)
+	w("smtpd_tls_protocols", protocols)
 	w("smtp_tls_security_level", "may")
 	w("smtpd_milters", postfixMilter)
 	w("non_smtpd_milters", postfixMilter)

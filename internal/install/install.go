@@ -39,6 +39,7 @@ var Binaries = map[string]string{
 	"xcp-cronrun":    "/usr/sbin/xcp-cronrun",
 	"xcp-logd":       "/usr/sbin/xcp-logd",
 	"xcp-mailpolicy": "/usr/sbin/xcp-mailpolicy",
+	"xcp-mailauth":   "/usr/sbin/xcp-mailauth", // Dovecot's checkpassword program where it cannot check Argon2id (ADR-0168)
 }
 
 // Well-known paths (without Options.Root).

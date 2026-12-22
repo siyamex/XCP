@@ -6,7 +6,7 @@ CTL=xcp-nodes-ctl
 NODE=xcp-nodes-node
 OUT=.dev/linux
 mkdir -p "$OUT"
-for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun xcp-logd xcp-mailpolicy; do
+for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun xcp-logd xcp-mailpolicy xcp-mailauth; do
   [ -x "$OUT/$b" ] || GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o "$OUT/$b" "./cmd/$b"
 done
 docker build -q -t xcp-systemd test/e2e/install >/dev/null

@@ -89,8 +89,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err := my.LoadServers(); err != nil {
 		return err
 	}
-	backups := &agent.Backups{Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg, MySQL: my,
-		CalendarDir: agent.CalendarRoot, CalendarUser: "radicale"} // calendars go with account backups (ADR-0165)
+	backups := &agent.Backups{
+		Run: runner, Dir: agent.BackupDir, HomesRoot: cfg.Paths.HomesRoot, Version: version.Version, PG: pg, MySQL: my,
+		CalendarDir: agent.CalendarRoot, CalendarUser: "radicale", // calendars go with account backups (ADR-0165)
+	}
 	srv := &agentrpc.Server{
 		Run: runner, // journalctl, for the controller's reading of this machine's mail log (ADR-0161)
 		Services: agent.Services{

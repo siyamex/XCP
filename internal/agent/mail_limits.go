@@ -10,6 +10,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/fsx"
 	"github.com/siyamex/XCP/internal/mailpolicy"
+	"github.com/siyamex/XCP/internal/osinfo"
 )
 
 // MailLimitsDir is where the sending limits files are (ADR-0160).
@@ -66,3 +67,7 @@ func (m *Mail) removeLimits(username string) error {
 	}
 	return nil
 }
+
+// legacyPostfix tells whether this machine's Postfix predates 3.6 (RHEL 9's 3.5): compatibility_level 3.6 and the ">=TLSv1.2" form are refused there.
+// A variable so tests can render either.
+var legacyPostfix = osinfo.RHEL

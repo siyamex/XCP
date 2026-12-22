@@ -11,6 +11,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/mailpolicy"
+	"github.com/siyamex/XCP/internal/osinfo"
 )
 
 // Mail files that are not rendered from settings (ADR-0007).
@@ -241,7 +242,7 @@ func (in *installer) mail(ctx context.Context) error {
 	}{
 		{agent.PostfixConfDir + "/main.cf", mainCF, "postfix.service", 0o644, rootRoot},
 		{PostfixMasterCF, masterCF, "postfix.service", 0o644, rootRoot},
-		{DovecotConf, dovecotConf, "dovecot.service", 0o644, rootRoot},
+		{DovecotConf, dovecotConfig(osinfo.RHEL()), "dovecot.service", 0o644, rootRoot},
 		{agent.DovecotXCPDir + "/ssl.conf", sslConf, "dovecot.service", 0o644, rootRoot},
 		{rspamdLocal + "/dkim_signing.conf", rspamdDKIM, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/redis.conf", rspamdRedis, "rspamd.service", 0o644, rootRoot},
@@ -290,4 +291,22 @@ func (in *installer) mail(ctx context.Context) error {
 		return nil
 	}
 	return in.webmail(ctx, set.MaxMessageMB)
+}
+
+// rhelPassdbs replaces the two passwd-file password databases on RHEL 9, whose Dovecot is built without libsodium and so cannot check Argon2id
+// (ADR-0168): xcp-mailauth checks the same files as Dovecot's checkpassword program. The user database stays passwd-file.
+const rhelPassdbs = `passdb {
+  driver = checkpassword
+  args = ` + "/usr/sbin/xcp-mailauth" + `
+}
+`
+
+// dovecotConfig is Dovecot's configuration for this system.
+func dovecotConfig(rhel bool) string {
+	if !rhel {
+		return dovecotConf
+	}
+	start := strings.Index(dovecotConf, "passdb {")
+	end := strings.Index(dovecotConf, "userdb {")
+	return dovecotConf[:start] + rhelPassdbs + dovecotConf[end:]
 }

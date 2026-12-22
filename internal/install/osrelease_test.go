@@ -2,25 +2,30 @@ package install
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
-func TestRHELFamilyAndRoles(t *testing.T) {
-	for osr, want := range map[string]bool{
-		"ID=almalinux\nVERSION_ID=\"9.4\"\n": true, "ID=\"rocky\"\nVERSION_ID=\"9.5\"\n": true,
-		"ID=almalinux\nVERSION_ID=\"8.10\"\n": false, "ID=ubuntu\nVERSION_ID=\"24.04\"\n": false, "": false,
-	} {
-		if RHELFamily(osr) != want {
-			t.Errorf("%q: want %v", osr, want)
-		}
-	}
-	if m := RHELMissing(Options{}); !slices.Equal(m, []string{"--no-mail", "--no-dns", "--no-ftp"}) {
+func TestRHELMissing(t *testing.T) {
+	if m := RHELMissing(Options{}); len(m) != 0 {
 		t.Errorf("a full install: %v", m)
 	}
-	if m := RHELMissing(Options{NoMail: true, NoFTP: true, Node: true}); len(m) != 0 {
-		t.Errorf("a node needs no --no-dns: %v", m)
+	if m := RHELMissing(Options{MailingLists: true, DNSDriver: "bind"}); !slices.Equal(m, []string{"--mailing-lists", "--dns-driver bind"}) {
+		t.Errorf("what is not there yet: %v", m)
 	}
-	if m := RHELMissing(Options{NoMail: true, NoDNS: true, NoFTP: true}); len(m) != 0 {
-		t.Errorf("web and databases only: %v", m)
+	if m := RHELMissing(Options{DNSDriver: "bind", NoDNS: true}); len(m) != 0 {
+		t.Errorf("no DNS at all: %v", m)
+	}
+}
+
+// RHEL's Dovecot checks passwords through xcp-mailauth; the user database and everything else are the same (ADR-0168).
+func TestDovecotConfigOnRHEL(t *testing.T) {
+	if dovecotConfig(false) != dovecotConf {
+		t.Fatal("Debian's configuration changed")
+	}
+	c := dovecotConfig(true)
+	if strings.Contains(c, "scheme=ARGON2ID") || strings.Contains(c, "/etc/dovecot/xcp/tokens") || !strings.Contains(c, "driver = checkpassword\n  args = /usr/sbin/xcp-mailauth") ||
+		!strings.Contains(c, "userdb {\n  driver = passwd-file") || !strings.Contains(c, "first_valid_uid = 10000") {
+		t.Fatalf("RHEL's Dovecot:\n%s", c)
 	}
 }

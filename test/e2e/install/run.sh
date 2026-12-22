@@ -5,7 +5,7 @@ set -eu
 NAME=xcp-install-e2e
 OUT=.dev/linux
 mkdir -p "$OUT"
-for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun xcp-logd xcp-mailpolicy; do
+for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun xcp-logd xcp-mailpolicy xcp-mailauth; do
   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o "$OUT/$b" "./cmd/$b"
 done
 # Pebble, Let's Encrypt's test CA, for acme.py: a pinned version, built from source.

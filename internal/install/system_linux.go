@@ -44,7 +44,7 @@ type LinuxSystem struct {
 
 // NewLinuxSystem returns the production System.
 func NewLinuxSystem() (*LinuxSystem, error) {
-	r, err := execx.NewRunner(useraddPath, usermodPath, idPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath, dnfPath, tmpfilesPath)
+	r, err := execx.NewRunner(useraddPath, usermodPath, idPath, systemctlPath, xcpctlPath, aptGetPath, a2enmodPath, a2ensitePath, runuserPath, dnfPath, tmpfilesPath, python3Path, radicaleVenv+"/bin/pip")
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +205,9 @@ const pdnsSchema = "/usr/share/pdns-backend-sqlite3/schema/schema.sqlite3.sql"
 
 // InstallDNSServer implements System.
 func (s *LinuxSystem) InstallDNSServer(ctx context.Context) (bool, error) {
+	if s.rhel {
+		return s.installDNSRHEL(ctx)
+	}
 	if _, err := os.Stat("/usr/sbin/pdns_server"); err == nil {
 		if _, err := os.Stat(pdnsSchema); err == nil {
 			return false, nil
@@ -248,7 +251,14 @@ func (s *LinuxSystem) InstallBind(ctx context.Context) (bool, error) {
 }
 
 // PDNSSchema implements System.
-func (s *LinuxSystem) PDNSSchema() ([]byte, error) { return os.ReadFile(pdnsSchema) }
+func (s *LinuxSystem) PDNSSchema() ([]byte, error) {
+	for _, p := range pdnsSchemas {
+		if b, err := os.ReadFile(p); err == nil {
+			return b, nil
+		}
+	}
+	return nil, fmt.Errorf("no PowerDNS SQLite schema in %s", strings.Join(pdnsSchemas, ", "))
+}
 
 // EnableApacheSite implements System.
 func (s *LinuxSystem) EnableApacheSite(ctx context.Context) error {
@@ -479,6 +489,9 @@ func (s *LinuxSystem) InstallMailman(ctx context.Context) (bool, error) {
 // InstallMailServer implements System. Postfix's own setup questions are
 // skipped: XCP writes its whole configuration.
 func (s *LinuxSystem) InstallMailServer(ctx context.Context) (bool, error) {
+	if s.rhel {
+		return s.installMailRHEL(ctx)
+	}
 	have := true
 	for _, p := range []string{"/usr/sbin/postfix", "/usr/bin/rspamd", "/usr/lib/dovecot/lmtp", "/usr/lib/dovecot/imap", "/usr/lib/dovecot/pop3", "/usr/bin/redis-server", "/usr/bin/sievec", "/usr/bin/radicale"} {
 		if _, err := os.Stat(p); err != nil {
@@ -526,6 +539,12 @@ const inetdPath = "/usr/sbin/inetd"
 // its SysV script and pulls in openbsd-inetd; both are stopped, XCP's own
 // unit runs Pure-FTPd (ADR-0010).
 func (s *LinuxSystem) InstallFTPServer(ctx context.Context) (bool, error) {
+	if s.rhel {
+		if _, err := os.Stat(agent.FTPBinary); err == nil {
+			return false, nil
+		}
+		return s.installFTPRHEL(ctx)
+	}
 	if _, err := os.Stat(agent.FTPBinary); err == nil {
 		return false, nil
 	}

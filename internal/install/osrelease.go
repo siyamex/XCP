@@ -1,33 +1,19 @@
 package install
 
-import "strings"
+import "github.com/siyamex/XCP/internal/osinfo"
 
-// RHELFamily tells whether /etc/os-release names a system of the RHEL family XCP installs on, stage 1 (ADR-0167): AlmaLinux 9, Rocky Linux 9.
-func RHELFamily(osRelease string) bool {
-	id, ver := osReleaseField(osRelease, "ID"), osReleaseField(osRelease, "VERSION_ID")
-	return (id == "almalinux" || id == "rocky") && strings.HasPrefix(ver, "9")
-}
+// RHELFamily tells whether /etc/os-release names a system of the RHEL family XCP installs on (ADR-0167): AlmaLinux 9, Rocky Linux 9.
+func RHELFamily(osRelease string) bool { return osinfo.RHELFamily(osRelease) }
 
-func osReleaseField(osRelease, key string) string {
-	for _, line := range strings.Split(osRelease, "\n") {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(line), key+"="); ok {
-			return strings.Trim(v, `"'`)
-		}
-	}
-	return ""
-}
-
-// RHELMissing names the roles that must be left out on the RHEL family in stage 1 (ADR-0167) but were asked for: mail, DNS (a node has none) and FTP.
+// RHELMissing names what was asked for that XCP does not install on the RHEL family yet (ADR-0168): mailing lists (Mailman is not packaged there)
+// and the BIND driver (PowerDNS is).
 func RHELMissing(o Options) []string {
 	var out []string
-	if !o.NoMail {
-		out = append(out, "--no-mail")
+	if o.MailingLists {
+		out = append(out, "--mailing-lists")
 	}
-	if !o.NoDNS && !o.Node {
-		out = append(out, "--no-dns")
-	}
-	if !o.NoFTP {
-		out = append(out, "--no-ftp")
+	if !o.NoDNS && !o.Node && o.DNSDriver == "bind" {
+		out = append(out, "--dns-driver bind")
 	}
 	return out
 }

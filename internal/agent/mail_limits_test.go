@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/siyamex/XCP/internal/mailpolicy"
@@ -47,5 +48,31 @@ func TestMailLimitsFile(t *testing.T) {
 	m.LimitsDir = filepath.Join(dir, "missing")
 	if err := m.writeLimits(a); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// RHEL 9's Postfix 3.5 gets settings it knows (ADR-0168); Debian and Ubuntu keep 3.6's.
+func TestMainCFForOldPostfix(t *testing.T) {
+	old := legacyPostfix
+	t.Cleanup(func() { legacyPostfix = old })
+	legacyPostfix = func() bool { return false }
+	modern := renderMainCFWith(MailSettings{Hostname: "mx.example.com", MaxMessageMB: 10}, "c", "k", false)
+	legacyPostfix = func() bool { return true }
+	legacy := renderMainCFWith(MailSettings{Hostname: "mx.example.com", MaxMessageMB: 10}, "c", "k", false)
+	for _, c := range []struct {
+		cf   string
+		want []string
+	}{
+		{modern, []string{"compatibility_level = 3.6\n", "smtpd_tls_protocols = >=TLSv1.2\n"}},
+		{legacy, []string{"compatibility_level = 2\n", "smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1\n", "smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1\n"}},
+	} {
+		for _, w := range c.want {
+			if !strings.Contains(c.cf, w) {
+				t.Errorf("missing %q in:\n%s", w, c.cf)
+			}
+		}
+	}
+	if strings.Contains(legacy, ">=TLSv1.2") || strings.Contains(legacy, "3.6") {
+		t.Error("Postfix 3.5 gets 3.6's settings")
 	}
 }

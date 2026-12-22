@@ -73,7 +73,9 @@ func run() error {
 		return err
 	}
 	if b, err := os.ReadFile("/etc/os-release"); err == nil && install.RHELFamily(string(b)) {
-		if err := rhelReady(roles, *node, *dryRun); err != nil {
+		r := roles
+		r.DNSDriver, r.MailingLists = *dnsDriver, *mailingLists
+		if err := rhelReady(r, *node, *dryRun); err != nil {
 			return err
 		}
 	}
@@ -179,12 +181,12 @@ func formatHost(ip string) string {
 	return ip
 }
 
-// rhelReady checks what AlmaLinux and Rocky Linux 9 need in stage 1 (ADR-0167): the roles XCP does not install there yet left out, and SELinux not
+// rhelReady checks what AlmaLinux and Rocky Linux 9 need (ADR-0167, ADR-0168): what XCP does not install there yet left out, and SELinux not
 // enforcing (XCP's layout under /home, /etc/apache2 and the Unix sockets has no SELinux policy yet).
 func rhelReady(roles install.Options, node, dryRun bool) error {
 	roles.Node = node
 	if miss := install.RHELMissing(roles); len(miss) > 0 {
-		return fmt.Errorf("on AlmaLinux and Rocky Linux 9, XCP installs the web server, PHP and MariaDB only for now: add %s", strings.Join(miss, " "))
+		return fmt.Errorf("on AlmaLinux and Rocky Linux 9, XCP does not install this yet: leave out %s", strings.Join(miss, " and "))
 	}
 	if b, err := os.ReadFile("/sys/fs/selinux/enforce"); err == nil && strings.TrimSpace(string(b)) == "1" && !dryRun {
 		return errors.New("SELinux is enforcing; XCP needs it permissive for now: run setenforce 0 and set SELINUX=permissive in /etc/selinux/config")
