@@ -105,3 +105,6 @@ What is missing for a hosting business:
   yet). Fixed in the agent (ADR-0026 addendum).
 - [x] D15 (superadmin) Every admin page opened as the admin with no errors and no failed calls, except two pages that belong to
   other roles (the reseller's DNS template, the customer's My plan) when opened by typing their address.
+- [x] D16 (superadmin, staff) A new staff login is sent to change its password first (as intended); after that a "Support desk"
+  staff login sees Home and Accounts and is refused server settings. Its home page asked for server status and alerts every minute
+  and was refused; it now asks only with the Monitoring area.

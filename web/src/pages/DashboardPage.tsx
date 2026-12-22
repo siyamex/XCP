@@ -31,7 +31,8 @@ export function DashboardPage() {
 /** A line about the open alerts (ADM-NOT-02), linking to them. */
 function OpenAlerts() {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ["alerts"], queryFn: () => unwrap(api.GET("/server/alerts")), refetchInterval: 60_000, retry: false });
+  const areas = useMe().data?.staff_areas; // a staff login sees alerts only with the monitoring area
+  const q = useQuery({ queryKey: ["alerts"], queryFn: () => unwrap(api.GET("/server/alerts")), refetchInterval: 60_000, retry: false, enabled: !areas || areas.includes("monitoring") });
   const open = q.data?.open ?? [];
   if (open.length === 0) return null;
   const critical = open.some((a) => a.severity === "critical");

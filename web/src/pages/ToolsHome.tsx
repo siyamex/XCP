@@ -159,7 +159,7 @@ function InfoPanel() {
     queryFn: () => unwrap(api.GET("/accounts/{id}/mail", { params: { path: { id: me!.account_id! } } })),
     enabled: isUser, retry: false,
   });
-  const server = useQuery({ queryKey: ["server-status"], queryFn: () => unwrap(api.GET("/server/status")), enabled: me?.role === "admin" });
+  const server = useQuery({ queryKey: ["server-status"], queryFn: () => unwrap(api.GET("/server/status")), enabled: me?.role === "admin" && (!me.staff_areas || me.staff_areas.includes("monitoring")) });
   const accounts = useQuery({ queryKey: ["accounts", "", "", ""], queryFn: () => unwrap(api.GET("/accounts")), enabled: me?.role === "admin" || me?.role === "reseller" });
   if (!me) return null;
   const primary = domains.data?.items.find((d) => d.kind === "primary") ?? domains.data?.items[0];
