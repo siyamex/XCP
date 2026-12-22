@@ -314,8 +314,9 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if pr.PriceMinor > 0 && (key == "" || site == "") {
-		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
+	stripe := key != "" && site != ""
+	if pr.PriceMinor > 0 && !stripe && !s.otherWays(ctx, pr.PriceMinor*int64(in.Years), pr.Currency) {
+		return OrderResult{}, apperr.NewConflict("payments_off", "no way to pay is set up yet")
 	}
 	var open int
 	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND created_at > ?`, AwaitingPayment, store.FormatTime(s.now().Add(-time.Hour))).Scan(&open); err != nil {
@@ -351,6 +352,9 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 			return OrderResult{}, err
 		}
 		return OrderResult{ID: id, Status: Paid}, nil
+	}
+	if !stripe {
+		return OrderResult{ID: id, Status: AwaitingPayment}, nil
 	}
 	addr, err := s.openCheckout(ctx, key, site, id, email, name+", "+yearsText(in.Years), pr.Currency, amount)
 	if err != nil {

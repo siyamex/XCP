@@ -407,6 +407,30 @@ func TestPaymentsOffWithoutKeys(t *testing.T) {
 	}
 }
 
+// A provider who takes only bank transfers still sells: the order waits on its invoice until the admin marks it paid.
+func TestBankTransferOnlyStore(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.SaveSettings(ctx, auth.Client{}, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 7, GraceDays: 3, Bank: "IBAN DE00 1234"}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PBIG", Email: "e@example.com", Username: "fay", Domain: "fay.example.com", Password: "a long enough password 1"})
+	if err != nil || res.Status != AwaitingPayment || res.CheckoutURL != "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	inv, err := r.s.Invoice(ctx, res.ID)
+	if err != nil || len(inv.Methods) != 1 || inv.Methods[0] != "bank" || inv.BankInstructions != "IBAN DE00 1234" {
+		t.Fatalf("%+v %v", inv, err)
+	}
+	if err := r.s.MarkPaid(ctx, auth.Client{}, r.admin, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, "active")
+}
+
 type quiet struct{}
 
 func (quiet) Progress(int)        {}

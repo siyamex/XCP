@@ -604,8 +604,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if ch.TotalMinor > 0 && (key == "" || site == "") {
-		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
+	stripe := key != "" && site != ""
+	if ch.TotalMinor > 0 && !stripe && !s.otherWays(ctx, ch.TotalMinor, plan.Currency) {
+		return OrderResult{}, apperr.NewConflict("payments_off", "no way to pay is set up yet")
 	}
 	var open int
 	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND created_at > ?`, AwaitingPayment,
@@ -636,6 +637,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 			return OrderResult{}, err
 		}
 		return OrderResult{ID: o.ID, Status: Paid}, nil
+	}
+	if !stripe { // the store page shows the invoice with its PayPal or bank transfer details
+		return OrderResult{ID: o.ID, Status: AwaitingPayment}, nil
 	}
 	addr, err := s.openCheckout(ctx, key, site, o.ID, email, plan.Name+" hosting", o.Currency, o.AmountMinor)
 	if err != nil {

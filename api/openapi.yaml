@@ -2193,7 +2193,7 @@ paths:
     post:
       tags: [server]
       summary: Order a package (public)
-      description: "ADR-0127. Records the order and, for a package with a price, opens a Stripe Checkout page: send the visitor to checkout_url. The account is made only after Stripe's signed webhook (or the admin) says the order is paid. 409 payments_off when Stripe is not set up."
+      description: "ADR-0127. Records the order and, for a package with a price, opens a Stripe Checkout page: send the visitor to checkout_url. The account is made only after Stripe's signed webhook (or the admin) says the order is paid. Without Stripe, an order that PayPal or a bank transfer can pay comes back without checkout_url: send the visitor to /store?order={id}, which shows the invoice and its ways to pay. 409 payments_off when no way to pay is set up."
       operationId: storeOrder
       security: []
       requestBody:

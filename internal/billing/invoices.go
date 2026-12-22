@@ -161,6 +161,11 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 	return x, nil
 }
 
+// otherWays reports whether an amount can be paid without Stripe: by PayPal or by a bank transfer.
+func (s *Service) otherWays(ctx context.Context, minor int64, cur string) bool {
+	return (s.paypalReady(ctx) && paypalPayable(minor, cur)) || s.invoicing(ctx).Bank != ""
+}
+
 // describe is the line of an order that has no lines of its own.
 func describe(kind, pkg, domain, cycle string) string {
 	period := ""

@@ -87,3 +87,13 @@ Unit tests:
 - PayPal: settings, the approval link, the capture, a second capture that changes nothing, the refund through PayPal, and a capture for the
   wrong amount sent to the admin;
 - PayPal's amount format, including currencies with no decimals.
+
+## Addendum: a store without Stripe (TODO D9)
+
+Found when setting the store up as a provider: a new hosting order or a domain order was refused ("online payment is not set up yet")
+unless Stripe was set up, even when PayPal or a bank transfer could take it. Renewals already fell back to the invoice. Now new orders do
+the same: without Stripe, an order that PayPal or a bank transfer can pay is recorded and the visitor lands on its invoice
+(`/store?order=<id>`), which shows the PayPal button and the bank details. A bank transfer is confirmed by the admin with Mark paid, which
+makes the account as before. Only when no way to pay is set up is the order refused (409 payments_off).
+
+Unpaid orders are not cancelled after a while, so a bank transfer can take days; the admin cancels one by hand.

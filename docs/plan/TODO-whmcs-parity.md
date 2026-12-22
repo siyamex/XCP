@@ -88,3 +88,5 @@ What is missing for a hosting business:
 - [x] D6 (reseller, every job) Job progress never showed: `GET /jobs/{id}` refused resellers (403). Fixed (ADR-0174 addendum).
 - [x] D7 (reseller, app installer) "Every installed app" stayed stale after an install until a reload. Fixed (ADR-0174 addendum).
 - [x] D8 (customer, affiliates) The affiliate card showed a bare "0" before any referral; it now says "nothing yet".
+- [x] D9 (provider, store) Without Stripe the store refused every paid order, though invoices take PayPal and bank transfers: a
+  bank-transfer-only provider could not sell. Fixed (ADR-0171 addendum).
