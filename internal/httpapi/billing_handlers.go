@@ -313,3 +313,49 @@ func (s *Server) clearDispute(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+// Billing details (ADR-0170).
+
+func (s *Server) getMyBillingProfile(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.MyProfile(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putMyBillingProfile(w http.ResponseWriter, r *http.Request) error {
+	var in billing.Profile
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.SetMyProfile(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) getAccountBillingProfile(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.AccountProfile(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) putAccountBillingProfile(w http.ResponseWriter, r *http.Request) error {
+	var in billing.Profile
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.SetAccountProfile(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

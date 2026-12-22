@@ -148,9 +148,10 @@ type Plan struct {
 	PriceMinor int64             `json:"price_minor"`
 	Currency   string            `json:"currency"`
 	ForSale    bool              `json:"for_sale"`
-	Cycle      string            `json:"cycle"`  // once, monthly or yearly
+	Cycle      string            `json:"cycle"`  // the default cycle, whose price is PriceMinor
 	Limits     map[string]*int64 `json:"limits"` // what the package gives: a number, or null for unlimited
 	Blurb      string            `json:"blurb"`
+	Cycles     []CyclePrice      `json:"cycles"` // every cycle it is sold on (ADR-0170)
 }
 
 func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
@@ -176,7 +177,21 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 		p.Limits = showLimits(lim)
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		cs, err := s.cycles(ctx, out[i].PackageID)
+		if err != nil {
+			return nil, err
+		}
+		if len(cs) == 0 { // never priced: its default
+			cs = []CyclePrice{{Cycle: out[i].Cycle, PriceMinor: out[i].PriceMinor}}
+		}
+		out[i].Cycles = cs
+	}
+	return out, nil
 }
 
 // Catalogue is what a visitor may buy.
@@ -197,6 +212,8 @@ type PriceInput struct {
 	ForSale    bool   `json:"for_sale"`
 	Blurb      string `json:"blurb"`
 	Cycle      string `json:"cycle"` // once (default), monthly or yearly
+	// Cycles, when given, are every cycle the package is sold on with their prices; the first is the default and replaces PriceMinor and Cycle.
+	Cycles []CyclePrice `json:"cycles,omitempty"`
 }
 
 // SetPrice puts an admin-owned package on sale, or takes it off.
@@ -208,13 +225,21 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 	if in.Cycle == "" {
 		in.Cycle = "once"
 	}
+	cycles := []CyclePrice{{Cycle: in.Cycle, PriceMinor: in.PriceMinor}}
+	if len(in.Cycles) > 0 {
+		var err error
+		if cycles, err = cleanCycles(in.Cycles); err != nil {
+			return Plan{}, err
+		}
+		in.Cycle, in.PriceMinor = cycles[0].Cycle, cycles[0].PriceMinor
+	}
 	switch {
 	case in.PriceMinor < 0 || in.PriceMinor > 100_000_000:
 		return Plan{}, bad("price_minor", "price must be between 0 and 1000000.00")
 	case len(cur) != 3 || strings.Trim(cur, "abcdefghijklmnopqrstuvwxyz") != "":
 		return Plan{}, bad("currency", "currency must be a three-letter code such as usd")
-	case in.Cycle != "once" && in.Cycle != "monthly" && in.Cycle != "yearly":
-		return Plan{}, bad("cycle", "once, monthly or yearly")
+	case !validCycle(in.Cycle):
+		return Plan{}, bad("cycle", "once, monthly, quarterly, semiannually, yearly, biennially or triennially")
 	case len(in.Blurb) > 300:
 		return Plan{}, bad("blurb", "at most 300 characters")
 	}
@@ -228,6 +253,14 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 			ON CONFLICT(package_id) DO UPDATE SET price_minor = excluded.price_minor, currency = excluded.currency, for_sale = excluded.for_sale, blurb = excluded.blurb, cycle = excluded.cycle`,
 			packageID, in.PriceMinor, cur, in.ForSale, strings.TrimSpace(in.Blurb), in.Cycle); err != nil {
 			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM store_cycles WHERE package_id = ?`, packageID); err != nil {
+			return err
+		}
+		for _, c := range cycles {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO store_cycles (package_id, cycle, price_minor) VALUES (?, ?, ?)`, packageID, c.Cycle, c.PriceMinor); err != nil {
+				return err
+			}
 		}
 		e := event(c, p, "store.price", packageID, map[string]any{"price_minor": in.PriceMinor, "currency": cur, "for_sale": in.ForSale})
 		e.TargetType = "package"
@@ -248,6 +281,7 @@ type stored struct {
 	SiteURL       string `json:"site_url"`
 	Seller        Seller `json:"seller"`
 	Page          Page   `json:"page"`
+	Tax           Tax    `json:"tax"`
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -257,6 +291,7 @@ type Settings struct {
 	SiteURL    string `json:"site_url"`
 	Seller     Seller `json:"seller"`
 	Page       Page   `json:"page"`
+	Tax        Tax    `json:"tax"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -266,6 +301,7 @@ type SettingsInput struct {
 	SiteURL       string  `json:"site_url"`
 	Seller        *Seller `json:"seller"` // nil keeps the saved one
 	Page          *Page   `json:"page"`   // nil keeps the saved one
+	Tax           *Tax    `json:"tax"`    // nil keeps the saved one
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -283,7 +319,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page}, err
+	return Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax}, err
 }
 
 // SaveSettings stores the keys sealed.
@@ -317,6 +353,13 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 			return Settings{}, err
 		}
 		st.Seller = sl
+	}
+	if in.Tax != nil {
+		t, err := cleanTax(*in.Tax)
+		if err != nil {
+			return Settings{}, err
+		}
+		st.Tax = t
 	}
 	if in.Page != nil {
 		pg, err := cleanPage(*in.Page)
@@ -424,11 +467,13 @@ func (s *Service) Orders(ctx context.Context, p *auth.Principal) ([]Order, error
 
 // OrderInput is what a visitor sends to buy a package.
 type OrderInput struct {
-	PackageID string `json:"package_id"`
-	Email     string `json:"email"`
-	Username  string `json:"username"`
-	Domain    string `json:"domain"`
-	Password  string `json:"password"`
+	PackageID string   `json:"package_id"`
+	Email     string   `json:"email"`
+	Username  string   `json:"username"`
+	Domain    string   `json:"domain"`
+	Password  string   `json:"password"`
+	Cycle     string   `json:"cycle,omitempty"`   // one of the package's cycles; empty for its default
+	Profile   *Profile `json:"profile,omitempty"` // the customer's billing details, for the invoice and its tax
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -466,6 +511,23 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		return OrderResult{}, bad("package_id", "this package is not for sale")
 	}
 	plan := pl[0]
+	if in.Cycle == "" {
+		in.Cycle = plan.Cycle
+	}
+	price, ok := priceFor(plan, in.Cycle)
+	if !ok {
+		return OrderResult{}, bad("cycle", "this package is not sold on that cycle")
+	}
+	var buyer Profile
+	if in.Profile != nil {
+		if buyer, err = cleanProfile(*in.Profile); err != nil {
+			return OrderResult{}, err
+		}
+	}
+	ch, err := s.chargeFor(ctx, price, 0, buyer)
+	if err != nil {
+		return OrderResult{}, err
+	}
 	if taken, err := store.UsernameTaken(ctx, s.db.R, username); err != nil {
 		return OrderResult{}, err
 	} else if taken {
@@ -480,7 +542,7 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if plan.PriceMinor > 0 && (key == "" || site == "") {
+	if ch.TotalMinor > 0 && (key == "" || site == "") {
 		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
 	}
 	var open int
@@ -491,12 +553,15 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	if open >= maxOpenOrders {
 		return OrderResult{}, apperr.NewConflict("busy", "too many orders are open right now; try again later")
 	}
-	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: plan.PriceMinor, Currency: plan.Currency, Status: AwaitingPayment}
+	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: ch.TotalMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, plan.Cycle); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer)); err != nil {
+			return err
+		}
+		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email}))
@@ -504,7 +569,7 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if plan.PriceMinor == 0 {
+	if ch.TotalMinor == 0 {
 		if err := s.markPaid(ctx, c, system, o.ID, "", "", 0, ""); err != nil {
 			return OrderResult{}, err
 		}
@@ -562,7 +627,7 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 		}
 		var o Order
 		var sess string
-		if err := tx.QueryRowContext(ctx, `SELECT amount_minor, currency, status, stripe_session FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess); errors.Is(err, sql.ErrNoRows) {
 			return nil // not ours
 		} else if err != nil {
 			return err
@@ -727,13 +792,13 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return nil, jobs.Permanent(fmt.Errorf("bad job payload: %s", j.Payload))
 	}
 	var o struct {
-		PackageID, PackageName, Email, Username, Domain, Status, Kind, Cycle, AccountID, Currency string
-		Amount                                                                                    int64
-		Sealed                                                                                    []byte
+		PackageID, PackageName, Email, Username, Domain, Status, Kind, Cycle, AccountID, Currency, Buyer, Coupon string
+		Amount                                                                                                   int64
+		Sealed                                                                                                   []byte
 	}
-	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, email, username, domain, status, kind, cycle, account_id, currency, amount_minor, COALESCE(password_sealed, x'')
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, email, username, domain, status, kind, cycle, account_id, currency, COALESCE(price_minor, amount_minor), COALESCE(password_sealed, x''), buyer, coupon
 		FROM orders WHERE id = ?`, in.OrderID).
-		Scan(&o.PackageID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Kind, &o.Cycle, &o.AccountID, &o.Currency, &o.Amount, &o.Sealed); err != nil {
+		Scan(&o.PackageID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Kind, &o.Cycle, &o.AccountID, &o.Currency, &o.Amount, &o.Sealed, &o.Buyer, &o.Coupon); err != nil {
 		return nil, jobs.Permanent(err)
 	}
 	if o.Status != Paid {
@@ -770,14 +835,19 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID); err != nil {
 			return err
 		}
+		if o.Buyer != "" {
+			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO billing_profiles (account_id, details, updated_at) VALUES (?, ?, ?)`, a.ID, o.Buyer, store.FormatTime(s.now())); err != nil {
+				return err
+			}
+		}
 		if o.Cycle == "once" {
 			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE username = ? AND account_id <> ?`, o.Username, a.ID); err != nil { // left by an account of that name that was removed
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, package_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)), o.PackageID)
+		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, package_id, coupon)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)), o.PackageID, o.Coupon)
 		return err
 	})
 	if err == nil {
@@ -791,4 +861,11 @@ func (s *Service) attentionErr(ctx context.Context, id, why string) error {
 		s.log.Error("store: marking an order", "order", id, "error", err)
 	}
 	return errors.New(why)
+}
+
+// setCharge records the parts of an order's amount.
+func setCharge(ctx context.Context, tx *sql.Tx, id string, c Charge) error {
+	_, err := tx.ExecContext(ctx, `UPDATE orders SET price_minor = ?, discount_minor = ?, net_minor = ?, tax_minor = ?, tax_name = ?, tax_bp = ?, reverse_charge = ?, amount_minor = ? WHERE id = ?`,
+		c.PriceMinor, c.DiscountMinor, c.NetMinor, c.TaxMinor, c.TaxName, c.TaxBP, c.ReverseCharge, c.TotalMinor, id)
+	return err
 }

@@ -1782,6 +1782,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in customer's billing details
+         * @description ADR-0170. Name, company, address, country and tax ID, used for invoices and tax.
+         */
+        get: operations["getMyBillingProfile"];
+        /**
+         * Change the signed-in customer's billing details
+         * @description Invoices already made keep the details they were made with.
+         */
+        put: operations["putMyBillingProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** An account's billing details */
+        get: operations["getAccountBillingProfile"];
+        /** Change an account's billing details */
+        put: operations["putAccountBillingProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/renew": {
         parameters: {
             query?: never;
@@ -9302,12 +9347,53 @@ export interface components {
             currency: string;
             for_sale: boolean;
             blurb: string;
-            /** @enum {string} */
-            cycle: "once" | "monthly" | "yearly";
+            /**
+             * @description The default cycle, whose price is price_minor.
+             * @enum {string}
+             */
+            cycle: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
             /** @description disk_mb, bandwidth_mb, addon_domains, mailboxes, databases, ftp_accounts: a number, or null for unlimited. */
             limits: {
                 [key: string]: number | null;
             };
+            /** @description ADR-0170. Every cycle the package is sold on, shortest first. */
+            cycles?: components["schemas"]["StoreCyclePrice"][];
+        };
+        StoreCyclePrice: {
+            /** @enum {string} */
+            cycle: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
+            /** Format: int64 */
+            price_minor: number;
+        };
+        /** @description ADR-0170. Who the customer is, for invoices and tax. Every field may be empty. */
+        BillingProfile: {
+            name?: string;
+            company?: string;
+            address?: string;
+            city?: string;
+            region?: string;
+            postcode?: string;
+            /** @description ISO 3166-1 alpha-2, such as DE. */
+            country?: string;
+            /** @description A VAT or GST number, for businesses. */
+            tax_id?: string;
+            phone?: string;
+        };
+        /** @description ADR-0170. With no rules, the seller block's single rate applies, included in prices. */
+        StoreTax: {
+            /** @description Prices are before tax: the tax is added on top. */
+            exclusive?: boolean;
+            /** @description The seller's country (two letters), for the reverse charge. */
+            country?: string;
+            /** @description EU: a business in another EU country with a tax ID pays no tax. */
+            reverse_charge?: boolean;
+            rules?: {
+                /** @description Two letters, or * for every country without its own rule. */
+                country: string;
+                name: string;
+                /** @description Basis points: 2000 = 20%. */
+                bp: number;
+            }[];
         };
         StoreOrderInput: {
             package_id: string;
@@ -9315,6 +9401,12 @@ export interface components {
             username: string;
             domain: string;
             password: string;
+            /**
+             * @description One of the package's cycles; left out for its default.
+             * @enum {string}
+             */
+            cycle?: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
+            profile?: components["schemas"]["BillingProfile"];
         };
         StoreOrderResult: {
             id: string;
@@ -9331,7 +9423,7 @@ export interface components {
             amount_minor: number;
             currency: string;
             /** @enum {string} */
-            cycle: "monthly" | "yearly";
+            cycle: "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
             /** Format: date-time */
             paid_until: string;
             /** @enum {string} */
@@ -9349,7 +9441,7 @@ export interface components {
             /** Format: date-time */
             date: string;
             /** @enum {string} */
-            kind: "new" | "renewal" | "domain";
+            kind: "new" | "renewal" | "domain" | "domain_renewal" | "manual" | "upgrade" | "addon";
             package: string;
             domain?: string;
             email: string;
@@ -9364,6 +9456,27 @@ export interface components {
             tax_minor: number;
             /** Format: int64 */
             net_minor: number;
+            cycle?: string;
+            /**
+             * Format: int64
+             * @description The list price, before discount.
+             */
+            price_minor?: number;
+            /** Format: int64 */
+            discount_minor?: number;
+            /**
+             * Format: int64
+             * @description Paid from the account's credit.
+             */
+            credit_minor?: number;
+            tax_name?: string;
+            tax_bp?: number;
+            /** @description No tax charged: the buyer accounts for it (EU reverse charge). */
+            reverse_charge?: boolean;
+            buyer?: components["schemas"]["BillingProfile"];
+            refunded?: boolean;
+            /** @description stripe, paypal, bank, credit, free; empty for orders from before ADR-0170. */
+            method?: string;
         };
         StoreSeller: {
             name: string;
@@ -9383,7 +9496,7 @@ export interface components {
                 /** Format: date-time */
                 date: string;
                 /** @enum {string} */
-                kind: "new" | "renewal" | "domain";
+                kind: "new" | "renewal" | "domain" | "domain_renewal" | "manual" | "upgrade" | "addon";
                 package: string;
                 /** Format: int64 */
                 amount_minor: number;
@@ -9451,7 +9564,7 @@ export interface components {
             /** @enum {string} */
             status: "awaiting_payment" | "paid" | "active" | "needs_attention";
             /** @enum {string} */
-            kind?: "new" | "renewal" | "domain";
+            kind?: "new" | "renewal" | "domain" | "domain_renewal" | "manual" | "upgrade" | "addon";
             detail: string;
             account_id?: string;
             /** Format: date-time */
@@ -9468,6 +9581,7 @@ export interface components {
             site_url: string;
             seller: components["schemas"]["StoreSeller"];
             page: components["schemas"]["StorePageText"];
+            tax?: components["schemas"]["StoreTax"];
         };
         BillingSettingsInput: {
             stripe_key?: string;
@@ -9477,6 +9591,8 @@ export interface components {
             seller?: components["schemas"]["StoreSeller"];
             /** @description Left out: the saved words are kept. */
             page?: components["schemas"]["StorePageText"];
+            /** @description Left out: the saved tax settings are kept. */
+            tax?: components["schemas"]["StoreTax"];
         };
         BillingPriceInput: {
             /** Format: int64 */
@@ -9485,10 +9601,12 @@ export interface components {
             for_sale: boolean;
             blurb?: string;
             /**
-             * @description once (the default), monthly or yearly: a renewing package is suspended three days after its paid time ends until the renewal is paid.
+             * @description once (the default) or a recurring cycle: a renewing package is suspended three days after its paid time ends until the renewal is paid.
              * @enum {string}
              */
-            cycle?: "once" | "monthly" | "yearly";
+            cycle?: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
+            /** @description ADR-0170. Every cycle the package is sold on; the first is the default and replaces price_minor and cycle. once cannot be mixed with others. */
+            cycles?: components["schemas"]["StoreCyclePrice"][];
         };
         MofhConnection: {
             configured: boolean;
@@ -15406,6 +15524,106 @@ export interface operations {
                     "application/json": components["schemas"]["MyBilling"];
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getMyBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details (empty fields when none were given). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfile"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putMyBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingProfile"];
+            };
+        };
+        responses: {
+            /** @description The saved details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getAccountBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfile"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putAccountBillingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingProfile"];
+            };
+        };
+        responses: {
+            /** @description The saved details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };

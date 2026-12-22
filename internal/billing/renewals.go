@@ -26,13 +26,6 @@ const JobRenewals = "billing.renewals"
 // graceDays is how long an account stays up after its paid time ended.
 const graceDays = 3
 
-func addCycle(t time.Time, cycle string) time.Time {
-	if cycle == "yearly" {
-		return t.AddDate(1, 0, 0)
-	}
-	return t.AddDate(0, 1, 0)
-}
-
 // Schedule adds the daily check.
 func (s *Service) Schedule(sched *jobs.Scheduler) error {
 	return sched.Every("23 4 * * *", JobRenewals, struct{}{})
@@ -96,14 +89,27 @@ func (s *Service) subscriptionWhere(ctx context.Context, where string, args ...a
 func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (OrderResult, error) {
 	if sub.NextPackageID != "" { // the customer chose another package from this renewal on: it is charged at that package's price
 		if pl, err := s.plans(ctx, true, sub.NextPackageID); err == nil && len(pl) == 1 && pl[0].Cycle != "once" {
-			sub.PackageID, sub.Name, sub.Amount, sub.Currency, sub.Cycle = pl[0].PackageID, pl[0].Name, pl[0].PriceMinor, pl[0].Currency, pl[0].Cycle
+			price, ok := priceFor(pl[0], sub.Cycle) // the same cycle when the new package has it, else its default
+			cycle := sub.Cycle
+			if !ok {
+				price, cycle = pl[0].PriceMinor, pl[0].Cycle
+			}
+			sub.PackageID, sub.Name, sub.Amount, sub.Currency, sub.Cycle = pl[0].PackageID, pl[0].Name, price, pl[0].Currency, cycle
 		}
+	}
+	buyer, err := profileOf(ctx, s.db.R, sub.AccountID)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	ch, err := s.chargeFor(ctx, sub.Amount, 0, buyer)
+	if err != nil {
+		return OrderResult{}, err
 	}
 	key, _, site, err := s.secrets(ctx)
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if sub.Amount > 0 && (key == "" || site == "") {
+	if ch.TotalMinor > 0 && (key == "" || site == "") {
 		return OrderResult{}, apperr.NewConflict("payments_off", "online payment is not set up yet")
 	}
 	var open int
@@ -115,8 +121,11 @@ func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (
 	}
 	id := ids.New()
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id)
-			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, sub.Amount, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment, store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer)); err != nil {
+			return err
+		}
+		if err := setCharge(ctx, tx, id, ch); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": sub.Amount}))
@@ -124,13 +133,13 @@ func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if sub.Amount == 0 {
+	if ch.TotalMinor == 0 {
 		if err := s.markPaid(ctx, c, system, id, "", "", 0, ""); err != nil {
 			return OrderResult{}, err
 		}
 		return OrderResult{ID: id, Status: Paid}, nil
 	}
-	addr, err := s.openCheckout(ctx, key, site, id, sub.Email, sub.Name+" hosting, renewal", sub.Currency, sub.Amount)
+	addr, err := s.openCheckout(ctx, key, site, id, sub.Email, sub.Name+" hosting, renewal", sub.Currency, ch.TotalMinor)
 	if err != nil {
 		return OrderResult{}, err
 	}
@@ -207,7 +216,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 	// What was paid for decides the next period: its cycle and price, and its package when the customer chose another one.
 	var pkg, name, cycle, cur string
 	var amount int64
-	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, cycle, amount_minor, currency FROM orders WHERE id = ?`, orderID).Scan(&pkg, &name, &cycle, &amount, &cur); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, cycle, COALESCE(price_minor, amount_minor), currency FROM orders WHERE id = ?`, orderID).Scan(&pkg, &name, &cycle, &amount, &cur); err != nil {
 		return err
 	}
 	if state == "suspended" {
@@ -360,7 +369,7 @@ func (s *Service) renewHint(ctx context.Context, cycle string) string {
 	if cycle == "once" || cycle == "" {
 		return ""
 	}
-	return "\nThis hosting renews every " + strings.TrimSuffix(cycle, "ly") + ". Renew at " + s.storeURL(ctx) + " with your username and this email address.\n"
+	return "\nThis hosting renews every " + cycleWords[cycle] + ". Renew at " + s.storeURL(ctx) + " with your username and this email address.\n"
 }
 
 // remind writes once per period to customers whose paid time ends within a week.
@@ -494,27 +503,40 @@ func (s *Service) CancelSubscription(ctx context.Context, c auth.Client, p *auth
 	})
 }
 
-// Receipt is what a customer may keep: proof of one payment. There is no tax line (see ADR-0131).
+// Receipt is what a customer may keep: proof of one payment, with the seller, the buyer and the tax (ADR-0131, ADR-0170).
 type Receipt struct {
-	Number      int64     `json:"number"`
-	Date        time.Time `json:"date"`
-	Kind        string    `json:"kind"`
-	Package     string    `json:"package"`
-	Domain      string    `json:"domain,omitempty"`
-	Email       string    `json:"email"`
-	AmountMinor int64     `json:"amount_minor"`
-	Currency    string    `json:"currency"`
-	Seller      Seller    `json:"seller"`
-	TaxMinor    int64     `json:"tax_minor"` // the part of the amount that is tax; 0 when the seller charges none
-	NetMinor    int64     `json:"net_minor"`
+	Number        int64     `json:"number"`
+	Date          time.Time `json:"date"`
+	Kind          string    `json:"kind"`
+	Package       string    `json:"package"`
+	Domain        string    `json:"domain,omitempty"`
+	Email         string    `json:"email"`
+	AmountMinor   int64     `json:"amount_minor"`
+	Currency      string    `json:"currency"`
+	Seller        Seller    `json:"seller"`
+	TaxMinor      int64     `json:"tax_minor"` // the part of the amount that is tax; 0 when none is charged
+	NetMinor      int64     `json:"net_minor"`
+	Cycle         string    `json:"cycle"`
+	PriceMinor    int64     `json:"price_minor"`
+	DiscountMinor int64     `json:"discount_minor"`
+	CreditMinor   int64     `json:"credit_minor"` // paid from the account's credit
+	TaxName       string    `json:"tax_name"`
+	TaxBP         int       `json:"tax_bp"`
+	ReverseCharge bool      `json:"reverse_charge"` // no tax: the buyer accounts for it (EU)
+	Buyer         *Profile  `json:"buyer,omitempty"`
+	Refunded      bool      `json:"refunded"`
+	Method        string    `json:"method"`
 }
 
 // Receipt returns the receipt of a paid order; the order id is the secret, as for its status.
 func (s *Service) Receipt(ctx context.Context, id string) (Receipt, error) {
 	var x Receipt
-	var paid, sj string
-	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency, seller FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
-		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj)
+	var paid, sj, buyer string
+	var price, net, tax sql.NullInt64
+	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency, seller, cycle, price_minor, net_minor, tax_minor,
+		discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, method FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
+		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj, &x.Cycle, &price, &net, &tax,
+			&x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.Method)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, store.ErrNotFound
 	}
@@ -524,9 +546,20 @@ func (s *Service) Receipt(ctx context.Context, id string) (Receipt, error) {
 	if sj != "" {
 		_ = json.Unmarshal([]byte(sj), &x.Seller)
 	}
-	bp := int64(x.Seller.TaxBP)
-	x.TaxMinor = (x.AmountMinor*bp + (10000+bp)/2) / (10000 + bp) // the price includes tax; rounded to the nearest minor unit
-	x.NetMinor = x.AmountMinor - x.TaxMinor
+	if buyer != "" {
+		var b Profile
+		if json.Unmarshal([]byte(buyer), &b) == nil {
+			x.Buyer = &b
+		}
+	}
+	if tax.Valid { // split when the order was made
+		x.TaxMinor, x.NetMinor, x.PriceMinor = tax.Int64, net.Int64, price.Int64
+	} else { // an order from before ADR-0170: the seller's one rate, included in the price
+		bp := int64(x.Seller.TaxBP)
+		x.TaxMinor = (x.AmountMinor*bp + (10000+bp)/2) / (10000 + bp)
+		x.NetMinor = x.AmountMinor - x.TaxMinor
+		x.PriceMinor, x.TaxName, x.TaxBP = x.AmountMinor, x.Seller.TaxName, x.Seller.TaxBP
+	}
 	x.Date, err = store.ParseTime(paid)
 	return x, err
 }

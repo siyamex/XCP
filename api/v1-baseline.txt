@@ -129,6 +129,7 @@ GET /backup-destinations listOwnBackupDestinations 200
 GET /backup-schedule getOwnBackupSchedule 200
 GET /backups/{id}/browse browseBackup 200
 GET /backups/{id}/download downloadBackup 200
+GET /billing/accounts/{id}/profile getAccountBillingProfile 200
 GET /billing/domain-prices listDomainPrices 200
 GET /billing/orders listBillingOrders 200
 GET /billing/prices listBillingPrices 200
@@ -167,6 +168,7 @@ GET /mailboxes/{id}/usage mailboxUsage 200
 GET /me getMe 200
 GET /me/announcements myAnnouncements 200
 GET /me/billing getMyBilling 200
+GET /me/billing/profile getMyBillingProfile 200
 GET /me/branding myBranding 200
 GET /me/passkeys listPasskeys 200
 GET /me/plugins myPlugins 200
@@ -473,6 +475,7 @@ PUT /announcements/{id} changeAnnouncement 200
 PUT /apps/{id} updateApp 202
 PUT /backup-destinations/{id} updateOwnBackupDestination 200
 PUT /backup-schedule putOwnBackupSchedule 200
+PUT /billing/accounts/{id}/profile putAccountBillingProfile 200
 PUT /billing/domain-prices/{tld} putDomainPrice 200
 PUT /billing/prices/{id} putBillingPrice 200
 PUT /billing/settings putBillingSettings 200
@@ -512,6 +515,7 @@ PUT /mailboxes/{id}/filters putMailboxFilters 202
 PUT /mailboxes/{id}/password setMailboxPassword 202
 PUT /mailboxes/{id}/spam putMailboxSpam 202
 PUT /me/billing/plan setMyPlan 204
+PUT /me/billing/profile putMyBillingProfile 200
 PUT /me/preferences putPreferences 200
 PUT /messages/notices/{kind} putNotice 200
 PUT /messages/welcome putWelcome 200
