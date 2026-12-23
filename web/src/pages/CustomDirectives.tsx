@@ -5,6 +5,7 @@ import { ApiError, api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Alert, Button, Card, CardTitle, Field, Spinner } from "../components/ui";
+import { useFeature } from "../auth";
 
 type Include = { content: string; job_id?: string };
 
@@ -96,7 +97,12 @@ type Domain = { id: string; name: string; display_name?: string; kind: string };
 
 /** The customer's own Apache directives of a domain, from a short list (USR-DOM-10, ADR-0087).
  *  The card is not shown when the package does not have the feature. */
-export function UserDirectivesCard({ domains }: { domains: Domain[] }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function UserDirectivesCard(props: { domains: Domain[] }) {
+  return useFeature("web_directives") ? <UserDirectivesCardInner {...props} /> : null;
+}
+
+function UserDirectivesCardInner({ domains }: { domains: Domain[] }) {
   const { t } = useTranslation();
   const own = domains.filter((d) => d.kind !== "alias");
   const [domainId, setDomainId] = useState("");

@@ -7,13 +7,19 @@ import { Archive, ExternalLink } from "lucide-react";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { ListArchive } from "../components/ListArchive";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { useFeature } from "../auth";
 
 type MailingList = components["schemas"]["MailingList"];
 
 const selectCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 /** Mailing lists on the account's domains, run by Mailman (USR-MAIL-14, ADR-0117). */
-export function ListsCard({ accountId }: { accountId: string }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function ListsCard(props: { accountId: string }) {
+  return useFeature("mailing_lists") ? <ListsCardInner {...props} /> : null;
+}
+
+function ListsCardInner({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["lists", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/lists", { params: { path: { id: accountId } } })), retry: false });

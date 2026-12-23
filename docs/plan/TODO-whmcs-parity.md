@@ -115,3 +115,6 @@ What is missing for a hosting business:
 - [x] D16 (superadmin, staff) A new staff login is sent to change its password first (as intended); after that a "Support desk"
   staff login sees Home and Accounts and is refused server settings. Its home page asked for server status and alerts every minute
   and was refused; it now asks only with the Monitoring area.
+- [x] D17 (customer, pages) Seven cards inside customer pages (calendar, mailing lists, WebDisk, PHP extensions, uptime, custom
+  directives, own backup destinations) asked the server and were refused when the package lacked the feature. They now follow the
+  package too (ADR-0179 addendum).

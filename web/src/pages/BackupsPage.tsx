@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
-import { useMe } from "../auth";
+import { useFeature, useMe } from "../auth";
 import { DestinationsCard, DestinationSelect, OwnCtx, RemoteBadges } from "./BackupDestinations";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
@@ -62,7 +62,7 @@ function ResellerBackups() {
 
 /** The caller's own destinations and schedule; a customer sees them only when the package allows it. */
 function OwnBackupCards({ optional }: { optional?: boolean }) {
-  const probe = useQuery({ queryKey: ["backup-destinations", true], queryFn: () => unwrap(api.GET("/backup-destinations")), retry: false });
+  const probe = useQuery({ queryKey: ["backup-destinations", true], queryFn: () => unwrap(api.GET("/backup-destinations")), retry: false, enabled: useFeature("backup_remote") });
   if (optional && (probe.isPending || probe.isError)) return null;
   return <><DestinationsCard /><ScheduleCard own /></>;
 }

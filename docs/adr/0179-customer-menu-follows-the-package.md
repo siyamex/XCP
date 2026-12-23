@@ -24,3 +24,10 @@ permission for this." The server checks the package's feature list on every call
 - Turning a feature on in a feature list shows the tool to its customers at their next page load.
 - Cards inside a page that need a feature the package lacks (mailing lists, uptime, custom directives) already hide themselves when the
   server refuses them; they still ask the server first.
+
+## Addendum (2026-12-23): cards ask only with the feature
+
+- The cards inside customer pages that need a feature (calendar, mailing lists, WebDisk, PHP extensions, uptime, custom directives,
+  the customer's own backup destinations) are not drawn and don't call the server when the package lacks the feature. Before, each
+  asked and was refused with a 403 on every page load.
+- `features` is now sent empty when the package allows nothing; before, an empty list was left out and read as "show everything".

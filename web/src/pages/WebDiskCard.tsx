@@ -6,11 +6,17 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
+import { useFeature } from "../auth";
 
 type User = components["schemas"]["WebdiskUser"];
 
 /** WebDAV logins to a folder of the home, to open it like a disk (USR-FILE-07, ADR-0110). */
-export function WebDiskCard({ accountId }: { accountId: string }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function WebDiskCard(props: { accountId: string }) {
+  return useFeature("webdisk") ? <WebDiskCardInner {...props} /> : null;
+}
+
+function WebDiskCardInner({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const path = { params: { path: { id: accountId } } };

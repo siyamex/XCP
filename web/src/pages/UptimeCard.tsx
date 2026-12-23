@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Input, Spinner } from "../components/ui";
+import { useFeature } from "../auth";
 
 type Check = components["schemas"]["UptimeCheck"];
 
@@ -21,7 +22,12 @@ function pct(v: number | null | undefined) {
 }
 
 /** Pages of the account's sites that the panel fetches every minute, with mail when one stops answering (USR-STAT-06, ADR-0103). */
-export function UptimeCard({ accountId }: { accountId: string }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function UptimeCard(props: { accountId: string }) {
+  return useFeature("uptime") ? <UptimeCardInner {...props} /> : null;
+}
+
+function UptimeCardInner({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const path = { params: { path: { id: accountId } } };

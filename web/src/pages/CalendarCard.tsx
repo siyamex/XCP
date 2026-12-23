@@ -3,9 +3,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { Card, CardTitle, Spinner } from "../components/ui";
+import { useFeature } from "../auth";
 
 /** Calendars and contacts of the mailboxes, over CalDAV and CardDAV (USR-MAIL-13, ADR-0111). */
-export function CalendarCard({ accountId }: { accountId: string }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function CalendarCard(props: { accountId: string }) {
+  return useFeature("calendar") ? <CalendarCardInner {...props} /> : null;
+}
+
+function CalendarCardInner({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["calendar", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/calendar", { params: { path: { id: accountId } } })), retry: false });
   const [copied, setCopied] = useState("");

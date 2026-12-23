@@ -4,9 +4,15 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Spinner } from "../components/ui";
+import { useFeature } from "../auth";
 
 /** PHP extensions the account turns on or off, from the admin's list (USR-WEB-03, ADR-0100). */
-export function PHPExtensionsCard({ accountId, onStarted }: { accountId: string; onStarted: (r: { job_id?: string }) => void }) {
+/** Only when the package has the feature, so a customer without it is not refused in the page. */
+export function PHPExtensionsCard(props: { accountId: string; onStarted: (r: { job_id?: string }) => void }) {
+  return useFeature("php_extensions") ? <PHPExtensionsCardInner {...props} /> : null;
+}
+
+function PHPExtensionsCardInner({ accountId, onStarted }: { accountId: string; onStarted: (r: { job_id?: string }) => void }) {
   const path = { params: { path: { id: accountId } } };
   const q = useQuery({ queryKey: ["php-extensions", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/php-extensions", path)), retry: false });
   if (q.isPending) return <Spinner />;

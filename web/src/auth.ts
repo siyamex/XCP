@@ -38,3 +38,9 @@ export function errorKey(e: unknown): string {
   if (e instanceof TypeError) return "network";
   return "unknown";
 }
+
+/** Whether the caller's package has a feature. Admins and resellers get no list: the server decides for them. */
+export function useFeature(key: string): boolean {
+  const f = useMe().data?.features;
+  return !f || f.includes(key);
+}
