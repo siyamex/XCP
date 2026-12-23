@@ -1,0 +1,42 @@
+# Drupal (USR-APP-01, ADR-0186): a content management system. The release tarball carries vendor/; it is pinned by a SHA-256 computed from
+# the https download, whose MD5 matched the one drupal.org publishes. Drupal's own command line installer is for development (SQLite and
+# PHP's web server), so the step calls install_drupal() without a browser, as Drush does, with the installer's form values; the passwords
+# come from standard input, so no command line shows them. The standard profile, in English. The next step closes settings.php (0400),
+# limits the site to its domain (trusted_host_patterns) and changes the Options line of the .htaccess files Drupal wrote under files/:
+# ExecCGI and Includes are not ones this server's vhosts let a .htaccess change, so Apache would answer every file with an error.
+id: drupal
+name: Drupal
+category: Blogs and websites
+tags: [cms, website]
+version: "11.5.1"
+php_min: "8.3"
+php_ext: [pdo_mysql, gd, xml, mbstring]
+description: "A content management system for websites with many kinds of content, users and languages."
+homepage: https://www.drupal.org/
+admin_path: "/user/login"
+archive:
+  url: https://ftp.drupal.org/files/projects/drupal-11.5.1.tar.gz
+  sha256: dd7d466c044ac4df18acd0fdc331513c18bd3297205ab218f43837ea8bbfdc21
+  strip: 1
+database: mysql
+inputs:
+  - name: site_name
+    label: Site name
+    default: My Drupal site
+    pattern: '^[^<>"$`{}\\\x00-\x1f]{1,100}$'
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,60}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); copy("sites/default/default.settings.php", "sites/default/settings.php") or exit(1); $l = explode("\n", (string) stream_get_contents(STDIN)); $p = rtrim($l[1] ?? "", "\r"); $_SERVER += ["HTTP_HOST" => parse_url("{{origin}}", PHP_URL_HOST), "SCRIPT_NAME" => "/index.php", "SCRIPT_FILENAME" => getcwd() . "/index.php", "REMOTE_ADDR" => "127.0.0.1", "REQUEST_METHOD" => "GET", "SERVER_SOFTWARE" => "Apache"]; $loader = require "autoload.php"; require_once "core/includes/install.core.inc"; install_drupal($loader, ["interactive" => false, "parameters" => ["profile" => "standard", "langcode" => "en"], "forms" => ["install_settings_form" => ["driver" => $d = "Drupal\\mysql\\Driver\\Database\\mysql", $d => ["database" => "{{db.name}}", "username" => "{{db.user}}", "password" => trim($l[0]), "host" => "localhost", "port" => "3306", "prefix" => ""]], "install_configure_form" => ["site_name" => "{{site_name}}", "site_mail" => "{{admin_email}}", "account" => ["name" => "{{admin_user}}", "mail" => "{{admin_email}}", "pass" => ["pass1" => $p, "pass2" => $p]], "enable_update_status_module" => true, "enable_update_status_emails" => true]]]);']
+    stdin: "{{db.password}}\n{{admin_password}}\n"
+  - argv: [php, -r, 'umask(022); $f = "sites/default/settings.php"; chmod($f, 0600); file_put_contents($f, "\n\$settings[\"trusted_host_patterns\"] = " . var_export(["^(www\\.)?" . preg_quote(parse_url("{{origin}}", PHP_URL_HOST)) . "\$"], true) . ";\n", FILE_APPEND) or exit(1); chmod($f, 0400); $n = 0; foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("sites/default/files", FilesystemIterator::SKIP_DOTS)) as $x) { if ($x->getFilename() !== ".htaccess") continue; $q = $x->getPathname(); $s = file_get_contents($q); $t = str_replace("Options -Indexes -ExecCGI -Includes -MultiViews", "Options -Indexes -MultiViews", $s); if ($t === $s) continue; chmod($q, 0644); file_put_contents($q, $t) or exit(1); chmod($q, 0444); $n++; } exit($n > 0 ? 0 : 1);']
+version_check:
+  - argv: [php, -r, 'preg_match("/const VERSION = .([0-9.]+)/", file_get_contents("core/lib/Drupal.php"), $m); echo $m[1] ?? "", "\n";']

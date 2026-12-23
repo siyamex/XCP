@@ -59,6 +59,7 @@ What is missing for a hosting business:
   - [x] YOURLS and Backdrop CMS (ADR-0183);
   - [x] OpenCart (ADR-0184);
   - [x] Concrete CMS (ADR-0185);
+  - [x] Drupal (ADR-0186);
   - [ ] the rest; why each is harder: see ADR-0175 and ADR-0181 (web-only installers, a zip inside a zip, data outside the web root).
 - [x] B3 **Installed apps**:
   - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);

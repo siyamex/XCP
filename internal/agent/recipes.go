@@ -346,6 +346,12 @@ func (a *Accounts) ClearFolder(ctx context.Context, username, folder string) err
 	if err := errors.Join(checkPGAccountName(username), checkRecipeFolder(folder)); err != nil {
 		return err
 	}
+	// Apps leave folders read-only (Drupal's sites/default is 0555), and nothing in them can be deleted until the account may write there.
+	// find does not follow symbolic links, so only the account's own folders change; a failure shows in the delete below.
+	_, err := a.runAsUser(ctx, username, folder, []string{FindPath, ".", "-mindepth", "1", "-type", "d", "!", "-perm", "-u+w", "-exec", ChmodPath, "u+w", "{}", "+"}, nil, RecipeStepTime)
+	if errors.Is(err, ErrInvalidRequest) && strings.Contains(err.Error(), "does not exist") {
+		return nil // gone already
+	}
 	res, err := a.runAsUser(ctx, username, folder, []string{FindPath, ".", "-mindepth", "1", "-delete"}, nil, RecipeStepTime)
 	if errors.Is(err, ErrInvalidRequest) && strings.Contains(err.Error(), "does not exist") {
 		return nil // gone already
