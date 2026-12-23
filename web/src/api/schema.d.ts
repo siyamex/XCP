@@ -4634,6 +4634,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-installs/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy an installed app to an empty folder of a domain of the same account
+         * @description ADR-0180. The files are copied, the database into a new one, then the recipe's clone steps point the copy at its own database and address (WordPress: its URLs are replaced). The original is not changed. 409 no_clone when the app cannot be copied, folder_taken when the folder has an app.
+         */
+        post: operations["cloneAppInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-installs/{id}": {
         parameters: {
             query?: never;
@@ -11670,6 +11692,8 @@ export interface components {
             /** @description PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise */
             php_ext?: string[];
             can_update: boolean;
+            /** @description An install of it can be copied to another folder (ADR-0180) */
+            can_clone?: boolean;
             inputs: {
                 name: string;
                 label: string;
@@ -11693,6 +11717,7 @@ export interface components {
             status: "installing" | "ok" | "failed" | "removing";
             detail: string;
             can_update: boolean;
+            can_clone?: boolean;
             /** Format: date-time */
             created_at: string;
             job_id?: string;
@@ -20989,6 +21014,40 @@ export interface operations {
                     "application/json": components["schemas"]["JobRef"];
                 };
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    cloneAppInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domain_id: string;
+                    /** @description A folder below the domain's; empty: the domain's folder itself */
+                    path?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The copy */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInstall"];
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];

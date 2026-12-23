@@ -126,6 +126,9 @@ func CheckRecipeSteps(steps []RecipeStep) error {
 			if len(a) > RecipeMaxArg || strings.ContainsAny(a, "\x00\r\n") {
 				return invalid("step %d: an argument is too long or has a line break", i+1)
 			}
+			if strings.HasPrefix(a, "$") { // systemd-run, which runs the step, would take it for a variable
+				return invalid("step %d: an argument may not start with $", i+1)
+			}
 		}
 		if len(s.Stdin) > RecipeMaxArg || strings.ContainsRune(s.Stdin, 0) {
 			return invalid("step %d: standard input too long", i+1)
@@ -240,6 +243,11 @@ func (a *Accounts) prepareFolder(ctx context.Context, username, folder string) e
 	case err != nil:
 		return err
 	}
+	return clearPlaceholder(root, folder, ents)
+}
+
+// clearPlaceholder refuses a folder with files in it, but for XCP's placeholder page, which it removes.
+func clearPlaceholder(root *fsx.Root, folder string, ents []fs.DirEntry) error {
 	for _, e := range ents {
 		if e.Type().IsRegular() && e.Name() == "index.html" {
 			rel := path.Join(folder, e.Name())

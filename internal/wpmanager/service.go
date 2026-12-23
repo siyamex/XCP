@@ -280,12 +280,15 @@ func (s *Service) actionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 	if err != nil {
 		return nil, jobs.Permanent(err)
 	}
+	out := res.GetOutput()
+	if v := strings.TrimSpace(stdin); len(v) >= 4 { // WP-CLI's --prompt prints the command back with the password it read
+		out = strings.ReplaceAll(out, v, "[hidden]")
+	}
 	if res.GetExitCode() != 0 {
-		out := res.GetOutput()
 		if len(out) > 2000 {
 			out = "…" + out[len(out)-2000:]
 		}
 		return nil, jobs.Permanent(fmt.Errorf("WP-CLI failed (exit %d): %s", res.GetExitCode(), strings.TrimSpace(out)))
 	}
-	return map[string]any{"action": p.Action, "output": res.GetOutput()}, nil
+	return map[string]any{"action": p.Action, "output": out}, nil
 }

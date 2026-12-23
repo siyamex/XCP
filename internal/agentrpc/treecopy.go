@@ -31,7 +31,7 @@ func (s *Server) AccountTreeRemove(ctx context.Context, req *agentv1.AccountTree
 func (f *Fake) AccountTreeCopy(_ context.Context, req *agentv1.AccountTreeCopyRequest, _ ...grpc.CallOption) (*agentv1.AccountTreeCopyResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if req.GetFromUsername() == req.GetToUsername() {
+	if req.GetFromUsername() == req.GetToUsername() && req.GetFromPath() == req.GetToPath() {
 		return nil, fakeInvalid(agent.ErrInvalidRequest)
 	}
 	f.record("AccountTreeCopy %s:%s -> %s:%s", req.GetFromUsername(), req.GetFromPath(), req.GetToUsername(), req.GetToPath())
@@ -44,4 +44,26 @@ func (f *Fake) AccountTreeRemove(_ context.Context, req *agentv1.AccountTreeRemo
 	defer f.mu.Unlock()
 	f.record("AccountTreeRemove %s:%s", req.GetUsername(), req.GetPath())
 	return &agentv1.AccountTreeRemoveResponse{Removed: 3}, nil
+}
+
+// DatabaseCopy implements agentv1.AgentServiceServer.
+func (s *Server) DatabaseCopy(ctx context.Context, req *agentv1.DatabaseCopyRequest) (*agentv1.DatabaseCopyResponse, error) {
+	if s.Backups == nil {
+		return nil, s.toStatus(agent.ErrNotInstalled)
+	}
+	if err := s.Backups.CopyDatabase(ctx, req.GetUsername(), req.GetFrom(), req.GetTo()); err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.DatabaseCopyResponse{}, nil
+}
+
+// DatabaseCopy implements Client: it records the call.
+func (f *Fake) DatabaseCopy(_ context.Context, req *agentv1.DatabaseCopyRequest, _ ...grpc.CallOption) (*agentv1.DatabaseCopyResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := agent.CheckMySQLName(req.GetUsername(), req.GetTo(), agent.MaxDatabaseName); err != nil || req.GetFrom() == req.GetTo() {
+		return nil, fakeInvalid(agent.ErrInvalidRequest)
+	}
+	f.record("DatabaseCopy %s:%s -> %s", req.GetUsername(), req.GetFrom(), req.GetTo())
+	return &agentv1.DatabaseCopyResponse{}, nil
 }

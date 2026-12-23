@@ -58,9 +58,6 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 			return res, invalid("%q is not an account name", u)
 		}
 	}
-	if from == to {
-		return res, invalid("an account's folder is not copied into itself")
-	}
 	if toUID <= 0 {
 		return res, invalid("the new account has no user ID")
 	}
@@ -72,7 +69,11 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 	if err != nil {
 		return res, err
 	}
-	if (strings.HasPrefix(fr, "mail/") || strings.HasPrefix(tr, "mail/")) && fr != tr {
+	same := from == to // an app's clone (ADR-0180): another folder of the same home, never one inside the other
+	if same && (fr == tr || strings.HasPrefix(tr, fr+"/") || strings.HasPrefix(fr, tr+"/") || strings.HasPrefix(fr, "mail/") || strings.HasPrefix(tr, "mail/")) {
+		return res, invalid("a folder is copied within its home only to a folder outside it")
+	}
+	if !same && (strings.HasPrefix(fr, "mail/") || strings.HasPrefix(tr, "mail/")) && fr != tr {
 		return res, invalid("a mail folder is copied to the same place")
 	}
 	src, err := fsx.OpenRoot(filepath.Join(t.HomesRoot, from))
@@ -98,6 +99,15 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 	c := &copier{ctx: ctx, src: src, dst: dst, uid: toUID, res: &res}
 	if err := c.ensure(tr); err != nil {
 		return res, err
+	}
+	if same {
+		ents, err := dst.ReadDir(tr)
+		if err != nil {
+			return res, err
+		}
+		if err := clearPlaceholder(dst, tr, ents); err != nil {
+			return res, err
+		}
 	}
 	if err := c.dir(fr, tr, info.Mode().Perm()); err != nil {
 		return res, err

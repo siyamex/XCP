@@ -30,6 +30,7 @@ inputs:
   - name: admin_email
     label: Administrator email
     pattern: email
+cloneable: true # no database, and the address is not stored: a copy of the files is a working copy (ADR-0180)
 install:
   - write:
       path: conf/local.php

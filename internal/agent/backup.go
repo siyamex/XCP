@@ -406,16 +406,25 @@ func (b *Backups) dumpClient(ctx context.Context) (flags, env []string, done fun
 	return b.MySQL.remoteClient(ctx, "", "")
 }
 
-// mysqlDump writes a MariaDB database's dump to w.
+// mysqlDump writes a MariaDB database's dump to w, naming the database so it loads back into it.
 func (b *Backups) mysqlDump(ctx context.Context, db string, w io.Writer) error {
+	return b.mysqlDumpAs(ctx, db, w, true)
+}
+
+// mysqlDumpAs is mysqlDump; without named, the dump names no database and loads into whichever the client is in.
+func (b *Backups) mysqlDumpAs(ctx context.Context, db string, w io.Writer, named bool) error {
 	flags, env, done, err := b.dumpClient(ctx)
 	if err != nil {
 		return err
 	}
 	defer done()
+	args := append(flags, "--single-transaction", "--routines", "--triggers", "--events", "--hex-blob")
+	if named {
+		args = append(args, "--databases")
+	}
 	res, err := b.Run.Run(ctx, execx.Cmd{
 		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: w, Env: env,
-		Args: append(flags, "--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--databases", "--", db),
+		Args: append(args, "--", db),
 	})
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr)))

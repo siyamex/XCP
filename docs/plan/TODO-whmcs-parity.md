@@ -56,10 +56,10 @@ What is missing for a hosting business:
 - [ ] B2 **More apps**, pinned by version and SHA-256: Drupal, Nextcloud, PrestaShop, OpenCart, Moodle, phpBB, Matomo, Concrete CMS, Backdrop, MyBB, FreshRSS, Kanboard, YOURLS, Dolibarr and others the engine can run (no Composer at install, no services of their own).
   - [x] FreshRSS (ADR-0175); phpBB was written but taken out: download.phpbb.com challenges non-browser clients (D4);
   - [ ] the rest; why each is harder: see ADR-0175 (CLI installers that take the password as an argument, web-only installers, no CLI).
-- [ ] B3 **Installed apps**:
+- [x] B3 **Installed apps**:
   - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);
   - [x] a backup of the account's files and databases before an update; the update runs only if it worked (ADR-0176);
-  - [ ] cloning an install to another folder or domain (needs an app-specific step per recipe, see ADR-0176);
+  - [x] cloning an install to another folder or domain (ADR-0180): WordPress, DokuWiki and PrivateBin; the others need steps of their own;
   - [x] removal (exists: folder emptied, database and user deleted).
 
 ## C. Test as people would (after A and B)
@@ -120,3 +120,5 @@ What is missing for a hosting business:
   package too (ADR-0179 addendum).
 - [x] D18 (customer, store) When Stripe failed, an order was set aside for a person even when the provider takes bank transfers or
   PayPal. It now stays open as an invoice to pay those ways (ADR-0171 addendum).
+- [x] D19 (customer, app installer) WP-CLI printed the database and admin passwords it read into install results, and the new password
+  into the WordPress manager's reset result; both are now blanked (ADR-0180). Found while trying clones on the test server.

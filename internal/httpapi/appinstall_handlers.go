@@ -61,6 +61,19 @@ func (s *Server) updateAppInstall(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+func (s *Server) cloneAppInstall(w http.ResponseWriter, r *http.Request) error {
+	var in appinstall.CloneInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Installer.Clone(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, v)
+	return nil
+}
+
 func (s *Server) removeAppInstall(w http.ResponseWriter, r *http.Request) error {
 	jobID, err := s.Installer.Remove(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {

@@ -37,6 +37,7 @@ const (
 	JobInstall = "appinstall.install"
 	JobUpdate  = "appinstall.update"
 	JobRemove  = "appinstall.remove"
+	JobClone   = "appinstall.clone"
 )
 
 // Databases is what the installer needs of the databases service.
@@ -82,6 +83,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobInstall, 2, s.installJob)
 	w.Register(JobUpdate, 2, s.updateJob)
 	w.Register(JobRemove, 2, s.removeJob)
+	w.Register(JobClone, 2, s.cloneJob)
 }
 
 // Install is an install as the panel shows it.
@@ -98,6 +100,7 @@ type Install struct {
 	Status    string    `json:"status"`
 	Detail    string    `json:"detail"`
 	CanUpdate bool      `json:"can_update"`
+	CanClone  bool      `json:"can_clone"`
 	CreatedAt time.Time `json:"created_at"`
 	JobID     string    `json:"job_id,omitempty"`
 }
@@ -178,7 +181,7 @@ func (s *Service) view(i store.AppInstall, dbName string) Install {
 		Status: i.Status, Detail: i.Detail, CreatedAt: i.CreatedAt,
 	}
 	if r := s.recipe(i.Recipe); r != nil {
-		v.Name, v.Latest, v.CanUpdate = r.Name, r.Version, r.CanUpdate
+		v.Name, v.Latest, v.CanUpdate, v.CanClone = r.Name, r.Version, r.CanUpdate, r.Cloneable
 		if r.AdminPath != "" {
 			v.AdminURL = strings.TrimSuffix(i.URL, "/") + r.AdminPath
 		}
@@ -284,6 +287,9 @@ type stepsPayload struct {
 	InstallID string `json:"install_id"`
 	StepsEnc  []byte `json:"steps_enc,omitempty"`
 	BackupID  string `json:"backup_id,omitempty"` // an update waits for this backup and runs only if it worked
+	CloneOf   string `json:"clone_of,omitempty"`  // a clone: the install copied, and its database and the new one
+	FromDB    string `json:"from_db,omitempty"`
+	ToDB      string `json:"to_db,omitempty"`
 }
 
 func stepsAD(id string) []byte { return []byte("xcp app install steps " + id) }
@@ -311,20 +317,32 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	if r.Database == "mysql" && a.DBServerID != "" {
 		return Install{}, apperr.NewConflict("needs_local_database", r.Name+" connects to its database as localhost: move the account's databases to this server's own MariaDB first")
 	}
-	d, err := s.db.DomainByID(ctx, in.DomainID)
-	if err != nil || d.AccountID != a.ID {
-		return Install{}, badField("domain_id", "not a domain of this account")
-	}
-	if d.Kind == store.DomainAlias || strings.HasPrefix(d.Name, "*.") {
-		return Install{}, badField("domain_id", "an alias or wildcard domain shows another's folder; use that domain")
-	}
-	sub, err := cleanSubPath(in.Path)
-	if err != nil {
-		return Install{}, badField("path", err.Error())
-	}
 	values, field, err := r.checkInputs(in.Inputs)
 	if err != nil {
 		return Install{}, badField("inputs."+field, err.Error())
+	}
+	i, err := s.place(ctx, a, in.DomainID, in.Path, values)
+	if err != nil {
+		return Install{}, err
+	}
+	i.Recipe = r.ID
+	values["rand.a"], values["rand.b"] = randomString(32), randomString(32)
+	return s.start(ctx, c, p, a, r, i, r.Install, values, JobInstall, stepsPayload{},
+		map[string]any{"recipe": r.ID, "version": r.Version, "folder": i.Folder})
+}
+
+// place checks the domain and folder an app goes into, and fills its address into values (url, origin, urlpath).
+func (s *Service) place(ctx context.Context, a *store.Account, domainID, subPath string, values map[string]string) (*store.AppInstall, error) {
+	d, err := s.db.DomainByID(ctx, domainID)
+	if err != nil || d.AccountID != a.ID {
+		return nil, badField("domain_id", "not a domain of this account")
+	}
+	if d.Kind == store.DomainAlias || strings.HasPrefix(d.Name, "*.") {
+		return nil, badField("domain_id", "an alias or wildcard domain shows another's folder; use that domain")
+	}
+	sub, err := cleanSubPath(subPath)
+	if err != nil {
+		return nil, badField("path", err.Error())
 	}
 	folder := strings.Trim(path.Join(d.DocRoot, sub), "/")
 	scheme := "http"
@@ -336,15 +354,20 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	if sub != "" {
 		values["urlpath"] = "/" + sub
 	}
-	values["rand.a"], values["rand.b"] = randomString(32), randomString(32)
-	i := &store.AppInstall{ID: ids.New(), AccountID: a.ID, DomainID: d.ID, Recipe: r.ID, Folder: folder, URL: values["url"], Status: store.InstallInstalling}
 	if others, err := store.ListAppInstalls(ctx, s.db.R, a.ID); err == nil {
 		for _, o := range others {
 			if o.Folder == folder || strings.HasPrefix(folder, o.Folder+"/") || strings.HasPrefix(o.Folder, folder+"/") {
-				return Install{}, apperr.NewConflict("folder_taken", "~/"+o.Folder+" has an app already")
+				return nil, apperr.NewConflict("folder_taken", "~/"+o.Folder+" has an app already")
 			}
 		}
 	}
+	return &store.AppInstall{ID: ids.New(), AccountID: a.ID, DomainID: d.ID, Folder: folder, URL: values["url"], Status: store.InstallInstalling}, nil
+}
+
+// start makes the install's database when the recipe needs one, records the install and queues its job with the filled-in steps.
+func (s *Service) start(ctx context.Context, c auth.Client, p *auth.Principal, a *store.Account, r *Recipe, i *store.AppInstall,
+	steps []Step, values map[string]string, job string, pl stepsPayload, details map[string]any,
+) (Install, error) {
 	if r.Database == "mysql" {
 		name := r.ID[:min(len(r.ID), 2)] + randomString(5)
 		pw := randomString(24)
@@ -354,26 +377,32 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 		}
 		i.DatabaseID, i.DBUserID = wz.Database.ID, wz.User.ID
 		values["db.name"], values["db.user"], values["db.password"] = wz.Database.Name, wz.User.Name, pw
+		pl.ToDB = wz.Database.Name
 	}
-	steps, err := json.Marshal(fill(r.Install, values))
+	raw, err := json.Marshal(fill(steps, values))
 	if err != nil {
 		return Install{}, err
 	}
+	pl.InstallID, pl.StepsEnc = i.ID, s.box.Seal(raw, stepsAD(i.ID))
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.InsertAppInstall(ctx, tx, i); errors.Is(err, store.ErrConflict) {
-			return apperr.NewConflict("folder_taken", "~/"+folder+" has an app already")
+			return apperr.NewConflict("folder_taken", "~/"+i.Folder+" has an app already")
 		} else if err != nil {
 			return err
 		}
 		// The account's lock key: after the database is made.
-		jobID, err = s.jobs.EnqueueTx(ctx, tx, JobInstall, stepsPayload{InstallID: i.ID, StepsEnc: s.box.Seal(steps, stepsAD(i.ID))}, jobs.EnqueueOptions{
+		jobID, err = s.jobs.EnqueueTx(ctx, tx, job, pl, jobs.EnqueueOptions{
 			AccountID: a.ID, LockKey: "account:" + a.ID, MaxAttempts: 1, CreatedBy: p.Login.ID,
 		})
 		if err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "app.install", a.ID, i.ID, map[string]any{"recipe": r.ID, "version": r.Version, "folder": folder}))
+		action := "app.install"
+		if job == JobClone {
+			action = "app.clone"
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, action, a.ID, i.ID, details))
 	})
 	if err != nil {
 		if i.DatabaseID != "" { // do not leave the database behind
@@ -385,6 +414,47 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	v := s.view(*i, values["db.name"])
 	v.JobID = jobID
 	return v, nil
+}
+
+// CloneInput copies an install to an empty folder of a domain of the same account.
+type CloneInput struct {
+	DomainID string `json:"domain_id"`
+	Path     string `json:"path"`
+}
+
+// Clone copies an install (ADR-0180): its files to the new folder, its database into a new one, then the recipe's clone steps point the copy
+// at its own database and address. The original is not changed.
+func (s *Service) Clone(ctx context.Context, c auth.Client, p *auth.Principal, id string, in CloneInput) (Install, error) {
+	src, a, err := s.own(ctx, p, id)
+	if err != nil {
+		return Install{}, err
+	}
+	r := s.recipe(src.Recipe)
+	if r == nil || !r.Cloneable {
+		return Install{}, apperr.NewConflict("no_clone", "this app cannot be copied")
+	}
+	if src.Status != store.InstallOK {
+		return Install{}, apperr.NewConflict("busy", "only a working install is copied")
+	}
+	pl := stepsPayload{CloneOf: src.ID}
+	if r.Database == "mysql" {
+		if a.DBServerID != "" {
+			return Install{}, apperr.NewConflict("needs_local_database", r.Name+" connects to its database as localhost: move the account's databases to this server's own MariaDB first")
+		}
+		d, err := s.db.DatabaseByID(ctx, src.DatabaseID)
+		if err != nil {
+			return Install{}, apperr.NewConflict("no_database", "the install's database is gone")
+		}
+		pl.FromDB = d.Name
+	}
+	values := map[string]string{"from.url": src.URL}
+	i, err := s.place(ctx, a, in.DomainID, in.Path, values)
+	if err != nil {
+		return Install{}, err
+	}
+	i.Recipe, i.Version = r.ID, src.Version
+	return s.start(ctx, c, p, a, r, i, r.Clone, values, JobClone, pl,
+		map[string]any{"recipe": r.ID, "from": src.Folder, "folder": i.Folder})
 }
 
 func (s *Service) own(ctx context.Context, p *auth.Principal, id string) (*store.AppInstall, *store.Account, error) {

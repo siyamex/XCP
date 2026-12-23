@@ -126,7 +126,7 @@ func TestManager(t *testing.T) {
 		if j.Status != jobs.StatusSucceeded {
 			t.Fatalf("%s: %+v", in.Action, j)
 		}
-		if in.Password != "" && strings.Contains(string(j.Payload), in.Password) {
+		if in.Password != "" && (strings.Contains(string(j.Payload), in.Password) || strings.Contains(string(j.Result), in.Password)) {
 			t.Error("the job holds the password in the clear")
 		}
 	}

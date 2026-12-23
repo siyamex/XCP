@@ -149,6 +149,7 @@ const (
 	AgentService_HookList_FullMethodName               = "/xcp.agent.v1.AgentService/HookList"
 	AgentService_AccountTreeCopy_FullMethodName        = "/xcp.agent.v1.AgentService/AccountTreeCopy"
 	AgentService_AccountTreeRemove_FullMethodName      = "/xcp.agent.v1.AgentService/AccountTreeRemove"
+	AgentService_DatabaseCopy_FullMethodName           = "/xcp.agent.v1.AgentService/DatabaseCopy"
 	AgentService_MailboxUsage_FullMethodName           = "/xcp.agent.v1.AgentService/MailboxUsage"
 	AgentService_MailboxCleanup_FullMethodName         = "/xcp.agent.v1.AgentService/MailboxCleanup"
 	AgentService_MailQueueAction_FullMethodName        = "/xcp.agent.v1.AgentService/MailQueueAction"
@@ -470,6 +471,8 @@ type AgentServiceClient interface {
 	AccountTreeCopy(ctx context.Context, in *AccountTreeCopyRequest, opts ...grpc.CallOption) (*AccountTreeCopyResponse, error)
 	// AccountTreeRemove deletes such a folder once its content is safe elsewhere.
 	AccountTreeRemove(ctx context.Context, in *AccountTreeRemoveRequest, opts ...grpc.CallOption) (*AccountTreeRemoveResponse, error)
+	// DatabaseCopy copies one MariaDB database of an account into another of its databases (an app's clone, ADR-0180).
+	DatabaseCopy(ctx context.Context, in *DatabaseCopyRequest, opts ...grpc.CallOption) (*DatabaseCopyResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -1809,6 +1812,16 @@ func (c *agentServiceClient) AccountTreeRemove(ctx context.Context, in *AccountT
 	return out, nil
 }
 
+func (c *agentServiceClient) DatabaseCopy(ctx context.Context, in *DatabaseCopyRequest, opts ...grpc.CallOption) (*DatabaseCopyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DatabaseCopyResponse)
+	err := c.cc.Invoke(ctx, AgentService_DatabaseCopy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) MailboxUsage(ctx context.Context, in *MailboxUsageRequest, opts ...grpc.CallOption) (*MailboxUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MailboxUsageResponse)
@@ -2551,6 +2564,8 @@ type AgentServiceServer interface {
 	AccountTreeCopy(context.Context, *AccountTreeCopyRequest) (*AccountTreeCopyResponse, error)
 	// AccountTreeRemove deletes such a folder once its content is safe elsewhere.
 	AccountTreeRemove(context.Context, *AccountTreeRemoveRequest) (*AccountTreeRemoveResponse, error)
+	// DatabaseCopy copies one MariaDB database of an account into another of its databases (an app's clone, ADR-0180).
+	DatabaseCopy(context.Context, *DatabaseCopyRequest) (*DatabaseCopyResponse, error)
 	// MailboxUsage lists a mailbox's folders with their messages and size.
 	MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error)
 	// MailboxCleanup deletes the messages of one folder of a mailbox
@@ -3039,6 +3054,9 @@ func (UnimplementedAgentServiceServer) AccountTreeCopy(context.Context, *Account
 }
 func (UnimplementedAgentServiceServer) AccountTreeRemove(context.Context, *AccountTreeRemoveRequest) (*AccountTreeRemoveResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AccountTreeRemove not implemented")
+}
+func (UnimplementedAgentServiceServer) DatabaseCopy(context.Context, *DatabaseCopyRequest) (*DatabaseCopyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DatabaseCopy not implemented")
 }
 func (UnimplementedAgentServiceServer) MailboxUsage(context.Context, *MailboxUsageRequest) (*MailboxUsageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method MailboxUsage not implemented")
@@ -5369,6 +5387,24 @@ func _AgentService_AccountTreeRemove_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_DatabaseCopy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DatabaseCopyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).DatabaseCopy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_DatabaseCopy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).DatabaseCopy(ctx, req.(*DatabaseCopyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_MailboxUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MailboxUsageRequest)
 	if err := dec(in); err != nil {
@@ -6701,6 +6737,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AccountTreeRemove",
 			Handler:    _AgentService_AccountTreeRemove_Handler,
+		},
+		{
+			MethodName: "DatabaseCopy",
+			Handler:    _AgentService_DatabaseCopy_Handler,
 		},
 		{
 			MethodName: "MailboxUsage",

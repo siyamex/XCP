@@ -3,6 +3,7 @@ package agentrpc
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -126,5 +127,9 @@ func (f *Fake) WPAction(_ context.Context, req *agentv1.WPActionRequest, _ ...gr
 	case agent.WPAutoCore:
 		s.AutoCore = req.GetParams()[0]
 	}
-	return &agentv1.ToolRunResponse{Output: "Success: done\n"}, nil
+	out := "Success: done\n"
+	if req.GetStdin() != "" { // as WP-CLI's --prompt does
+		out = "wp " + req.GetAction() + " --prompted='" + strings.TrimSpace(req.GetStdin()) + "'\n" + out
+	}
+	return &agentv1.ToolRunResponse{Output: out}, nil
 }

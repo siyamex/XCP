@@ -743,6 +743,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: anyAccountRole, h: s.listAppInstalls},
 		{method: "POST", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: anyAccountRole, h: s.installFromRecipe},
 		{method: "POST", path: "/api/v1/app-installs/{id}/update", access: authed, roles: anyAccountRole, h: s.updateAppInstall},
+		{method: "POST", path: "/api/v1/app-installs/{id}/clone", access: authed, roles: anyAccountRole, h: s.cloneAppInstall},
 		{method: "DELETE", path: "/api/v1/app-installs/{id}", access: authed, roles: anyAccountRole, h: s.removeAppInstall},
 		{method: "POST", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.createApp},
 		{method: "PUT", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.updateApp},

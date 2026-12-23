@@ -367,6 +367,9 @@ service AgentService {
   // AccountTreeRemove deletes such a folder once its content is safe elsewhere.
   rpc AccountTreeRemove(AccountTreeRemoveRequest) returns (AccountTreeRemoveResponse);
 
+  // DatabaseCopy copies one MariaDB database of an account into another of its databases (an app's clone, ADR-0180).
+  rpc DatabaseCopy(DatabaseCopyRequest) returns (DatabaseCopyResponse);
+
   // MailboxUsage lists a mailbox's folders with their messages and size.
   rpc MailboxUsage(MailboxUsageRequest) returns (MailboxUsageResponse);
   // MailboxCleanup deletes the messages of one folder of a mailbox
@@ -2661,6 +2664,14 @@ message AccountTreeCopyResponse {
   int64 skipped = 3; // links and special files, not copied
   int64 bytes = 4;
 }
+
+message DatabaseCopyRequest {
+  string username = 1;
+  string from = 2; // both <username>_..., the target made already
+  string to = 3;
+}
+
+message DatabaseCopyResponse {}
 
 message AccountTreeRemoveRequest {
   string username = 1;

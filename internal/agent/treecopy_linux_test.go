@@ -95,7 +95,10 @@ func TestTreeCopyRefusesWhatIsNotAHomeFolder(t *testing.T) {
 		"whole mail":        {"alice", "bob", "", "mail", "mail"},
 		"mail to a docroot": {"alice", "bob", "", "mail/d.example", "public_html"},
 		"a docroot to mail": {"alice", "bob", "", "domains/x", "mail/d.example"},
-		"same account":      {"alice", "alice", "", "domains/x", "public_html"},
+		"same folder":       {"alice", "alice", "", "domains/x", "domains/x"},
+		"into itself":       {"alice", "alice", "", "public_html", "public_html/copy"},
+		"around itself":     {"alice", "alice", "", "public_html/blog", "public_html"},
+		"own mail":          {"alice", "alice", "", "mail/d.example", "domains/x"},
 		"bad name":          {"alice", "../bob", "", "domains/x", "public_html"},
 	} {
 		if _, err := c.Copy(context.Background(), args[0], args[1], uid, args[3], args[4]); err == nil {
@@ -111,6 +114,19 @@ func TestTreeCopyRefusesWhatIsNotAHomeFolder(t *testing.T) {
 	}
 	if res, err := c.Copy(context.Background(), "alice", "bob", uid, "mail/d.example", "mail/d.example"); err != nil || res.Files != 1 {
 		t.Errorf("the mail folder: %+v %v", res, err)
+	}
+	// Within one home (an app's clone): into an empty folder only.
+	if err := os.MkdirAll(filepath.Join(root, "alice/public_html/wp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "alice/public_html/wp/index.php"), []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := c.Copy(context.Background(), "alice", "alice", uid, "public_html/wp", "domains/copy.example"); err != nil || res.Files != 1 {
+		t.Errorf("a clone: %+v %v", res, err)
+	}
+	if _, err := c.Copy(context.Background(), "alice", "alice", uid, "public_html/wp", "domains/copy.example"); err == nil || !strings.Contains(err.Error(), "not empty") {
+		t.Errorf("a clone into a folder with files: %v", err)
 	}
 	// A cancelled context stops it.
 	ctx, cancel := context.WithCancel(context.Background())

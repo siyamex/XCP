@@ -4964,6 +4964,33 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /app-installs/{id}/clone:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Copy an installed app to an empty folder of a domain of the same account
+      description: "ADR-0180. The files are copied, the database into a new one, then the recipe's clone steps point the copy at its own database and address (WordPress: its URLs are replaced). The original is not changed. 409 no_clone when the app cannot be copied, folder_taken when the folder has an app."
+      operationId: cloneAppInstall
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [domain_id]
+              properties:
+                domain_id: { type: string }
+                path: { type: string, description: "A folder below the domain's; empty: the domain's folder itself" }
+      responses:
+        "202": { description: The copy, with the job that makes it., content: { application/json: { schema: { $ref: "#/components/schemas/AppInstall" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /app-installs/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -12689,6 +12716,7 @@ components:
         admin_path: { type: string, description: "Where the app's admin is, under the install's address, like /wp-admin/" }
         php_ext: { type: array, items: { type: string }, description: "PHP extensions the server must have loaded for the app (gd, zip, ...); installing is refused with 409 php_extension_missing or php_extension_off otherwise" }
         can_update: { type: boolean }
+        can_clone: { type: boolean, description: "An install of it can be copied to another folder (ADR-0180)" }
         inputs:
           type: array
           items:
@@ -12716,6 +12744,7 @@ components:
         status: { type: string, enum: [installing, ok, failed, removing] }
         detail: { type: string }
         can_update: { type: boolean }
+        can_clone: { type: boolean }
         created_at: { type: string, format: date-time }
         job_id: { type: string }
 

@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"strings"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/jobs"
@@ -57,14 +60,28 @@ func (s *Service) run(ctx context.Context, a *store.Account, folder string, arch
 	if err != nil {
 		return "", false, err
 	}
+	out = hideSecrets(res.GetOutput(), steps)
 	if res.GetFailedStep() >= 0 {
 		what := fmt.Sprintf("step %d", res.GetFailedStep())
 		if res.GetFailedStep() == 0 {
 			what = "unpacking"
 		}
-		return res.GetOutput(), true, fmt.Errorf("%s failed (exit %d): %s", what, res.GetExitCode(), strings.TrimSpace(tail(res.GetOutput(), 1500)))
+		return out, true, fmt.Errorf("%s failed (exit %d): %s", what, res.GetExitCode(), strings.TrimSpace(tail(out, 1500)))
 	}
-	return res.GetOutput(), true, nil
+	return out, true, nil
+}
+
+// hideSecrets blanks what the steps were given on standard input (passwords) out of their output: WP-CLI's --prompt prints the
+// command back with the value it read, and the output is kept in the job's result.
+func hideSecrets(out string, steps []agent.RecipeStep) string {
+	for _, st := range steps {
+		for _, line := range strings.Split(st.Stdin, "\n") {
+			if v := strings.TrimSpace(line); len(v) >= 4 {
+				out = strings.ReplaceAll(out, v, "[hidden]")
+			}
+		}
+	}
+	return out
 }
 
 // version asks the app its version; "" when the recipe cannot say.
@@ -103,13 +120,9 @@ func (s *Service) installJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	if rc == nil {
 		return nil, jobs.Permanent(fmt.Errorf("recipe %s is gone", i.Recipe))
 	}
-	raw, err := s.box.Open(p.StepsEnc, stepsAD(i.ID))
+	steps, err := s.openSteps(p, i)
 	if err != nil {
-		return nil, jobs.Permanent(err)
-	}
-	var steps []agent.RecipeStep
-	if err := json.Unmarshal(raw, &steps); err != nil {
-		return nil, jobs.Permanent(err)
+		return nil, err
 	}
 	r.Logf("installing %s %s into ~/%s", rc.Name, rc.Version, i.Folder)
 	out, touched, runErr := s.run(ctx, a, i.Folder, &rc.Archive, steps)
@@ -179,4 +192,79 @@ func (s *Service) removeJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, err
 	}
 	return map[string]string{"removed": i.Folder}, nil
+}
+
+// openSteps decrypts a job's filled-in steps.
+func (s *Service) openSteps(p stepsPayload, i *store.AppInstall) ([]agent.RecipeStep, error) {
+	if p.StepsEnc == nil {
+		return nil, nil
+	}
+	raw, err := s.box.Open(p.StepsEnc, stepsAD(i.ID))
+	if err != nil {
+		return nil, jobs.Permanent(err)
+	}
+	var steps []agent.RecipeStep
+	if err := json.Unmarshal(raw, &steps); err != nil {
+		return nil, jobs.Permanent(err)
+	}
+	return steps, nil
+}
+
+// cloneJob copies an install's files and database, then runs the recipe's clone steps in the copy (ADR-0180).
+func (s *Service) cloneJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
+	p, i, a, err := s.load(ctx, j)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (any, error) {
+		if ferr := s.finish(ctx, i, err, ""); ferr != nil {
+			return nil, ferr
+		}
+		return nil, jobs.Permanent(err)
+	}
+	src, err := store.AppInstallByID(ctx, s.db.R, p.CloneOf)
+	if err != nil {
+		return fail(errors.New("the install to copy is gone"))
+	}
+	steps, err := s.openSteps(p, i)
+	if err != nil {
+		return nil, err
+	}
+	r.Logf("copying ~/%s to ~/%s", src.Folder, i.Folder)
+	res, err := s.agent.AccountTreeCopy(ctx, &agentv1.AccountTreeCopyRequest{
+		FromUsername: a.Username, ToUsername: a.Username, ToUid: uint32(a.UID), //nolint:gosec // G115: UID is 10000..59999 by schema
+		FromPath: src.Folder, ToPath: i.Folder,
+	})
+	if status.Code(err) != codes.InvalidArgument { // a refusal (a folder with files) wrote nothing; anything else may have
+		if terr := store.SetAppInstallTouched(ctx, s.db.W, i.ID); terr != nil {
+			return nil, terr
+		}
+	}
+	if err != nil {
+		return fail(fmt.Errorf("copy the files: %w", err))
+	}
+	r.Logf("copied %d files, %d bytes, %d links skipped", res.GetFiles(), res.GetBytes(), res.GetSkipped())
+	if p.FromDB != "" {
+		r.Logf("copying the database %s to %s", p.FromDB, p.ToDB)
+		if _, err := s.agent.DatabaseCopy(ctx, &agentv1.DatabaseCopyRequest{Username: a.Username, From: p.FromDB, To: p.ToDB}); err != nil {
+			return fail(fmt.Errorf("copy the database: %w", err))
+		}
+	}
+	out := ""
+	if len(steps) > 0 {
+		var runErr error
+		if out, _, runErr = s.run(ctx, a, i.Folder, nil, steps); runErr != nil {
+			return fail(runErr)
+		}
+	}
+	version := i.Version
+	if rc := s.recipe(i.Recipe); rc != nil {
+		if v := s.version(ctx, a, i, rc); v != "" {
+			version = v
+		}
+	}
+	if err := s.finish(ctx, i, nil, version); err != nil {
+		return nil, err
+	}
+	return map[string]any{"from": src.Folder, "url": i.URL, "version": version, "output": tail(out, 4000)}, nil
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/agentrpc"
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
@@ -79,6 +80,7 @@ func TestInstaller(t *testing.T) {
 			{ID: "D1", AccountID: "alice", Name: "alice.example", Kind: store.DomainPrimary, DocRoot: "public_html"},
 			{ID: "D2", AccountID: "alice", Name: "fail.example", Kind: store.DomainAddon, DocRoot: "fail"},
 			{ID: "D4", AccountID: "alice", Name: "busy.example", Kind: store.DomainAddon, DocRoot: "busy"},
+			{ID: "D5", AccountID: "alice", Name: "copy.example", Kind: store.DomainAddon, DocRoot: "copy"},
 			{ID: "D3", AccountID: "bob", Name: "bob.example", Kind: store.DomainPrimary, DocRoot: "public_html"},
 		} {
 			if err := store.InsertDomain(ctx, tx, &d); err != nil {
@@ -228,6 +230,43 @@ func TestInstaller(t *testing.T) {
 	}
 	if j := wait(job); j.Status != jobs.StatusSucceeded {
 		t.Fatalf("update after a backup: %+v", j)
+	}
+
+	// A copy: the files, the database into a new one, then the clone steps with the new database and both addresses.
+	if _, err := s.Clone(ctx, c, alice, v.ID, CloneInput{DomainID: "D1", Path: "blog/x"}); !errors.As(err, new(*apperr.Conflict)) {
+		t.Errorf("a copy inside the original: %v", err)
+	}
+	if _, err := s.Clone(ctx, c, user("bob"), v.ID, CloneInput{DomainID: "D3"}); err == nil {
+		t.Error("bob copied alice's app")
+	}
+	cl, err := s.Clone(ctx, c, alice, v.ID, CloneInput{DomainID: "D5"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(cl.JobID); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("clone: %+v", j)
+	}
+	calls := fake.Calls()
+	if !slices.Contains(calls, "AccountTreeCopy alice:public_html/blog -> alice:copy") ||
+		!slices.Contains(calls, "DatabaseCopy alice:"+v.Database+" -> "+cl.Database) || cl.Database == v.Database {
+		t.Fatalf("clone calls: %v (%s)", calls, cl.Database)
+	}
+	runs = fake.RecipeRuns()
+	var cloneRun *agentv1.RecipeRunRequest
+	for _, r := range runs {
+		if r.GetFolder() == "copy" && len(r.GetSteps()) == 4 {
+			cloneRun = r
+		}
+	}
+	if cloneRun == nil || cloneRun.GetArchive() != nil {
+		t.Fatalf("clone run: %v", runs)
+	}
+	if st := cloneRun.GetSteps(); strings.Join(st[3].GetArgv(), " ") != "wp search-replace http://alice.example/blog http://copy.example --skip-columns=guid" ||
+		st[2].GetStdin() == "" || strings.Contains(strings.Join(st[2].GetArgv(), " "), st[2].GetStdin()) || st[0].GetArgv()[4] != cl.Database {
+		t.Errorf("clone steps: %v", st)
+	}
+	if i, _ := store.AppInstallByID(ctx, db.R, cl.ID); i.Status != store.InstallOK || i.URL != "http://copy.example" || !i.Touched {
+		t.Errorf("clone: %+v", i)
 	}
 
 	// Update, remove.

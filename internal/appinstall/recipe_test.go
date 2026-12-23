@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/apperr"
 )
@@ -45,10 +46,14 @@ func TestRecipeChecks(t *testing.T) {
 		"whole argument":             func(r *Recipe) { r.Install[0].Argv = []string{"wp", "{{title}}"} },
 		"unknown value":              func(r *Recipe) { r.Install[0].Argv = []string{"wp", "--x={{nope}}"} },
 		"tool":                       func(r *Recipe) { r.Install[0].Argv = []string{"bash", "-c", "x"} },
+		"a dollar first":             func(r *Recipe) { r.Install[0].Argv = []string{"php", "-r", "$p = 1;"} },
 		"unanchored pattern":         func(r *Recipe) { r.Inputs[0].Pattern = ".*" },
 		"http archive":               func(r *Recipe) { r.Archive.URL = "http://example.com/x.tar.gz" },
 		"no steps":                   func(r *Recipe) { r.Install = nil },
 		"input named db":             func(r *Recipe) { r.Inputs[0].Name = "dbx" },
+		"clone steps, not cloneable": func(r *Recipe) { r.Clone = []Step{{Argv: []string{"wp", "x"}}} },
+		"a database, no clone steps": func(r *Recipe) { r.Database, r.Cloneable = "mysql", true },
+		"secret clone step":          func(r *Recipe) { r.Cloneable, r.Clone = true, []Step{{Argv: []string{"wp", "--p={{db.password}}"}}} },
 		"a file path with a value": func(r *Recipe) {
 			r.Install = []Step{{Write: &FileWrite{Path: "{{title}}", Content: "x", Mode: "0600"}}}
 		},
@@ -195,5 +200,13 @@ func TestNeedExtensions(t *testing.T) {
 		if r.check() == nil {
 			t.Errorf("php_ext %q accepted", e)
 		}
+	}
+}
+
+func TestHideSecrets(t *testing.T) {
+	steps := []agent.RecipeStep{{Argv: []string{"wp"}, Stdin: "s3cret pass\n"}, {Argv: []string{"wp"}}}
+	out := hideSecrets("wp core install --admin_password='s3cret pass'\nSuccess", steps)
+	if strings.Contains(out, "s3cret") || !strings.Contains(out, "--admin_password='[hidden]'") {
+		t.Fatalf("%q", out)
 	}
 }

@@ -148,7 +148,7 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
               <tr>{["installer.app", "installer.where", "installer.database", "installer.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
             </thead>
             <tbody>
-              {installs.data.items.map((i) => <InstallRow key={i.id} item={i} onStarted={started} />)}
+              {installs.data.items.map((i) => <InstallRow key={i.id} accountId={accountId} item={i} onStarted={started} />)}
               {installs.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("installer.none")}</td></tr>}
             </tbody>
           </table>
@@ -158,14 +158,16 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
   );
 }
 
-function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInstall"]; onStarted: (r: { job_id?: string }) => void }) {
+function InstallRow({ accountId, item, onStarted }: { accountId: string; item: components["schemas"]["AppInstall"]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const path = { params: { path: { id: item.id } } };
   const [backup, setBackup] = useState(true);
+  const [copying, setCopying] = useState(false);
   const update = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/update", { ...path, body: { backup } })), onSuccess: onStarted });
   const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/app-installs/{id}", path)), onSuccess: onStarted });
   const busy = item.status === "installing" || item.status === "removing";
   return (
+    <>
     <tr className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3 font-medium">{item.name} <span className="font-normal text-slate-500">{item.version}</span></td>
       <td className="px-4 py-3"><a className="text-blue-700 hover:underline dark:text-blue-400" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>{item.admin_url && <> · <a className="text-blue-700 hover:underline dark:text-blue-400" href={item.admin_url} target="_blank" rel="noreferrer">{t("installer.admin")}</a></>}<div className="text-xs text-slate-500">~/{item.folder}</div></td>
@@ -180,20 +182,55 @@ function InstallRow({ item, onStarted }: { item: components["schemas"]["AppInsta
           <label className="mr-2 inline-flex items-center gap-1 text-xs text-slate-500" title={t("installer.backupFirstHelp")}><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />{t("installer.backupFirst")}</label>
           <Button variant="ghost" disabled={busy || update.isPending} onClick={() => update.mutate()}>{t("installer.update")}</Button>
         </>}
+        {item.can_clone && item.status === "ok" && <Button variant="ghost" onClick={() => setCopying(!copying)}>{t("installer.copy")}</Button>}
         <Button variant="ghost" disabled={item.status === "removing" || remove.isPending}
           onClick={() => window.confirm(t("installer.confirmRemove", { name: item.name, folder: item.folder })) && remove.mutate()}>{t("installer.remove")}</Button>
       </td>
     </tr>
+    {copying && <tr><td colSpan={5} className="px-4 pb-4"><CloneForm accountId={accountId} item={item} onStarted={(r) => { setCopying(false); onStarted(r); }} /></td></tr>}
+    </>
   );
 }
 
-function InstallForm({ accountId, recipe, onStarted }: { accountId: string; recipe: Recipe; onStarted: (r: { job_id?: string }) => void }) {
+/** Copies an install to an empty folder of another domain, or another folder (ADR-0180). */
+function CloneForm({ accountId, item, onStarted }: { accountId: string; item: components["schemas"]["AppInstall"]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
+  const own = useOwnDomains(accountId);
+  const [domainId, setDomainId] = useState("");
+  const [path, setPath] = useState("");
+  const clone = useMutation({
+    mutationFn: () => unwrap(api.POST("/app-installs/{id}/clone", { params: { path: { id: item.id } }, body: { domain_id: domainId || own[0]?.id || "", path } })),
+    onSuccess: onStarted,
+  });
+  return (
+    <form className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-3 dark:border-slate-800" onSubmit={(e) => { e.preventDefault(); clone.mutate(); }}>
+      <p className="text-sm text-slate-500 sm:col-span-3">{t("installer.copyHelp", { name: item.name })}</p>
+      <Field id={`cl-domain-${item.id}`} label={t("installer.domain")}>
+        <select id={`cl-domain-${item.id}`} className={selectClass} value={domainId || own[0]?.id} onChange={(e) => setDomainId(e.target.value)}>
+          {own.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </Field>
+      <Field id={`cl-path-${item.id}`} label={t("installer.path")}>
+        <Input id={`cl-path-${item.id}`} placeholder={t("installer.pathHint")} value={path} onChange={(e) => setPath(e.target.value)} />
+      </Field>
+      <div className="self-end"><Button type="submit" disabled={clone.isPending}>{t("installer.copyStart")}</Button></div>
+      <div className="sm:col-span-3"><ErrorAlert error={clone.error} /></div>
+    </form>
+  );
+}
+
+/** The account's domains an app can go into: not aliases or wildcards, which show another domain's folder. */
+function useOwnDomains(accountId: string) {
   const domains = useQuery({
     queryKey: ["domains", accountId], retry: false,
     queryFn: () => unwrap(api.GET("/accounts/{id}/domains", { params: { path: { id: accountId } } })),
   });
-  const own = (domains.data?.items ?? []).filter((d) => d.kind !== "alias" && !d.name.startsWith("*."));
+  return (domains.data?.items ?? []).filter((d) => d.kind !== "alias" && !d.name.startsWith("*."));
+}
+
+function InstallForm({ accountId, recipe, onStarted }: { accountId: string; recipe: Recipe; onStarted: (r: { job_id?: string }) => void }) {
+  const { t } = useTranslation();
+  const own = useOwnDomains(accountId);
   const [domainId, setDomainId] = useState("");
   const [path, setPath] = useState("");
   const [inputs, setInputs] = useState<Record<string, string>>(() =>

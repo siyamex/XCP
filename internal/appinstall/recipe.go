@@ -39,6 +39,10 @@ type Recipe struct {
 	Update      []Step   `yaml:"update" json:"-"`
 	VersionCmd  []Step   `yaml:"version_check" json:"-"`
 	CanUpdate   bool     `yaml:"-" json:"can_update"`
+	// Cloneable: an install may be copied to another folder (ADR-0180): its files, its database into a new one, then the clone steps, run in
+	// the copy, point it at the new database and address. An app with a database needs clone steps.
+	Cloneable bool   `yaml:"cloneable" json:"can_clone"`
+	Clone     []Step `yaml:"clone" json:"-"`
 }
 
 // Archive is the pinned download.
@@ -93,7 +97,11 @@ var builtins = map[string]bool{
 	"db.name": false, "db.user": false, "db.password": true, "url": false,
 	"origin": false, "urlpath": false, // the scheme and host of the site, and its folder as a path ("" or "/blog")
 	"rand.a": true, "rand.b": true, // 32 random characters each, for an app's secret keys
+	"from.url": false, // a clone's: the address of the install it was copied from
 }
+
+// plainBuiltins are values XCP makes that never start with "-", so a step may pass one as an argument of its own.
+var plainBuiltins = map[string]bool{"db.name": true, "db.user": true, "url": true, "from.url": true}
 
 // MinSecret is the shortest secret input.
 const MinSecret = 10
@@ -199,7 +207,10 @@ func (r *Recipe) check() error {
 	if len(r.Install) == 0 {
 		return fmt.Errorf("recipe %s: no install steps", r.ID)
 	}
-	for what, steps := range map[string][]Step{"install": r.Install, "update": r.Update, "version": r.VersionCmd} {
+	if len(r.Clone) > 0 && !r.Cloneable || r.Cloneable && r.Database != "" && len(r.Clone) == 0 {
+		return fmt.Errorf("recipe %s: clone steps go with cloneable, and an app with a database needs them", r.ID)
+	}
+	for what, steps := range map[string][]Step{"install": r.Install, "update": r.Update, "version": r.VersionCmd, "clone": r.Clone} {
 		if err := r.checkSteps(what, steps); err != nil {
 			return fmt.Errorf("recipe %s: %w", r.ID, err)
 		}
@@ -360,6 +371,9 @@ func phpAtLeast(have, want string) bool {
 
 // positional tells whether an input is declared to be a positional argument.
 func (r *Recipe) positional(name string) bool {
+	if plainBuiltins[name] {
+		return true
+	}
 	for _, in := range r.Inputs {
 		if in.Name == name {
 			return in.Positional

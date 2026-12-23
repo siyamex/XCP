@@ -35,6 +35,16 @@ install:
     stdin: "{{db.password}}"
   - argv: [wp, core, install, "--url={{url}}", "--title={{title}}", "--admin_user={{admin_user}}", "--admin_email={{admin_email}}", "--prompt=admin_password", "--skip-email"]
     stdin: "{{admin_password}}"
+# A copy (ADR-0180): the copied wp-config.php is pointed at the new database, then the old address is replaced in the copied content.
+cloneable: true
+clone:
+  - argv: [wp, config, set, DB_NAME, "{{db.name}}"]
+  - argv: [wp, config, set, DB_USER, "{{db.user}}"]
+  # wp config set cannot read a value from standard input: PHP sets DB_PASSWORD from it, so the password is never on a command line.
+  # The code must not start with $: systemd-run would read the whole argument as a variable.
+  - argv: [php, -r, 'umask(077); $p = trim(fgets(STDIN)); $c = file_get_contents("wp-config.php"); $c = preg_replace_callback("/define\(\s*([\x27\"])DB_PASSWORD\\1\s*,\s*([\x27\"])(?:\\\\.|(?!\\2).)*\\2\s*\)/", fn($m) => "define( \x27DB_PASSWORD\x27, " . var_export($p, true) . " )", $c, 1, $n); if ($n !== 1) { fwrite(STDERR, "no DB_PASSWORD in wp-config.php\n"); exit(1); } file_put_contents("wp-config.php", $c);']
+    stdin: "{{db.password}}"
+  - argv: [wp, search-replace, "{{from.url}}", "{{url}}", --skip-columns=guid]
 update:
   - argv: [wp, core, update]
   - argv: [wp, core, update-db]
