@@ -61,6 +61,9 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	if err != nil {
 		return Invoice{}, err
 	}
+	if sellerOf(s.byAccount(ctx, a.ID)) != "" {
+		return Invoice{}, apperr.NewConflict("not_in_this_store", "this account is a reseller's customer: the reseller bills it")
+	}
 	buyer, err := profileOf(ctx, s.db.R, a.ID)
 	if err != nil {
 		return Invoice{}, err
@@ -137,6 +140,7 @@ func (s *Service) UpgradeMine(ctx context.Context, c auth.Client, p *auth.Princi
 	if err != nil {
 		return OrderResult{}, err
 	}
+	ctx = withSeller(ctx, sub.Seller)
 	var until, state string
 	if err := s.db.R.QueryRowContext(ctx, `SELECT paid_until, state FROM subscriptions WHERE account_id = ?`, sub.AccountID).Scan(&until, &state); err != nil {
 		return OrderResult{}, err
@@ -196,9 +200,9 @@ func (s *Service) UpgradeMine(ctx context.Context, c auth.Client, p *auth.Princi
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, lines)
-			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'upgrade', ?, ?, ?, ?)`, id, pl[0].PackageID, pl[0].Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), store.FormatTime(s.now()), string(lines)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, lines, seller_id)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'upgrade', ?, ?, ?, ?, ?)`, id, pl[0].PackageID, pl[0].Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), store.FormatTime(s.now()), string(lines), sub.Seller); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -411,6 +415,9 @@ func (s *Service) AddonsMine(ctx context.Context, p *auth.Principal) (MyAddons, 
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return MyAddons{}, apperr.ErrForbidden
 	}
+	if sellerOf(s.byAccount(ctx, p.Login.AccountID)) != "" { // add-ons are the admins' store's
+		return MyAddons{ForSale: []Addon{}, Mine: []AccountAddon{}}, nil
+	}
 	sale, err := s.addons(ctx, true, "")
 	if err != nil {
 		return MyAddons{}, err
@@ -433,6 +440,9 @@ func (s *Service) BuyAddon(ctx context.Context, c auth.Client, p *auth.Principal
 		return OrderResult{}, apperr.ErrForbidden
 	}
 	if err := s.limit(c); err != nil {
+		return OrderResult{}, err
+	}
+	if err := adminStore(s.byAccount(ctx, p.Login.AccountID)); err != nil {
 		return OrderResult{}, err
 	}
 	l, err := s.addons(ctx, true, addonID)

@@ -8,6 +8,12 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 
+/** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
+function useStoreTail() {
+  const store = useQuery({ queryKey: ["my-billing"], queryFn: () => unwrap(api.GET("/me/billing")), retry: false }).data?.store;
+  return store ? `&seller=${encodeURIComponent(store)}` : "";
+}
+
 /** The customer's own plan: when it is paid until, a renew button, and the receipts (ADR-0138). */
 export function MyPlanPage() {
   const { t } = useTranslation();
@@ -17,14 +23,16 @@ export function MyPlanPage() {
     mutationFn: (stop: boolean) => unwrap(stop ? api.POST("/me/billing/cancel") : api.POST("/me/billing/resume")),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["my-billing"] }),
   });
-  const plans = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
+  const store = q.data?.store;
+  const tail = useStoreTail();
+  const plans = useQuery({ queryKey: ["store-plans", store], enabled: !!q.data, queryFn: () => unwrap(api.GET("/store/plans", { params: { query: { seller: store || undefined } } })), retry: false });
   const setPlan = useMutation({
     mutationFn: (id: string) => unwrap(api.PUT("/me/billing/plan", { body: { package_id: id } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["my-billing"] }),
   });
   const renew = useMutation({
     mutationFn: () => unwrap(api.POST("/me/billing/renew")),
-    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${tail}`; },
   });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
@@ -52,9 +60,9 @@ export function MyPlanPage() {
           <PlanChoice sub={s} plans={plans.data?.items ?? []} busy={setPlan.isPending} error={setPlan.error} onPick={(id) => setPlan.mutate(id)} />
         </Card>
       )}
-      {s && <AddonsCard />}
+      {s && !store && <AddonsCard />}
       {(s || receipts.length > 0) && <ProfileCard />}
-      <AffiliateCard />
+      {!store && <AffiliateCard />}
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>
@@ -69,7 +77,7 @@ export function MyPlanPage() {
                   <td className="px-4 py-3">{fmtDate(x.date)}</td>
                   <td className="px-4 py-3">{x.package}{x.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${x.kind}`)})</span>}</td>
                   <td className="px-4 py-3">{money(x.amount_minor, x.currency)}{x.refunded && <span className="text-xs text-slate-500"> · {t("billing.refunded")}</span>}</td>
-                  <td className="px-4 py-3 text-right"><a className="text-blue-700 hover:underline dark:text-blue-400" href={`/store?invoice=${x.order_id}`}>{t("myPlan.open")}</a></td>
+                  <td className="px-4 py-3 text-right"><a className="text-blue-700 hover:underline dark:text-blue-400" href={`/store?invoice=${x.order_id}${tail}`}>{t("myPlan.open")}</a></td>
                 </tr>
               ))}
             </tbody>
@@ -91,9 +99,10 @@ const priceOn = (p: Plan, cycle: string) => (p.cycles?.length ? p.cycles.find((c
 function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan[]; busy: boolean; error: unknown; onPick: (id: string) => void }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState("");
+  const tail = useStoreTail();
   const upgrade = useMutation({
     mutationFn: (id: string) => unwrap(api.POST("/me/billing/upgrade", { body: { package_id: id } })),
-    onSuccess: (r) => { window.location.href = `/store?invoice=${r.id}`; },
+    onSuccess: (r) => { window.location.href = `/store?invoice=${r.id}${tail}`; },
   });
   const options = plans.filter((p) => p.cycle !== "once" && p.package_id !== sub.package_id);
   const queued = plans.find((p) => p.package_id === sub.next_package_id);
@@ -126,6 +135,7 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
 
 /** Invoices waiting for payment: open one to pay it, or pay it from credit when the credit covers it. */
 function OpenInvoices({ invoices, credit }: { invoices: Invoice[]; credit: Money[] }) {
+  const tail = useStoreTail();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const use = useMutation({
@@ -146,7 +156,7 @@ function OpenInvoices({ invoices, credit }: { invoices: Invoice[]; credit: Money
             </div>
             <div className="flex gap-2">
               {has(v) && <Button variant="secondary" disabled={use.isPending} onClick={() => use.mutate(v.id)}>{t("myPlan.useCredit")}</Button>}
-              <a href={`/store?invoice=${v.id}`}><Button>{t("myPlan.payNow")}</Button></a>
+              <a href={`/store?invoice=${v.id}${tail}`}><Button>{t("myPlan.payNow")}</Button></a>
             </div>
           </li>
         ))}

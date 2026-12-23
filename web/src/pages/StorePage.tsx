@@ -29,9 +29,16 @@ function storeRef(): string | undefined {
   }
 }
 
+/** The reseller whose store this is (?seller=, ADR-0182); none for the admins' store. */
+function storeSeller(): string | undefined {
+  return new URLSearchParams(window.location.search).get("seller") || undefined;
+}
+
+const sellerQuery = () => ({ params: { query: { seller: storeSeller() } } });
+
 export function StorePage() {
   const { t } = useTranslation();
-  const words = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
+  const words = useQuery({ queryKey: ["store-plans", storeSeller()], queryFn: () => unwrap(api.GET("/store/plans", sellerQuery())), retry: false });
   const page = words.data?.page;
   const params = new URLSearchParams(window.location.search);
   useState(storeRef); // saves a ?ref= from the link once, on the first render
@@ -62,14 +69,14 @@ function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "c
         </Card>
       )}
       <InvoiceView id={id} returned={returned} />
-      <Link to="/store" className="text-sm text-blue-700 hover:underline print:hidden dark:text-blue-400">{t("store.back")}</Link>
+      <a href={storeSeller() ? `/store?seller=${encodeURIComponent(storeSeller()!)}` : "/store"} className="text-sm text-blue-700 hover:underline print:hidden dark:text-blue-400">{t("store.back")}</a>
     </div>
   );
 }
 
 function Shop({ terms }: { terms?: string }) {
   const { t } = useTranslation();
-  const plans = useQuery({ queryKey: ["store-plans"], queryFn: () => unwrap(api.GET("/store/plans")), retry: false });
+  const plans = useQuery({ queryKey: ["store-plans", storeSeller()], queryFn: () => unwrap(api.GET("/store/plans", sellerQuery())), retry: false });
   const [chosen, setChosen] = useState<Plan>();
   if (plans.isPending) return <Spinner />;
   if (!plans.data) return <ErrorAlert error={plans.error} />;
@@ -91,7 +98,7 @@ function Shop({ terms }: { terms?: string }) {
         ))}
       </div>
       {chosen && <OrderForm plan={chosen} terms={terms} />}
-      <DomainCard />
+      {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
@@ -110,11 +117,11 @@ function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
   // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
   const quote = useQuery({
     queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? ""], retry: false,
-    queryFn: () => unwrap(api.POST("/store/quote", { body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer } })),
+    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeRef() } })),
-    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef() } })),
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   const q = quote.data;
   const total = q?.total_minor ?? cycles.find((c) => c.cycle === cycle)?.price_minor ?? plan.price_minor;
@@ -130,12 +137,12 @@ function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
             </select>
           </Field>
         )}
-        <Field id="o-coupon" label={t("store.coupon")}>
+        {!storeSeller() && <Field id="o-coupon" label={t("store.coupon")}>
           <div className="flex gap-2">
             <Input id="o-coupon" value={code} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
             <Button type="button" variant="secondary" disabled={!code || code === coupon} onClick={() => setCoupon(code.trim())}>{t("store.apply")}</Button>
           </div>
-        </Field>
+        </Field>}
         <Field id="o-email" label={t("store.email")}><Input id="o-email" type="email" required autoComplete="email" value={f.email} onChange={set("email")} /></Field>
         <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} /></Field>
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
@@ -177,7 +184,7 @@ function RenewCard() {
   const [f, setF] = useState({ username: "", email: "" });
   const renew = useMutation({
     mutationFn: () => unwrap(api.POST("/store/renew", { body: f })),
-    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
+    onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   return (
     <Card className="space-y-3">

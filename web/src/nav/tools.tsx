@@ -158,6 +158,7 @@ const reseller: ToolGroup[] = [
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
       { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup customers remote sftp s3 schedule destination restore" },
       { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+      { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
     ],
   },
   {

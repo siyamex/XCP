@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"time"
@@ -12,12 +13,21 @@ import (
 
 // The storefront (ADR-0127): public pages for visitors, admin pages for prices, keys and orders.
 
+// sellerCtx is the store a public request names with ?seller= (a reseller's username); none is the admins' store (ADR-0182).
+func (s *Server) sellerCtx(r *http.Request) (context.Context, error) {
+	return s.Billing.Seller(r.Context(), r.URL.Query().Get("seller"))
+}
+
 func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
-	pl, err := s.Billing.Catalogue(r.Context())
+	ctx, err := s.sellerCtx(r)
 	if err != nil {
 		return err
 	}
-	pg, err := s.Billing.StorePage(r.Context())
+	pl, err := s.Billing.Catalogue(ctx)
+	if err != nil {
+		return err
+	}
+	pg, err := s.Billing.StorePage(ctx)
 	if err != nil {
 		return err
 	}
@@ -30,7 +40,11 @@ func (s *Server) storeOrder(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	res, err := s.Billing.Place(r.Context(), client(r), in)
+	ctx, err := s.sellerCtx(r)
+	if err != nil {
+		return err
+	}
+	res, err := s.Billing.Place(ctx, client(r), in)
 	if err != nil {
 		return err
 	}
@@ -53,7 +67,11 @@ func (s *Server) storeWebhook(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Billing.Webhook(r.Context(), client(r), body, r.Header.Get("Stripe-Signature")); err != nil {
+	ctx, err := s.sellerCtx(r)
+	if err != nil {
+		return err
+	}
+	if err := s.Billing.Webhook(ctx, client(r), body, r.Header.Get("Stripe-Signature")); err != nil {
 		return newAPIError(http.StatusBadRequest, "bad_webhook", err.Error())
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -521,7 +539,11 @@ func (s *Server) storeQuote(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	v, err := s.Billing.Quote(r.Context(), client(r), in)
+	ctx, err := s.sellerCtx(r)
+	if err != nil {
+		return err
+	}
+	v, err := s.Billing.Quote(ctx, client(r), in)
 	if err != nil {
 		return err
 	}

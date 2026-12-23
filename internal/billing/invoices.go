@@ -84,6 +84,7 @@ type Line struct {
 
 // Invoice returns any order as an invoice; its id is the secret, as for the receipt.
 func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
+	ctx = s.byOrder(ctx, id)
 	var x Invoice
 	var created, paid, sj, buyer, lines string
 	var due sql.NullString
@@ -197,6 +198,7 @@ func (s *Service) Pay(ctx context.Context, c auth.Client, id string, in PayInput
 	if err := s.limit(c); err != nil {
 		return OrderResult{}, err
 	}
+	ctx = s.byOrder(ctx, id)
 	inv, err := s.Invoice(ctx, id)
 	if err != nil {
 		return OrderResult{}, err
@@ -231,16 +233,21 @@ func (s *Service) Pay(ctx context.Context, c auth.Client, id string, in PayInput
 
 // payURL is where a customer opens an invoice.
 func (s *Service) payURL(ctx context.Context, id string) string {
+	ctx = s.byOrder(ctx, id)
 	if _, _, site, err := s.secrets(ctx); err == nil && site != "" {
-		return site + "/store?invoice=" + id
+		return s.storeLink(ctx, site, "invoice="+id)
 	}
 	return ""
 }
 
 // CancelInvoice withdraws an unpaid invoice; credit used on it goes back to the account.
 func (s *Service) CancelInvoice(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return err
+	}
+	if sellerOf(s.byOrder(ctx, id)) != sellerOf(ctx) {
+		return store.ErrNotFound
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		n, err := s.cancelInvoice(ctx, tx, id, p.Login.ID)
@@ -489,9 +496,9 @@ func (s *Service) issueInvoices(ctx context.Context, days int) (int, error) {
 	if days <= 0 {
 		return 0, nil
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions s WHERE cancelled = 0 AND paid_until < ?
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions s WHERE cancelled = 0 AND paid_until < ? AND seller_id = ?
 		AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.account_id = s.account_id AND o.kind = 'renewal' AND o.status IN (?, ?))`,
-		store.FormatTime(s.now().AddDate(0, 0, days)), AwaitingPayment, Paid)
+		store.FormatTime(s.now().AddDate(0, 0, days)), sellerOf(ctx), AwaitingPayment, Paid)
 	if err != nil {
 		return 0, err
 	}
@@ -528,8 +535,8 @@ var reminderStages = []struct {
 
 // remindInvoices writes about unpaid invoices on their due date and 1, 3 and 7 days after; only the latest stage reached, once.
 func (s *Service) remindInvoices(ctx context.Context) (int, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT id, email, due_at, reminded, amount_minor - credit_minor, currency FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at <= ?`,
-		AwaitingPayment, store.FormatTime(s.now()))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, email, due_at, reminded, amount_minor - credit_minor, currency FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at <= ? AND seller_id = ?`,
+		AwaitingPayment, store.FormatTime(s.now()), sellerOf(ctx))
 	if err != nil {
 		return 0, err
 	}
@@ -602,7 +609,7 @@ func (s *Service) terminateLapsed(ctx context.Context, inv Invoicing) (int, erro
 		return 0, nil
 	}
 	before := s.now().AddDate(0, 0, -(inv.GraceDays + inv.TerminateDays))
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email FROM subscriptions WHERE state = 'suspended' AND paid_until < ?`, store.FormatTime(before))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email FROM subscriptions WHERE state = 'suspended' AND paid_until < ? AND seller_id = ?`, store.FormatTime(before), sellerOf(ctx))
 	if err != nil {
 		return 0, err
 	}

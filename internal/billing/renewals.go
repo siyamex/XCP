@@ -76,19 +76,20 @@ func (s *Service) RenewMine(ctx context.Context, c auth.Client, p *auth.Principa
 type subRow struct {
 	AccountID, Username, Email, Name, Currency, Cycle string
 	Amount                                            int64
-	PackageID, NextPackageID, Coupon                  string
+	PackageID, NextPackageID, Coupon, Seller          string
 }
 
 func (s *Service) subscriptionWhere(ctx context.Context, where string, args ...any) (subRow, error) {
 	var sub subRow
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor, package_id, next_package_id, coupon FROM subscriptions WHERE `+where, args...).
-		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount, &sub.PackageID, &sub.NextPackageID, &sub.Coupon)
+	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, currency, cycle, amount_minor, package_id, next_package_id, coupon, seller_id FROM subscriptions WHERE `+where, args...).
+		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Name, &sub.Currency, &sub.Cycle, &sub.Amount, &sub.PackageID, &sub.NextPackageID, &sub.Coupon, &sub.Seller)
 	return sub, err
 }
 
 // startRenewal is a customer asking to pay the next period: the renewal invoice (the open one, or a new one), and its Stripe page when Stripe is set
 // up. Without Stripe the store page shows the invoice's other ways to pay.
 func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (OrderResult, error) {
+	ctx = withSeller(ctx, sub.Seller)
 	id, err := s.raiseRenewal(ctx, c, sub, false)
 	if err != nil {
 		return OrderResult{}, err
@@ -112,6 +113,7 @@ func (s *Service) startRenewal(ctx context.Context, c auth.Client, sub subRow) (
 // raiseRenewal returns the subscription's open renewal invoice, or makes one due when the paid time ends, with the account's credit used on it.
 // issued says the daily run made it, which writes to the customer.
 func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, issued bool) (string, error) {
+	ctx = withSeller(ctx, sub.Seller)
 	var open string
 	err := s.db.R.QueryRowContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND kind = 'renewal' AND status = ? ORDER BY created_at DESC LIMIT 1`, sub.AccountID, AwaitingPayment).Scan(&open)
 	if err == nil {
@@ -160,9 +162,9 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	id := ids.New()
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon)
-			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon, sub.Seller); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -197,6 +199,7 @@ type MyBilling struct {
 	Receipts     []MyReceipt   `json:"receipts"`
 	Invoices     []Invoice     `json:"invoices"` // unpaid, the oldest first (ADR-0171)
 	Credit       []Money       `json:"credit"`   // the account's credit, per currency
+	Store        string        `json:"store"`    // the reseller whose store bills the account (its username), or "" for the admins' store
 }
 
 // MyReceipt is one paid order of the account; its order id opens the receipt on the store page.
@@ -217,6 +220,8 @@ func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, er
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return out, apperr.ErrForbidden
 	}
+	ctx = s.byAccount(ctx, p.Login.AccountID)
+	out.Store = s.sellerName(ctx)
 	var sub Subscription
 	var until string
 	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
@@ -352,6 +357,7 @@ func (s *Service) SetNextPlan(ctx context.Context, c auth.Client, p *auth.Princi
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return apperr.ErrForbidden
 	}
+	ctx = s.byAccount(ctx, p.Login.AccountID)
 	var cur string
 	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).Scan(&cur); errors.Is(err, sql.ErrNoRows) {
 		return apperr.NewConflict("no_subscription", "this account does not renew: there is nothing to change")
@@ -382,24 +388,60 @@ func (s *Service) SetNextPlan(ctx context.Context, c auth.Client, p *auth.Princi
 	})
 }
 
-// renewalsJob suspends the accounts that are past their paid time and the grace days.
+// renewalsJob runs the day's billing for every store: the admins' and each reseller's with customers, by that store's settings.
 func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT '' UNION SELECT seller_id FROM subscriptions UNION SELECT seller_id FROM orders WHERE status = ?`, AwaitingPayment)
+	if err != nil {
+		return nil, err
+	}
+	var sellers []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		sellers = append(sellers, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	total := map[string]int{}
+	var errs []error
+	for _, id := range sellers { // one store failing (a reseller removed, say) does not stop the others
+		got, err := s.renewalsFor(withSeller(ctx, id), r)
+		if err != nil {
+			r.Logf("store %q: %v", id, err)
+			errs = append(errs, err)
+		}
+		for k, v := range got {
+			total[k] += v
+		}
+	}
+	return total, errors.Join(errs...)
+}
+
+// renewalsFor is one store's day: invoices, suspensions of the accounts past their paid time and the grace days, reminders and removals.
+func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]int, error) {
 	inv := s.invoicing(ctx)
 	issued, err := s.issueInvoices(ctx, inv.DaysBefore)
 	if err != nil {
 		return nil, err
 	}
-	addons, err := s.addonRun(ctx, inv)
-	if err != nil {
-		return nil, err
+	if sellerOf(ctx) == "" { // add-ons and domains are sold by the admins' store only
+		addons, err := s.addonRun(ctx, inv)
+		if err != nil {
+			return nil, err
+		}
+		issued += addons
+		domains, err := s.domainRenewals(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		issued += domains
 	}
-	issued += addons
-	domains, err := s.domainRenewals(ctx, r)
-	if err != nil {
-		return nil, err
-	}
-	issued += domains
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -inv.GraceDays)))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND seller_id = ? AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, sellerOf(ctx), store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -inv.GraceDays)))
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +519,7 @@ func (s *Service) renewHint(ctx context.Context, cycle string) string {
 // remind writes once per period to customers whose paid time ends within a week.
 func (s *Service) remind(ctx context.Context) (int, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, paid_until, cycle FROM subscriptions
-		WHERE state = 'active' AND paid_until < ? AND cancelled = 0 AND reminded <> paid_until`, store.FormatTime(s.now().AddDate(0, 0, 7)))
+		WHERE state = 'active' AND paid_until < ? AND cancelled = 0 AND reminded <> paid_until AND seller_id = ?`, store.FormatTime(s.now().AddDate(0, 0, 7)), sellerOf(ctx))
 	if err != nil {
 		return 0, err
 	}
@@ -532,10 +574,11 @@ type Subscription struct {
 
 // Subscriptions lists them, the soonest to end first.
 func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subscription, error) {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id FROM subscriptions ORDER BY paid_until, username`)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id FROM subscriptions WHERE seller_id = ? ORDER BY paid_until, username`, sellerOf(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -558,14 +601,15 @@ func (s *Service) Subscriptions(ctx context.Context, p *auth.Principal) ([]Subsc
 // SetPaidUntil moves the end of the paid time (a gift, a bank transfer for longer, a mistake). A suspended account is let back in when the new
 // date is in the future.
 func (s *Service) SetPaidUntil(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, until time.Time) error {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return err
 	}
 	if until.Before(s.now().AddDate(-1, 0, 0)) || until.After(s.now().AddDate(10, 0, 0)) {
 		return bad("paid_until", "a date from one year ago to ten years ahead")
 	}
 	var state string
-	if err := s.db.R.QueryRowContext(ctx, `SELECT state FROM subscriptions WHERE account_id = ?`, accountID).Scan(&state); errors.Is(err, sql.ErrNoRows) {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT state FROM subscriptions WHERE account_id = ? AND seller_id = ?`, accountID, sellerOf(ctx)).Scan(&state); errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	} else if err != nil {
 		return err
@@ -588,11 +632,12 @@ func (s *Service) SetPaidUntil(ctx context.Context, c auth.Client, p *auth.Princ
 
 // CancelSubscription ends the renewing: the account stays as it is and is never suspended for non-payment again. It does not suspend or remove it.
 func (s *Service) CancelSubscription(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) error {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return err
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE account_id = ?`, accountID)
+		r, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE account_id = ? AND seller_id = ?`, accountID, sellerOf(ctx))
 		if err != nil {
 			return err
 		}
@@ -721,14 +766,15 @@ type RefundInput struct {
 // Refund gives the money of an order back in full: to the card (Stripe), to PayPal, or to the account's credit. Credit used on the order always
 // goes back to credit. It does not touch the account or the subscription: what happens to the service is the admin's decision.
 func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, id string, in RefundInput) error {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return err
 	}
 	var pi, account, cur, method string
 	var done sql.NullString
 	var amount, credit int64
 	var invoiced sql.NullInt64
-	err := s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at, account_id, currency, amount_minor, credit_minor, method, invoice_no FROM orders WHERE id = ?`, id).
+	err = s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at, account_id, currency, amount_minor, credit_minor, method, invoice_no FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).
 		Scan(&pi, &done, &account, &cur, &amount, &credit, &method, &invoiced)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
@@ -792,6 +838,7 @@ func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Princ
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return apperr.ErrForbidden
 	}
+	ctx = s.byAccount(ctx, p.Login.AccountID)
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		r, err := tx.ExecContext(ctx, `UPDATE subscriptions SET cancelled = ? WHERE account_id = ?`, cancelled, p.Login.AccountID)
 		if err != nil {
@@ -839,7 +886,7 @@ type Money struct {
 }
 
 func (s *Service) revenue(ctx context.Context, since string) ([]Money, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, SUM(amount_minor) FROM orders WHERE invoice_no IS NOT NULL AND refunded_at IS NULL AND paid_at >= ? GROUP BY currency ORDER BY currency`, since)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, SUM(amount_minor) FROM orders WHERE invoice_no IS NOT NULL AND refunded_at IS NULL AND paid_at >= ? AND seller_id = ? GROUP BY currency ORDER BY currency`, since, sellerOf(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -858,11 +905,12 @@ func (s *Service) revenue(ctx context.Context, since string) ([]Money, error) {
 // Summary counts what the admin needs to look at, and what came in.
 func (s *Service) Summary(ctx context.Context, p *auth.Principal) (Summary, error) {
 	var out Summary
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return out, err
 	}
+	sid := sellerOf(ctx)
 	now := s.now().UTC()
-	var err error
 	if out.Revenue, err = s.revenue(ctx, ""); err != nil {
 		return out, err
 	}
@@ -874,12 +922,12 @@ func (s *Service) Summary(ctx context.Context, p *auth.Principal) (Summary, erro
 			err = s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)
 		}
 	}
-	q(&out.ActiveSubscriptions, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active'`)
-	q(&out.SuspendedSubs, `SELECT COUNT(*) FROM subscriptions WHERE state = 'suspended'`)
-	q(&out.DueSoon, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND cancelled = 0 AND paid_until < ?`, store.FormatTime(now.AddDate(0, 0, 7)))
-	q(&out.NeedsAttention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
-	q(&out.AwaitingRegistration, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
-	q(&out.Disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL`)
+	q(&out.ActiveSubscriptions, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND seller_id = ?`, sid)
+	q(&out.SuspendedSubs, `SELECT COUNT(*) FROM subscriptions WHERE state = 'suspended' AND seller_id = ?`, sid)
+	q(&out.DueSoon, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND cancelled = 0 AND paid_until < ? AND seller_id = ?`, store.FormatTime(now.AddDate(0, 0, 7)), sid)
+	q(&out.NeedsAttention, `SELECT COUNT(*) FROM orders WHERE status = ? AND seller_id = ?`, NeedsAttention, sid)
+	q(&out.AwaitingRegistration, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ? AND seller_id = ?`, Paid, sid)
+	q(&out.Disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL AND seller_id = ?`, sid)
 	return out, err
 }
 
@@ -917,19 +965,20 @@ func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains
 			err = s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)
 		}
 	}
-	q(&attention, `SELECT COUNT(*) FROM orders WHERE status = ?`, NeedsAttention)
-	q(&disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL`)
+	q(&attention, `SELECT COUNT(*) FROM orders WHERE status = ? AND seller_id = ''`, NeedsAttention) // the admins' store: a reseller sees theirs on their billing page
+	q(&disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL AND seller_id = ''`)
 	q(&domains, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
 	return attention, disputes, domains, err
 }
 
 // ClearDispute is the admin saying the dispute is dealt with (won, lost or withdrawn): the flag and its note go.
 func (s *Service) ClearDispute(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
-	if err := admin(p); err != nil {
+	ctx, err := scope(ctx, p)
+	if err != nil {
 		return err
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE orders SET disputed_at = NULL, detail = '' WHERE id = ? AND disputed_at IS NOT NULL`, id)
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET disputed_at = NULL, detail = '' WHERE id = ? AND disputed_at IS NOT NULL AND seller_id = ?`, id, sellerOf(ctx))
 		if err != nil {
 			return err
 		}

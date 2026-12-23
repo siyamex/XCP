@@ -177,6 +177,12 @@ func (s *Service) discountFor(ctx context.Context, code, packageID, cycle, curre
 	if code == "" {
 		return 0, nil
 	}
+	if sellerOf(ctx) != "" { // coupons are the admins' own offer
+		if fresh {
+			return 0, bad("coupon", "this store takes no coupons")
+		}
+		return 0, nil
+	}
 	c, err := s.coupon(ctx, code)
 	if errors.Is(err, store.ErrNotFound) {
 		if fresh {

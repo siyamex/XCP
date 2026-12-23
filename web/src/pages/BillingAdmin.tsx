@@ -19,7 +19,7 @@ const selectClass = "rounded-xl border border-slate-200 bg-white px-2 py-2 text-
 const toMinor = (s: string) => Math.round(parseFloat(s || "0") * 100);
 
 /** Tax by country, invoicing times and PayPal (ADR-0170, ADR-0171). Saved with the rest of the store settings. */
-export function MoreSettingsCard() {
+export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["billing-settings"], queryFn: () => unwrap(api.GET("/billing/settings")), retry: false });
@@ -47,7 +47,7 @@ export function MoreSettingsCard() {
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
   return (
     <Card className="space-y-4">
-      <CardTitle>{t("billing2.moreTitle")}</CardTitle>
+      <CardTitle>{t(admin ? "billing2.moreTitle" : "billing2.moreTitleReseller")}</CardTitle>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <fieldset className="space-y-2">
           <legend className="font-medium">{t("billing2.tax")}</legend>
@@ -88,7 +88,7 @@ export function MoreSettingsCard() {
           <Field id="pp-secret" label={t("billing2.paypalSecret")}><Input id="pp-secret" type="password" autoComplete="new-password" placeholder={s.paypal?.secret_set ? t("billing.keep") : ""} value={p.secret} onChange={(e) => setPP({ ...p, secret: e.target.value })} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sandbox} onChange={(e) => setPP({ ...p, sandbox: e.target.checked })} />{t("billing2.sandbox")}</label>
         </fieldset>
-        <fieldset className="grid gap-3 sm:grid-cols-2">
+        {admin && <><fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-1 font-medium">{t("registrar.title")}</legend>
           <p className="text-sm text-slate-500 sm:col-span-2">{t("registrar.help")}</p>
           <Field id="rg-kind" label={t("registrar.kind")}>
@@ -110,7 +110,7 @@ export function MoreSettingsCard() {
           <p className="w-full text-sm text-slate-500">{t("affiliate.adminHelp")}</p>
           <Field id="af-pct" label={t("affiliate.percent")}><Input id="af-pct" className="w-24" inputMode="decimal" value={String(fa.percent_bp / 100)} onChange={(e) => setAF({ ...fa, percent_bp: Math.round((parseFloat(e.target.value) || 0) * 100) })} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fa.recurring} onChange={(e) => setAF({ ...fa, recurring: e.target.checked })} />{t("affiliate.recurring")}</label>
-        </fieldset>
+        </fieldset></>}
         <ErrorAlert error={save.error} />
         <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !rg && !af)}>{t("billing.save")}</Button>
       </form>

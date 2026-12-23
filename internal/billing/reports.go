@@ -70,7 +70,8 @@ type TaxRow struct {
 
 // paidIn is the invoices paid in [from, to) and not refunded before they count: every figure but RefundedMinor leaves refunds in, so the
 // months add up to what was invoiced.
-const paidIn = `FROM orders WHERE invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?`
+// The reports cover the admins' store only (an empty seller_id); a reseller's sales are their own business (ADR-0182).
+const paidIn = `FROM orders WHERE seller_id = '' AND invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?`
 
 const country = `CASE WHEN json_valid(buyer) THEN upper(COALESCE(json_extract(buyer, '$.country'), '')) ELSE '' END`
 
@@ -136,10 +137,10 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		out.Tax = append(out.Tax, r)
 	}
 	rows.Close()
-	if out.Outstanding, err = s.sums(ctx, `SELECT currency, SUM(amount_minor - COALESCE(credit_minor, 0)) FROM orders WHERE status = ? GROUP BY 1 ORDER BY 1`, AwaitingPayment); err != nil {
+	if out.Outstanding, err = s.sums(ctx, `SELECT currency, SUM(amount_minor - COALESCE(credit_minor, 0)) FROM orders WHERE status = ? AND seller_id = '' GROUP BY 1 ORDER BY 1`, AwaitingPayment); err != nil {
 		return out, err
 	}
-	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at < ?`, AwaitingPayment, store.FormatTime(s.now())).Scan(&out.Overdue); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND seller_id = '' AND due_at IS NOT NULL AND due_at < ?`, AwaitingPayment, store.FormatTime(s.now())).Scan(&out.Overdue); err != nil {
 		return out, err
 	}
 	if out.MRR, err = s.mrr(ctx); err != nil {
@@ -151,8 +152,9 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 
 func (s *Service) serviceCounts(ctx context.Context, f, t string) ([]ServiceRow, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT m, SUM(n), SUM(c) FROM (
-		SELECT substr(paid_at, 1, 7) AS m, 1 AS n, 0 AS c FROM orders WHERE kind = 'new' AND refunded_at IS NULL AND paid_at >= ? AND paid_at < ?
-		UNION ALL SELECT substr(at, 1, 7), 0, 1 FROM subscription_cancellations WHERE at >= ? AND at < ?)
+		SELECT substr(paid_at, 1, 7) AS m, 1 AS n, 0 AS c FROM orders WHERE kind = 'new' AND seller_id = '' AND refunded_at IS NULL AND paid_at >= ? AND paid_at < ?
+		UNION ALL SELECT substr(c.at, 1, 7), 0, 1 FROM subscription_cancellations c LEFT JOIN subscriptions s ON s.account_id = c.account_id
+		WHERE COALESCE(s.seller_id, '') = '' AND c.at >= ? AND c.at < ?)
 		GROUP BY m ORDER BY m`, f, t, f, t)
 	if err != nil {
 		return nil, err
@@ -188,7 +190,7 @@ func (s *Service) sums(ctx context.Context, q string, args ...any) ([]Money, err
 
 // mrr is what active subscriptions and add-ons bring in a month: each price divided by its months.
 func (s *Service) mrr(ctx context.Context) ([]Money, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, cycle, amount_minor FROM subscriptions WHERE state = 'active' AND cancelled = 0
+	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, cycle, amount_minor FROM subscriptions WHERE state = 'active' AND cancelled = 0 AND seller_id = ''
 		UNION ALL SELECT currency, cycle, amount_minor FROM account_addons WHERE state = 'active' AND cancelled = 0`)
 	if err != nil {
 		return nil, err

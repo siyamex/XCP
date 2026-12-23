@@ -157,7 +157,7 @@ func (s *Service) openPayPal(ctx context.Context, orderID, name, cur string, amo
 	if err != nil {
 		return "", err
 	}
-	back := site + "/store?invoice=" + orderID
+	back := s.storeLink(ctx, site, "invoice="+orderID)
 	in := map[string]any{
 		"intent": "CAPTURE",
 		"purchase_units": []any{map[string]any{
@@ -190,6 +190,7 @@ func (s *Service) openPayPal(ctx context.Context, orderID, name, cur string, amo
 // CapturePayPal takes the money of an approved PayPal order; the store page calls it when the customer comes back. Paying twice is not possible:
 // PayPal captures an order once, and the invoice is marked paid once.
 func (s *Service) CapturePayPal(ctx context.Context, c auth.Client, orderID string) (string, error) {
+	ctx = s.byOrder(ctx, orderID) // that store's PayPal account
 	var ppID, st, cur string
 	var due int64
 	err := s.db.R.QueryRowContext(ctx, `SELECT paypal_order, status, currency, amount_minor - credit_minor FROM orders WHERE id = ?`, orderID).Scan(&ppID, &st, &cur, &due)

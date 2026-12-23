@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
@@ -14,24 +15,30 @@ type Order = components["schemas"]["StoreOrder"];
 
 export const money = (minor: number, cur: string) => new Intl.NumberFormat(undefined, { style: "currency", currency: cur.toUpperCase() }).format(minor / 100);
 
-/** The storefront: Stripe keys, prices of the packages, and the orders (ADR-0127). */
+/** The query that names the caller's store on public store addresses: a reseller's own store (ADR-0182), or none for the admins'. */
+function useStoreQuery() {
+  const me = useMe().data;
+  return me?.role === "reseller" ? `seller=${encodeURIComponent(me.username)}` : "";
+}
+
+/** The storefront: Stripe keys, prices of the packages, and the orders (ADR-0127). A reseller runs a store of their own (ADR-0182). */
 export function BillingPage() {
   const { t } = useTranslation();
+  const sq = useStoreQuery();
+  const admin = !sq;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("billing.title")}</h1>
-      <p className="text-sm text-slate-500">{t("billing.intro", { path: "/store" })}</p>
+      <p className="text-sm text-slate-500">{t("billing.intro", { path: sq ? `/store?${sq}` : "/store" })}</p>
+      {!admin && <p className="text-sm text-slate-500">{t("billing.resellerHelp")}</p>}
       <SummaryCard />
-      <ReportsCard />
+      {admin && <ReportsCard />}
       <SettingsCard />
-      <MoreSettingsCard />
+      <MoreSettingsCard admin={admin} />
       <PricesCard />
-      <AddonsAdminCard />
-      <CouponsCard />
-      <AffiliatesAdminCard />
+      {admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}
       <SubscriptionsCard />
-      <DomainPricesCard />
-      <DomainRegistrationsCard />
+      {admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       <OrdersCard />
     </div>
   );
@@ -41,6 +48,7 @@ function SettingsCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["billing-settings"], queryFn: () => unwrap(api.GET("/billing/settings")), retry: false });
+  const sq = useStoreQuery();
   const [key, setKey] = useState("");
   const [hook, setHook] = useState("");
   const [site, setSite] = useState<string>();
@@ -57,7 +65,7 @@ function SettingsCard() {
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
   const s = q.data;
-  const hookUrl = `${site ?? s.site_url ?? ""}/api/v1/store/stripe-webhook`;
+  const hookUrl = `${site ?? s.site_url ?? ""}/api/v1/store/stripe-webhook${sq && `?${sq}`}`;
   return (
     <Card className="space-y-3">
       <CardTitle>{t("billing.stripe")}</CardTitle>
@@ -157,6 +165,7 @@ function PricesCard() {
 function OrdersCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const sq = useStoreQuery();
   const q = useQuery({ queryKey: ["billing-orders"], queryFn: () => unwrap(api.GET("/billing/orders")), retry: false, refetchInterval: 5000 });
   const done = () => void qc.invalidateQueries({ queryKey: ["billing-orders"] });
   const paid = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id } } })), onSuccess: done });
@@ -168,7 +177,7 @@ function OrdersCard() {
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
-      <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
+      <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}${sq && `&${sq}`}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
       <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -216,6 +225,7 @@ function SubscriptionsCard() {
   });
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/billing/subscriptions/{id}", { params: { path: { id } } })), onSuccess: done });
   const [open, setOpen] = useState("");
+  const admin = !useStoreQuery(); // the account's credit, add-ons and profile are the admins' store's
   const row = (s: Sub) => [
     <tr key={s.account_id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{s.username}<div className="text-xs text-slate-500">{s.email}</div></td>
@@ -226,7 +236,7 @@ function SubscriptionsCard() {
       </td>
       <td className="px-4 py-3">{t(`billing.subStates.${s.state}`)}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
-        <Button variant="ghost" aria-expanded={open === s.account_id} onClick={() => setOpen(open === s.account_id ? "" : s.account_id)}>{t("billing2.accountBilling")}</Button>
+        {admin && <Button variant="ghost" aria-expanded={open === s.account_id} onClick={() => setOpen(open === s.account_id ? "" : s.account_id)}>{t("billing2.accountBilling")}</Button>}
         <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button>
       </td>
     </tr>,
@@ -321,6 +331,7 @@ function DomainPricesCard() {
 function SummaryCard() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["billing-summary"], queryFn: () => unwrap(api.GET("/billing/summary")), retry: false, refetchInterval: 15000 });
+  const admin = !useStoreQuery();
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
   const sum = (l: { amount_minor: number; currency: string }[]) => (l.length ? l.map((m) => money(m.amount_minor, m.currency)).join(" · ") : "-");
@@ -338,7 +349,7 @@ function SummaryCard() {
       {tile(t("billing.sumSuspended"), s.suspended_subscriptions, s.suspended_subscriptions > 0)}
       {tile(t("billing.sumDue"), s.due_soon)}
       {tile(t("billing.sumAttention"), s.needs_attention, s.needs_attention > 0)}
-      {tile(t("billing.sumRegister"), s.awaiting_registration, s.awaiting_registration > 0)}
+      {admin && tile(t("billing.sumRegister"), s.awaiting_registration, s.awaiting_registration > 0)}
       {tile(t("billing.sumDisputes"), s.disputes, s.disputes > 0)}
     </div>
   );

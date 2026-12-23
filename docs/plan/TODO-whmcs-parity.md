@@ -38,9 +38,9 @@ What is missing for a hosting business:
 - [x] A9 **Upgrade now with proration**: a bigger plan mid-period costs the difference for the rest of the period, and the account moves when it is paid. Downgrades wait for the renewal (exists).
 - [x] A10 **Add-ons**: extra disk, mailboxes, databases and so on, sold monthly or yearly on top of a package, and applied to the account's limits.
 - [x] A11 **Manual invoices**: the admin bills any account for any lines (setup fees, work done). It can be paid like any other invoice.
-- [ ] A12 **Client area**:
+- [x] A12 **Client area**:
   - [x] one billing page for the customer: profile, invoices (unpaid first, with "pay"), services with next due date, add-ons, upgrade, credit, cancel (ADR-0173);
-  - [ ] the same for a reseller's customers (the store sells only the admin's packages; a reseller store needs its own payment keys).
+  - [x] the same for a reseller's customers: a reseller's own store with their packages and payment keys (ADR-0182).
 - [x] A13 **Reports**:
   - [x] income by month, unpaid and overdue totals, monthly recurring revenue, income by package, tax by country, CSV export (ADR-0173);
   - [x] new and cancelled services per month (ADR-0173 addendum; cancellation dates kept from now on).
@@ -73,7 +73,7 @@ What is missing for a hosting business:
   - note every unclear word, extra click and dead end.
 - [x] C2 **Reseller**: make packages, sell to their own customers, brand the panel, set limits, deal with a customer's ticket.
   Done in the browser (package, customer, brand, ticket both ways, app install for a customer); findings D5 to D7, D12. Not tried: a
-  reseller selling through a store of their own (A12 is not built).
+  reseller selling through a store of their own (built later, ADR-0182).
 - [x] C3 **Hosting provider (admin)**: set up the store (taxes, gateways, cycles, coupons, add-ons), the server and backups, watch reports, handle an unpaid customer.
   Done in the browser: prices and cycles, coupon, bank transfer, removing Stripe, Mark as paid; findings D9, D10. An unpaid customer
   (suspend after the grace days, then removal) is covered by unit tests and billing.py, not clicked through: it needs days to pass.

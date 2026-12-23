@@ -2187,6 +2187,7 @@ paths:
       description: "ADR-0127. No login. Only packages the admin put on sale."
       operationId: storePlans
       security: []
+      parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       responses:
         "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" } } } } } }
   /store/orders:
@@ -2196,6 +2197,7 @@ paths:
       description: "ADR-0127. Records the order and, for a package with a price, opens a Stripe Checkout page: send the visitor to checkout_url. The account is made only after Stripe's signed webhook (or the admin) says the order is paid. Without Stripe, an order that PayPal or a bank transfer can pay comes back without checkout_url: send the visitor to /store?order={id}, which shows the invoice and its ways to pay. 409 payments_off when no way to pay is set up."
       operationId: storeOrder
       security: []
+      parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderInput" } } }
@@ -2488,6 +2490,7 @@ paths:
       description: "ADR-0172. 400 for a coupon that does not apply; rate limited when a coupon is given."
       operationId: storeQuote
       security: []
+      parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" } } } } }
@@ -2620,6 +2623,7 @@ paths:
       description: "ADR-0127. The body is checked against the Stripe-Signature header with the saved signing secret (HMAC-SHA256 over the raw body, five minutes of tolerance). A paid checkout.session.completed marks its order paid once; replays change nothing."
       operationId: storeWebhook
       security: []
+      parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       requestBody:
         required: true
         content: { application/json: { schema: { type: object } } }
@@ -2639,7 +2643,7 @@ paths:
   /billing/summary:
     get:
       tags: [server]
-      summary: The store at a glance (admin only)
+      summary: The store at a glance (an admin, or a reseller for their own store)
       description: "ADR-0142. Revenue is paid and not refunded orders (a refund, made here or in the Stripe dashboard, is not counted), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered."
       operationId: getBillingSummary
       security: [{ sessionCookie: [] }]
@@ -2649,7 +2653,7 @@ paths:
   /billing/settings:
     get:
       tags: [server]
-      summary: The storefront's Stripe settings (admin only)
+      summary: The store's payment settings (an admin, or a reseller for their own store, ADR-0182)
       description: "ADR-0127. Never returns the keys."
       operationId: getBillingSettings
       security: [{ sessionCookie: [] }]
@@ -2672,7 +2676,7 @@ paths:
   /billing/prices:
     get:
       tags: [server]
-      summary: Every admin package with its price (admin only)
+      summary: Every package of the caller's store with its price (an admin's packages, or a reseller's own)
       operationId: listBillingPrices
       security: [{ sessionCookie: [] }]
       responses:
@@ -2697,7 +2701,7 @@ paths:
   /billing/subscriptions:
     get:
       tags: [server]
-      summary: The renewing accounts, the soonest to end first (admin only)
+      summary: The store's renewing accounts, the soonest to end first (admin or reseller)
       description: "ADR-0130."
       operationId: listSubscriptions
       security: [{ sessionCookie: [] }]
@@ -2734,7 +2738,7 @@ paths:
   /billing/orders:
     get:
       tags: [server]
-      summary: The newest orders (admin only)
+      summary: The store's newest orders (admin or reseller)
       operationId: listBillingOrders
       security: [{ sessionCookie: [] }]
       responses:
@@ -11128,8 +11132,9 @@ components:
         tax_bp: { type: integer, minimum: 0, maximum: 10000, description: "The rate in basis points (2000 = 20%). Prices already include it." }
     MyBilling:
       type: object
-      required: [receipts, invoices, credit]
+      required: [receipts, invoices, credit, store]
       properties:
+        store: { type: string, description: "The username of the reseller whose store bills the account (ADR-0182), or empty for the admins' store: pass it as seller to /store/plans." }
         subscription: { $ref: "#/components/schemas/StoreSubscription" }
         invoices: { type: array, items: { $ref: "#/components/schemas/StoreInvoice" }, description: "Unpaid, the oldest first." }
         credit: { type: array, items: { $ref: "#/components/schemas/StoreMoney" } }

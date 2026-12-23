@@ -2584,7 +2584,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The store at a glance (admin only)
+         * The store at a glance (an admin, or a reseller for their own store)
          * @description ADR-0142. Revenue is paid and not refunded orders (a refund, made here or in the Stripe dashboard, is not counted), by currency, in minor units. Counts: active and suspended subscriptions, those ending within 7 days that did not cancel, orders needing attention, paid domain orders waiting to be registered.
          */
         get: operations["getBillingSummary"];
@@ -2604,7 +2604,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The storefront's Stripe settings (admin only)
+         * The store's payment settings (an admin, or a reseller for their own store, ADR-0182)
          * @description ADR-0127. Never returns the keys.
          */
         get: operations["getBillingSettings"];
@@ -2627,7 +2627,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every admin package with its price (admin only) */
+        /** Every package of the caller's store with its price (an admin's packages, or a reseller's own) */
         get: operations["listBillingPrices"];
         put?: never;
         post?: never;
@@ -2665,7 +2665,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The renewing accounts, the soonest to end first (admin only)
+         * The store's renewing accounts, the soonest to end first (admin or reseller)
          * @description ADR-0130.
          */
         get: operations["listSubscriptions"];
@@ -2708,7 +2708,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The newest orders (admin only) */
+        /** The store's newest orders (admin or reseller) */
         get: operations["listBillingOrders"];
         put?: never;
         post?: never;
@@ -10143,6 +10143,8 @@ export interface components {
             tax_bp: number;
         };
         MyBilling: {
+            /** @description The username of the reseller whose store bills the account (ADR-0182), or empty for the admins' store: pass it as seller to /store/plans. */
+            store: string;
             subscription?: components["schemas"]["StoreSubscription"];
             /** @description Unpaid, the oldest first. */
             invoices: components["schemas"]["StoreInvoice"][];
@@ -16566,7 +16568,10 @@ export interface operations {
     };
     storePlans: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A reseller's username: that reseller's store (ADR-0182). None: the admins' store. */
+                seller?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16589,7 +16594,10 @@ export interface operations {
     };
     storeOrder: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A reseller's username: that reseller's store (ADR-0182). None: the admins' store. */
+                seller?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17194,7 +17202,10 @@ export interface operations {
     };
     storeQuote: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A reseller's username: that reseller's store (ADR-0182). None: the admins' store. */
+                seller?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17483,7 +17494,10 @@ export interface operations {
     };
     storeWebhook: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A reseller's username: that reseller's store (ADR-0182). None: the admins' store. */
+                seller?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

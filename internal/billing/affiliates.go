@@ -147,6 +147,7 @@ func (s *Service) MyAffiliate(ctx context.Context, p *auth.Principal) (MyAffilia
 	if err := customerOnly(p); err != nil {
 		return MyAffiliate{}, err
 	}
+	ctx = s.byAccount(ctx, p.Login.AccountID) // a reseller's store has no program: its settings hold none
 	conf := s.affiliateConf(ctx)
 	out := MyAffiliate{Program: conf.PercentBP > 0, PercentBP: conf.PercentBP, Recurring: conf.Recurring, Pending: []Amount{}, PaidOut: []Amount{}, Commissions: []Commission{}}
 	id := p.Login.AccountID
@@ -202,6 +203,7 @@ func (s *Service) JoinAffiliates(ctx context.Context, c auth.Client, p *auth.Pri
 	if err := customerOnly(p); err != nil {
 		return MyAffiliate{}, err
 	}
+	ctx = s.byAccount(ctx, p.Login.AccountID)
 	if s.affiliateConf(ctx).PercentBP <= 0 {
 		return MyAffiliate{}, apperr.NewConflict("no_program", "this store has no affiliate program")
 	}

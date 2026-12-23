@@ -41,18 +41,21 @@ type fakeAccts struct {
 	nextN             int
 	updateErr         error
 	updated           []accounts.UpdateInput
+	owners            []string
 }
 
 func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, in accounts.CreateInput) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.Role != store.RoleAdmin || p.Login.ID != "ADM" { // the owner must be a real admin login (a foreign key), not "system"
+	// The owner must be a real admin login (a foreign key), not "system", or the reseller whose store sold it.
+	if (p.Login.Role != store.RoleAdmin || p.Login.ID != "ADM") && (p.Login.Role != store.RoleReseller || p.Login.ID != "RES") {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	if f.fail != nil {
 		return accounts.Account{}, f.fail
 	}
 	f.made = append(f.made, in)
+	f.owners = append(f.owners, p.Login.ID)
 	f.nextN++
 	return accounts.Account{ID: "ACC" + strconv.Itoa(f.nextN)}, nil
 }
@@ -60,7 +63,7 @@ func (f *fakeAccts) Create(_ context.Context, _ auth.Client, p *auth.Principal, 
 func (f *fakeAccts) Suspend(_ context.Context, _ auth.Client, p *auth.Principal, id, _ string) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.ID != "ADM" {
+	if p.Login.ID != "ADM" && p.Login.ID != "RES" {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	if f.suspendErr != nil {
@@ -73,7 +76,7 @@ func (f *fakeAccts) Suspend(_ context.Context, _ auth.Client, p *auth.Principal,
 func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principal, id string) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.ID != "ADM" {
+	if p.Login.ID != "ADM" && p.Login.ID != "RES" {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	f.lifted = append(f.lifted, id)
@@ -81,7 +84,7 @@ func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principa
 }
 
 func (f *fakeAccts) Get(_ context.Context, p *auth.Principal, id string) (accounts.Account, error) {
-	if p.Login.ID != "ADM" {
+	if p.Login.ID != "ADM" && p.Login.ID != "RES" {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	return accounts.Account{ID: id, Email: "keep@example.com", PHPVersion: "8.3"}, nil
@@ -90,7 +93,7 @@ func (f *fakeAccts) Get(_ context.Context, p *auth.Principal, id string) (accoun
 func (f *fakeAccts) Update(_ context.Context, _ auth.Client, p *auth.Principal, id string, in accounts.UpdateInput) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.ID != "ADM" {
+	if p.Login.ID != "ADM" && p.Login.ID != "RES" {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	if f.updateErr != nil {
@@ -110,7 +113,7 @@ func (f *fakeAccts) ApplyNow(_ context.Context, id string) error {
 func (f *fakeAccts) Terminate(_ context.Context, _ auth.Client, p *auth.Principal, id, confirm string) (accounts.Account, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if p.Login.ID != "ADM" || confirm == "" {
+	if (p.Login.ID != "ADM" && p.Login.ID != "RES") || confirm == "" {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	f.terminated = append(f.terminated, id)
