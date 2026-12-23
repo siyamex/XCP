@@ -1,6 +1,7 @@
 package appinstall
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"net/mail"
@@ -59,6 +60,7 @@ type Input struct {
 	Default string `yaml:"default" json:"default,omitempty"`
 	Pattern string `yaml:"pattern" json:"-"` // a regular expression, or "email"
 	Secret  bool   `yaml:"secret" json:"secret"`
+	Max     int    `yaml:"max" json:"max,omitempty"` // a secret's longest length, when the app takes fewer than 200 characters
 	// Positional: the value is an argument that is not an option (it may not start with "-"), so a recipe may put it first in an argument.
 	Positional bool `yaml:"positional" json:"-"`
 	re         *regexp.Regexp
@@ -196,6 +198,9 @@ func (r *Recipe) check() error {
 			return fmt.Errorf("recipe %s: input name %q", r.ID, in.Name)
 		}
 		seen[in.Name] = true
+		if in.Max != 0 && (!in.Secret || in.Max < MinSecret || in.Max > 200) {
+			return fmt.Errorf("recipe %s: input %s: max is for secrets, %d to 200", r.ID, in.Name, MinSecret)
+		}
 		if !in.Secret && in.Pattern != "email" {
 			re, err := regexp.Compile(in.Pattern)
 			if err != nil || in.Pattern == "" || !strings.HasPrefix(in.Pattern, "^") || !strings.HasSuffix(in.Pattern, "$") {
@@ -309,8 +314,8 @@ func (r *Recipe) checkInputs(in map[string]string) (map[string]string, string, e
 		case i.Positional && strings.HasPrefix(v, "-"):
 			return nil, i.Name, fmt.Errorf("%s: may not start with a dash", i.Label)
 		case i.Secret:
-			if len(v) < MinSecret || len(v) > 200 || strings.ContainsAny(v, "\x00\r\n") {
-				return nil, i.Name, fmt.Errorf("%s: %d to 200 characters on one line", i.Label, MinSecret)
+			if longest := cmp.Or(i.Max, 200); len(v) < MinSecret || len(v) > longest || strings.ContainsAny(v, "\x00\r\n") {
+				return nil, i.Name, fmt.Errorf("%s: %d to %d characters on one line", i.Label, MinSecret, longest)
 			}
 		case i.Pattern == "email":
 			// Recipes put an address inside PHP strings: no character PHP reads there ($ { } \ ' " `), though email allows some of them.

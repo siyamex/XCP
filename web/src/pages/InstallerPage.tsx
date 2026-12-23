@@ -257,7 +257,7 @@ function InstallForm({ accountId, recipe, onStarted }: { accountId: string; reci
         {recipe.inputs.map((i) => (
           <Field key={i.name} id={`in-${i.name}`} label={i.label}>
             <div className="flex gap-1">
-              <Input id={`in-${i.name}`} required autoComplete={i.secret ? "new-password" : "off"} value={inputs[i.name] ?? ""}
+              <Input id={`in-${i.name}`} required autoComplete={i.secret ? "new-password" : "off"} maxLength={i.max} value={inputs[i.name] ?? ""}
                 onChange={(e) => setInputs({ ...inputs, [i.name]: e.target.value })} />
               {i.secret && <Button type="button" variant="ghost" onClick={() => setInputs({ ...inputs, [i.name]: generatePassword() })}>{t("databases.generate")}</Button>}
             </div>

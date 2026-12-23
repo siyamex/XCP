@@ -11701,6 +11701,8 @@ export interface components {
                 label: string;
                 default?: string;
                 secret: boolean;
+                /** @description A secret's longest length, when shorter than 200 */
+                max?: number;
             }[];
         };
         AppInstall: {

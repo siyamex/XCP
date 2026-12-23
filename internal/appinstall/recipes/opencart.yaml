@@ -1,0 +1,39 @@
+# OpenCart (USR-APP-01, ADR-0184): an online shop. The release zip, pinned by a SHA-256 computed from the https download (none is
+# published), holds the whole source tree; the site is its upload/ folder, which the first step moves up and the rest it removes (the
+# install folder starts empty). OpenCart's command line installer takes both passwords as options, so the next step reads them from
+# standard input and runs the installer in the same process with them in its argument list; no command line shows them. The installer
+# answers ERROR on its output and still exits 0, so the step looks for SUCCESS. The last step removes install/, which would let anyone
+# install over the shop, and closes system/storage (logs, sessions, downloads), which OpenCart keeps in the web folder.
+id: opencart
+name: OpenCart
+category: E-commerce
+tags: [shop, store, ecommerce]
+version: "4.1.0.4"
+php_min: "8.1"
+php_ext: [mysqli, gd, curl, zip, mbstring]
+description: "An online shop with a catalogue, a cart, orders and payment extensions."
+homepage: https://www.opencart.com/
+admin_path: "/admin/"
+archive:
+  url: https://github.com/opencart/opencart/releases/download/4.1.0.4/opencart-4.1.0.4.zip
+  sha256: cdef537f5a0a7e1b4ddbe16f589dd2e80b10150a09bfbe93ce76ef2d5c3218c0
+database: mysql
+inputs:
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,20}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+    max: 20
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); is_dir("upload") or exit(1); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } foreach (scandir(".") as $e) { if (!in_array($e, [".", "..", "upload"], true)) rm_tree($e); } foreach (scandir("upload") as $e) { if ($e !== "." && $e !== "..") rename("upload/$e", $e) or exit(1); } rmdir("upload") or exit(1);']
+  - argv: [php, -r, 'umask(077); copy("config-dist.php", "config.php") && copy("admin/config-dist.php", "admin/config.php") or exit(1); umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $_SERVER["argv"] = $argv = ["cli_install.php", "install", "--username", "{{admin_user}}", "--email", "{{admin_email}}", "--password", rtrim($l[1] ?? "", "\r"), "--http_server", "{{url}}/", "--db_hostname", "localhost", "--db_username", "{{db.user}}", "--db_password", trim($l[0]), "--db_database", "{{db.name}}", "--db_port", "3306", "--db_prefix", "oc_"]; $_SERVER["argc"] = $argc = count($argv); ob_start(); try { require "install/cli_install.php"; } finally { $o = (string) ob_get_clean(); echo $o; } exit(str_contains($o, "SUCCESS") ? 0 : 1);']
+    stdin: "{{db.password}}\n{{admin_password}}\n"
+  - argv: [php, -r, 'umask(022); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } rm_tree("install"); file_put_contents("system/storage/.htaccess", "Require all denied\n") or exit(1); exit(is_dir("install") ? 1 : 0);']
+version_check:
+  - argv: [php, -r, 'preg_match("/define\(.VERSION., .([0-9.]+)/", file_get_contents("index.php"), $m); echo $m[1] ?? "", "\n";']

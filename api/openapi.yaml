@@ -12732,6 +12732,7 @@ components:
               label: { type: string }
               default: { type: string }
               secret: { type: boolean }
+              max: { type: integer, description: "A secret's longest length, when shorter than 200" }
 
     AppInstall:
       type: object

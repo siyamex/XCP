@@ -128,6 +128,28 @@ func TestAFileStepMayHoldSecrets(t *testing.T) {
 	}
 }
 
+func TestSecretMax(t *testing.T) {
+	r := Recipe{
+		ID: "x", Name: "X", Version: "1", Category: "Test",
+		Archive: Archive{URL: "https://example.com/x.tar.gz", SHA256: strings.Repeat("a", 64)},
+		Inputs:  []Input{{Name: "pw", Label: "P", Secret: true, Max: 20}},
+		Install: []Step{{Argv: []string{"php", "x.php"}, Stdin: "{{pw}}"}},
+	}
+	if err := r.check(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.checkInputs(map[string]string{"pw": strings.Repeat("p", 20)}); err != nil {
+		t.Error(err)
+	}
+	if _, f, err := r.checkInputs(map[string]string{"pw": strings.Repeat("p", 21)}); err == nil || f != "pw" {
+		t.Errorf("21 characters: %q %v", f, err)
+	}
+	r.Inputs[0].Max = 5
+	if r.check() == nil {
+		t.Error("a max below the shortest secret")
+	}
+}
+
 func TestPHPAtLeast(t *testing.T) {
 	for _, c := range []struct {
 		have, want string
