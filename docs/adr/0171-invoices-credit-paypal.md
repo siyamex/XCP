@@ -102,3 +102,12 @@ Also found then (TODO D10): once a Stripe key was saved it could not be removed,
 take `stripe_remove`, and the Stripe card has a "Remove the Stripe keys" button; PayPal is turned off by clearing its client id, as
 before. When Stripe is set up but can't open a payment page, the order still goes to "needs attention" rather than falling back to the
 invoice; that's left as it was.
+
+## Addendum (2026-12-23): Stripe down, other ways still open
+
+- When the Stripe page can't be made (Stripe down, a revoked key) and the amount can be paid by PayPal or a bank transfer, a store or
+  domain order stays waiting for payment and the store shows its invoice, as when Stripe is off. Before, the order was set aside for a
+  person and the visitor saw "try again later".
+- Paying an invoice by card in that case answers `payments_failed` ("pay by another way below") and leaves the invoice open; before, it
+  was set aside for a person too, which also took the bank transfer away.
+- With no other way, nothing changes: the order is left for a person.

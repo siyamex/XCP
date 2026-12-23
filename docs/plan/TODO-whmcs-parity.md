@@ -118,3 +118,5 @@ What is missing for a hosting business:
 - [x] D17 (customer, pages) Seven cards inside customer pages (calendar, mailing lists, WebDisk, PHP extensions, uptime, custom
   directives, own backup destinations) asked the server and were refused when the package lacked the feature. They now follow the
   package too (ADR-0179 addendum).
+- [x] D18 (customer, store) When Stripe failed, an order was set aside for a person even when the provider takes bank transfers or
+  PayPal. It now stays open as an invoice to pay those ways (ADR-0171 addendum).

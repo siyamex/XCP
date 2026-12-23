@@ -652,7 +652,8 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	return OrderResult{ID: o.ID, Status: AwaitingPayment, CheckoutURL: addr}, nil
 }
 
-// openCheckout makes the Stripe page for an order and remembers its session; a failure leaves the order for a person.
+// openCheckout makes the Stripe page for an order and remembers its session. On a failure the order stays open with no page when it can
+// still be paid by PayPal or a bank transfer; otherwise it is left for a person.
 func (s *Service) openCheckout(ctx context.Context, key, site, orderID, email, name, currency string, amount int64) (string, error) {
 	id, addr, err := newCheckout(ctx, s.hc, s.api, key, session{
 		OrderID: orderID, Email: email, Name: name, Currency: currency, Amount: amount,
@@ -660,6 +661,9 @@ func (s *Service) openCheckout(ctx context.Context, key, site, orderID, email, n
 	})
 	if err != nil {
 		s.log.Warn("stripe checkout", "order", orderID, "error", err)
+		if s.otherWays(ctx, amount, currency) {
+			return "", nil // the store page shows the invoice with its PayPal or bank transfer details
+		}
 		_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ? AND status = ?`, NeedsAttention, "Stripe: "+err.Error(), orderID, AwaitingPayment)
 		return "", apperr.NewConflict("payments_failed", "the payment page could not be opened; try again later")
 	}

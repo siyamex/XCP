@@ -223,6 +223,9 @@ func (s *Service) Pay(ctx context.Context, c auth.Client, id string, in PayInput
 	if err != nil {
 		return OrderResult{}, err
 	}
+	if addr == "" { // the customer chose a card; the invoice still offers the other ways
+		return OrderResult{}, apperr.NewConflict("payments_failed", "the card payment page could not be opened; pay by another way below or try again later")
+	}
 	return OrderResult{ID: id, Status: AwaitingPayment, CheckoutURL: addr}, nil
 }
 

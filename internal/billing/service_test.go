@@ -435,6 +435,29 @@ func TestBankTransferOnlyStore(t *testing.T) {
 	r.waitStatus(res.ID, "active")
 }
 
+func TestStripeDownFallsBackToBankTransfer(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	// A key Stripe refuses, and bank details: the order becomes an invoice to pay by transfer instead of failing.
+	if _, err := r.s.SaveSettings(ctx, auth.Client{}, r.admin, SettingsInput{StripeKey: "sk_test_revoked", SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 7, GraceDays: 3, Bank: "IBAN DE00 1234"}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PBIG", Email: "e@example.com", Username: "hal", Domain: "hal.example.com", Password: "a long enough password 1"})
+	if err != nil || res.Status != AwaitingPayment || res.CheckoutURL != "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if st, _ := r.status(res.ID); st != AwaitingPayment {
+		t.Fatalf("status %s", st)
+	}
+	if _, err := r.s.Pay(ctx, auth.Client{}, res.ID, PayInput{Method: "stripe"}); err == nil || !strings.Contains(err.Error(), "another way") {
+		t.Fatalf("pay by card: %v", err)
+	}
+	if st, _ := r.status(res.ID); st != AwaitingPayment {
+		t.Fatalf("after a failed card page: %s", st)
+	}
+}
+
 type quiet struct{}
 
 func (quiet) Progress(int)        {}
