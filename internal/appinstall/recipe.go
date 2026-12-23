@@ -313,7 +313,8 @@ func (r *Recipe) checkInputs(in map[string]string) (map[string]string, string, e
 				return nil, i.Name, fmt.Errorf("%s: %d to 200 characters on one line", i.Label, MinSecret)
 			}
 		case i.Pattern == "email":
-			if a, err := mail.ParseAddress(v); err != nil || a.Address != v || len(v) > 200 {
+			// Recipes put an address inside PHP strings: no character PHP reads there ($ { } \ ' " `), though email allows some of them.
+			if a, err := mail.ParseAddress(v); err != nil || a.Address != v || len(v) > 200 || strings.ContainsAny(v, "${}\\'\"`") {
 				return nil, i.Name, fmt.Errorf("%s: an email address", i.Label)
 			}
 		case !i.re.MatchString(v):

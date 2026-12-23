@@ -98,6 +98,9 @@ func TestInputsAndFill(t *testing.T) {
 			t.Errorf("%s: field %q err %v", in, f, err)
 		}
 	}
+	if _, f, err := wp.checkInputs(map[string]string{"admin_password": "long enough pw", "admin_email": "a${x}@example.com"}); err == nil || f != "admin_email" {
+		t.Errorf("an address that PHP would read inside a string: %q %v", f, err) // valid email, but recipes put it in PHP code
+	}
 	vals["db.name"], vals["db.user"], vals["db.password"], vals["url"] = "alice_wp", "alice_wp", "dbsecret", "https://alice.example"
 	steps := fill(wp.Install, vals)
 	line := strings.Join(steps[0].Argv, " ") + " " + strings.Join(steps[1].Argv, " ")

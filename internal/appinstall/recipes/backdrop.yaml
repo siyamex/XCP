@@ -1,0 +1,46 @@
+# Backdrop CMS (USR-APP-01, ADR-0183): a content management system for websites, from the Drupal 7 family. The release zip is pinned by
+# the SHA-256 GitHub publishes with it. Backdrop's command line installer (core/scripts/install.sh) takes both passwords as options, so the
+# step reads them from standard input and runs the installer in the same process with them in its argument list; no command line shows
+# them. The administrator's password is passed as a separate argument because the installer cuts "--name=value" at the first "=". The
+# installer writes the database settings to settings.php and keeps the configuration in files/, which its own .htaccess closes.
+id: backdrop
+name: Backdrop CMS
+category: Blogs and websites
+tags: [cms, website, drupal]
+version: "1.35.2"
+php_min: "8.1"
+php_ext: [pdo_mysql, gd, mbstring, xml, curl, zip]
+description: "A content management system for websites of every size, simple to run and to keep up to date."
+homepage: https://backdropcms.org/
+admin_path: "/user/login"
+archive:
+  url: https://github.com/backdrop/backdrop/releases/download/1.35.2/backdrop.zip
+  sha256: 399da7d6013b70e88fe5267b422d392dc8bed308dc6bd339e66b1c94931cf482
+  strip: 1
+database: mysql
+inputs:
+  - name: site_name
+    label: Site name
+    default: My Backdrop site
+    pattern: '^[^<>"$`{}\\\x00-\x1f]{1,100}$'
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,60}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $_SERVER["argv"] = $argv = ["install.sh", "--db-url=mysql://" . rawurlencode("{{db.user}}") . ":" . rawurlencode(trim($l[0])) . "@localhost/" . rawurlencode("{{db.name}}"), "--account-name={{admin_user}}", "--account-pass", rtrim($l[1] ?? "", "\r"), "--account-mail={{admin_email}}", "--site-mail={{admin_email}}", "--site-name", "{{site_name}}", "--url={{origin}}"]; $_SERVER["argc"] = $argc = count($argv); ob_start(fn ($s) => preg_replace("/^#!.*\n/", "", $s)); require "core/scripts/install.sh";']
+    stdin: "{{db.password}}\n{{admin_password}}\n"
+  # The command line installer records /tmp as the temporary folder, which the site's PHP may not open; use the account's own tmp.
+  - argv: [php, -r, 'umask(022); $p = glob("files/config_*/active/system.core.json")[0] ?? exit(1); $s = preg_replace("/\"file_temporary_path\": \"[^\"]*\"/", "\"file_temporary_path\": " . json_encode(getenv("HOME") . "/tmp", JSON_UNESCAPED_SLASHES), file_get_contents($p), 1, $n); $n === 1 && file_put_contents($p, $s) or exit(1);']
+  # Backdrop's files/.htaccess turns off ExecCGI and Includes, which this server's vhosts do not let a .htaccess change, so Apache would
+  # answer every file with an error; Indexes stays off and the lines that stop scripts stay. The installer did not know it ran for Apache,
+  # so it wrote no .htaccess in the configuration folders: write Backdrop's private one there, with the same change.
+  - argv: [php, -r, 'umask(022); $h = str_replace("Options -Indexes -ExecCGI -Includes", "Options -Indexes", file_get_contents("files/.htaccess"), $n); $n === 1 or exit(1); chmod("files/.htaccess", 0644); file_put_contents("files/.htaccess", $h) or exit(1); chmod("files/.htaccess", 0444); $d = glob("files/config_*/{active,staging}", GLOB_BRACE | GLOB_ONLYDIR) or exit(1); foreach ($d as $x) { file_exists("$x/.htaccess") or (file_put_contents("$x/.htaccess", $h . "# Deny all requests.\n<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n") and chmod("$x/.htaccess", 0444)) or exit(1); }']
+version_check:
+  - argv: [php, -r, 'preg_match("/BACKDROP_VERSION., .([0-9.]+)/", file_get_contents("core/includes/bootstrap.inc"), $m); echo $m[1] ?? "", "\n";']

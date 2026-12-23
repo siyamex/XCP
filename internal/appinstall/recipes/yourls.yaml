@@ -1,0 +1,53 @@
+# YOURLS (USR-APP-01, ADR-0183): short links of one's own, with click statistics. The release is the project's GitHub tag archive, which
+# carries its includes/vendor folder; its SHA-256 was computed from the download over https (the project publishes none). YOURLS keeps its
+# users in user/config.php: the file is written without them, then a step reads the password from standard input and adds the user with
+# a password_hash() hash in YOURLS's own "phpass:" form, so the clear password is never in a file. The last step makes the tables and the
+# .htaccess that turns short links into redirects, as YOURLS's install page does.
+id: yourls
+name: YOURLS
+category: Utilities
+tags: [short links, url shortener, redirects, statistics]
+version: "1.10.6"
+php_min: "8.1"
+php_ext: [pdo_mysql, mbstring, curl]
+description: "Your own link shortener: short addresses on your domain, with statistics of the clicks."
+homepage: https://yourls.org/
+admin_path: "/admin/"
+archive:
+  url: https://github.com/YOURLS/YOURLS/archive/refs/tags/1.10.6.tar.gz
+  sha256: 95549b8463c67a88eaa93f5dd8079599bc895f5ca047001ce385d1afdda26563
+  strip: 1
+database: mysql
+inputs:
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,50}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+install:
+  - write:
+      path: user/config.php
+      mode: "0600"
+      content: |
+        <?php
+        define('YOURLS_DB_USER', '{{db.user}}');
+        define('YOURLS_DB_PASS', '{{db.password}}');
+        define('YOURLS_DB_NAME', '{{db.name}}');
+        define('YOURLS_DB_HOST', 'localhost');
+        define('YOURLS_DB_PREFIX', 'yourls_');
+        define('YOURLS_SITE', '{{url}}');
+        define('YOURLS_LANG', '');
+        define('YOURLS_UNIQUE_URLS', true);
+        define('YOURLS_PRIVATE', true);
+        define('YOURLS_COOKIEKEY', '{{rand.a}}');
+        $yourls_user_passwords = [];
+        define('YOURLS_URL_CONVERT', 36);
+        define('YOURLS_DEBUG', false);
+        $yourls_reserved_URL = array();
+  - argv: [php, -r, 'umask(077); $p = rtrim((string) fgets(STDIN), "\r\n"); $f = "user/config.php"; $h = "phpass:" . str_replace("$", "!", password_hash($p, PASSWORD_DEFAULT)); $c = str_replace("= [];", "= [" . var_export("{{admin_user}}", true) . " => " . var_export($h, true) . "];", file_get_contents($f), $n); exit($n === 1 && file_put_contents($f, $c) !== false ? 0 : 1);']
+    stdin: "{{admin_password}}"
+  - argv: [php, -r, 'umask(022); define("YOURLS_ADMIN", true); define("YOURLS_INSTALLING", true); require "includes/load-yourls.php"; require_once YOURLS_INC . "/functions-install.php"; yourls_create_htaccess(); $r = yourls_create_sql_tables(); echo implode("\n", array_merge($r["success"] ?? [], $r["error"] ?? [])), "\n"; exit(empty($r["error"]) ? 0 : 1);']
+version_check:
+  - argv: [php, -r, 'require "includes/version.php"; echo YOURLS_VERSION, "\n";']
