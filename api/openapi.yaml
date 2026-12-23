@@ -9835,7 +9835,7 @@ paths:
                       type: object
                       required: [kind, label, detail, to]
                       properties:
-                        kind: { type: string, enum: [account, domain, mailbox, forwarder, database, db_user, ftp, cron] }
+                        kind: { type: string, enum: [account, domain, mailbox, forwarder, database, db_user, ftp, cron, app] }
                         label: { type: string }
                         detail: { type: string }
                         to: { type: string, description: The panel page that shows it }

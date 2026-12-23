@@ -326,6 +326,37 @@ func TestInstaller(t *testing.T) {
 	if i, _ := store.AppInstallByID(ctx, db.R, shop2.ID); i.CronID != "" || i.Status != store.InstallOK {
 		t.Errorf("over the limit: %+v", i)
 	}
+
+	// The domain gets a certificate later: the list shows the https address and admin link; the stored address stays.
+	now := time.Now().UTC()
+	if err := store.PutCertificate(ctx, db.W, &store.Certificate{
+		ID: "CERT1", DomainID: "D1", Source: "acme", Names: []string{"alice.example"},
+		NotBefore: now, NotAfter: now.Add(time.Hour), CertPEM: "x", KeyEnc: []byte("x"), CreatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = s.List(ctx, alice, "alice")
+	var got Install
+	for _, l := range list {
+		if l.ID == shop2.ID {
+			got = l
+		}
+	}
+	if got.URL != "https://alice.example/shop2" || got.AdminURL != "https://alice.example/shop2/admin/" {
+		t.Errorf("after a certificate: %+v", got)
+	}
+	if i, _ := store.AppInstallByID(ctx, db.R, shop2.ID); i.URL != "http://alice.example/shop2" {
+		t.Errorf("stored address: %s", i.URL)
+	}
+
+	// The advisor's count: an old WordPress counts; OpenCart (no update steps) and the current versions do not.
+	if _, err := db.W.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, domain_id, recipe, version, folder, url, status, created_at, updated_at)
+		VALUES ('old', 'alice', 'D5', 'wordpress', '6.0', 'copy/old', 'http://copy.example/old', 'ok', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Outdated(ctx); n != 1 || err != nil {
+		t.Errorf("outdated: %d %v", n, err)
+	}
 }
 
 type fakeCron struct {

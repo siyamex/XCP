@@ -28312,7 +28312,7 @@ export interface operations {
                     "application/json": {
                         items: {
                             /** @enum {string} */
-                            kind: "account" | "domain" | "mailbox" | "forwarder" | "database" | "db_user" | "ftp" | "cron";
+                            kind: "account" | "domain" | "mailbox" | "forwarder" | "database" | "db_user" | "ftp" | "cron" | "app";
                             label: string;
                             detail: string;
                             /** @description The panel page that shows it */

@@ -530,6 +530,12 @@ func (s *Service) Delete(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if n > 0 {
 			return apperr.NewConflict("has_dependents", "remove the subdomains and aliases of "+d.Name+" first")
 		}
+		// An app left behind would keep its database and cron job with no address (ADR-0188).
+		if n, err := store.DomainAppInstalls(ctx, tx, d.ID); err != nil {
+			return err
+		} else if n > 0 {
+			return apperr.NewConflict("has_apps", "remove the apps installed on "+d.Name+" first (Installer page)")
+		}
 		remove, apply, err := s.zones.DomainRemoving(ctx, tx, d)
 		if err != nil {
 			return err

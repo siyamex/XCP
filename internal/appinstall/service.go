@@ -199,6 +199,17 @@ func (s *Service) view(i store.AppInstall, dbName string) Install {
 	return v
 }
 
+// secured shows an app installed before its domain had a certificate at its https address, and its admin link with it (ADR-0188). The
+// stored address stays the one the app was set up with: a copy replaces that one in the app's own data.
+func (s *Service) secured(ctx context.Context, i store.AppInstall) store.AppInstall {
+	if rest, ok := strings.CutPrefix(i.URL, "http://"); ok && i.DomainID != "" {
+		if _, err := s.db.DomainCertificate(ctx, i.DomainID); err == nil {
+			i.URL = "https://" + rest
+		}
+	}
+	return i
+}
+
 // List returns an account's installs.
 func (s *Service) List(ctx context.Context, p *auth.Principal, accountID string) ([]Install, error) {
 	a, err := s.access(ctx, p, accountID)
@@ -217,9 +228,29 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, accountID string)
 				name = d.Name
 			}
 		}
-		out = append(out, s.view(i, name))
+		out = append(out, s.view(s.secured(ctx, i), name))
 	}
 	return out, nil
+}
+
+// Outdated counts the working installs on the server whose recipe has a newer version and can update them (ADR-0188).
+func (s *Service) Outdated(ctx context.Context) (int, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT recipe, version FROM app_installs WHERE status = ?`, store.InstallOK)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var id, version string
+		if err := rows.Scan(&id, &version); err != nil {
+			return 0, err
+		}
+		if r := s.recipe(id); r != nil && r.CanUpdate && older(version, r.Version) {
+			n++
+		}
+	}
+	return n, rows.Err()
 }
 
 // AccountInstall is an install with the account it is in.
@@ -263,7 +294,7 @@ func (s *Service) All(ctx context.Context, p *auth.Principal) ([]AccountInstall,
 			return nil, err
 		}
 		for _, i := range is {
-			out = append(out, AccountInstall{Install: s.view(i, ""), AccountID: a.id, Username: a.user})
+			out = append(out, AccountInstall{Install: s.view(s.secured(ctx, i), ""), AccountID: a.id, Username: a.user})
 		}
 	}
 	return out, nil

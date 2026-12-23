@@ -50,6 +50,17 @@ func TestConvertAnAddonDomainIntoAnAccount(t *testing.T) {
 	if taken, _ := store.UsernameTaken(ctx, e.db.R, "newuser"); taken {
 		t.Fatal("a refused conversion left an account behind")
 	}
+	// An app on its subdomain would lose its database and record: refused until it is removed.
+	if _, err := e.db.W.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, domain_id, recipe, version, folder, url, status, created_at, updated_at)
+		VALUES ('i1', ?, ?, 'wordpress', '7', 'domains/shop.example/blog', 'http://blog.shop.example', 'ok', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`, old.ID, blog); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ConvertDomain(ctx, client, e.admin, shop, ConvertInput{Username: "newuser", PackageID: e.pkgID, Password: pw}); !isConflict(err, "has_apps") {
+		t.Fatalf("a domain with an app: %v", err)
+	}
+	if err := store.DeleteAppInstall(ctx, e.db.W, "i1"); err != nil {
+		t.Fatal(err)
+	}
 
 	a, err := e.svc.ConvertDomain(ctx, client, e.admin, shop, ConvertInput{Username: "newuser", PackageID: e.pkgID, Password: pw, Email: "new@shop.example"})
 	if err != nil {

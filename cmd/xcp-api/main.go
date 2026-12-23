@@ -370,6 +370,7 @@ func serve(args []string) error {
 			sc, err := bks.GetSchedule(ctx, &auth.Principal{Login: &store.Login{Role: store.RoleAdmin}})
 			return sc.Enabled, err
 		},
+		OutdatedApps: installer.Outdated,
 	})
 	mws := malware.NewService(a.DB, a.Audit, a.Plans, queue, agent, malware.Settings{Schedule: setts.MalwareScan, Quarantine: setts.MalwareQuarantine})
 	doms.SetPool(setts.PoolDefaults)

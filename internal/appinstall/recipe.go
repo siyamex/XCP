@@ -391,6 +391,30 @@ func phpAtLeast(have, want string) bool {
 	return h1 > w1 || (h1 == w1 && h2 >= w2)
 }
 
+// older tells whether version have comes before want, comparing dot-separated numbers ("6.9" before "6.10"); an app that updated
+// itself past the recipe, or a version that is not numbers, is not older.
+func older(have, want string) bool {
+	h, w := strings.Split(have, "."), strings.Split(want, ".")
+	for i := range max(len(h), len(w)) {
+		var a, b int
+		var err error
+		if i < len(h) {
+			if a, err = strconv.Atoi(h[i]); err != nil {
+				return false
+			}
+		}
+		if i < len(w) {
+			if b, err = strconv.Atoi(w[i]); err != nil {
+				return false
+			}
+		}
+		if a != b {
+			return a < b
+		}
+	}
+	return false
+}
+
 // positional tells whether an input is declared to be a positional argument.
 func (r *Recipe) positional(name string) bool {
 	if plainBuiltins[name] {

@@ -215,7 +215,20 @@ func TestDomainLifecycle(t *testing.T) {
 	if _, err := e.svc.Delete(ctx, client, e.admin, shop.ID); !conflict(err, "has_dependents") {
 		t.Fatalf("delete domain with an alias and a subdomain: %v", err)
 	}
+	now := store.FormatTime(time.Now())
+	if _, err := e.db.W.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, domain_id, recipe, version, folder, url, status, created_at, updated_at)
+		VALUES ('i1', ?, ?, 'wordpress', '7', 'shop', 'http://shop.example', 'ok', ?, ?)`, a.ID, shop.ID, now, now); err != nil {
+		t.Fatal(err)
+	}
 	for _, d := range []domains.Domain{alias, wild, shop} {
+		if d.ID == shop.ID {
+			if _, err := e.svc.Delete(ctx, client, e.admin, d.ID); !conflict(err, "has_apps") {
+				t.Fatalf("delete a domain with an app on it: %v", err)
+			}
+			if err := store.DeleteAppInstall(ctx, e.db.W, "i1"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		jobID, err := e.svc.Delete(ctx, client, e.admin, d.ID)
 		if err != nil {
 			t.Fatalf("delete %s: %v", d.Name, err)

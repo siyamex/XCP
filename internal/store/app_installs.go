@@ -101,6 +101,13 @@ func SetAppInstallTouched(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `UPDATE app_installs SET touched = 1 WHERE id = ?`, id)
 }
 
+// DomainAppInstalls counts the installs on a domain.
+func DomainAppInstalls(ctx context.Context, q querier, domainID string) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_installs WHERE domain_id = ?`, domainID).Scan(&n)
+	return n, err
+}
+
 // SetAppInstallCron records the cron job made for an install.
 func SetAppInstallCron(ctx context.Context, q querier, id, cronID string) error {
 	return execOne(ctx, q, `UPDATE app_installs SET cron_id = ? WHERE id = ?`, cronID, id)

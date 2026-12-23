@@ -154,6 +154,14 @@ func (s *Service) ConvertDomain(ctx context.Context, c auth.Client, p *auth.Prin
 			others = append(others, x)
 		}
 	}
+	for _, x := range family {
+		// The files move, but an app's database, cron job and record would stay with this account (ADR-0188).
+		if n, err := store.DomainAppInstalls(ctx, s.db.R, x.ID); err != nil {
+			return Account{}, err
+		} else if n > 0 {
+			return Account{}, apperr.NewConflict("has_apps", "remove the apps installed on "+x.Name+" first (Installer page)")
+		}
+	}
 	docroots, moves, err := planConvert(family, others, *d)
 	if err != nil {
 		return Account{}, err

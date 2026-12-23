@@ -60,6 +60,8 @@ type Deps struct {
 	Settings        Settings
 	FirewallOn      func(ctx context.Context) (bool, error)
 	BackupScheduled func(ctx context.Context) (bool, error)
+	// OutdatedApps counts the installed apps that have an update in the installer (ADR-0188); nil: not checked.
+	OutdatedApps func(ctx context.Context) (int, error)
 }
 
 // Service is the security advisor.
@@ -104,6 +106,7 @@ func (s *Service) checks() []check {
 		{"backups", checkBackups, nil},
 		{"waf", checkWAF, map[string]any{"web.waf_default": "detect"}},
 		{"malware", checkMalware, nil},
+		{"apps_outdated", checkApps, nil},
 	}
 }
 
@@ -369,4 +372,18 @@ func checkMalware(e *env) Result {
 		return ok("malware")
 	}
 	return Result{ID: "malware", Status: Info, Link: "/malware"}
+}
+
+func checkApps(e *env) Result {
+	if e.s.d.OutdatedApps == nil {
+		return unknown("apps_outdated", nil)
+	}
+	n, err := e.s.d.OutdatedApps(e.ctx)
+	switch {
+	case err != nil:
+		return unknown("apps_outdated", err)
+	case n == 0:
+		return ok("apps_outdated")
+	}
+	return Result{ID: "apps_outdated", Status: Warn, Params: map[string]string{"count": strconv.Itoa(n)}, Link: "/installer"}
 }

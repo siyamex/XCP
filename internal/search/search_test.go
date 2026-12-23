@@ -41,6 +41,8 @@ func TestFind(t *testing.T) {
 			`INSERT INTO mail_forwarders (id, domain_id, local_part, destinations, created_at) VALUES ('f1', 'dalice', 'shop', '["sales@alice.example"]', '` + now + `')`,
 			`INSERT INTO mailboxes (id, domain_id, local_part, password_hash, created_at, updated_at) VALUES ('m2', 'dbob', 'sales', 'x', '` + now + `', '` + now + `')`,
 			`INSERT INTO databases (id, account_id, name, created_at) VALUES ('db1', 'alice', 'alice_shop', '` + now + `')`,
+			`INSERT INTO app_installs (id, account_id, recipe, version, folder, url, status, created_at, updated_at) VALUES ('i1', 'alice', 'opencart', '4', 'public_html/shop', 'https://alice.example/shop', 'ok', '` + now + `', '` + now + `')`,
+			`INSERT INTO app_installs (id, account_id, recipe, version, folder, url, status, created_at, updated_at) VALUES ('i2', 'bob', 'opencart', '4', 'public_html/shop', 'https://bob.example/shop', 'ok', '` + now + `', '` + now + `')`,
 		} {
 			if _, err := tx.ExecContext(ctx, q); err != nil {
 				return err
@@ -62,11 +64,15 @@ func TestFind(t *testing.T) {
 	for _, it := range got {
 		kinds[it.Kind] = it.Label + " | " + it.Detail
 	}
-	if kinds["forwarder"] != "shop@alice.example | sales@alice.example" || kinds["database"] != "alice_shop | " || len(got) != 2 {
+	if kinds["forwarder"] != "shop@alice.example | sales@alice.example" || kinds["database"] != "alice_shop | " ||
+		kinds["app"] != "https://alice.example/shop | opencart" || len(got) != 3 {
 		t.Errorf("alice: %+v", got)
 	}
 	if got, _ := s.Find(ctx, alice, "sales"); len(got) != 1 { // her mailbox, not bob's
 		t.Errorf("sales: %+v", got)
+	}
+	if got, _ := s.Find(ctx, alice, "opencart"); len(got) != 1 || got[0].To != "/installer" { // her install, not bob's
+		t.Errorf("by app: %+v", got)
 	}
 	if got, _ := s.Find(ctx, alice, "%"); len(got) != 0 {
 		t.Errorf("a lone %%: %+v", got)

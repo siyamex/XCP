@@ -38,6 +38,7 @@ type env struct {
 	user     *auth.Principal
 	firewall bool
 	backups  bool
+	apps     int
 }
 
 func newEnv(t *testing.T, ag func(*agentrpc.Fake) agentrpc.Client) *env {
@@ -75,6 +76,7 @@ func newEnv(t *testing.T, ag func(*agentrpc.Fake) agentrpc.Client) *env {
 		DB: db, Audit: rec, Agent: client, Settings: st,
 		FirewallOn:      func(context.Context) (bool, error) { return e.firewall, nil },
 		BackupScheduled: func(context.Context) (bool, error) { return e.backups, nil },
+		OutdatedApps:    func(context.Context) (int, error) { return e.apps, nil },
 	})
 	e.svc.Now = func() time.Time { return time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC) }
 	return e
@@ -115,7 +117,11 @@ func TestOnlyAdminsUseTheAdvisor(t *testing.T) {
 func TestWeakServer(t *testing.T) {
 	e := newEnv(t, nil)
 	e.fake.SetSecurityState(weak(true))
+	e.apps = 2
 	r := e.results(t)
+	if r["apps_outdated"].Status != advisor.Warn || r["apps_outdated"].Params["count"] != "2" || r["apps_outdated"].Link != "/installer" {
+		t.Errorf("apps: %+v", r["apps_outdated"])
+	}
 	for id, want := range map[string]string{
 		"ssh_root_login": advisor.Crit, "ssh_password": advisor.Warn, "ssh_drift": advisor.Warn, "open_relay": advisor.Crit,
 		"compilers": advisor.Warn, "php_eol": advisor.Crit, "admins_2fa": advisor.Warn, "two_factor_policy": advisor.Warn,

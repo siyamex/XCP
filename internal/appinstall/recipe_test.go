@@ -180,6 +180,17 @@ func TestRecipeCron(t *testing.T) {
 	}
 }
 
+func TestOlder(t *testing.T) {
+	for _, c := range []struct {
+		have, want string
+		older      bool
+	}{{"6.9", "6.10", true}, {"6.10", "6.9", false}, {"7.1.5", "7.1.5", false}, {"7.1", "7.1.1", true}, {"35.0.4", "35.0.10", true}, {"", "1.0", false}, {"1.0-beta", "1.0", false}, {"8.0.1", "7.9", false}} {
+		if older(c.have, c.want) != c.older {
+			t.Errorf("%q %q", c.have, c.want)
+		}
+	}
+}
+
 func TestPHPAtLeast(t *testing.T) {
 	for _, c := range []struct {
 		have, want string

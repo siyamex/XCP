@@ -19,7 +19,7 @@ const MaxResults = 20
 
 // Item is one thing found; To and Hash say where the panel shows it.
 type Item struct {
-	Kind   string `json:"kind"` // account, domain, mailbox, forwarder, database, db_user, ftp, cron
+	Kind   string `json:"kind"` // account, domain, mailbox, forwarder, database, db_user, ftp, cron, app
 	Label  string `json:"label"`
 	Detail string `json:"detail"`
 	To     string `json:"to"`
@@ -53,6 +53,7 @@ var userQueries = []query{
 	{"ftp", `SELECT f.name, f.home_rel FROM ftp_accounts f JOIN domains d ON d.id = f.domain_id
 		WHERE d.account_id = ? AND lower(f.name) LIKE ? ESCAPE '\' ORDER BY f.name LIMIT 20`, "/ftp", ""},
 	{"cron", `SELECT command, schedule FROM cron_jobs WHERE account_id = ? AND lower(command) LIKE ? ESCAPE '\' ORDER BY command LIMIT 20`, "/cron", ""},
+	{"app", `SELECT url, recipe FROM app_installs WHERE account_id = ? AND lower(recipe || ' ' || url) LIKE ? ESCAPE '\' ORDER BY url LIMIT 20`, "/installer", ""},
 }
 
 // Find returns what the login may see whose name contains q (at least 2
