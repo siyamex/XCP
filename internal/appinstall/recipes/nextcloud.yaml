@@ -1,0 +1,36 @@
+# Nextcloud (USR-APP-01, ADR-0181): files, calendars and contacts of one's own. The archive is the release from download.nextcloud.com,
+# pinned by the SHA-256 Nextcloud publishes next to it. Its command line installer (occ maintenance:install) takes both passwords as
+# arguments, so the first step reads them from standard input and runs occ in the same process with them in its argument list; no
+# command line shows them. The data folder is data/ in the install, which the installer closes to the web with its own .htaccess.
+id: nextcloud
+name: Nextcloud
+category: Productivity
+tags: [files, sync, cloud, calendar, contacts]
+version: "35.0.4"
+php_min: "8.2"
+php_ext: [gd, zip, curl, mbstring, xml, intl, pdo_mysql, posix, fileinfo]
+description: "Your own cloud: keep and share files, calendars and contacts, and sync them with your computers and phones."
+homepage: https://nextcloud.com/
+archive:
+  url: https://download.nextcloud.com/server/releases/nextcloud-35.0.4.tar.bz2
+  sha256: 512ba61a58aa033d42c1fe672637c26c3826b78684e18260f1447a55d3d1d5ec
+  strip: 1
+database: mysql
+inputs:
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.@-]{3,60}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $_SERVER["argv"] = $argv = ["occ", "maintenance:install", "--no-interaction", "--database=mysql", "--database-host=localhost", "--database-name={{db.name}}", "--database-user={{db.user}}", "--database-pass=" . trim($l[0]), "--admin-user={{admin_user}}", "--admin-pass=" . trim($l[1] ?? ""), "--admin-email={{admin_email}}"]; $_SERVER["argc"] = $argc = count($argv); require "occ";']
+    stdin: "{{db.password}}\n{{admin_password}}\n"
+  - argv: [php, -r, 'umask(022); $_SERVER["argv"] = $argv = ["occ", "config:system:set", "trusted_domains", "1", "--value=" . parse_url("{{origin}}", PHP_URL_HOST)]; $_SERVER["argc"] = $argc = count($argv); require "occ";']
+  - argv: [php, occ, config:system:set, overwrite.cli.url, "--value={{url}}"]
+version_check:
+  - argv: [php, -r, 'require "version.php"; echo $OC_VersionString, "\n";']

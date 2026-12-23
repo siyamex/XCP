@@ -32,11 +32,12 @@ func (b *Backups) CopyDatabase(ctx context.Context, username, from, to string) e
 	}()
 	err := b.MySQL.runDump(ctx, b.Run, to, pr, true)
 	pr.CloseWithError(io.ErrClosedPipe) // a load that stopped early must not leave the dump writing for ever
-	if derr := <-dumped; derr != nil {
-		return fmt.Errorf("dump %s: %w", from, derr)
-	}
-	if err != nil {
+	derr := <-dumped
+	if err != nil { // a load that failed makes the dump fail too (a broken pipe): the load's error is the one that says why
 		return fmt.Errorf("load into %s: %w", to, err)
+	}
+	if derr != nil {
+		return fmt.Errorf("dump %s: %w", from, derr)
 	}
 	return nil
 }

@@ -97,8 +97,13 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 		return res, invalid("%q is not a folder", fromRel)
 	}
 	c := &copier{ctx: ctx, src: src, dst: dst, uid: toUID, res: &res}
+	_, err = dst.Lstat(tr)
+	existed := err == nil // a folder the panel made (a document root, owned with the web server's group) keeps its owner and mode
 	if err := c.ensure(tr); err != nil {
 		return res, err
+	}
+	if existed {
+		c.keep = tr
 	}
 	if same {
 		ents, err := dst.ReadDir(tr)
@@ -120,6 +125,7 @@ type copier struct {
 	src, dst *fsx.Root
 	uid      int
 	res      *TreeCopy
+	keep     string // the target folder that was there already: its owner and mode stay
 }
 
 // ensure makes the folders of rel in the target, each new one the new account's.
@@ -167,11 +173,13 @@ func (c *copier) dir(from, to string, mode fs.FileMode) error {
 	if err := c.ensure(to); err != nil {
 		return err
 	}
-	if err := c.dst.Chown(to, c.uid, c.uid); err != nil {
-		return err
-	}
-	if err := c.dst.Chmod(to, mode); err != nil {
-		return err
+	if to != c.keep {
+		if err := c.dst.Chown(to, c.uid, c.uid); err != nil {
+			return err
+		}
+		if err := c.dst.Chmod(to, mode); err != nil {
+			return err
+		}
 	}
 	c.res.Dirs++
 	entries, err := c.src.ReadDir(from)

@@ -31,6 +31,11 @@ database would also overwrite each other.
   WordPress manager's password reset held the new password. Both now blank whatever a step got on standard input out of the output kept.
   Results of jobs run before this change still hold them.
 - systemd-run, which runs recipe steps, reads an argument that starts with `$` as a variable and drops it. Recipes may no longer have one.
+- The tree copy gave the target folder the source folder's mode and the account's own group. A document root the panel made is owned with
+  the web server's group (0750), so the web server could no longer read a copy put there. A target folder that exists keeps its owner and
+  mode now; this also applies when a domain becomes an account of its own (ADR-0096), whose new document root had the same problem.
+- Removing a copy while its job waits in the queue drops its database first; the job then fails on the load, and now says so instead of
+  reporting the dump's broken pipe.
 
 ## Consequences
 

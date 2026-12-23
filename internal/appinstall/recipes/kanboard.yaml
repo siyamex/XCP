@@ -1,0 +1,40 @@
+# Kanboard (USR-APP-01, ADR-0181): a Kanban board for projects. The release is the project's GitHub tag archive, which carries its vendor/
+# folder; its SHA-256 was computed from the download over https (the project publishes none). The database settings go to data/config.php,
+# which Kanboard reads first and its own data/.htaccess denies to the web. Kanboard makes its tables and an admin/admin user on first use, so
+# the second step does that in-process and gives the admin the chosen name and password, read from standard input.
+id: kanboard
+name: Kanboard
+category: Productivity
+tags: [kanban, projects, tasks, board]
+version: "1.2.60"
+php_min: "8.1"
+php_ext: [pdo_mysql, gd, mbstring]
+description: "A Kanban board to plan projects and follow tasks, alone or as a team."
+homepage: https://kanboard.org/
+archive:
+  url: https://github.com/kanboard/kanboard/archive/refs/tags/v1.2.60.tar.gz
+  sha256: 2f1c1462a69df233083cad9e2a8f6c3d2dc047a53123d441ed15c17651932f1e
+  strip: 1
+database: mysql
+inputs:
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,50}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+install:
+  - write:
+      path: data/config.php
+      mode: "0600"
+      content: |
+        <?php
+        define('DB_DRIVER', 'mysql');
+        define('DB_HOSTNAME', 'localhost');
+        define('DB_NAME', '{{db.name}}');
+        define('DB_USERNAME', '{{db.user}}');
+        define('DB_PASSWORD', '{{db.password}}');
+        define('PLUGIN_INSTALLER', false);
+  - argv: [php, -r, 'require "app/common.php"; $p = rtrim((string) fgets(STDIN), "\r\n"); exit($container["userModel"]->update(["id" => 1, "username" => "{{admin_user}}", "password" => $p]) ? 0 : 1);']
+    stdin: "{{admin_password}}"

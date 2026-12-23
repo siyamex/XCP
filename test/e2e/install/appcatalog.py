@@ -24,6 +24,8 @@ APPS = {
     "privatebin": ({"site_name": "E2E Bin"}, "/", "E2E Bin"),
     "dokuwiki": ({"wiki_title": "E2E Doku", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/doku.php?id=start", "E2E Doku"),
     "freshrss": ({"site_title": "E2E Feeds", "admin_user": "boss", "admin_password": ADMIN_PW}, "/p/", "E2E Feeds"),
+    "kanboard": ({"admin_user": "boss", "admin_password": ADMIN_PW}, "/?controller=AuthController&action=login", 'name="csrf_token"'),
+    "nextcloud": ({"admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/status.php", '"installed":true'),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
 

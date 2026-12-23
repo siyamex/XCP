@@ -122,8 +122,14 @@ func TestTreeCopyRefusesWhatIsNotAHomeFolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "alice/public_html/wp/index.php"), []byte("<?php"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(root, "alice/domains/copy.example"), 0o750); err != nil { // a document root the panel made
+		t.Fatal(err)
+	}
 	if res, err := c.Copy(context.Background(), "alice", "alice", uid, "public_html/wp", "domains/copy.example"); err != nil || res.Files != 1 {
 		t.Errorf("a clone: %+v %v", res, err)
+	}
+	if fi, err := os.Stat(filepath.Join(root, "alice/domains/copy.example")); err != nil || fi.Mode().Perm() != 0o750 {
+		t.Errorf("the document root's mode changed: %v %v", fi.Mode(), err)
 	}
 	if _, err := c.Copy(context.Background(), "alice", "alice", uid, "public_html/wp", "domains/copy.example"); err == nil || !strings.Contains(err.Error(), "not empty") {
 		t.Errorf("a clone into a folder with files: %v", err)

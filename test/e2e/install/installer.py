@@ -55,6 +55,7 @@ db.close()
 check(ADMIN_PW not in payloads and "wp admin pass" not in payloads, "the job does not hold the admin password in the clear")
 job = u1.wait_job(inst["job_id"])
 check(job["status"] == "succeeded", "the install job succeeds", str(job.get("error") or job.get("result"))[:600])
+check(ADMIN_PW not in str(job) and "wp admin pass" not in str(job), "nor does its result (WP-CLI prints prompted values back)", "")
 
 uid = pwd.getpwnam(USER).pw_uid
 check(os.stat(f"{HOME}/public_html/wp-config.php").st_uid == uid and os.stat(f"{HOME}/public_html/wp-includes").st_uid == uid, "the files belong to the customer")
@@ -98,6 +99,21 @@ job = u1.wait_job(r["job_id"])
 check(job["status"] == "succeeded", "updating runs WordPress's updater", str(job.get("error") or job.get("result"))[:400])
 st, r = u2.call("DELETE", f"/app-installs/{inst['id']}")
 check(st in (403, 404), "another customer cannot uninstall it", str(st))
+
+# A copy on a subdomain (ADR-0180): its own database and address; the original keeps its own.
+st, sub = u1.call("POST", f"/accounts/{A1}/domains", {"kind": "sub", "name": "copy", "parent_id": primary["id"]})
+u1.wait_job(sub["job_id"])
+st, subd = u1.call("GET", f"/accounts/{A1}/domains")
+cp = next(d for d in subd["items"] if d["name"] == "copy." + DOMAIN)
+st, c = u1.call("POST", f"/app-installs/{inst['id']}/clone", {"domain_id": cp["id"]})
+check(st == 202 and c["database"] != inst["database"], "the customer copies the site to a subdomain", f"{st} {c}")
+job = u1.wait_job(c["job_id"])
+check(job["status"] == "succeeded", "the copy is made", str(job.get("error") or job.get("result"))[:600])
+copy_home = subprocess.run(["curl", "-s", "-m", "30", "--resolve", f"copy.{DOMAIN}:80:127.0.0.1", f"http://copy.{DOMAIN}/"], capture_output=True, text=True).stdout
+check("E2E Blog" in copy_home and f"copy.{DOMAIN}" in copy_home, "the copy answers with the title and its own address", copy_home[:300])
+check(f"copy.{DOMAIN}" not in curl(f"http://{DOMAIN}/"), "the original keeps its address")
+st, r = u1.call("DELETE", f"/app-installs/{c['id']}")
+u1.wait_job(r["job_id"])
 
 # Uninstall.
 st, r = u1.call("DELETE", f"/app-installs/{inst['id']}")
