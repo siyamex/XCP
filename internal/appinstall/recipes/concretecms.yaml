@@ -1,0 +1,39 @@
+# Concrete CMS (USR-APP-01, ADR-0185): a content management system with in-page editing. The release zip, pinned by a SHA-256 computed
+# from the https download (none is published), carries vendor/. Its console installer (c5:install) takes both passwords as options, so the
+# step reads them from standard input and runs the console in the same process with them in its argument list; no command line shows them.
+# The console exits with the command's code. Concrete's administrator is always called "admin". The marketplace is not connected at
+# install, so the install makes no call out. Optional checks (the database and PHP time zones differ, say) only warn, as on the web
+# installer, where they can be passed; the required ones still stop the install.
+id: concretecms
+name: Concrete CMS
+category: Blogs and websites
+tags: [cms, website]
+version: "9.5.8"
+php_min: "8.1"
+php_ext: [pdo_mysql, gd, mbstring, xml, curl, zip, intl]
+description: "A content management system where pages are edited in place, for sites of every size."
+homepage: https://www.concretecms.com/
+admin_path: "/index.php/login"
+archive:
+  url: https://github.com/concretecms/concretecms/releases/download/9.5.8/concrete-cms-9.5.8.zip
+  sha256: 34001e73441c1e45397d026daf08a24109c7c00385bce98a6756f72f93f1d1b7
+  strip: 1
+database: mysql
+inputs:
+  - name: site_name
+    label: Site name
+    default: My Concrete site
+    # Concrete keeps the name HTML-escaped and escapes it again on its pages, so & and ' would show as entities.
+    pattern: '^[^<>"&''$`{}\\\x00-\x1f]{1,100}$'
+  - name: admin_password
+    label: Password of the "admin" user
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $_SERVER["argv"] = $argv = ["concrete", "c5:install", "--no-interaction", "--ignore-warnings", "--disable-marketplace-connect", "--db-server=localhost", "--db-username={{db.user}}", "--db-password=" . trim($l[0]), "--db-database={{db.name}}", "--site={{site_name}}", "--admin-email={{admin_email}}", "--admin-password=" . rtrim($l[1] ?? "", "\r")]; $_SERVER["argc"] = $argc = count($argv); ob_start(fn ($s) => preg_replace("/^#!.*\n/", "", $s)); require "concrete/bin/concrete";']
+    stdin: "{{db.password}}\n{{admin_password}}\n"
+  - argv: [php, -r, 'exit(chmod("application/config/database.php", 0600) ? 0 : 1);']
+version_check:
+  - argv: [php, -r, 'preg_match("/.version. => .([0-9.]+)/", file_get_contents("concrete/config/concrete.php"), $m); echo $m[1] ?? "", "\n";']

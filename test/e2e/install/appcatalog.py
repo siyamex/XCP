@@ -29,6 +29,7 @@ APPS = {
     "yourls": ({"admin_user": "boss", "admin_password": ADMIN_PW}, "/admin/", 'name="username"'),
     "backdrop": ({"site_name": "E2E Backdrop", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Backdrop"),
     "opencart": ({"admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "Your Store"),
+    "concretecms": ({"site_name": "E2E Concrete", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Concrete"),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
 
