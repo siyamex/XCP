@@ -28,17 +28,18 @@ type AppInstall struct {
 	DBUserID   string
 	Status     string
 	Detail     string
-	Touched    bool // the install wrote into the folder; uninstalling empties it
+	Touched    bool   // the install wrote into the folder; uninstalling empties it
+	CronID     string // the cron job the installer made for it, ""
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
 
-const appInstallColumns = `id, account_id, COALESCE(domain_id, ''), recipe, version, folder, url, COALESCE(database_id, ''), COALESCE(db_user_id, ''), status, detail, touched, created_at, updated_at`
+const appInstallColumns = `id, account_id, COALESCE(domain_id, ''), recipe, version, folder, url, COALESCE(database_id, ''), COALESCE(db_user_id, ''), status, detail, touched, cron_id, created_at, updated_at`
 
 func scanAppInstall(sc scanner) (*AppInstall, error) {
 	var a AppInstall
 	var created, updated string
-	err := sc.Scan(&a.ID, &a.AccountID, &a.DomainID, &a.Recipe, &a.Version, &a.Folder, &a.URL, &a.DatabaseID, &a.DBUserID, &a.Status, &a.Detail, &a.Touched, &created, &updated)
+	err := sc.Scan(&a.ID, &a.AccountID, &a.DomainID, &a.Recipe, &a.Version, &a.Folder, &a.URL, &a.DatabaseID, &a.DBUserID, &a.Status, &a.Detail, &a.Touched, &a.CronID, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -98,6 +99,11 @@ func SetAppInstallStatus(ctx context.Context, q querier, id, status, detail, ver
 // SetAppInstallTouched records that the install wrote into its folder.
 func SetAppInstallTouched(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `UPDATE app_installs SET touched = 1 WHERE id = ?`, id)
+}
+
+// SetAppInstallCron records the cron job made for an install.
+func SetAppInstallCron(ctx context.Context, q querier, id, cronID string) error {
+	return execOne(ctx, q, `UPDATE app_installs SET cron_id = ? WHERE id = ?`, cronID, id)
 }
 
 // DeleteAppInstall forgets an install.

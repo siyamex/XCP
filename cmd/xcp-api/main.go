@@ -207,6 +207,7 @@ func serve(args []string) error {
 	accts.Attach("apps", apps)
 	sts := stats.NewService(a.DB, a.Plans, agent)
 	bks := backups.NewService(a.DB, a.Audit, a.Plans, queue, agent)
+	installer.UseCron(crons)
 	installer.UseBackup(func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error) {
 		b, err := bks.CreatePartial(ctx, c, p, accountID, []string{"files", "databases"})
 		return b.ID, err

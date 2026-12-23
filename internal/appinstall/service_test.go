@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -294,6 +296,67 @@ func TestInstaller(t *testing.T) {
 	if !slices.Contains(fake.Calls(), "FolderClear alice public_html/blog") {
 		t.Errorf("calls: %v", fake.Calls())
 	}
+
+	// An app with a cron job gets it after the install and loses it with the app; without one left in the package it installs all the same.
+	fc := &fakeCron{added: map[string]string{}}
+	s.UseCron(fc)
+	shopIn := map[string]string{"admin_password": "shop admin pass 1", "admin_email": "me@example.com"}
+	shop, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "opencart", DomainID: "D1", Path: "shop", Inputs: shopIn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(shop.JobID); j.Status != jobs.StatusSucceeded || !strings.Contains(string(j.Result), "php cron.php") {
+		t.Fatalf("install with a cron job: %+v", j)
+	}
+	i, _ := store.AppInstallByID(ctx, db.R, shop.ID)
+	if fc.get(i.CronID) != "Lalice alice 0 * * * * cd 'public_html/shop' && php cron.php" {
+		t.Fatalf("cron job %q: %v", i.CronID, fc.added)
+	}
+	if _, err := s.Remove(ctx, c, alice, shop.ID); err != nil || !slices.Contains(fc.removed, i.CronID) {
+		t.Errorf("removed with the app: %v %v", fc.removed, err)
+	}
+	fc.err = apperr.NewConflict("limit_reached", "the package allows no more cron jobs")
+	shop2, err := s.Install(ctx, c, alice, "alice", InstallInput{Recipe: "opencart", DomainID: "D1", Path: "shop2", Inputs: shopIn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(shop2.JobID); j.Status != jobs.StatusSucceeded || !strings.Contains(string(j.Result), "not added") {
+		t.Errorf("install over the cron limit: %+v", j)
+	}
+	if i, _ := store.AppInstallByID(ctx, db.R, shop2.ID); i.CronID != "" || i.Status != store.InstallOK {
+		t.Errorf("over the limit: %+v", i)
+	}
+}
+
+type fakeCron struct {
+	mu      sync.Mutex
+	added   map[string]string
+	removed []string
+	err     error
+}
+
+func (f *fakeCron) ForApp(_ context.Context, actorID, accountID, schedule, command string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return "", f.err
+	}
+	id := "C" + strconv.Itoa(len(f.added))
+	f.added[id] = actorID + " " + accountID + " " + schedule + " " + command
+	return id, nil
+}
+
+func (f *fakeCron) RemoveForApp(_ context.Context, _, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed = append(f.removed, id)
+	return nil
+}
+
+func (f *fakeCron) get(id string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.added[id]
 }
 
 func TestManagedInstalls(t *testing.T) {

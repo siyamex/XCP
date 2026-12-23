@@ -35,5 +35,9 @@ install:
   - argv: [php, -r, 'umask(077); copy("config-dist.php", "config.php") && copy("admin/config-dist.php", "admin/config.php") or exit(1); umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $_SERVER["argv"] = $argv = ["cli_install.php", "install", "--username", "{{admin_user}}", "--email", "{{admin_email}}", "--password", rtrim($l[1] ?? "", "\r"), "--http_server", "{{url}}/", "--db_hostname", "localhost", "--db_username", "{{db.user}}", "--db_password", trim($l[0]), "--db_database", "{{db.name}}", "--db_port", "3306", "--db_prefix", "oc_"]; $_SERVER["argc"] = $argc = count($argv); ob_start(); try { require "install/cli_install.php"; } finally { $o = (string) ob_get_clean(); echo $o; } exit(str_contains($o, "SUCCESS") ? 0 : 1);']
     stdin: "{{db.password}}\n{{admin_password}}\n"
   - argv: [php, -r, 'umask(022); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } rm_tree("install"); file_put_contents("system/storage/.htaccess", "Require all denied\n") or exit(1); exit(is_dir("install") ? 1 : 0);']
+# OpenCart's own scheduled tasks (ADR-0187); cron.php reads config.php from the folder the job starts in.
+cron:
+  schedule: "0 * * * *"
+  argv: [php, cron.php]
 version_check:
   - argv: [php, -r, 'preg_match("/define\(.VERSION., .([0-9.]+)/", file_get_contents("index.php"), $m); echo $m[1] ?? "", "\n";']

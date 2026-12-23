@@ -259,3 +259,36 @@ func TestCronIsolationAndLimits(t *testing.T) {
 		t.Errorf("an eleventh job with the default package's 10: %v", err)
 	}
 }
+
+func TestCronForApp(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice")
+	id, err := e.svc.ForApp(ctx, e.admin.Login.ID, a.ID, "*/5 * * * *", "cd 'public_html/oc' && php cron.php")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := e.svc.Overview(ctx, alice, a.ID)
+	if err != nil || len(o.Jobs) != 1 || o.Jobs[0].ID != id || o.Jobs[0].Command != "cd 'public_html/oc' && php cron.php" {
+		t.Fatalf("the customer sees the app's job: %+v %v", o.Jobs, err)
+	}
+	if _, err := e.svc.ForApp(ctx, e.admin.Login.ID, a.ID, "not a schedule", "true"); !field(err, "schedule") {
+		t.Errorf("a bad schedule: %v", err)
+	}
+	for range 9 {
+		if _, err := e.svc.Create(ctx, client, alice, a.ID, cronjobs.Input{Schedule: "* * * * *", Command: "true"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.svc.ForApp(ctx, e.admin.Login.ID, a.ID, "* * * * *", "true"); !conflict(err, "limit_reached") {
+		t.Errorf("an app's job over the package's 10: %v", err)
+	}
+	if err := e.svc.RemoveForApp(ctx, e.admin.Login.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.CronJobByID(ctx, id); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("the app's job is still there: %v", err)
+	}
+	if err := e.svc.RemoveForApp(ctx, e.admin.Login.ID, id); err != nil {
+		t.Errorf("a job the customer deleted already: %v", err)
+	}
+}

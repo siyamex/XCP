@@ -144,7 +144,21 @@ func (s *Service) installJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	if runErr != nil {
 		return nil, jobs.Permanent(runErr)
 	}
-	return map[string]any{"recipe": rc.ID, "version": version, "url": i.URL, "output": tail(out, 4000)}, nil
+	res := map[string]any{"recipe": rc.ID, "version": version, "url": i.URL, "output": tail(out, 4000)}
+	if rc.Cron != nil && s.cron != nil {
+		// The app works without it; the result says why there is none, and the customer can add it on the cron page.
+		id, err := s.cron.ForApp(ctx, j.CreatedBy, a.ID, rc.Cron.Schedule, rc.Cron.command(i.Folder))
+		if err == nil {
+			err = store.SetAppInstallCron(ctx, s.db.W, i.ID, id)
+		}
+		if err != nil {
+			r.Logf("no cron job: %v", err)
+			res["cron"] = "not added: " + err.Error()
+		} else {
+			res["cron"] = rc.Cron.Schedule + " " + rc.Cron.command(i.Folder)
+		}
+	}
+	return res, nil
 }
 
 func (s *Service) updateJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {

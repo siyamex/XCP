@@ -16,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/siyamex/XCP/internal/agent"
+	"github.com/siyamex/XCP/internal/validate"
 )
 
 //go:embed recipes/*.yaml
@@ -44,6 +45,8 @@ type Recipe struct {
 	// the copy, point it at the new database and address. An app with a database needs clone steps.
 	Cloneable bool   `yaml:"cloneable" json:"can_clone"`
 	Clone     []Step `yaml:"clone" json:"-"`
+	// Cron is a job the app needs, made in the account's cron jobs after the install and removed with it (ADR-0187).
+	Cron *Cron `yaml:"cron" json:"-"`
 }
 
 // Archive is the pinned download.
@@ -220,6 +223,18 @@ func (r *Recipe) check() error {
 			return fmt.Errorf("recipe %s: %w", r.ID, err)
 		}
 	}
+	if r.Cron != nil {
+		if r.Cloneable { // shortcut: a copy gets no cron job of its own yet; add one to cloneJob when a cloneable app needs it
+			return fmt.Errorf("recipe %s: an app with a cron job is not cloneable yet", r.ID)
+		}
+		if _, err := validate.CronSchedule(r.Cron.Schedule); err != nil {
+			return fmt.Errorf("recipe %s: cron schedule: %w", r.ID, err)
+		}
+		if len(r.Cron.Argv) == 0 || len(r.Cron.Argv) > 8 || r.Cron.Argv[0] != "php" ||
+			slices.ContainsFunc(r.Cron.Argv, func(a string) bool { return !cronArgRe.MatchString(a) }) {
+			return fmt.Errorf("recipe %s: cron argv: php and up to 7 plain arguments", r.ID)
+		}
+	}
 	if len(r.VersionCmd) > 1 {
 		return fmt.Errorf("recipe %s: one version step", r.ID)
 	}
@@ -358,6 +373,7 @@ func fill(steps []Step, values map[string]string) []agent.RecipeStep {
 var (
 	versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
 	phpExtRe  = regexp.MustCompile(`^[a-z][a-z0-9_]{1,24}$`)
+	cronArgRe = regexp.MustCompile(`^[A-Za-z0-9_./:=-]{1,100}$`) // nothing the shell reads
 )
 
 // phpAtLeast tells whether PHP version have ("8.3") is at least want ("8.1"). An empty have (the server's default) is taken to be enough.
@@ -386,4 +402,15 @@ func (r *Recipe) positional(name string) bool {
 		}
 	}
 	return false
+}
+
+// Cron is a recipe's cron job: when it runs, and the command, run in the app's folder.
+type Cron struct {
+	Schedule string   `yaml:"schedule"`
+	Argv     []string `yaml:"argv"`
+}
+
+// command is the job's shell line for an install in folder (relative to the home, where cron jobs start).
+func (c *Cron) command(folder string) string {
+	return "cd '" + strings.ReplaceAll(folder, "'", `'\''`) + "' && " + strings.Join(c.Argv, " ")
 }

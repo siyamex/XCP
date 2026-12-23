@@ -32,5 +32,10 @@ install:
     stdin: "{{db.password}}\n{{admin_password}}\n"
   - argv: [php, -r, 'umask(022); $_SERVER["argv"] = $argv = ["occ", "config:system:set", "trusted_domains", "1", "--value=" . parse_url("{{origin}}", PHP_URL_HOST)]; $_SERVER["argc"] = $argc = count($argv); require "occ";']
   - argv: [php, occ, config:system:set, overwrite.cli.url, "--value={{url}}"]
+  # Background jobs from the account's cron job below (ADR-0187), not from page views.
+  - argv: [php, occ, background:cron]
+cron:
+  schedule: "*/5 * * * *"
+  argv: [php, -f, cron.php]
 version_check:
   - argv: [php, -r, 'require "version.php"; echo $OC_VersionString, "\n";']

@@ -58,7 +58,17 @@ type Service struct {
 	dbs     Databases
 	recipes []*Recipe
 	backup  func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)
+	cron    CronJobs
 }
+
+// CronJobs makes and removes the cron job an app needs (ADR-0187); actorID is the login that asked for the install or removal.
+type CronJobs interface {
+	ForApp(ctx context.Context, actorID, accountID, schedule, command string) (string, error)
+	RemoveForApp(ctx context.Context, actorID, id string) error
+}
+
+// UseCron sets the account cron jobs the installer adds to; without it no app gets a cron job.
+func (s *Service) UseCron(c CronJobs) { s.cron = c }
 
 // UseBackup sets how a backup of an account's files and databases is started before an update; it returns the backup's id.
 func (s *Service) UseBackup(f func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)) {
@@ -519,6 +529,11 @@ func (s *Service) Remove(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	if i.Status == store.InstallRemoving {
 		return "", apperr.NewConflict("busy", "the app is being removed")
+	}
+	if i.CronID != "" && s.cron != nil {
+		if err := s.cron.RemoveForApp(ctx, p.Login.ID, i.CronID); err != nil {
+			return "", err
+		}
 	}
 	if i.DatabaseID != "" {
 		if _, err := s.dbs.DeleteDatabase(ctx, c, p, i.DatabaseID); err != nil && !errors.Is(err, store.ErrNotFound) {

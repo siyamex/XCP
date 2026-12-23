@@ -150,6 +150,36 @@ func TestSecretMax(t *testing.T) {
 	}
 }
 
+func TestRecipeCron(t *testing.T) {
+	r := Recipe{
+		ID: "x", Name: "X", Version: "1", Category: "Test",
+		Archive: Archive{URL: "https://example.com/x.tar.gz", SHA256: strings.Repeat("a", 64)},
+		Install: []Step{{Argv: []string{"php", "x.php"}}},
+		Cron:    &Cron{Schedule: "*/5 * * * *", Argv: []string{"php", "-f", "cron.php"}},
+	}
+	if err := r.check(); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Cron.command("public_html/it's"); got != `cd 'public_html/it'\''s' && php -f cron.php` {
+		t.Errorf("command: %s", got)
+	}
+	for _, bad := range []*Cron{
+		{Schedule: "often", Argv: []string{"php", "cron.php"}},
+		{Schedule: "* * * * *", Argv: []string{"sh", "cron.sh"}},
+		{Schedule: "* * * * *", Argv: []string{"php", "cron.php;", "id"}},
+		{Schedule: "* * * * *", Argv: []string{"php", "$(id)"}},
+	} {
+		r.Cron = bad
+		if r.check() == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	r.Cron, r.Cloneable = &Cron{Schedule: "* * * * *", Argv: []string{"php", "cron.php"}}, true
+	if r.check() == nil {
+		t.Error("a cloneable app with a cron job")
+	}
+}
+
 func TestPHPAtLeast(t *testing.T) {
 	for _, c := range []struct {
 		have, want string
