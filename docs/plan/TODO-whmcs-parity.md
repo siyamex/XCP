@@ -63,7 +63,8 @@ What is missing for a hosting business:
   - [x] an app may bring a cron job, made and removed with it: Nextcloud, OpenCart (ADR-0187);
   - [x] Dolibarr: its install pages also run from the command line (ADR-0191);
   - [x] MyBB: its install pages run one by one from the command line (ADR-0192);
-  - [ ] the rest: Matomo (web-only installer), Moodle (5.x serves from public/ with its own routing), PrestaShop (9.x has no
+  - [x] Matomo: a script does what its web installer's steps do, with Matomo's classes; hourly reports by cron (ADR-0193);
+  - [ ] the rest: Moodle (5.x serves from public/ with its own routing), PrestaShop (9.x has no
     release zip on GitHub; 8.2 runs only up to PHP 8.1); see ADR-0175, ADR-0181 and ADR-0187.
 - [x] B3 **Installed apps**:
   - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);

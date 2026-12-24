@@ -1,0 +1,137 @@
+# Matomo (USR-APP-01, ADR-0193): web analytics. The release archive from builds.matomo.org, pinned by a SHA-256 computed from the https
+# download. Matomo has no command line installer and its web one keeps its state in a session, so the recipe writes a script that
+# does what the installer's steps do with Matomo's own classes (config file, tables, plugins, superuser, first website, the
+# .htaccess files that close its folders) and runs it twice: Matomo's plugins keep table names from when they load, so the second
+# run must start with the database in the config. Passwords and what a person typed come from standard input; the script holds
+# none and removes itself. The cron job makes the reports every hour, so they need not be built while someone is looking.
+id: matomo
+name: Matomo
+category: Analytics
+tags: [analytics, statistics, tracking, privacy]
+version: "6.0.1"
+php_min: "8.1"
+php_ext: [pdo_mysql, gd, curl, mbstring, xml]
+description: "Web analytics that you host yourself: visits, pages, goals and campaigns, without sending your visitors' data elsewhere."
+homepage: https://matomo.org/
+admin_path: "/"
+archive:
+  url: https://builds.matomo.org/matomo-6.0.1.tar.gz
+  sha256: 5c89eec480c3680174b718341342132f7471b00e1f8f7e23837cf9b1c7a6ab50
+  strip: 1
+database: mysql
+inputs:
+  - name: admin_user
+    label: Superuser login
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,40}$"
+  - name: admin_password
+    label: Superuser password
+    secret: true
+  - name: admin_email
+    label: Superuser email
+    pattern: email
+  - name: site_name
+    label: Name of the first website to measure
+    default: My website
+    pattern: '^[^<>"$`{}\\\x00-\x1f]{1,90}$'
+  - name: site_url
+    label: Address of that website
+    pattern: '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\s"<>]*)?$'
+install:
+  - write:
+      path: .xcp-install.php
+      mode: "0600"
+      content: |
+        <?php
+        // Matomo's web installer, step for step, from the command line (ADR-0193), in two runs: "config" writes config/config.ini.php
+        // (standard input: the database password), "install" makes the tables, the superuser and the first website (standard input:
+        // login, password, email, website name, website address) and removes this file. Matomo's plugins keep table names from when they
+        // load, so the second run must start with the database already in the config.
+        umask(022);
+        $mode = $argv[1] ?? '';
+        $in = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN)));
+        $url = '{{url}}';
+        $host = parse_url($url, PHP_URL_HOST);
+        $_SERVER['HTTP_HOST'] = $_SERVER['SERVER_NAME'] = $host;
+        $_SERVER['REQUEST_URI'] = (parse_url($url, PHP_URL_PATH) ?: '') . '/index.php';
+        $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = $_SERVER['REQUEST_URI'];
+        if (str_starts_with($url, 'https://')) {
+            $_SERVER['HTTPS'] = 'on';
+        }
+        $local = __DIR__ . '/config/config.ini.php';
+        if ($mode === 'config') {
+            if (is_file($local)) {
+                fwrite(STDERR, "Matomo is installed here already\n");
+                exit(1);
+            }
+            umask(077);
+            file_put_contents($local, "; <?php exit; ?> DO NOT REMOVE THIS LINE\n[General]\ninstallation_in_progress = 1\n") or exit(1);
+            umask(022);
+        } elseif ($mode !== 'install') {
+            exit(2);
+        }
+        define('PIWIK_DOCUMENT_ROOT', __DIR__);
+        define('PIWIK_INCLUDE_PATH', __DIR__);
+        require PIWIK_INCLUDE_PATH . '/core/bootstrap.php';
+
+        use Piwik\Access;
+        use Piwik\Common;
+        use Piwik\Config;
+        use Piwik\DbHelper;
+        use Piwik\Plugin\Manager;
+        use Piwik\Updater;
+        use Piwik\Version;
+
+        $env = new \Piwik\Application\Environment(null);
+        $env->init();
+        $config = Config::getInstance();
+        if (empty($config->General['installation_in_progress'])) {
+            fwrite(STDERR, "Matomo is installed here already\n");
+            exit(1);
+        }
+        if ($mode === 'config') {
+            $config->General['salt'] = Common::generateUniqId();
+            $config->General['trusted_hosts'] = [$host];
+            $config->database = ['host' => 'localhost', 'username' => '{{db.user}}', 'password' => $in[0], 'dbname' => '{{db.name}}',
+                'tables_prefix' => 'matomo_', 'adapter' => 'PDO\MYSQL', 'port' => '3306', 'schema' => 'Mysql', 'type' => 'InnoDB'];
+            $config->database['charset'] = DbHelper::getDefaultCharset();
+            $config->database['collation'] = DbHelper::getDefaultCollationForCharset($config->database['charset']);
+            $config->forceSave();
+            DbHelper::checkDatabaseVersion();
+            exit(0);
+        }
+
+        [$login, $pass, $email, $site, $siteurl] = array_pad($in, 5, '');
+        register_shutdown_function(function () { @unlink(__FILE__); });
+        Manager::getInstance()->loadPluginTranslations();
+        Manager::getInstance()->loadActivatedPlugins();
+        DbHelper::createTables();
+        DbHelper::createAnonymousUser();
+        DbHelper::recordInstallVersion();
+        Access::doAsSuperUser(function () {
+            $u = new Updater();
+            $c = $u->getComponentUpdates();
+            if (!empty($c)) {
+                $u->updateComponents($c);
+            }
+        });
+        Updater::recordComponentSuccessfullyUpdated('core', Version::VERSION);
+        Manager::getInstance()->installLoadedPlugins();
+        Access::doAsSuperUser(function () use ($login, $pass, $email, $site, $siteurl) {
+            \Piwik\Plugins\UsersManager\API::getInstance()->addUser($login, $pass, $email);
+            (new \Piwik\Plugins\UsersManager\UserUpdater())->setSuperUserAccessWithoutCurrentPassword($login, true);
+            \Piwik\Plugins\SitesManager\API::getInstance()->addSite($site, $siteurl, 0);
+        });
+        \Piwik\Plugins\Installation\ServerFilesGenerator::createFilesForSecurity();
+        unset($config->General['installation_in_progress'], $config->General['installation_first_accessed']);
+        $config->forceSave();
+        echo "Matomo is installed\n";
+  - argv: [php, .xcp-install.php, config]
+    stdin: "{{db.password}}\n"
+  - argv: [php, .xcp-install.php, install]
+    stdin: "{{admin_user}}\n{{admin_password}}\n{{admin_email}}\n{{site_name}}\n{{site_url}}\n"
+cron:
+  schedule: "5 * * * *"
+  argv: [php, console, core:archive]
+version_check:
+  - argv: [php, -r, 'preg_match("/VERSION = .([0-9.]+)/", file_get_contents("core/Version.php"), $m); echo $m[1] ?? "", "\n";']

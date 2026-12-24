@@ -33,6 +33,7 @@ APPS = {
     "drupal": ({"site_name": "E2E Drupal", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Drupal"),
     "dolibarr": ({"admin_user": "boss", "admin_password": ADMIN_PW}, "/", 'name="username"'),
     "mybb": ({"board_name": "E2E Forum", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}, "/", "E2E Forum"),
+    "matomo": ({"admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com", "site_name": "E2E Site", "site_url": "https://example.com"}, "/index.php?module=Login", "form_nonce"),
 }
 only = [x for x in os.environ.get("XCP_E2E_APPS", "").split(",") if x]
 
