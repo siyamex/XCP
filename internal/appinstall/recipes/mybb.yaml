@@ -1,0 +1,48 @@
+# MyBB (USR-APP-01, ADR-0192): a discussion forum. The release zip, pinned by a SHA-256 computed from the https download (none is
+# published), holds the forum in Upload/, which the first step moves up, removing the documentation. MyBB's installer is a series
+# of web pages, each a function of install/index.php picked by the form's "action"; the next steps run them one by one from the
+# command line with the form's fields set as if posted, each in a process of its own. Everything a person typed and both passwords
+# come from standard input, never from the PHP code or a command line. Each page ends by asking for the next one, so a shutdown
+# function looks for that; the last one must leave install/lock. The last step removes install/, as MyBB asks.
+id: mybb
+name: MyBB
+category: Community
+tags: [forum, community, discussion]
+version: "1.8.41"
+php_min: "7.4"
+php_ext: [mysqli, xml, mbstring, gd]
+description: "A discussion forum with boards, threads, private messages and moderation."
+homepage: https://mybb.com/
+admin_path: "/admin/"
+archive:
+  url: https://github.com/mybb/mybb/releases/download/mybb_1841/mybb_1841.zip
+  sha256: 48cc76e9e1146ea052756575991f43f51a634f125eea06d05ce9041b03eedeaa
+database: mysql
+inputs:
+  - name: board_name
+    label: Forum name
+    default: My forum
+    pattern: '^[^<>"$`{}\\\x00-\x1f]{1,100}$'
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,30}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+  - name: admin_email
+    label: Administrator email
+    pattern: email
+install:
+  - argv: [php, -r, 'umask(022); is_dir("Upload") or exit(1); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } foreach (scandir(".") as $e) { if (!in_array($e, [".", "..", "Upload"], true)) rm_tree($e); } foreach (scandir("Upload") as $e) { if ($e !== "." && $e !== "..") rename("Upload/$e", $e) or exit(1); } rmdir("Upload") or exit(1); touch("inc/config.php") && chmod("inc/config.php", 0600) or exit(1);']
+  - argv: [php, -r, 'umask(022); $l = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN))); chdir("install") or exit(1); $_SERVER["REQUEST_METHOD"] = "POST"; $_POST = $_REQUEST = ["action" => "create_tables", "dbengine" => "mysqli", "config" => ["mysqli" => ["dbhost" => "localhost", "dbuser" => "{{db.user}}", "dbpass" => $l[0], "dbname" => "{{db.name}}", "tableprefix" => "mybb_", "encoding" => "utf8mb4"]]]; ob_start(); register_shutdown_function(function () { $o = ""; while (ob_get_level() > 0) { $o = (string) ob_get_clean() . $o; } if (!(str_contains($o, "name=\"action\" value=\"populate_tables\""))) { echo substr(strip_tags($o), -2000); exit(1); } }); require "index.php";']
+    stdin: "{{db.password}}\n"
+  - argv: [php, -r, 'umask(022); $l = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN))); chdir("install") or exit(1); $_SERVER["REQUEST_METHOD"] = "POST"; $_POST = $_REQUEST = ["action" => "populate_tables"]; ob_start(); register_shutdown_function(function () { $o = ""; while (ob_get_level() > 0) { $o = (string) ob_get_clean() . $o; } if (!(str_contains($o, "name=\"action\" value=\"templates\""))) { echo substr(strip_tags($o), -2000); exit(1); } }); require "index.php";']
+  - argv: [php, -r, 'umask(022); $l = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN))); chdir("install") or exit(1); $_SERVER["REQUEST_METHOD"] = "POST"; $_POST = $_REQUEST = ["action" => "templates"]; ob_start(); register_shutdown_function(function () { $o = ""; while (ob_get_level() > 0) { $o = (string) ob_get_clean() . $o; } if (!(str_contains($o, "name=\"action\" value=\"configuration\""))) { echo substr(strip_tags($o), -2000); exit(1); } }); require "index.php";']
+  - argv: [php, -r, 'umask(022); $l = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN))); chdir("install") or exit(1); $_SERVER["REQUEST_METHOD"] = "POST"; $_POST = $_REQUEST = ["action" => "adminuser", "bbname" => $l[0], "bburl" => "{{url}}", "websitename" => $l[0], "websiteurl" => "{{url}}/", "cookiedomain" => "", "cookiepath" => "{{urlpath}}/", "contactemail" => $l[1]]; ob_start(); register_shutdown_function(function () { $o = ""; while (ob_get_level() > 0) { $o = (string) ob_get_clean() . $o; } if (!(str_contains($o, "name=\"action\" value=\"final\""))) { echo substr(strip_tags($o), -2000); exit(1); } }); require "index.php";']
+    stdin: "{{board_name}}\n{{admin_email}}\n"
+  - argv: [php, -r, 'umask(022); $l = array_map(fn ($v) => rtrim($v, "\r"), explode("\n", (string) stream_get_contents(STDIN))); chdir("install") or exit(1); $_SERVER["REQUEST_METHOD"] = "POST"; $_POST = $_REQUEST = ["action" => "final", "adminuser" => $l[0], "adminpass" => $l[1], "adminpass2" => $l[1], "adminemail" => $l[2]]; ob_start(); register_shutdown_function(function () { $o = ""; while (ob_get_level() > 0) { $o = (string) ob_get_clean() . $o; } if (!(is_file("lock"))) { echo substr(strip_tags($o), -2000); exit(1); } }); require "index.php";']
+    stdin: "{{admin_user}}\n{{admin_password}}\n{{admin_email}}\n"
+  - argv: [php, -r, 'umask(022); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } rm_tree("install"); exit(is_dir("install") ? 1 : 0);']
+version_check:
+  - argv: [php, -r, 'preg_match("/public .version = .([0-9.]+)/", file_get_contents("inc/class_core.php"), $m); echo $m[1] ?? "", "\n";']
