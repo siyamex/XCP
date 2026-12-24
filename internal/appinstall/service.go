@@ -4,11 +4,13 @@
 package appinstall
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path"
 	"slices"
@@ -370,6 +372,49 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	values["rand.a"], values["rand.b"] = randomString(32), randomString(32)
 	return s.start(ctx, c, p, a, r, i, r.Install, values, JobInstall, stepsPayload{},
 		map[string]any{"recipe": r.ID, "version": r.Version, "folder": i.Folder})
+}
+
+// CanAutoInstall tells whether a package may name the app to install on new accounts (ADR-0189).
+func (s *Service) CanAutoInstall(id string) bool {
+	r := s.recipe(id)
+	return r != nil && r.AutoInstall
+}
+
+// AutoInstall installs the app the account's package names on its primary domain, once, when the account is first active (ADR-0189). It
+// installs as the account's own login, so the account needs the apps feature and room for a database like any install; secrets are
+// made at random and the email is the account's. The result is "" when the package names no app.
+func (s *Service) AutoInstall(ctx context.Context, a *store.Account) (string, error) {
+	lim, _, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
+	if err != nil || lim.AutoApp == "" {
+		return "", err
+	}
+	r := s.recipe(lim.AutoApp)
+	if r == nil || !r.AutoInstall {
+		return "", fmt.Errorf("the package names %q, which the installer cannot set up on its own", lim.AutoApp)
+	}
+	l, err := s.db.AccountLogin(ctx, a.ID)
+	if err != nil {
+		return "", err
+	}
+	ds, err := s.db.ListDomains(ctx, a.ID)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(ds, func(d store.Domain) bool { return d.Kind == store.DomainPrimary })
+	if i < 0 {
+		return "", errors.New("the account has no primary domain")
+	}
+	in := map[string]string{}
+	for _, x := range r.Inputs {
+		switch {
+		case x.Secret:
+			in[x.Name] = randomString(24)
+		case x.Pattern == "email":
+			in[x.Name] = cmp.Or(a.Email, "admin@"+a.PrimaryDomain)
+		}
+	}
+	v, err := s.Install(ctx, auth.Client{}, &auth.Principal{Login: l, Session: &store.Session{}}, a.ID, InstallInput{Recipe: r.ID, DomainID: ds[i].ID, Inputs: in})
+	return v.ID, err
 }
 
 // place checks the domain and folder an app goes into, and fills its address into values (url, origin, urlpath).

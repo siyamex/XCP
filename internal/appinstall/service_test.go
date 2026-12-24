@@ -357,6 +357,51 @@ func TestInstaller(t *testing.T) {
 	if n, err := s.Outdated(ctx); n != 1 || err != nil {
 		t.Errorf("outdated: %d %v", n, err)
 	}
+
+	// A package that installs WordPress on new accounts: on the primary domain, as the account's login, with its email.
+	if !s.CanAutoInstall("wordpress") || s.CanAutoInstall("opencart") || s.CanAutoInstall("nope") {
+		t.Error("which apps a package may install")
+	}
+	err = db.Tx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(
+			store.InsertAccount(ctx, tx, &store.Account{ID: "carol", Username: "carol", UID: 10010, PackageID: "PFA", PrimaryDomain: "carol.example", Email: "carol@example.net", Status: store.AccountActive}),
+			store.InsertDomain(ctx, tx, &store.Domain{ID: "D6", AccountID: "carol", Name: "carol.example", Kind: store.DomainPrimary, DocRoot: "public_html"}),
+			store.CreateLogin(ctx, tx, &store.Login{ID: "Lcarol", Username: "carol", Role: store.RoleUser, PasswordHash: "x", AccountID: "carol"}),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	carol, _ := db.AccountByID(ctx, "carol")
+	if id, err := s.AutoInstall(ctx, carol); id != "" || err != nil {
+		t.Errorf("a package without an app: %q %v", id, err)
+	}
+	if _, err := db.W.ExecContext(ctx, `UPDATE packages SET limits = '{"auto_app":"wordpress"}' WHERE id = 'PFA'`); err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.AutoInstall(ctx, carol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auto, _ := store.AppInstallByID(ctx, db.R, id)
+	if auto == nil || auto.Recipe != "wordpress" || auto.Folder != "public_html" || auto.URL != "http://carol.example" {
+		t.Fatalf("auto install: %+v", auto)
+	}
+	for range 300 {
+		if i, _ := store.AppInstallByID(ctx, db.R, id); i.Status != store.InstallInstalling {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	var carolRun *agentv1.RecipeRunRequest
+	for _, r := range fake.RecipeRuns() {
+		if r.GetUsername() == "carol" && r.GetArchive() != nil {
+			carolRun = r
+		}
+	}
+	if carolRun == nil || !strings.Contains(strings.Join(carolRun.GetSteps()[1].GetArgv(), " "), "--admin_email=carol@example.net") || len(carolRun.GetSteps()[1].GetStdin()) != 24 {
+		t.Errorf("auto install run: %v", carolRun)
+	}
 }
 
 type fakeCron struct {

@@ -48,5 +48,7 @@ clone:
 update:
   - argv: [wp, core, update]
   - argv: [wp, core, update-db]
+# A package may install it on new accounts; the customer sets its admin password in the WordPress manager (ADR-0189).
+auto_install: true
 version_check:
   - argv: [wp, core, version]

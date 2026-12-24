@@ -125,6 +125,7 @@ func TestPackageLifecycle(t *testing.T) {
 		"limits.php_versions": {Name: "P", FeatureListID: fl.ID, Limits: Limits{PHPVersions: []string{"8.3", "latest"}}},
 		"limits.cpu_percent":  {Name: "P", FeatureListID: fl.ID, Limits: Limits{CPUPercent: i64(3)}},
 		"feature_list_id":     {Name: "P", FeatureListID: "nope"},
+		"limits.auto_app":     {Name: "P", FeatureListID: fl.ID, Limits: Limits{AutoApp: "wordpress"}}, // no installer says it may
 	}
 	for fieldName, in := range bad {
 		_, err := s.SavePackage(ctx, client, admin, "", in)
@@ -146,6 +147,14 @@ func TestPackageLifecycle(t *testing.T) {
 		t.Fatalf("unlimited must serialise as null: %s", raw)
 	}
 
+	s.UseAutoApps(func(id string) bool { return id == "wordpress" })
+	if _, err := s.SavePackage(ctx, client, admin, p.ID, PackageInput{Name: "Gold", FeatureListID: fl.ID, Limits: Limits{AutoApp: "opencart"}}); err == nil {
+		t.Fatal("saved an app the installer cannot set up on its own")
+	}
+	if q, err := s.SavePackage(ctx, client, admin, p.ID, PackageInput{Name: "Gold", FeatureListID: fl.ID, Limits: Limits{AutoApp: "wordpress"}}); err != nil || q.Limits.AutoApp != "wordpress" {
+		t.Fatalf("auto app: %+v, %v", q.Limits, err)
+	}
+
 	_, err = s.SavePackage(ctx, client, admin, "", PackageInput{Name: "Gold", FeatureListID: fl.ID})
 	wantConflict(t, err, "name_taken")
 
@@ -163,8 +172,8 @@ func TestPackageLifecycle(t *testing.T) {
 	if err := s.DeleteFeatureList(ctx, client, admin, fl.ID); err != nil {
 		t.Fatalf("delete unused list: %v", err)
 	}
-	// create list, create package, delete package, delete list
-	if n, err := rec.Verify(ctx); err != nil || n != 4 {
+	// create list, create package, update package, delete package, delete list
+	if n, err := rec.Verify(ctx); err != nil || n != 5 {
 		t.Fatalf("audit: %d entries, %v", n, err)
 	}
 }

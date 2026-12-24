@@ -10,7 +10,7 @@ import { bytes } from "./UsagePage";
 import { PackageTransferCard } from "./PackageTransferCard";
 
 type Limits = components["schemas"]["Limits"];
-type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip">;
+type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip" | "auto_app">;
 
 const groups: Record<string, NumericLimit[]> = {
   storage: ["disk_mb", "inodes", "bandwidth_mb"],
@@ -160,6 +160,8 @@ export function PackageEditPage() {
   const [shell, setShell] = useState<"none" | "jailed" | "full">("none");
   const [php, setPhp] = useState("");
   const [dedicatedIp, setDedicatedIp] = useState(false);
+  const [autoApp, setAutoApp] = useState("");
+  const catalog = useQuery({ queryKey: ["app-catalog"], queryFn: () => unwrap(api.GET("/app-catalog")) });
 
   useEffect(() => {
     const p = existing.data;
@@ -172,6 +174,7 @@ export function PackageEditPage() {
     setShell(p.limits.shell ?? "none");
     setPhp((p.limits.php_versions ?? []).join(", "));
     setDedicatedIp(!!p.limits.dedicated_ip);
+    setAutoApp(p.limits.auto_app ?? "");
   }, [existing.data]);
 
   useEffect(() => {
@@ -179,7 +182,7 @@ export function PackageEditPage() {
   }, [isNew, featureListId, lists.data]);
 
   const body = () => {
-    const limits: Limits = { shell, dedicated_ip: dedicatedIp, php_versions: php.split(/[\s,]+/).filter(Boolean) };
+    const limits: Limits = { shell, dedicated_ip: dedicatedIp, auto_app: autoApp, php_versions: php.split(/[\s,]+/).filter(Boolean) };
     for (const keys of Object.values(groups)) {
       for (const k of keys) {
         const v = nums[k]?.trim();
@@ -263,6 +266,14 @@ export function PackageEditPage() {
             <input type="checkbox" checked={dedicatedIp} onChange={(e) => setDedicatedIp(e.target.checked)} />
             {t("packages.limits.dedicated_ip")}
           </label>
+          <Field id="auto_app" label={t("packages.limits.auto_app")}>
+            <select id="auto_app" value={autoApp} onChange={(e) => setAutoApp(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              <option value="">{t("packages.autoAppNone")}</option>
+              {catalog.data?.items.filter((r) => r.auto_install).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            <p className="text-xs text-slate-500">{t("packages.limits.auto_app_hint")}</p>
+          </Field>
         </div>
       </Card>
       <div className="flex gap-2">

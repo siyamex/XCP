@@ -47,6 +47,9 @@ type Recipe struct {
 	Clone     []Step `yaml:"clone" json:"-"`
 	// Cron is a job the app needs, made in the account's cron jobs after the install and removed with it (ADR-0187).
 	Cron *Cron `yaml:"cron" json:"-"`
+	// AutoInstall: a package may install the app on new accounts (ADR-0189). Every input has a default, is a secret (made at random)
+	// or is the account's email, and the customer can take the app over without its password (WordPress: the WordPress manager).
+	AutoInstall bool `yaml:"auto_install" json:"auto_install,omitempty"`
 }
 
 // Archive is the pinned download.
@@ -222,6 +225,9 @@ func (r *Recipe) check() error {
 		if err := r.checkSteps(what, steps); err != nil {
 			return fmt.Errorf("recipe %s: %w", r.ID, err)
 		}
+	}
+	if r.AutoInstall && slices.ContainsFunc(r.Inputs, func(in Input) bool { return in.Default == "" && !in.Secret && in.Pattern != "email" }) {
+		return fmt.Errorf("recipe %s: auto_install needs a default for every input that is not a secret or the email", r.ID)
 	}
 	if r.Cron != nil {
 		if r.Cloneable { // shortcut: a copy gets no cron job of its own yet; add one to cloneJob when a cloneable app needs it

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "XCP",
-    "loading": "LoadingÖ"
+    "loading": "Loading‚Ä¶"
   },
   "common": {
     "save": "Save",
@@ -207,6 +207,7 @@
     "empty": "No packages yet.",
     "serverDefault": "Server default",
     "unlimitedHint": "Leave a field empty for unlimited.",
+    "autoAppNone": "None",
     "groups": {
       "storage": "Storage and traffic",
       "domains": "Domains",
@@ -238,7 +239,9 @@
       "shell": "Shell access",
       "php_versions": "PHP versions",
       "php_versions_hint": "Comma-separated, like 8.2, 8.3. Empty: all installed versions.",
-      "dedicated_ip": "Dedicated IP address"
+      "dedicated_ip": "Dedicated IP address",
+      "auto_app": "Install an app on new accounts",
+      "auto_app_hint": "Set up on the primary domain when an account is made, with the account's email as the admin. The customer signs in with a password reset from the app."
     },
     "shell": {
       "none": "No shell",
@@ -425,7 +428,7 @@
     "impersonateGo": "Sign in as customer"
   },
   "job": {
-    "running": "Working on itÖ",
+    "running": "Working on it‚Ä¶",
     "succeeded": "Done.",
     "failed": "Failed: {{error}}"
   },
@@ -571,7 +574,7 @@
       "off": "Not signed",
       "enable": "Sign the zone",
       "disable": "Stop signing",
-      "signing": "Making the keyÖ",
+      "signing": "Making the key‚Ä¶",
       "ds": "DS record for your registrar",
       "dsHelp": "Add it at the registrar (often under DNSSEC or DS records). Until then, nothing changes for visitors.",
       "confirmOff": "Remove the DS record at your registrar first, and wait a day: otherwise the domain stops resolving. Stop signing now?"
@@ -586,7 +589,7 @@
     "bulkMail": {
       "title": "Email routing for all zones",
       "help": "Gives every zone on this server the same email routing, replacing what was chosen for each zone. Automatic follows each zone's MX records.",
-      "confirm": "Set the email routing of every zone to ì{{routing}}î?",
+      "confirm": "Set the email routing of every zone to ‚Äú{{routing}}‚Äù?",
       "done": "{{zones}} zones changed."
     },
     "bulk": {
@@ -643,7 +646,7 @@
       "title": "Check from the internet",
       "help": "Asks the name servers your domain is registered with, and two public resolvers, what they answer, and compares it with the records here. Public resolvers can show older answers until the time to live runs out.",
       "run": "Check now",
-      "running": "CheckingÖ",
+      "running": "Checking‚Ä¶",
       "delegation": "Registered name servers:",
       "delegationFix": "Set the name servers at your domain's registrar to: {{names}}",
       "here": "Here",
@@ -782,7 +785,7 @@
     "cpu": "CPU",
     "cores": "{{n}} cores",
     "load": "Load",
-    "load5": "5 min {{a}} ∑ 15 min {{b}}",
+    "load5": "5 min {{a}} ¬∑ 15 min {{b}}",
     "memory": "Memory",
     "ofTotal": "of {{total}}",
     "swap": "swap {{used}} of {{total}}",
@@ -798,7 +801,7 @@
     "account": "Account",
     "diskUsed": "Disk used",
     "atLeast": "(at least)",
-    "measuring": "measuringÖ",
+    "measuring": "measuring‚Ä¶",
     "noAccounts": "No accounts yet.",
     "measured": "Measured {{ago}} ago",
     "topProcesses": "Busiest processes",
@@ -1004,7 +1007,7 @@
     "status": "Status",
     "manual": "Yours",
     "scheduled": "Scheduled",
-    "running": "Being madeÖ",
+    "running": "Being made‚Ä¶",
     "ok": "Ready",
     "failed": "Failed",
     "download": "Download",
@@ -1141,7 +1144,7 @@
     "slowLog": "PHP slow log",
     "lines": "How many lines",
     "lastLines": "Last {{n}} lines",
-    "search": "Only lines withÖ",
+    "search": "Only lines with‚Ä¶",
     "show": "Show",
     "refresh": "Refresh",
     "download": "Download the whole log",
@@ -1665,7 +1668,7 @@
     "confirmRestore": "Put {{path}} back? Only do this if you are sure it is harmless.",
     "confirmDelete": "Delete {{path}} for good?",
     "scans": "Last scans",
-    "running": "runningÖ",
+    "running": "running‚Ä¶",
     "failed": "failed: {{message}}",
     "done": "{{found}} found, {{errors}} not readable",
     "scheduled": "scheduled"
@@ -1728,7 +1731,7 @@
     "confirmDelete": "Delete {{name}} from the import folder?",
     "noFiles": "No backup in /var/backups/xcp-import yet.",
     "inspect": "Read",
-    "reading": "Reading the backupÖ",
+    "reading": "Reading the backup‚Ä¶",
     "contents": "{{user}}: {{domain}} ({{source}})",
     "domains": "Domains",
     "databases": "Databases",
@@ -1755,7 +1758,7 @@
     "none": "No WordPress site found.",
     "installed": "installed here",
     "manage": "Manage",
-    "reading": "Reading the site's stateÖ",
+    "reading": "Reading the site's state‚Ä¶",
     "address": "Address",
     "coreUpdate": "Update WordPress",
     "pluginsUpdate": "Update plugins ({{n}})",
@@ -1851,7 +1854,7 @@
     "restart": "Restart",
     "installNode": "npm install",
     "installPython": "Install requirements",
-    "installing": "Installing the dependenciesÖ",
+    "installing": "Installing the dependencies‚Ä¶",
     "logs": "Logs",
     "hideLogs": "Hide logs",
     "noLogs": "Nothing logged yet.",
@@ -1897,7 +1900,7 @@
     "action": "Action",
     "folder": "Folder",
     "run": "Run",
-    "running": "RunningÖ",
+    "running": "Running‚Ä¶",
     "ok": "Done.",
     "failed": "It ended with exit code {{code}}.",
     "noOutput": "(no output)",
@@ -1942,7 +1945,7 @@
     "updater": "Signature updates",
     "signatures_one": "Signatures version {{version}} ({{count}} signature), updated {{date}}",
     "signatures_other": "Signatures version {{version}} ({{count}} signatures), updated {{date}}",
-    "downloading": "Downloading the first signaturesÖ"
+    "downloading": "Downloading the first signatures‚Ä¶"
   },
   "mariadb": {
     "title": "MariaDB settings",
@@ -1973,7 +1976,7 @@
     "help": "Your values win over the preset; leave a field empty to keep the preset's or MariaDB's. Applying restarts MariaDB, which ends open connections for a few seconds; if it does not start, the old settings come back. Values in amber differ from what MariaDB uses now.",
     "confirm": "Applying restarts MariaDB: open database connections end for a few seconds. Continue?",
     "apply": "Apply and restart MariaDB",
-    "restarting": "Restarting MariaDBÖ",
+    "restarting": "Restarting MariaDB‚Ä¶",
     "saved": "Saved. MariaDB restarted with the new settings."
   },
   "sslStore": {
@@ -2158,7 +2161,7 @@
     "on": "on",
     "off": "off",
     "check": "Check the zones",
-    "checking": "CheckingÖ",
+    "checking": "Checking‚Ä¶",
     "switchOff": "Switch off",
     "switchOn": "Switch on",
     "confirmDelete": "Remove the secondary {{name}}?",
@@ -2501,7 +2504,7 @@
     "make": "Make a link",
     "revoke": "End now",
     "invalid": "This support link is not valid any more. Ask for a new one.",
-    "opening": "Opening the support linkÖ",
+    "opening": "Opening the support link‚Ä¶",
     "col": { "note": "Note", "areas": "Areas", "state": "State", "expires": "Ends" },
     "states": { "waiting": "not opened yet", "in_use": "in use", "ended": "ended", "expired": "expired, not opened", "revoked": "ended by you" }
   },
@@ -2522,7 +2525,7 @@
     "allSites": "All of the account's websites",
     "size": "{{used}} of {{max}} bytes",
     "check": "Check and save",
-    "checking": "CheckingÖ",
+    "checking": "Checking‚Ä¶",
     "saved": "Saved. Apache was reloaded."
   },
   "logRotation": {
@@ -2553,7 +2556,7 @@
       "confirm": "Switching restarts Apache: websites are unreachable for a few seconds. Continue?",
       "notInstalled": "Nginx is not installed: run xcp-install again.",
       "state": "Nginx is {{state}}.",
-      "switching": "SwitchingÖ"
+      "switching": "Switching‚Ä¶"
     },
     "title": "Web server",
     "apache": "Apache",
@@ -2793,7 +2796,7 @@
     "searchPages": "Search for pages",
     "found": "Found",
     "kinds": { "account": "Account", "domain": "Domain", "mailbox": "Mailbox", "forwarder": "Forwarder", "database": "Database", "db_user": "DB user", "ftp": "FTP", "cron": "Cron job", "app": "Installed app" },
-    "noMatch": "No tool matches ì{{q}}î.",
+    "noMatch": "No tool matches ‚Äú{{q}}‚Äù.",
     "view": {
       "tools": "Tools",
       "overview": "Overview"
@@ -3813,7 +3816,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "nothing": "nothing yet",
-    "stats": "{{referrals}} referred ∑ earned, not yet paid: {{pending}} ∑ paid to you: {{paid}}",
+    "stats": "{{referrals}} referred ¬∑ earned, not yet paid: {{pending}} ¬∑ paid to you: {{paid}}",
     "status": { "pending": "not yet paid", "paid": "paid" },
     "adminTitle": "Affiliates",
     "adminHelp": "Customers can get a link to the store and earn this percent of what the people they refer pay, before tax. 0 turns it off. You pay them by hand and mark it paid below.",
@@ -3952,7 +3955,7 @@
     "reason": "Reason",
     "addCredit": "Add",
     "newInvoice": "New invoice",
-    "linePlaceholder": "Setup, migration, extra workÖ",
+    "linePlaceholder": "Setup, migration, extra work‚Ä¶",
     "addLine": "Add a line",
     "dueDays": "Due in days",
     "sendInvoice": "Send invoice ({{cur}})",

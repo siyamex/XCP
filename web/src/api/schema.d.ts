@@ -11266,6 +11266,8 @@ export interface components {
             /** @description Allowed PHP versions; empty means all installed. */
             php_versions?: string[];
             dedicated_ip?: boolean;
+            /** @description An app (an app-catalog id with auto_install) installed on the primary domain of each new account; empty for none (ADR-0189) */
+            auto_app?: string;
         };
         Package: {
             id: string;
@@ -11696,6 +11698,8 @@ export interface components {
             can_update: boolean;
             /** @description An install of it can be copied to another folder (ADR-0180) */
             can_clone?: boolean;
+            /** @description A package may install it on new accounts with no questions asked (ADR-0189) */
+            auto_install?: boolean;
             inputs: {
                 name: string;
                 label: string;

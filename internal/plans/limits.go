@@ -34,6 +34,7 @@ type Limits struct {
 	Shell        string   `json:"shell"`        // none, jailed, full
 	PHPVersions  []string `json:"php_versions"` // empty: every version installed on the server
 	DedicatedIP  bool     `json:"dedicated_ip"`
+	AutoApp      string   `json:"auto_app"` // an app installed on the primary domain of each new account (ADR-0189); "" none
 }
 
 // Shell access levels.
@@ -46,7 +47,10 @@ const (
 // MaxLimit bounds every numeric limit (about 9 PB in MB; far above any real value).
 const MaxLimit = 1 << 33
 
-var phpVersionRe = regexp.MustCompile(`^[5-9]\.[0-9]$`)
+var (
+	phpVersionRe = regexp.MustCompile(`^[5-9]\.[0-9]$`)
+	autoAppRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+)
 
 // Normalize fills defaults and validates. The error names the bad field.
 func (l *Limits) Normalize() error {
@@ -80,6 +84,9 @@ func (l *Limits) Normalize() error {
 		if !phpVersionRe.MatchString(v) {
 			return field("limits.php_versions", validate.CodeFormat, fmt.Sprintf("%q is not a PHP version like 8.3", v))
 		}
+	}
+	if l.AutoApp != "" && !autoAppRe.MatchString(l.AutoApp) {
+		return field("limits.auto_app", validate.CodeFormat, "not an app of the installer")
 	}
 	slices.Sort(l.PHPVersions)
 	l.PHPVersions = slices.Compact(l.PHPVersions)

@@ -55,9 +55,13 @@ type PackageInput struct {
 
 // Service manages packages and feature lists.
 type Service struct {
-	db    *store.DB
-	audit *audit.Recorder
+	db       *store.DB
+	audit    *audit.Recorder
+	autoApps func(id string) bool
 }
+
+// UseAutoApps sets which apps a package may install on new accounts (ADR-0189); without it none may.
+func (s *Service) UseAutoApps(f func(id string) bool) { s.autoApps = f }
 
 // NewService returns a plans service.
 func NewService(db *store.DB, rec *audit.Recorder) *Service { return &Service{db: db, audit: rec} }
@@ -392,6 +396,9 @@ func (s *Service) SavePackage(ctx context.Context, c auth.Client, p *auth.Princi
 	}
 	if err := in.Limits.Normalize(); err != nil {
 		return Package{}, err
+	}
+	if in.Limits.AutoApp != "" && (s.autoApps == nil || !s.autoApps(in.Limits.AutoApp)) {
+		return Package{}, field("limits.auto_app", validate.CodeFormat, "not an app the installer can set up on its own")
 	}
 	if _, err := s.featureList(ctx, p, in.FeatureListID); errors.Is(err, store.ErrNotFound) {
 		return Package{}, &validate.Error{Field: "feature_list_id", Code: validate.CodeFormat, Message: "no such feature list"}

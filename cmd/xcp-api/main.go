@@ -297,10 +297,14 @@ func serve(args []string) error {
 	stf := staff.NewService(a.DB, a.Audit, a.Auth, httpapi.StaffAreaList)
 	whs := webhooks.NewService(a.DB, a.Audit, queue, a.Box, a.Plans, a.Log)
 	whs.UseDisk(diskUse)
-	accts.OnActivated(func(ctx context.Context, a *store.Account) {
-		msgs.OnActivated(ctx, a)
-		whs.Emit(ctx, a, webhooks.EventCreated, nil)
+	accts.OnActivated(func(ctx context.Context, acct *store.Account) {
+		msgs.OnActivated(ctx, acct)
+		whs.Emit(ctx, acct, webhooks.EventCreated, nil)
+		if _, err := installer.AutoInstall(ctx, acct); err != nil { // the account is made; the customer can install the app themselves
+			a.Log.Warn("the package's app was not installed", "account", acct.Username, "err", err)
+		}
 	})
+	a.Plans.UseAutoApps(installer.CanAutoInstall)
 	accts.OnStatus(func(ctx context.Context, a *store.Account, kind, reason string) {
 		msgs.AccountEvent(ctx, a, kind, reason)
 		switch kind {
