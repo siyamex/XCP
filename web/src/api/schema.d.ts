@@ -1684,7 +1684,7 @@ export interface paths {
         };
         /**
          * The caller's webhooks (admins and resellers)
-         * @description RSL-DEV-02, ADR-0105. A webhook gets a signed POST when something happens to one of the caller's accounts: an admin's webhooks are about the admin's own accounts, a reseller's about its customers. events lists the names a webhook may ask for.
+         * @description RSL-DEV-02, ADR-0105. A webhook gets a signed POST when something happens to one of the caller's accounts: an admin's webhooks are about the admin's own accounts, a reseller's about its customers. order.paid and invoice.overdue are about the caller's store (ADR-0190): data has the order. events lists the names a webhook may ask for.
          */
         get: operations["listWebhooks"];
         put?: never;
@@ -9779,7 +9779,7 @@ export interface components {
         WebhookInput: {
             /** @example https://billing.example.com/xcp-hook */
             url?: string;
-            events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic")[];
+            events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic" | "order.paid" | "invoice.overdue")[];
             enabled?: boolean;
             rotate_secret?: boolean;
         };

@@ -128,6 +128,10 @@ func TestInvoicesBeforeTheEndRemindersAndCredit(t *testing.T) {
 	if err != nil || len(mine.Invoices) != 1 || len(mine.Credit) != 0 {
 		t.Fatalf("billing: %+v %v", mine, err)
 	}
+	events := make(chan string, 10)
+	r.s.UseEvents(func(_ context.Context, sid, ev string, d map[string]any) {
+		events <- fmt.Sprintf("%q %s %v %v %v", sid, ev, d["order_id"] == open[0], d["days_late"], d["kind"])
+	})
 	// On the due date and three days late: one reminder each, never twice.
 	r.s.now = func() time.Time { return until.Add(time.Hour) }
 	_, _ = r.s.renewalsJob(ctx, nil, quiet{})
@@ -140,6 +144,15 @@ func TestInvoicesBeforeTheEndRemindersAndCredit(t *testing.T) {
 	// Paid by card for the rest.
 	if err := r.hook(completed("evt_ivy2", open[0], "cs_"+fmt.Sprint(len(r.forms)), 200, "usd")); err != nil {
 		t.Fatal(err)
+	}
+	_ = r.hook(completed("evt_ivy2", open[0], "cs_"+fmt.Sprint(len(r.forms)), 200, "usd")) // replayed: no second event
+	r.s.UseEvents(nil)
+	var got []string
+	for len(events) > 0 {
+		got = append(got, <-events)
+	}
+	if strings.Join(got, "|") != `"" invoice.overdue true 3 <nil>|"" order.paid true <nil> renewal` {
+		t.Fatalf("webhook events: %q", got)
 	}
 	r.waitStatus(open[0], Active)
 	if inv, _ := r.s.Invoice(ctx, open[0]); inv.Method != "stripe" || inv.Number == 0 || inv.CreditMinor != 300 {

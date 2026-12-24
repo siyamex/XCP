@@ -68,6 +68,7 @@ type Service struct {
 	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
 	rdap  *rdap
 	now   func() time.Time
+	event func(ctx context.Context, sellerID, ev string, data map[string]any) // nil: no webhooks (ADR-0190)
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
 	registrarAPI string
@@ -89,6 +90,17 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 		hc:   &http.Client{Timeout: 20 * time.Second},
 		lim:  auth.NewLimiter(20, 10*time.Minute, 10*time.Minute),
 		rdap: &rdap{hc: &http.Client{Timeout: 8 * time.Second}, bootURL: rdapBootstrap},
+	}
+}
+
+// UseEvents sets where store events (order.paid, invoice.overdue) go: the seller's webhooks.
+func (s *Service) UseEvents(f func(ctx context.Context, sellerID, ev string, data map[string]any)) {
+	s.event = f
+}
+
+func (s *Service) emit(ctx context.Context, ev string, data map[string]any) {
+	if s.event != nil {
+		s.event(ctx, sellerOf(ctx), ev, data)
 	}
 }
 
@@ -718,7 +730,9 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 		return nil
 	}
 	ctx = withSeller(ctx, sid)
-	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+	var paid map[string]any // set once the order is paid here, for the webhook after the commit
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		paid = nil
 		if eventID != "" {
 			r, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO stripe_events (id, created_at) VALUES (?, ?)`, eventID, store.FormatTime(s.now()))
 			if err != nil {
@@ -730,7 +744,7 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 		}
 		var o Order
 		var sess string
-		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session, kind, account_id, email FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess, &o.Kind, &o.AccountID, &o.Email); errors.Is(err, sql.ErrNoRows) {
 			return nil // not ours
 		} else if err != nil {
 			return err
@@ -757,8 +771,13 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 			jobs.EnqueueOptions{LockKey: "order:" + orderID, Unique: true, MaxAttempts: 3, CreatedBy: "system"}); err != nil {
 			return err
 		}
+		paid = map[string]any{"order_id": orderID, "kind": o.Kind, "amount_minor": o.AmountMinor, "currency": o.Currency, "method": method, "account_id": o.AccountID, "email": o.Email}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "store.paid", orderID, map[string]any{"stripe_event": eventID}))
 	})
+	if err == nil && paid != nil {
+		s.emit(ctx, "order.paid", paid)
+	}
+	return err
 }
 
 // MarkPaid is the admin saying the money arrived (bank transfer, or Stripe's event never came).

@@ -589,6 +589,9 @@ func (s *Service) remindInvoices(ctx context.Context) (int, error) {
 		if _, err := s.db.W.ExecContext(ctx, `UPDATE orders SET reminded = ? WHERE id = ?`, stage, x.id); err != nil {
 			return sent, err
 		}
+		if stage != "due" {
+			s.emit(ctx, "invoice.overdue", map[string]any{"order_id": x.id, "amount_minor": x.amount, "currency": x.cur, "due_at": due.UTC().Format(time.RFC3339), "days_late": late, "email": x.email})
+		}
 		sent++
 	}
 	return sent, nil

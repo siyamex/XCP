@@ -45,11 +45,13 @@ const (
 	EventTerminated   = "account.terminated"
 	EventQuotaDisk    = "quota.disk"
 	EventQuotaTraffic = "quota.traffic"
+	EventOrderPaid    = "order.paid"      // an order or invoice of the owner's store was paid (ADR-0190)
+	EventOverdue      = "invoice.overdue" // an invoice of the owner's store is 1, 3 or 7 days past due
 	eventTest         = "test"
 )
 
 // Events lists them in display order.
-var Events = []string{EventCreated, EventSuspended, EventUnsuspended, EventTerminated, EventQuotaDisk, EventQuotaTraffic}
+var Events = []string{EventCreated, EventSuspended, EventUnsuspended, EventTerminated, EventQuotaDisk, EventQuotaTraffic, EventOrderPaid, EventOverdue}
 
 // Limits and timings.
 const (
@@ -389,7 +391,16 @@ func (s *Service) payload(id, ev string, a *store.Account, data map[string]any) 
 
 // Emit queues an event for every webhook of the account's owner that asked for it. It never fails the caller.
 func (s *Service) Emit(ctx context.Context, a *store.Account, ev string, data map[string]any) {
-	ws, err := s.db.WebhooksForEvent(ctx, a.OwnerID, ev)
+	s.emit(ctx, a.OwnerID, a, ev, data)
+}
+
+// EmitOwner is Emit for an event of an owner's store, not of an account: "" is the admins', else a reseller's login id.
+func (s *Service) EmitOwner(ctx context.Context, ownerID, ev string, data map[string]any) {
+	s.emit(ctx, ownerID, nil, ev, data)
+}
+
+func (s *Service) emit(ctx context.Context, ownerID string, a *store.Account, ev string, data map[string]any) {
+	ws, err := s.db.WebhooksForEvent(ctx, ownerID, ev)
 	if err != nil {
 		s.log.Warn("webhooks: look up", "event", ev, "err", err)
 		return
