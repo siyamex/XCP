@@ -61,7 +61,8 @@ What is missing for a hosting business:
   - [x] Concrete CMS (ADR-0185);
   - [x] Drupal (ADR-0186);
   - [x] an app may bring a cron job, made and removed with it: Nextcloud, OpenCart (ADR-0187);
-  - [ ] the rest: Matomo, MyBB, Dolibarr (web-only installers), Moodle (5.x serves from public/ with its own routing), PrestaShop (9.x has no
+  - [x] Dolibarr: its install pages also run from the command line (ADR-0191);
+  - [ ] the rest: Matomo, MyBB (web-only installers), Moodle (5.x serves from public/ with its own routing), PrestaShop (9.x has no
     release zip on GitHub; 8.2 runs only up to PHP 8.1); see ADR-0175, ADR-0181 and ADR-0187.
 - [x] B3 **Installed apps**:
   - [x] one list of every install on the account, with its version and a link to the app's admin (ADR-0176);

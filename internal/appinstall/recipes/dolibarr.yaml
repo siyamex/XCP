@@ -1,0 +1,41 @@
+# Dolibarr ERP & CRM (USR-APP-01, ADR-0191): invoices, customers, stock and the like for a small business. GitHub's source archive of
+# the release tag, pinned by a SHA-256 computed from the https download, holds the whole source tree; the site is its htdocs/ folder,
+# which the first step moves up, removing the rest, and next to it a documents/ folder that the web may not open.
+# Dolibarr's install pages also run from the command line, with their answers as arguments. The next step reads both passwords from
+# standard input; each page runs in a process of its own (each ends with exit) with its answers in its argument list, so no command
+# line shows a password: step 1 writes conf/conf.php, step 2 makes the tables, step 5 makes the administrator and the install.lock
+# that shuts the install pages. The pages print HTML and exit 0 on error too, so a shutdown function judges each: steps 1 and 2 show
+# their Next button only when they worked, step 5 leaves the lock. A failed page's text goes to the install's result.
+id: dolibarr
+name: Dolibarr
+category: Business
+tags: [erp, crm, invoices, accounting]
+version: "24.0.4"
+php_min: "8.1"
+php_ext: [mysqli, gd, curl, zip, mbstring, intl, xml]
+description: "ERP and CRM for a small business: customers, quotes, invoices, orders, stock and projects."
+homepage: https://www.dolibarr.org/
+admin_path: "/"
+archive:
+  url: https://github.com/Dolibarr/dolibarr/archive/refs/tags/24.0.4.tar.gz
+  sha256: 6f421cee2420c4dd0046cde69631fc3f1911c12051e1929542fe23dd6c8b7b96
+  strip: 1
+database: mysql
+inputs:
+  - name: admin_user
+    label: Administrator username
+    default: admin
+    pattern: "^[A-Za-z0-9_.-]{3,24}$"
+  - name: admin_password
+    label: Administrator password
+    secret: true
+    max: 128
+install:
+  - argv: [php, -r, 'umask(022); is_dir("htdocs") or exit(1); function rm_tree($p) { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $e) { if ($e !== "." && $e !== "..") rm_tree("$p/$e"); } rmdir($p); } else { unlink($p); } } foreach (scandir(".") as $e) { if (!in_array($e, [".", "..", "htdocs"], true)) rm_tree($e); } foreach (scandir("htdocs") as $e) { if ($e !== "." && $e !== "..") rename("htdocs/$e", $e) or exit(1); } rmdir("htdocs") or exit(1); mkdir("documents", 0700) or exit(1); file_put_contents("documents/.htaccess", "Require all denied\n") or exit(1);']
+  - argv: [php, -r, 'umask(077); touch("conf/conf.php") or exit(1); umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $dir = getcwd(); chdir("install") or exit(1); $_SERVER["argv"] = $argv = ["step1.php", "set", "en_US", $dir, "$dir/documents", "{{url}}", "", "", "mysqli", "localhost", "{{db.name}}", "{{db.user}}", trim($l[0]), "3306", "llx_", "", ""]; $_SERVER["argc"] = $argc = count($argv); ob_start(); register_shutdown_function(function () { $o = (string) ob_get_clean(); if (!str_contains($o, "id=\"nextbutton\"")) { echo substr(strip_tags($o), -2000); exit(1); } }); require "step1.php";']
+    stdin: "{{db.password}}\n"
+  - argv: [php, -r, 'umask(022); chdir("install") or exit(1); $_SERVER["argv"] = $argv = ["step2.php", "set", "en_US"]; $_SERVER["argc"] = $argc = count($argv); ob_start(); register_shutdown_function(function () { $o = (string) ob_get_clean(); if (!str_contains($o, "id=\"nextbutton\"")) { echo substr(strip_tags($o), -2000); exit(1); } }); require "step2.php";']
+  - argv: [php, -r, 'umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $p = rtrim($l[0], "\r"); chdir("install") or exit(1); $_SERVER["argv"] = $argv = ["step5.php", "0", "0", "en_US", "set", "{{admin_user}}", $p, $p, "444"]; $_SERVER["argc"] = $argc = count($argv); ob_start(); register_shutdown_function(function () { $o = (string) ob_get_clean(); if (!is_file("../documents/install.lock")) { echo substr(strip_tags($o), -2000); exit(1); } }); require "step5.php";']
+    stdin: "{{admin_password}}\n"
+version_check:
+  - argv: [php, -r, 'preg_match("/define\(.DOL_VERSION., .([0-9.]+)/", file_get_contents("filefunc.inc.php"), $m); echo $m[1] ?? "", "\n";']
