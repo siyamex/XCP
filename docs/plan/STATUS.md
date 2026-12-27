@@ -424,7 +424,7 @@ Medium:
 Large:
 - [x] USR-APP-06 Git deploy
 - [x] ADM-WEB-01 Nginx → Apache (Nginx in front, ADR-0057); a pure Nginx driver is left for later
-- [ ] Debian and AlmaLinux drivers
+- [~] Debian 12 and 13, AlmaLinux and Rocky 9 (ADR-0157, ADR-0167 to ADR-0169); the AlmaLinux and Debian 13 end-to-end runs are written, not yet run
 
 P3:
 - [x] ADM-DNS-05, USR-DNS-05 DNSSEC (sign, DS records); key rollover left for later
