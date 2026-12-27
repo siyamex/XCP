@@ -410,7 +410,9 @@ func dovecotConfig(rhel, v24 bool) string {
 	if !rhel {
 		return dovecotConf
 	}
-	start := strings.Index(dovecotConf, "passdb {")
-	end := strings.Index(dovecotConf, "userdb {")
-	return dovecotConf[:start] + rhelPassdbs + dovecotConf[end:]
+	// The auth process's 256 MB address-space limit passes to xcp-mailauth, and the Go runtime reserves more at start.
+	conf := strings.Replace(dovecotConf, "service auth {\n", "service auth {\n  vsz_limit = 0\n", 1)
+	start := strings.Index(conf, "passdb {")
+	end := strings.Index(conf, "userdb {")
+	return conf[:start] + rhelPassdbs + conf[end:]
 }

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,12 +30,34 @@ const (
 	rhelRemiRPM    = "https://rpms.remirepo.net/enterprise/remi-release-9.rpm" // Remi's repository definition
 	rhelHTTPDConf  = "/etc/httpd/conf/httpd.conf"
 	rhelXCPInclude = "/etc/httpd/conf.d/zz-xcp.conf"
+	rhelSSLConf    = "/etc/httpd/conf.d/ssl.conf"
 )
 
 func isRHEL() bool { return osinfo.RHEL() }
 
 // remiName is Remi's name of a PHP version: 8.3 is php83.
 func remiName(v string) string { return "php" + strings.ReplaceAll(v, ".", "") }
+
+// rhelAliases are the Debian unit names XCP links to the real ones; systemctl
+// enable and disable refuse a linked name, so they get the real one.
+var rhelAliases = map[string]string{
+	"apache2.service":                "httpd.service",
+	"redis-server.service":           "redis.service",
+	"php" + rhelPHP + "-fpm.service": remiName(rhelPHP) + "-php-fpm.service",
+}
+
+func rhelUnits(args []string) []string {
+	if len(args) == 0 || args[0] != "enable" && args[0] != "disable" {
+		return args
+	}
+	out := slices.Clone(args)
+	for i, a := range out {
+		if name, ok := rhelAliases[a]; ok {
+			out[i] = name
+		}
+	}
+	return out
+}
 
 // dnf installs packages; with lenient, those the repositories do not have are left out instead of failing the run.
 func (s *LinuxSystem) dnf(ctx context.Context, lenient bool, pkgs ...string) error {
@@ -69,7 +92,7 @@ func (s *LinuxSystem) installWebStackRHEL(ctx context.Context) (bool, error) {
 		}
 		r := remiName(rhelPHP)
 		if err := s.dnf(ctx, false, "httpd", "mod_ssl", r, r+"-php-fpm", r+"-php-cli", r+"-php-mbstring", r+"-php-xml", r+"-php-gd", r+"-php-zip",
-			r+"-php-intl", r+"-php-mysqlnd", r+"-php-opcache"); err != nil {
+			r+"-php-intl", r+"-php-mysqlnd", r+"-php-opcache", r+"-php-process"); err != nil {
 			return false, err
 		}
 		installed = true
@@ -114,6 +137,13 @@ func link(target, path string) error {
 // rhelWebLayout gives httpd and Remi's PHP-FPM the paths, unit names and user the agent uses on Debian and Ubuntu.
 func (s *LinuxSystem) rhelWebLayout(ctx context.Context) error {
 	if _, err := s.EnsureSystemUser(ctx, "www-data", "/var/www"); err != nil { // the web server's user, as on Debian
+		return err
+	}
+	// XCP's PHP-FPM pools listen in /run/php, which Debian's package makes and Remi's does not.
+	if err := writeIfChanged("/etc/tmpfiles.d/xcp-php.conf", []byte("d /run/php 0755 root root -\n"), 0o644); err != nil {
+		return err
+	}
+	if _, err := s.run.Run(ctx, execx.Cmd{Path: tmpfilesPath, Args: []string{"--create", "/etc/tmpfiles.d/xcp-php.conf"}}); err != nil {
 		return err
 	}
 	conf, err := os.ReadFile(rhelHTTPDConf)
@@ -161,9 +191,15 @@ func (s *LinuxSystem) rhelWebLayout(ctx context.Context) error {
 			return err
 		}
 	}
+	// mod_ssl's own *:443 host comes first and would answer unknown names with localhost.crt; keep only its global lines.
+	if err := writeIfChanged(rhelSSLConf, []byte(rhelSSLConfText), 0o644); err != nil {
+		return err
+	}
 	// httpd loads XCP's site; its modules (rewrite, headers, deflate, expires, proxy_fcgi, setenvif, status, ssl) are loaded by default.
 	// ${APACHE_RUN_DIR} is Debian's; XCP's global settings name it (OCSP stapling's cache).
-	return writeIfChanged(rhelXCPInclude, []byte("# Managed by XCP (xcp-install, ADR-0167).\nDefine APACHE_RUN_DIR /run/httpd\nIncludeOptional "+ApacheConf+"\n"), 0o644)
+	// The first *:80 host answers unknown names: Debian's 000-default.conf there, this one here, so it is never a customer's site.
+	return writeIfChanged(rhelXCPInclude, []byte("# Managed by XCP (xcp-install, ADR-0167).\nDefine APACHE_RUN_DIR /run/httpd\n"+
+		"<VirtualHost *:80>\n    DocumentRoot /var/www/html\n</VirtualHost>\nIncludeOptional "+ApacheConf+"\n"), 0o644)
 }
 
 // installDatabaseRHEL installs MariaDB with Debian's socket and configuration folder.
@@ -351,3 +387,9 @@ func (s *LinuxSystem) installDNSRHEL(ctx context.Context) (bool, error) {
 
 // pdnsSchemas are where PowerDNS's SQLite schema is: Debian's package, then EPEL's documentation folder.
 var pdnsSchemas = []string{pdnsSchema, "/usr/share/doc/pdns-backend-sqlite/schema.sqlite3.sql", "/usr/share/doc/pdns/schema.sqlite3.sql"}
+
+const rhelSSLConfText = "# Managed by XCP (xcp-install): mod_ssl's default host removed, XCP's own answers unknown names.\n" +
+	"Listen 443 https\n" +
+	"SSLPassPhraseDialog exec:/usr/libexec/httpd-ssl-pass-dialog\n" +
+	"SSLSessionCache shmcb:/run/httpd/sslcache(512000)\n" +
+	"SSLSessionCacheTimeout 300\n"

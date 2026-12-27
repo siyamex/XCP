@@ -1,7 +1,7 @@
 # AlmaLinux 9 with systemd as PID 1, to test xcp-install there (ADR-0167, ADR-0168). Used by alma.sh.
 FROM almalinux:9
 ENV container=docker
-RUN dnf -y install --setopt=install_weak_deps=False systemd procps-ng python3 curl openssl bind-utils iproute ca-certificates \
+RUN dnf -y install --setopt=install_weak_deps=False systemd procps-ng python3 openssl bind-utils iproute ca-certificates \
  && dnf clean all \
  && find /etc/systemd/system /lib/systemd/system -path '*.wants/*' \( -name '*udev*' -o -name '*getty*' -o -name 'systemd-logind*' \) -delete
 STOPSIGNAL SIGRTMIN+3

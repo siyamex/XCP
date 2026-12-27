@@ -401,7 +401,11 @@ func (a *Accounts) SetSuspended(ctx context.Context, username string, suspended 
 		return ErrNotOurUser
 	}
 	if !suspended {
-		_, err := a.Run.Run(ctx, execx.Cmd{Path: UsermodPath, Args: []string{"--unlock", "--shell", shell.path(), "--", username}})
+		args := []string{"--shell", shell.path(), "--", username}
+		if locked(shadowFile, username) {
+			args = append([]string{"--unlock"}, args...)
+		}
+		_, err := a.Run.Run(ctx, execx.Cmd{Path: UsermodPath, Args: args})
 		return err
 	}
 	if _, err := a.Run.Run(ctx, execx.Cmd{Path: UsermodPath, Args: []string{"--lock", "--shell", "/usr/sbin/nologin", "--", username}}); err != nil {
@@ -409,6 +413,28 @@ func (a *Accounts) SetSuspended(ctx context.Context, username string, suspended 
 	}
 	a.stopUserHelper(ctx, username)
 	return a.killAll(ctx, username)
+}
+
+// shadowFile is where locked reads password fields.
+var shadowFile = "/etc/shadow"
+
+// locked reports whether a user's password field is a locked password: "!"
+// before something other than "!". The accounts' own "!" or "!!" (no
+// password; Debian's and RHEL's useradd) are not: unlocking them would leave
+// no password, which RHEL's usermod refuses and Debian's only warns about.
+func locked(file, username string) bool {
+	b, err := os.ReadFile(file) //nolint:gosec // G304: the system's shadow file
+	if err != nil {
+		return true // unknown: let usermod decide, as before
+	}
+	for line := range strings.Lines(string(b)) {
+		name, rest, _ := strings.Cut(line, ":")
+		if name == username {
+			pw, _, _ := strings.Cut(rest, ":")
+			return strings.HasPrefix(pw, "!") && strings.TrimLeft(pw, "!") != ""
+		}
+	}
+	return true
 }
 
 // killAll stops every process of the user. pkill exits 1 when none matched.

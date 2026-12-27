@@ -49,7 +49,7 @@ from radicale.auth import BaseAuth
 
 
 class Auth(BaseAuth):
-    def login(self, login, password):
+    def _login(self, login, password):
         try:
             with open("` + RadicaleSecret + `", "rb") as f:
                 secret = f.read().strip()
@@ -58,6 +58,9 @@ class Auth(BaseAuth):
         if secret and hmac.compare_digest(password.encode(), secret):
             return login
         return ""
+
+    if not hasattr(BaseAuth, "_login"):  # Radicale before 3.2 calls login() itself
+        login = _login
 `
 
 const radicaleDropIn = `# Managed by XCP (xcp-install).

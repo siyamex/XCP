@@ -88,6 +88,9 @@ func (s *LinuxSystem) Chown(path string, uid, gid int) error { return os.Lchown(
 
 // Systemctl implements System.
 func (s *LinuxSystem) Systemctl(ctx context.Context, args ...string) error {
+	if s.rhel {
+		args = rhelUnits(args)
+	}
 	_, err := s.run.Run(ctx, execx.Cmd{Path: systemctlPath, Args: args, Timeout: 2 * time.Minute})
 	return err
 }

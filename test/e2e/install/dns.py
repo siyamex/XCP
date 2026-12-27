@@ -141,7 +141,10 @@ check(local_mail(True), "Postfix takes the domain's mail again")
 # Sync check: a record put into the DNS server behind the panel's back.
 st, rep = api("GET", "/server/dns/sync")
 check(st == 200 and not any(i["name"] == "dns1.xcp.test" for i in rep["items"]), "the zone is in sync", f"{st} {rep}")
-subprocess.run(["pdnsutil", "add-record", "dns1.xcp.test", "drift", "A", "192.0.2.66"], capture_output=True)
+r = subprocess.run(["pdnsutil", "add-record", "dns1.xcp.test", "drift", "A", "192.0.2.66"], capture_output=True, text=True)
+if r.returncode != 0:  # pdnsutil 5 (EPEL) takes absolute names, 4.x adds the zone
+    r = subprocess.run(["pdnsutil", "add-record", "dns1.xcp.test", "drift.dns1.xcp.test", "A", "192.0.2.66"], capture_output=True, text=True)
+check(r.returncode == 0, "pdnsutil adds a record behind the panel's back", (r.stdout + r.stderr)[-300:])
 st, rep = api("GET", "/server/dns/sync")
 check(st == 200 and any(i["name"] == "dns1.xcp.test" and i["state"] == "differs" for i in rep["items"]), "a record added by hand is noticed", f"{st} {rep}")
 st, res = api("POST", "/server/dns/sync")

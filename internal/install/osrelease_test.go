@@ -25,7 +25,8 @@ func TestDovecotConfigOnRHEL(t *testing.T) {
 	}
 	c := dovecotConfig(true, false)
 	if strings.Contains(c, "scheme=ARGON2ID") || strings.Contains(c, "/etc/dovecot/xcp/tokens") || !strings.Contains(c, "driver = checkpassword\n  args = /usr/sbin/xcp-mailauth") ||
-		!strings.Contains(c, "userdb {\n  driver = passwd-file") || !strings.Contains(c, "first_valid_uid = 10000") {
+		!strings.Contains(c, "userdb {\n  driver = passwd-file") || !strings.Contains(c, "first_valid_uid = 10000") ||
+		!strings.Contains(c, "service auth {\n  vsz_limit = 0\n") {
 		t.Fatalf("RHEL's Dovecot:\n%s", c)
 	}
 }
