@@ -221,7 +221,7 @@ func (s *Service) mailLog(ctx context.Context, nodeID, cursor string, ran bool, 
 		}
 		for _, l := range r.GetLines() {
 			at := time.UnixMicro(l.GetAtUnixMicro())
-			if u := l.GetUnit(); u == "" || u == logd.MailUnit { // an older node sends Postfix's lines only, without the unit
+			if u := l.GetUnit(); u == "" || logd.IsMailUnit(u) { // an older node sends Postfix's lines only, without the unit
 				m.Line(sums, l.GetMessage(), at)
 			}
 			if f, ok := logd.ParseFailure(l.GetUnit(), l.GetMessage()); ok {

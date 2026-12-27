@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,8 +26,15 @@ const (
 	FTPLog         = "/var/log/pure-ftpd/xferlog"
 	JournalctlPath = "/usr/bin/journalctl"
 	MailUnit       = "postfix@-.service"
+	rhelMailUnit   = "postfix.service" // RHEL runs Postfix as one unit, not Debian's instance
 	maxJournal     = 32 << 20
 )
+
+// MailUnits are Postfix's journal units on Debian and RHEL; reading both costs nothing where one is missing.
+var MailUnits = []string{MailUnit, rhelMailUnit}
+
+// IsMailUnit reports whether a journal unit is Postfix's.
+func IsMailUnit(u string) bool { return slices.Contains(MailUnits, u) }
 
 // DeliveryRetention is how long "track delivery" keeps what happened to a message.
 const DeliveryRetention = 14 * 24 * time.Hour
@@ -37,7 +45,6 @@ type Ingester struct {
 	Run     *execx.Runner // runs journalctl; nil: no mail
 	WebLogs string        // glob of the access logs
 	FTPLog  string
-	Unit    string // Postfix's unit in the journal
 	Log     *slog.Logger
 	Queue   *jobs.Queue     // for queueing the firewall; nil: no brute-force bans
 	Audit   *audit.Recorder // optional
@@ -172,13 +179,13 @@ func (in *Ingester) journal(ctx context.Context, cursor string, ran bool, sums S
 	if cursor == "" || !ran {
 		return SinceNow(), nil, nil
 	}
-	lines, cursor, err := ReadJournal(ctx, in.Run, append([]string{in.Unit}, BruteUnits...), cursor, maxJournal)
+	lines, cursor, err := ReadJournal(ctx, in.Run, append(slices.Clone(MailUnits), BruteUnits...), cursor, maxJournal)
 	if err != nil {
 		return cursor, nil, err
 	}
 	var fails []Failure
 	for _, l := range lines {
-		if l.Unit == in.Unit || l.Unit == "" {
+		if IsMailUnit(l.Unit) || l.Unit == "" {
 			in.mail.Line(sums, l.Message, l.At)
 		}
 		if f, ok := ParseFailure(l.Unit, l.Message); ok {

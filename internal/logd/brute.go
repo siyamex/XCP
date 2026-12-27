@@ -19,7 +19,7 @@ import (
 
 // BruteUnits are the journal units whose failed logins xcp-logd counts
 // (ADR-0017). Postfix's is read for bandwidth too (Ingester.Unit).
-var BruteUnits = []string{"ssh.service", "dovecot.service", "pure-ftpd.service"}
+var BruteUnits = []string{"ssh.service", "sshd.service", "dovecot.service", "pure-ftpd.service"} // sshd: RHEL's name
 
 // Failure is one refused login.
 type Failure struct {

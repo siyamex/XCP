@@ -60,7 +60,7 @@ func run() error {
 		return err
 	}
 	defer db.Close()
-	in := &logd.Ingester{DB: db, WebLogs: logd.WebLogs, FTPLog: logd.FTPLog, Unit: logd.MailUnit, Log: log, Queue: jobs.NewQueue(db), Audit: audit.NewRecorder(db)}
+	in := &logd.Ingester{DB: db, WebLogs: logd.WebLogs, FTPLog: logd.FTPLog, Log: log, Queue: jobs.NewQueue(db), Audit: audit.NewRecorder(db)}
 	if _, err := os.Stat(logd.JournalctlPath); err == nil {
 		if in.Run, err = execx.NewRunner(logd.JournalctlPath); err != nil {
 			return err

@@ -2,6 +2,7 @@ package agentrpc
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 
@@ -29,7 +30,7 @@ func (s *Server) MailLogRead(ctx context.Context, req *agentv1.MailLogReadReques
 	if len(cur) > 512 || strings.ContainsAny(cur, "\n\x00") || strings.HasPrefix(cur, "-") {
 		return nil, status.Error(codes.InvalidArgument, "a journal cursor")
 	}
-	lines, next, err := logd.ReadJournal(ctx, s.Run, append([]string{logd.MailUnit}, logd.BruteUnits...), cur, mailLogChunk)
+	lines, next, err := logd.ReadJournal(ctx, s.Run, append(slices.Clone(logd.MailUnits), logd.BruteUnits...), cur, mailLogChunk)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
