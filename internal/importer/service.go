@@ -152,7 +152,7 @@ func (s *Service) Inspect(ctx context.Context, p *auth.Principal, file string) (
 
 // Manifest is a backup's content as the panel shows it.
 type Manifest struct {
-	Source     string           `json:"source"` // cpanel, directadmin or hestia
+	Source     string           `json:"source"` // cpanel, directadmin, hestia or cyberpanel
 	User       string           `json:"user"`
 	MainDomain string           `json:"main_domain"`
 	Email      string           `json:"email"`

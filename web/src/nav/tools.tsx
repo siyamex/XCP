@@ -182,7 +182,7 @@ const admin: ToolGroup[] = [
       { key: "accounts", to: "/accounts", icon: Users, color: "blue", keywords: "list suspend terminate move owner" },
       { key: "newAccount", to: "/accounts/new", icon: UserPlus, color: "green", keywords: "create" },
       { key: "transfers", to: "/transfers", icon: Network, color: "indigo", keywords: "transfer migrate migration cpanel ssh remote server whm move" },
-      { key: "imports", to: "/imports", icon: CloudUpload, color: "cyan", keywords: "import migrate migration cpanel cpmove directadmin hestia hestiacp vesta transfer move backup" },
+      { key: "imports", to: "/imports", icon: CloudUpload, color: "cyan", keywords: "import migrate migration cpanel cpmove directadmin hestia hestiacp vesta cyberpanel transfer move backup" },
       { key: "packages", to: "/packages", icon: Package, color: "amber", keywords: "plans limits skeleton" },
       { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "install wordpress cms blog app installer one click softaculous customers" },
       { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal" },

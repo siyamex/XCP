@@ -5110,7 +5110,7 @@ paths:
     get:
       tags: [accounts]
       summary: Backups waiting in the import folder
-      description: "ADM-MIG-01, 02, ADR-0062. cPanel backups (cpmove-*.tar.gz) DirectAdmin backups (user.*.tar.gz or .tar.zst) and HestiaCP backups (USER.DATE.tar; ADM-MIG-03, ADR-0199) put in /var/backups/xcp-import. Admins only."
+      description: "ADM-MIG-01, 02, ADR-0062. cPanel backups (cpmove-*.tar.gz) DirectAdmin backups (user.*.tar.gz or .tar.zst) and HestiaCP backups (USER.DATE.tar; ADM-MIG-03, ADR-0199) and CyberPanel backups (backup-DOMAIN-DATE.tar.gz; ADR-0200) put in /var/backups/xcp-import. Admins only."
       operationId: importFiles
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       responses:
@@ -12726,7 +12726,7 @@ components:
       required: [id, source, file, old_user, username, status, log, warnings, created_at]
       properties:
         id: { type: string }
-        source: { type: string, enum: [cpanel, directadmin, hestia] }
+        source: { type: string, enum: [cpanel, directadmin, hestia, cyberpanel] }
         file: { type: string }
         old_user: { type: string }
         username: { type: string }
@@ -12741,7 +12741,7 @@ components:
       type: object
       required: [source, user, main_domain, email, plan, domains, databases, db_users, mailboxes, forwarders, cron, home_bytes, warnings]
       properties:
-        source: { type: string, enum: [cpanel, directadmin, hestia] }
+        source: { type: string, enum: [cpanel, directadmin, hestia, cyberpanel] }
         user: { type: string }
         main_domain: { type: string }
         email: { type: string }

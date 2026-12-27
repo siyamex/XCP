@@ -48,7 +48,7 @@ func kvLines(b []byte) map[string]string {
 }
 
 // importSource tells which panel made a backup by its first entry:
-// DirectAdmin's and Hestia's have no top folder of their own.
+// DirectAdmin's, Hestia's and CyberPanel's have no top folder of their own.
 func (a *Accounts) importSource(name string) (string, error) {
 	tr, done, err := a.openImport(name)
 	if err != nil {
@@ -63,6 +63,9 @@ func (a *Accounts) importSource(name string) (string, error) {
 		if rel := strings.TrimPrefix(path.Clean("/"+hdr.Name), "/"); rel != "" { // Hestia's tars start with "./"
 			if top, _, _ := strings.Cut(rel, "/"); slices.Contains(hestiaTops, top) {
 				return SourceHestia, nil
+			}
+			if cyberFirst(rel, hdr.Typeflag == tar.TypeDir) {
+				return SourceCyberPanel, nil
 			}
 			break
 		}
@@ -85,6 +88,8 @@ func (a *Accounts) InspectImport(ctx context.Context, name string) (CPManifest, 
 		return a.InspectDirectAdmin(ctx, name)
 	case SourceHestia:
 		return a.InspectHestia(ctx, name)
+	case SourceCyberPanel:
+		return a.InspectCyberPanel(ctx, name)
 	}
 	m, err := a.InspectCPanel(ctx, name)
 	m.Source = SourceCPanel
