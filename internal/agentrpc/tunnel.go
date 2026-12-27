@@ -1,6 +1,7 @@
 package agentrpc
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -83,6 +84,7 @@ type tunnelTarget struct {
 	replyHeaders []string          // response headers carried back
 	set          map[string]string // request headers the agent sets itself
 	hasBody      func(method string) bool
+	wholeBody    int64 // > 0: the body is read first, up to this size, and sent with its length (Mailman's REST server reads no chunked body)
 }
 
 func checkTunnelHead(h *agentv1.TunnelMessage) error {
@@ -125,6 +127,16 @@ func serveTunnel(ctx context.Context, stream grpc.BidiStreamingServer[agentv1.Tu
 				}
 			}
 		}()
+	}
+	if body != nil && t.wholeBody > 0 {
+		b, err := io.ReadAll(io.LimitReader(body, t.wholeBody+1))
+		if err != nil {
+			return status.Error(codes.Aborted, err.Error())
+		}
+		if int64(len(b)) > t.wholeBody {
+			return status.Error(codes.InvalidArgument, "the body is too big")
+		}
+		body = bytes.NewReader(b)
 	}
 	u := t.base + head.GetPath()
 	if head.GetQuery() != "" {

@@ -71,5 +71,6 @@ func (s *Server) serveMailman(ctx context.Context, stream grpc.BidiStreamingServ
 		replyHeaders: []string{"Content-Type", "Content-Length", "Location"},
 		set:          map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte(login))},
 		hasBody:      func(m string) bool { return m == http.MethodPost || m == http.MethodPatch },
+		wholeBody:    1 << 20,
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,10 +98,13 @@ func TestCalendarTunnelOverGRPC(t *testing.T) {
 // The Mailman target: the agent signs in with the node's own REST login, carries a PATCH body, and refuses paths outside the API.
 func TestMailmanTunnelOverGRPC(t *testing.T) {
 	var user, pass, method, path, ctype, body string
+	var length int64
+	var chunked bool
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, pass, _ = r.BasicAuth()
 		b, _ := io.ReadAll(r.Body)
 		method, path, ctype, body = r.Method, r.URL.Path, r.Header.Get("Content-Type"), string(b)
+		length, chunked = r.ContentLength, slices.Contains(r.TransferEncoding, "chunked")
 		w.WriteHeader(204)
 	}))
 	t.Cleanup(up.Close)
@@ -132,6 +136,9 @@ func TestMailmanTunnelOverGRPC(t *testing.T) {
 	if res.StatusCode != 204 || user != "restadmin" || pass != "node-pass" || method != "PATCH" || path != "/3.1/lists/news@alice.example/config" ||
 		ctype != "application/x-www-form-urlencoded" || body != "description=x" {
 		t.Fatalf("what Mailman got: %d %s:%s %s %s %q %q", res.StatusCode, user, pass, method, path, ctype, body)
+	}
+	if length != int64(len("description=x")) || chunked { // Mailman's REST server reads no chunked form (nodes.sh: "Missing Parameter: mail_host")
+		t.Fatalf("body sent with length %d, chunked %v", length, chunked)
 	}
 	for _, p := range []string{"http://mailman/system/x", "http://mailman/3.1/../x", "http://mailman/3.1/a%2fb"} {
 		req, _ := http.NewRequest(http.MethodGet, p, nil)
