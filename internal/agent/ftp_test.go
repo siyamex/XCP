@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -46,7 +48,10 @@ func TestCheckFTPAccount(t *testing.T) {
 }
 
 func TestFTPConfig(t *testing.T) {
-	c := FTPConfig("/etc/xcp/ssl/hostname.crt", "/etc/xcp/ssl/hostname.key")
+	if !strings.Contains(FTPConfig("c", "k", true), "NoAnonymous no\n") {
+		t.Error("anonymous on")
+	}
+	c := FTPConfig("/etc/xcp/ssl/hostname.crt", "/etc/xcp/ssl/hostname.key", false)
 	for _, want := range []string{
 		"ExtAuth " + FTPAuthSocket + "\n", "ChrootEveryone yes\n", "NoAnonymous yes\n", "MinUID 10000\n",
 		"PassivePortRange 30000 30999\n", "TLS 1\n", `CertFileAndKey "/etc/xcp/ssl/hostname.crt" "/etc/xcp/ssl/hostname.key"` + "\n",
@@ -93,5 +98,66 @@ func TestFTPFoldersAreMadeInsideTheHome(t *testing.T) {
 	}
 	if _, err := os.Stat("/etc/sub"); err == nil {
 		t.Fatal("a folder was made outside the home")
+	}
+}
+
+func TestFTPAnonymousLinks(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("symlinks need Linux")
+	}
+	dir := t.TempDir()
+	frag, vhost, homes := filepath.Join(dir, "frag"), filepath.Join(dir, "vhost"), filepath.Join(dir, "home")
+	for _, d := range []string{frag, vhost, homes} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := &fakeServices{}
+	f := &FTP{FragmentDir: frag, VhostDir: vhost, HomesRoot: homes, ConfFile: filepath.Join(dir, "xcp.conf"), PanelCert: "c", PanelKey: "k", Services: svc}
+	put := func(a FTPAccount) {
+		b, _ := json.Marshal(a)
+		if err := os.WriteFile(filepath.Join(frag, a.Username+".json"), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(FTPAccount{Username: "alice", AnonymousIPs: []string{"192.0.2.5", "2001:db8::5"}})
+	put(FTPAccount{Username: "bob"})
+	_ = os.Symlink("/elsewhere", filepath.Join(vhost, "192.0.2.9"))      // stale: removed
+	_ = os.WriteFile(filepath.Join(vhost, "README"), []byte("x"), 0o644) // not XCP's: kept
+	if changed, err := f.syncAnonymous(context.Background()); err != nil || !changed {
+		t.Fatal(changed, err)
+	}
+	for ip, want := range map[string]string{"192.0.2.5": filepath.Join(homes, "alice", "public_ftp"), "2001:db8::5": filepath.Join(homes, "alice", "public_ftp")} {
+		if got, err := os.Readlink(filepath.Join(vhost, ip)); err != nil || got != want {
+			t.Errorf("%s -> %q %v", ip, got, err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(vhost, "192.0.2.9")); err == nil {
+		t.Error("stale link kept")
+	}
+	if _, err := os.Stat(filepath.Join(vhost, "README")); err != nil {
+		t.Error("someone else's file removed")
+	}
+	conf, _ := os.ReadFile(f.ConfFile)
+	if !strings.Contains(string(conf), "NoAnonymous no\n") || len(svc.did) != 1 {
+		t.Errorf("anonymous on: %v %s", svc.did, conf)
+	}
+	if changed, _ := f.syncAnonymous(context.Background()); changed {
+		t.Error("nothing to change")
+	}
+	put(FTPAccount{Username: "alice"})
+	if _, err := f.syncAnonymous(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	conf, _ = os.ReadFile(f.ConfFile)
+	if FTPAnonymousOn(vhost) || !strings.Contains(string(conf), "NoAnonymous yes\n") {
+		t.Errorf("anonymous off: %s", conf)
+	}
+	a := FTPAccount{Username: "alice", AnonymousIPs: []string{"192.0.2.5", "192.0.2.5"}}
+	for _, bad := range [][]string{{"192.0.2.5", "192.0.2.5"}, {"192.0.2.05"}, {"fe80::1%eth0"}, {"example.com"}} {
+		a.AnonymousIPs = bad
+		if err := CheckFTPAccount(a); !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("%v: %v", bad, err)
+		}
 	}
 }

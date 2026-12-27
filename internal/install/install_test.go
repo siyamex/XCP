@@ -358,7 +358,7 @@ func TestFirstInstall(t *testing.T) {
 		"systemctl restart rspamd.service", "systemctl restart dovecot.service", "systemctl restart xcp-mailpolicy.service", "systemctl restart postfix.service", "systemctl restart radicale.service",
 		"useradd xcp-rc", "download https://files.example/rc.tar.gz",
 		"systemctl reload-or-restart php8.3-fpm.service", "systemctl reload-or-restart apache2.service",
-		"ftp install", "systemctl daemon-reload", "systemctl enable --now xcp-ftpauth.service pure-ftpd.service",
+		"ftp install", "useradd ftp", "systemctl daemon-reload", "systemctl enable --now xcp-ftpauth.service pure-ftpd.service",
 		"systemctl restart xcp-ftpauth.service", "systemctl restart pure-ftpd.service",
 		"admin admin",
 	}

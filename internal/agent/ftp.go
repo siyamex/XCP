@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
+	"os/user"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +36,7 @@ type FTP struct {
 	PanelKey    string
 	Services    ServiceManager
 	Run         *execx.Runner // runs pure-ftpwho; nil in tests
+	VhostDir    string        // FTPVhostDir; "" = no anonymous FTP (tests)
 	kill        func(pid int) error
 	mu          sync.Mutex
 }
@@ -50,6 +54,18 @@ const (
 	ftpUnit        = "pure-ftpd.service"
 )
 
+// Anonymous FTP (USR-FTP-04, ADR-0197): Pure-FTPd gives an anonymous visitor
+// the folder named after the address it connected to, in FTPVhostDir. Each
+// entry there links to the public_ftp of the account the address is
+// dedicated to. Elsewhere visitors get the ftp user's empty home.
+const (
+	FTPVhostDir   = "/etc/pure-ftpd/pure-ftpd"
+	FTPAnonFolder = "public_ftp"
+	FTPAnonUser   = "ftp"
+	FTPAnonHome   = "/var/lib/xcp/ftp-anonymous"
+	FTPMaxAnonIPs = 8
+)
+
 // FTPAccount is all FTP logins of one account, as the fragment xcp-ftpauth
 // reads. UID, GID and Home are the agent's own findings, never the request's.
 type FTPAccount struct {
@@ -57,6 +73,9 @@ type FTPAccount struct {
 	UID, GID int
 	Home     string // absolute
 	Logins   []FTPLogin
+	// AnonymousIPs are the account's dedicated addresses that serve its
+	// public_ftp to anonymous visitors; empty: no anonymous FTP.
+	AnonymousIPs []string `json:",omitempty"`
 }
 
 // FTPLogin is one FTP login.
@@ -89,6 +108,14 @@ func CheckFTPAccount(a FTPAccount) error {
 	}
 	if len(a.Logins) > FTPMaxLogins {
 		return invalid("at most %d FTP logins per account", FTPMaxLogins)
+	}
+	if len(a.AnonymousIPs) > FTPMaxAnonIPs {
+		return invalid("at most %d addresses for anonymous FTP", FTPMaxAnonIPs)
+	}
+	for i, ip := range a.AnonymousIPs {
+		if addr, err := netip.ParseAddr(ip); err != nil || addr.String() != ip || addr.Zone() != "" || slices.Contains(a.AnonymousIPs[:i], ip) {
+			return invalid("anonymous FTP address %q: a plain IP address, once", ip)
+		}
 	}
 	seen := map[string]bool{}
 	for _, l := range a.Logins {
@@ -153,7 +180,7 @@ func ReadFTPFragments(dir string) ([]FTPAccount, error) {
 // changed, and the logins whose folder could not be made: those are stored
 // too (xcp-ftpauth refuses them until the folder is usable), so one bad
 // folder does not hold up the account's other changes.
-func (f *FTP) ApplyAccount(_ context.Context, a FTPAccount) (changed bool, problems []string, err error) {
+func (f *FTP) ApplyAccount(ctx context.Context, a FTPAccount) (changed bool, problems []string, err error) {
 	if validate.Username(a.Username) != nil {
 		return false, nil, invalid("%q is not an account name", a.Username)
 	}
@@ -190,6 +217,13 @@ func (f *FTP) ApplyAccount(_ context.Context, a FTPAccount) (changed bool, probl
 			return false, nil, invalid("FTP login %s belongs to account %s", l.Login, o)
 		}
 	}
+	for _, o := range all {
+		for _, ip := range o.AnonymousIPs {
+			if o.Username != a.Username && slices.Contains(a.AnonymousIPs, ip) {
+				return false, nil, invalid("anonymous FTP on %s belongs to account %s", ip, o.Username)
+			}
+		}
+	}
 	root, err := fsx.OpenRoot(a.Home)
 	if err != nil {
 		return false, nil, err
@@ -199,13 +233,94 @@ func (f *FTP) ApplyAccount(_ context.Context, a FTPAccount) (changed bool, probl
 			problems = append(problems, fmt.Sprintf("FTP login %s: folder %s: %v", l.Login, l.Dir, err))
 		}
 	}
+	if len(a.AnonymousIPs) > 0 {
+		if _, err := user.Lookup(FTPAnonUser); err != nil || f.VhostDir == "" {
+			problems = append(problems, "anonymous FTP needs the system user ftp: run xcp-install again")
+			a.AnonymousIPs = nil
+		} else if err := folder(root, FTPAnonFolder, a.UID, a.GID); err != nil {
+			problems = append(problems, fmt.Sprintf("anonymous FTP: folder %s: %v", FTPAnonFolder, err))
+			a.AnonymousIPs = nil
+		}
+	}
 	root.Close()
 	b, err := json.Marshal(a)
 	if err != nil {
 		return false, problems, err
 	}
 	changed, err = writeFile(f.FragmentDir, a.Username+".json", string(b), 0o600, "")
-	return changed, problems, err
+	if err != nil {
+		return changed, problems, err
+	}
+	anon, err := f.syncAnonymous(ctx)
+	return changed || anon, problems, err
+}
+
+// syncAnonymous makes FTPVhostDir hold one link per address of the
+// fragments, and Pure-FTPd let anonymous visitors in only when there is one.
+func (f *FTP) syncAnonymous(ctx context.Context) (bool, error) {
+	if f.VhostDir == "" {
+		return false, nil
+	}
+	all, err := ReadFTPFragments(f.FragmentDir)
+	if err != nil {
+		return false, err
+	}
+	want := map[string]string{}
+	for _, a := range all {
+		for _, ip := range a.AnonymousIPs {
+			want[ip] = filepath.Join(f.HomesRoot, a.Username, FTPAnonFolder)
+		}
+	}
+	if err := os.MkdirAll(f.VhostDir, 0o755); err != nil { //nolint:gosec // G301: Pure-FTPd reads it
+		return false, err
+	}
+	ents, err := os.ReadDir(f.VhostDir)
+	if err != nil {
+		return false, err
+	}
+	changed := false
+	for _, e := range ents {
+		p := filepath.Join(f.VhostDir, e.Name())
+		if t, err := os.Readlink(p); err == nil && t == want[e.Name()] {
+			delete(want, e.Name())
+			continue
+		}
+		if e.Type()&fs.ModeSymlink == 0 {
+			continue // not XCP's
+		}
+		if err := os.Remove(p); err != nil {
+			return changed, err
+		}
+		changed = true
+	}
+	for ip, target := range want {
+		if err := os.Symlink(target, filepath.Join(f.VhostDir, ip)); err != nil {
+			return changed, err
+		}
+		changed = true
+	}
+	conf, err := f.writeConf()
+	if err != nil || !conf {
+		return changed, err
+	}
+	return true, f.Services.Do(ctx, ftpUnit, ActionRestart)
+}
+
+// FTPAnonymousOn reports whether dir (FTPVhostDir) has an address for anonymous FTP.
+func FTPAnonymousOn(dir string) bool {
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		if e.Type()&fs.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// writeConf renders Pure-FTPd's configuration and reports whether it changed.
+func (f *FTP) writeConf() (bool, error) {
+	cert, key := f.tls()
+	return writeFile(filepath.Dir(f.ConfFile), filepath.Base(f.ConfFile), FTPConfig(cert, key, f.VhostDir != "" && FTPAnonymousOn(f.VhostDir)), 0o644, "")
 }
 
 // folder makes a login's missing folder, owned by the account's user.
@@ -236,8 +351,8 @@ func folder(root *fsx.Root, dir string, uid, gid int) error {
 	return nil
 }
 
-// RemoveAccount drops an account's FTP logins. Its files stay.
-func (f *FTP) RemoveAccount(_ context.Context, username string) (bool, error) {
+// RemoveAccount drops an account's FTP logins and anonymous FTP. Its files stay.
+func (f *FTP) RemoveAccount(ctx context.Context, username string) (bool, error) {
 	if validate.Username(username) != nil {
 		return false, invalid("%q is not an account name", username)
 	}
@@ -255,7 +370,11 @@ func (f *FTP) RemoveAccount(_ context.Context, username string) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return false, err
+	}
+	_, err = f.syncAnonymous(ctx)
+	return true, err
 }
 
 // tls returns the certificate FTPS serves: the host name's once AutoSSL
@@ -277,8 +396,7 @@ func (f *FTP) RefreshTLS(ctx context.Context) (bool, error) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	cert, key := f.tls()
-	changed, err := writeFile(filepath.Dir(f.ConfFile), filepath.Base(f.ConfFile), FTPConfig(cert, key), 0o644, "")
+	changed, err := f.writeConf()
 	if err != nil || !changed {
 		return changed, err
 	}
@@ -286,13 +404,18 @@ func (f *FTP) RefreshTLS(ctx context.Context) (bool, error) {
 }
 
 // FTPConfig renders Pure-FTPd's configuration (ADR-0010); xcp-install
-// writes the same file.
-func FTPConfig(cert, key string) string {
+// writes the same file. anonymous lets anonymous visitors in, read only
+// (ADR-0197).
+func FTPConfig(cert, key string, anonymous bool) string {
+	noAnon := "yes"
+	if anonymous {
+		noAnon = "no"
+	}
 	return fmt.Sprintf(`# Managed by XCP (ADR-0010). Changes are overwritten.
 # Logins are checked by xcp-ftpauth; every login is locked into its folder.
 ExtAuth %s
 ChrootEveryone yes
-NoAnonymous yes
+NoAnonymous %s
 AnonymousCantUpload yes
 AnonymousCanCreateDirs no
 MinUID 10000
@@ -320,5 +443,5 @@ PIDFile /run/pure-ftpd.pid
 TLS 1
 TLSCipherSuite HIGH:!aNULL:!MD5:!RC4
 CertFileAndKey "%s" "%s"
-`, FTPAuthSocket, FTPPassiveMin, FTPPassiveMax, FTPXferLog, cert, key)
+`, FTPAuthSocket, noAnon, FTPPassiveMin, FTPPassiveMax, FTPXferLog, cert, key)
 }

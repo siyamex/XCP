@@ -61,6 +61,11 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 			Login: f.Name + "@" + names[f.DomainID], PasswordHash: f.PasswordHash, Dir: f.HomeRel, QuotaMb: f.QuotaMB, RequireTls: f.RequireTLS,
 		})
 	}
+	if ips, on, err := s.anonymousIPs(ctx, a); err != nil {
+		return nil, err
+	} else if on && s.anonymousAllowed(ctx) {
+		req.AnonymousIps = ips
+	}
 	return req, nil
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 func ftpAccountFrom(req *agentv1.FTPAccountApplyRequest) agent.FTPAccount {
-	a := agent.FTPAccount{Username: req.GetUsername()}
+	a := agent.FTPAccount{Username: req.GetUsername(), AnonymousIPs: req.GetAnonymousIps()}
 	for _, l := range req.GetLogins() {
 		a.Logins = append(a.Logins, agent.FTPLogin{Login: l.GetLogin(), PasswordHash: l.GetPasswordHash(), Dir: l.GetDir(), QuotaMB: l.GetQuotaMb(), RequireTLS: l.GetRequireTls()})
 	}

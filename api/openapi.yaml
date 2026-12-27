@@ -1604,6 +1604,37 @@ paths:
       responses:
         "200": { description: The metadata., content: { application/samlmetadata+xml: { schema: { type: string } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /server/ftp-anonymous:
+    get:
+      tags: [ftp]
+      summary: Whether accounts may have anonymous FTP
+      description: "Admins only (USR-FTP-04, ADR-0197). Off until the admin allows it."
+      operationId: ftpAnonymousSetting
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FtpAnonymousSetting" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ftp]
+      summary: Allow or forbid anonymous FTP on the server
+      description: The accounts that have it on are applied again.
+      operationId: setFtpAnonymousSetting
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [allowed], properties: { allowed: { type: boolean } } }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FtpAnonymousSetting" }
+        "403": { $ref: "#/components/responses/Problem" }
   /server/saml:
     get:
       tags: [server]
@@ -10224,6 +10255,42 @@ paths:
               schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/FtpSession" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /accounts/{id}/ftp/anonymous:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ftp]
+      summary: The account's anonymous FTP
+      description: "USR-FTP-04, ADR-0197. Read only, from public_ftp, on the account's dedicated addresses, when the admin allows it."
+      operationId: ftpAnonymous
+      responses:
+        "200":
+          description: Done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FtpAnonymous" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [ftp]
+      summary: Turn the account's anonymous FTP on or off
+      description: "409 not_allowed: the admin has not allowed it; 409 no_address: the account has no dedicated address."
+      operationId: setFtpAnonymous
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean } } }
+      responses:
+        "202":
+          description: Saved; a job applies it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FtpAnonymous" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /accounts/{id}/ftp/sessions/{pid}:
     delete:
       tags: [ftp]
@@ -13232,6 +13299,23 @@ components:
         created_at: { type: string, format: date-time }
         limits: { $ref: "#/components/schemas/ResellerLimits" }
         usage: { $ref: "#/components/schemas/ResellerUsage" }
+    FtpAnonymous:
+      type: object
+      required: [allowed, enabled, addresses, folder]
+      properties:
+        allowed: { type: boolean, description: The admin allows anonymous FTP on this server }
+        enabled: { type: boolean }
+        addresses: { type: array, items: { type: string }, description: The account's dedicated addresses; anonymous FTP is served there }
+        folder: { type: string, description: "public_ftp, in the home" }
+        job_id: { type: string }
+
+    FtpAnonymousSetting:
+      type: object
+      required: [allowed, accounts]
+      properties:
+        allowed: { type: boolean }
+        accounts: { type: integer, description: Accounts with anonymous FTP on }
+
     FtpSession:
       type: object
       required: [pid, login, seconds, state, file, peer, current, total, percent, bytes_per_sec]

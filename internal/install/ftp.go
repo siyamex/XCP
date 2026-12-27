@@ -89,8 +89,15 @@ func (in *installer) ftp(ctx context.Context) error {
 		{agent.FTPFragmentDir, 0o700, rootRoot},
 		{path.Dir(agent.FTPConfFile), 0o755, rootRoot},
 		{path.Dir(agent.FTPXferLog), 0o755, rootRoot},
+		{agent.FTPVhostDir, 0o755, rootRoot},
+		{agent.FTPAnonHome, 0o555, rootRoot}, // anonymous visitors on the server's own addresses: nothing (ADR-0197)
 	}); err != nil {
 		return err
+	}
+	if created, err := in.o.Sys.EnsureSystemUser(ctx, agent.FTPAnonUser, agent.FTPAnonHome); err != nil {
+		return err
+	} else if created {
+		in.changed("created system user " + agent.FTPAnonUser)
 	}
 	cert, key := CertFile, KeyFile
 	if _, err := os.Stat(in.path(HostCertFile)); err == nil {
@@ -103,7 +110,7 @@ func (in *installer) ftp(ctx context.Context) error {
 	if _, err := in.writeFile(FTPLogrotate, []byte(agent.RenderFTPLogrotate(agent.DefaultLogRotation.FTP)), 0o644, rootRoot, true); err != nil {
 		return err
 	}
-	conf, err := in.writeFile(agent.FTPConfFile, []byte(agent.FTPConfig(cert, key)), 0o644, rootRoot, false)
+	conf, err := in.writeFile(agent.FTPConfFile, []byte(agent.FTPConfig(cert, key, agent.FTPAnonymousOn(in.path(agent.FTPVhostDir)))), 0o644, rootRoot, false)
 	if err != nil {
 		return err
 	}

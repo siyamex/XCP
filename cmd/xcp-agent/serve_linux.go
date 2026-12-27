@@ -138,7 +138,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		FTP: &agent.FTP{
 			Binary: agent.FTPBinary, FragmentDir: agent.FTPFragmentDir, ConfFile: agent.FTPConfFile,
 			HomesRoot: cfg.Paths.HomesRoot, HostCert: hc, PanelCert: cfg.API.TLSCert, PanelKey: cfg.API.TLSKey,
-			Services: agent.Systemctl{Run: runner}, Run: runner,
+			Services: agent.Systemctl{Run: runner}, Run: runner, VhostDir: agent.FTPVhostDir,
 		},
 		MySQL:      my,
 		PostgreSQL: pg,

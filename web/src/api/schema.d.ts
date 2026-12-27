@@ -1305,6 +1305,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/ftp-anonymous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether accounts may have anonymous FTP
+         * @description Admins only (USR-FTP-04, ADR-0197). Off until the admin allows it.
+         */
+        get: operations["ftpAnonymousSetting"];
+        /**
+         * Allow or forbid anonymous FTP on the server
+         * @description The accounts that have it on are applied again.
+         */
+        put: operations["setFtpAnonymousSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/saml": {
         parameters: {
             query?: never;
@@ -9239,6 +9263,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/ftp/anonymous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The account's anonymous FTP
+         * @description USR-FTP-04, ADR-0197. Read only, from public_ftp, on the account's dedicated addresses, when the admin allows it.
+         */
+        get: operations["ftpAnonymous"];
+        /** Turn the account's anonymous FTP on or off */
+        put: operations["setFtpAnonymous"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{id}/ftp/sessions/{pid}": {
         parameters: {
             query?: never;
@@ -12204,6 +12251,21 @@ export interface components {
             created_at: string;
             limits: components["schemas"]["ResellerLimits"];
             usage: components["schemas"]["ResellerUsage"];
+        };
+        FtpAnonymous: {
+            /** @description The admin allows anonymous FTP on this server */
+            allowed: boolean;
+            enabled: boolean;
+            /** @description The account's dedicated addresses; anonymous FTP is served there */
+            addresses: string[];
+            /** @description public_ftp, in the home */
+            folder: string;
+            job_id?: string;
+        };
+        FtpAnonymousSetting: {
+            allowed: boolean;
+            /** @description Accounts with anonymous FTP on */
+            accounts: number;
         };
         FtpSession: {
             pid: number;
@@ -15439,6 +15501,54 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    ftpAnonymousSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FtpAnonymousSetting"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    setFtpAnonymousSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allowed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FtpAnonymousSetting"];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     getSAML: {
@@ -28911,6 +29021,62 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    ftpAnonymous: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FtpAnonymous"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setFtpAnonymous: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; a job applies it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FtpAnonymous"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description not_allowed: the admin has not allowed it; no_address: the account has no dedicated address */
+            409: components["responses"]["Problem"];
         };
     };
     endFtpSession: {

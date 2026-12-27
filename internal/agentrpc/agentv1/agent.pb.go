@@ -10452,7 +10452,8 @@ func (x *FTPLogin) GetRequireTls() bool {
 type FTPAccountApplyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
-	Logins        []*FTPLogin            `protobuf:"bytes,2,rep,name=logins,proto3" json:"logins,omitempty"` // empty for a suspended account
+	Logins        []*FTPLogin            `protobuf:"bytes,2,rep,name=logins,proto3" json:"logins,omitempty"`                                 // empty for a suspended account
+	AnonymousIps  []string               `protobuf:"bytes,3,rep,name=anonymous_ips,json=anonymousIps,proto3" json:"anonymous_ips,omitempty"` // dedicated addresses serving public_ftp to anonymous visitors (ADR-0197)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10497,6 +10498,13 @@ func (x *FTPAccountApplyRequest) GetUsername() string {
 func (x *FTPAccountApplyRequest) GetLogins() []*FTPLogin {
 	if x != nil {
 		return x.Logins
+	}
+	return nil
+}
+
+func (x *FTPAccountApplyRequest) GetAnonymousIps() []string {
+	if x != nil {
+		return x.AnonymousIps
 	}
 	return nil
 }
@@ -22808,10 +22816,11 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x03dir\x18\x03 \x01(\tR\x03dir\x12\x19\n" +
 	"\bquota_mb\x18\x04 \x01(\x03R\aquotaMb\x12\x1f\n" +
 	"\vrequire_tls\x18\x05 \x01(\bR\n" +
-	"requireTls\"d\n" +
+	"requireTls\"\x89\x01\n" +
 	"\x16FTPAccountApplyRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12.\n" +
-	"\x06logins\x18\x02 \x03(\v2\x16.xcp.agent.v1.FTPLoginR\x06logins\"O\n" +
+	"\x06logins\x18\x02 \x03(\v2\x16.xcp.agent.v1.FTPLoginR\x06logins\x12#\n" +
+	"\ranonymous_ips\x18\x03 \x03(\tR\fanonymousIps\"O\n" +
 	"\x17FTPAccountApplyResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x01(\bR\achanged\x12\x1a\n" +
 	"\bproblems\x18\x02 \x03(\tR\bproblems\"\x14\n" +

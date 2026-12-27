@@ -63,6 +63,54 @@ func (s *Server) deleteFTPAccount(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+func (s *Server) ftpAnonymous(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.FTP.GetAnonymous(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) setFTPAnonymous(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.FTP.SetAnonymous(r.Context(), client(r), principal(r), r.PathValue("id"), in.Enabled)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusAccepted, v)
+	return nil
+}
+
+func (s *Server) ftpAnonymousSetting(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.FTP.GetAnonymousSetting(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) setFTPAnonymousSetting(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Allowed bool `json:"allowed"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.FTP.SetAnonymousSetting(r.Context(), client(r), principal(r), in.Allowed)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) ftpFileZilla(w http.ResponseWriter, r *http.Request) error {
 	name, data, err := s.FTP.FileZilla(r.Context(), principal(r), r.PathValue("id"))
 	if err != nil {

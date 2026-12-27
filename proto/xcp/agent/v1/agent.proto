@@ -1590,6 +1590,7 @@ message FTPLogin {
 message FTPAccountApplyRequest {
   string username = 1;
   repeated FTPLogin logins = 2;  // empty for a suspended account
+  repeated string anonymous_ips = 3;  // dedicated addresses serving public_ftp to anonymous visitors (ADR-0197)
 }
 
 message FTPAccountApplyResponse {

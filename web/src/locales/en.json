@@ -3200,6 +3200,16 @@
     "noLogins": "No FTP logins yet.",
     "shownOnce": "Write this down: the password is not shown again.",
     "confirmDelete": "Delete the FTP login {{login}}? Its files stay.",
+    "anonymous": {
+      "title": "Anonymous FTP",
+      "hint": "Anyone can download the files in {{folder}} with an FTP client, without a password, on this account's own address. Nobody can upload.",
+      "serverAllowed_one": "Allow anonymous FTP on this server (admin; {{count}} account has it on)",
+      "serverAllowed_other": "Allow anonymous FTP on this server (admin; {{count}} accounts have it on)",
+      "notAllowed": "The server's administrator has not allowed anonymous FTP.",
+      "noAddress": "Anonymous FTP needs an IP address dedicated to this account, because FTP cannot tell domains apart. Ask for one.",
+      "enabled": "Serve public_ftp to anonymous visitors",
+      "where": "Visitors connect to"
+    },
     "sessions": {
       "title": "Connected now",
       "login": "Login",

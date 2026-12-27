@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
+import { FtpAnonymousCard } from "./FtpAnonymousCard";
 import { FtpSessionsCard } from "./FtpSessionsCard";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
@@ -57,6 +58,7 @@ export function AccountFtp({ accountId }: { accountId: string }) {
       <JobNotice jobId={jobId} onDone={refresh} />
       <ConnectCard o={o} />
       <FtpSessionsCard accountId={accountId} />
+      <FtpAnonymousCard accountId={accountId} />
       <CreateCard accountId={accountId} o={o} onStarted={started} />
       <Card className="overflow-x-auto p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">

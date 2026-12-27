@@ -362,3 +362,48 @@ func TestFTPSOnlyAndFileZilla(t *testing.T) {
 		t.Error("bob got alice's file")
 	}
 }
+
+func TestAnonymousFTP(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	_, bob := e.account(t, "bob")
+	if _, err := e.svc.SetAnonymous(ctx, client, user, a.ID, true); !conflict(err, "not_allowed") {
+		t.Fatalf("before the admin allows it: %v", err)
+	}
+	if _, err := e.svc.SetAnonymousSetting(ctx, client, user, true); err == nil {
+		t.Fatal("a customer changed the server's switch")
+	}
+	if s, err := e.svc.SetAnonymousSetting(ctx, client, e.admin, true); err != nil || !s.Allowed {
+		t.Fatal(s, err)
+	}
+	if _, err := e.svc.SetAnonymous(ctx, client, user, a.ID, true); !conflict(err, "no_address") {
+		t.Fatalf("without a dedicated address: %v", err)
+	}
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.InsertServerIP(ctx, tx, &store.ServerIP{ID: "IP1", Address: "192.0.2.5", Family: 4, CreatedAt: time.Now()}); err != nil {
+			return err
+		}
+		return store.SetServerIPAccount(ctx, tx, "IP1", a.ID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.SetAnonymous(ctx, client, user, a.ID, true)
+	if err != nil || !v.Enabled || len(v.Addresses) != 1 {
+		t.Fatal(v, err)
+	}
+	e.waitJob(t, v.JobID)
+	if got, _ := e.fake.FTPAccount("alice"); len(got.AnonymousIPs) != 1 || got.AnonymousIPs[0] != "192.0.2.5" {
+		t.Errorf("agent: %+v", got)
+	}
+	if _, err := e.svc.GetAnonymous(ctx, bob, a.ID); err == nil {
+		t.Error("bob saw alice's")
+	}
+	// The admin forbids it again: the account keeps its choice, the agent gets no address.
+	if _, err := e.svc.SetAnonymousSetting(ctx, client, e.admin, false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { got, _ := e.fake.FTPAccount("alice"); return len(got.AnonymousIPs) == 0 })
+	if v, _ := e.svc.GetAnonymous(ctx, user, a.ID); !v.Enabled || v.Allowed {
+		t.Errorf("%+v", v)
+	}
+}
