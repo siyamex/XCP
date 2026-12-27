@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -911,9 +912,9 @@ func TestCancelAtTheEndOfThePaidTime(t *testing.T) {
 	}
 	run(until.Add(time.Hour)) // an hour after the end: no grace days for a cancelled one
 	mu.Lock()
-	got := append([]string(nil), subjects...)
+	got := slices.DeleteFunc(append([]string(nil), subjects...), func(s string) bool { return s == "Your hosting is ready" }) // sent by the provisioning job, maybe not yet
 	mu.Unlock()
-	if len(r.accts.suspended) != 1 || len(got) != 2 || got[1] != "Your hosting has ended" { // [0] is "hosting ready"
+	if len(r.accts.suspended) != 1 || len(got) != 1 || got[0] != "Your hosting has ended" {
 		t.Fatalf("suspended %v, mails %v", r.accts.suspended, got)
 	}
 	// Taking it back in time, and a renewal, clear the flag.

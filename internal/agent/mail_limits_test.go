@@ -13,8 +13,8 @@ import (
 )
 
 func TestMailLimitsFile(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the agent chowns its files; Windows cannot")
+	if runtime.GOOS == "windows" || os.Geteuid() != 0 {
+		t.Skip("the agent chowns its files to root's group; only root can")
 	}
 	dir := t.TempDir()
 	m := &Mail{LimitsDir: dir}
