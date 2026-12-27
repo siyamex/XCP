@@ -10385,7 +10385,7 @@ paths:
   /accounts/{id}/files/{op}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
-      - { name: op, in: path, required: true, schema: { type: string, enum: [mkdir, rename, copy, trash, trash-restore, trash-empty, chmod, compress, extract] } }
+      - { name: op, in: path, required: true, schema: { type: string, enum: [mkdir, rename, copy, trash, trash-restore, trash-empty, chmod, compress, extract, image] } }
     post:
       tags: [files]
       summary: Change files
@@ -10397,7 +10397,11 @@ paths:
         trash-restore {id, names?} puts items of one batch of the trash back where
         they came from (all of them without names; what has something in its place
         stays and is listed as a conflict); trash-empty {ids?} deletes batches for
-        good (all without ids).
+        good (all without ids). image {paths, folder, width, height, format:
+        "" | jpeg | png | gif, quality} resizes JPEG, PNG and GIF files into the
+        width x height box (0: free; never larger) and converts them; results go in
+        folder ("": beside each original, named -WxH when the format stays) and
+        come back as {items} (ADR-0195).
       operationId: fileOp
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:

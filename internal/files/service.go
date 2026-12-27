@@ -228,9 +228,9 @@ func (s *Service) Stat(ctx context.Context, a *Account, path string) (userfs.Ent
 	return e, err
 }
 
-// Op is a change with a JSON body: mkdir, rename, copy, trash, trash-restore, trash-empty, chmod, compress, extract.
+// Op is a change with a JSON body: mkdir, rename, copy, trash, trash-restore, trash-empty, chmod, compress, extract, image.
 func (s *Service) Op(ctx context.Context, c auth.Client, a *Account, op string, in map[string]any) (any, error) {
-	if !slices.Contains([]string{"mkdir", "rename", "copy", "trash", "trash-restore", "trash-empty", "chmod", "compress", "extract"}, op) {
+	if !slices.Contains([]string{"mkdir", "rename", "copy", "trash", "trash-restore", "trash-empty", "chmod", "compress", "extract", "image"}, op) {
 		return nil, store.ErrNotFound
 	}
 	var out any

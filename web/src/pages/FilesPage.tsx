@@ -16,6 +16,7 @@ type Entry = components["schemas"]["FileEntry"];
 type Encoding = NonNullable<components["schemas"]["FileText"]["encoding"]>;
 
 const archiveRe = /\.(zip|tar|tar\.gz|tgz|tar\.zst|tzst|7z)$/i;
+const imageRe = /\.(jpe?g|png|gif)$/i;
 const imageRe = /\.(png|jpe?g|gif|webp)$/i;
 
 function formatSize(n: number) {
@@ -67,7 +68,7 @@ function uploadFile(accountId: string, path: string, file: Blob, onProgress: (do
 type Dialog =
   | { kind: "mkdir" | "newfile" | "search" }
   | { kind: "rename" | "move" | "copy" | "chmod" | "extract"; entry: Entry }
-  | { kind: "compress" };
+  | { kind: "compress" | "image" };
 
 export function FileManager({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
@@ -93,11 +94,12 @@ export function FileManager({ accountId }: { accountId: string }) {
     void qc.invalidateQueries({ queryKey: ["files-usage", accountId] });
   };
   const op = useMutation({
-    mutationFn: ({ name, body }: { name: "mkdir" | "rename" | "copy" | "trash" | "chmod" | "compress" | "extract"; body: Record<string, unknown> }) =>
+    mutationFn: ({ name, body }: { name: OpName; body: Record<string, unknown> }) =>
       unwrap(api.POST("/accounts/{id}/files/{op}", { params: { path: { id: accountId, op: name } }, body })),
     onSuccess: () => { setDialog(undefined); setSelected([]); refresh(); },
   });
   const go = (p: string) => { setDir(p); setSelected([]); setDialog(undefined); };
+  const images = selected.filter((p) => imageRe.test(p));
 
   const upload = async (files: { file: File; rel: string }[]) => {
     setUploads(files.map((f) => ({ name: f.rel, size: f.file.size, done: 0 })));
@@ -151,6 +153,11 @@ export function FileManager({ accountId }: { accountId: string }) {
           <Button variant="ghost" onClick={() => setUsage(!usage)}>{usage ? t("files.hideUsage") : t("files.usage")}</Button>
           {selected.length > 0 && <>
             <Button variant="ghost" onClick={() => setDialog({ kind: "compress" })}>{t("files.compress", { count: selected.length })}</Button>
+            {images.length > 0 && <>
+              <Button variant="ghost" onClick={() => setDialog({ kind: "image" })}>{t("files.resize", { count: images.length })}</Button>
+              <Button variant="ghost" title={t("files.thumbnailsHint")} disabled={op.isPending}
+                onClick={() => op.mutate({ name: "image", body: { paths: images, folder: join(dir, "thumbnails"), width: 150, height: 150 } })}>{t("files.thumbnails")}</Button>
+            </>}
             <Button variant="danger" disabled={op.isPending}
               onClick={() => window.confirm(t("files.confirmTrash", { count: selected.length })) && op.mutate({ name: "trash", body: { paths: selected } })}>
               {t("files.trash", { count: selected.length })}
@@ -229,7 +236,8 @@ export function FileManager({ accountId }: { accountId: string }) {
   );
 }
 
-type OpMutation = { mutate: (v: { name: "mkdir" | "rename" | "copy" | "trash" | "chmod" | "compress" | "extract"; body: Record<string, unknown> }) => void; isPending: boolean };
+type OpName = "mkdir" | "rename" | "copy" | "trash" | "chmod" | "compress" | "extract" | "image";
+type OpMutation = { mutate: (v: { name: OpName; body: Record<string, unknown> }) => void; isPending: boolean };
 
 /** The small forms for naming, moving, permissions and archives. */
 function DialogForm({ d, dir, accountId, op, onClose, onEdit, onGo, selected }: {
@@ -238,13 +246,14 @@ function DialogForm({ d, dir, accountId, op, onClose, onEdit, onGo, selected }: 
   const { t } = useTranslation();
   const entry = "entry" in d ? d.entry : undefined;
   const initial = {
-    mkdir: "", newfile: "", search: "", compress: `${base(selected[0] ?? "archive")}.zip`,
+    mkdir: "", newfile: "", search: "", compress: `${base(selected[0] ?? "archive")}.zip`, image: "",
     rename: entry?.name ?? "", move: entry ? parent(entry.path) : "", copy: entry ? join(parent(entry.path), `${entry.name}-copy`) : "",
     chmod: entry?.mode.slice(1) ?? "644", extract: entry ? join(parent(entry.path), entry.name.replace(archiveRe, "")) : "",
   }[d.kind];
   const [value, setValue] = useState(initial);
   const [recursive, setRecursive] = useState(false);
   const [format, setFormat] = useState<"zip" | "tar.gz">("zip");
+  const [img, setImg] = useState({ width: "1200", height: "1200", format: "" });
   const submit = () => {
     switch (d.kind) {
       case "mkdir": return op.mutate({ name: "mkdir", body: { path: join(dir, value) } });
@@ -256,13 +265,27 @@ function DialogForm({ d, dir, accountId, op, onClose, onEdit, onGo, selected }: 
       case "chmod": return op.mutate({ name: "chmod", body: { path: d.entry.path, mode: value, recursive } });
       case "extract": return op.mutate({ name: "extract", body: { path: d.entry.path, to: value } });
       case "compress": return op.mutate({ name: "compress", body: { paths: selected, to: join(dir, value), format } });
+      case "image": return op.mutate({ name: "image", body: {
+        paths: selected.filter((p) => imageRe.test(p)), folder: value.trim() ? join(dir, value.trim()) : "",
+        width: Number(img.width) || 0, height: Number(img.height) || 0, format: img.format,
+      } });
     }
   };
   if (d.kind === "search") return <SearchForm accountId={accountId} dir={dir} onGo={onGo} onClose={onClose} />;
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
       <label htmlFor="file-dialog" className="font-medium">{t(`files.dialogs.${d.kind}`, { name: entry?.name ?? "" })}</label>
-      <Input id="file-dialog" className="max-w-md" autoFocus value={value} onChange={(e) => setValue(e.target.value)} required={d.kind !== "move"} />
+      <Input id="file-dialog" className="max-w-md" autoFocus value={value} onChange={(e) => setValue(e.target.value)} required={d.kind !== "move" && d.kind !== "image"} />
+      {d.kind === "image" && <>
+        <Input aria-label={t("files.width")} placeholder={t("files.width")} className="w-24" type="number" min={0} max={10000} value={img.width} onChange={(e) => setImg({ ...img, width: e.target.value })} />
+        <span>x</span>
+        <Input aria-label={t("files.height")} placeholder={t("files.height")} className="w-24" type="number" min={0} max={10000} value={img.height} onChange={(e) => setImg({ ...img, height: e.target.value })} />
+        <select aria-label={t("files.format")} className="rounded-xl border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900" value={img.format}
+          onChange={(e) => setImg({ ...img, format: e.target.value })}>
+          <option value="">{t("files.sameFormat")}</option><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="gif">GIF</option>
+        </select>
+        <p className="w-full text-xs text-slate-500">{t("files.imageHelp")}</p>
+      </>}
       {d.kind === "chmod" && entry?.type === "dir" && (
         <label className="flex items-center gap-1"><input type="checkbox" checked={recursive} onChange={(e) => setRecursive(e.target.checked)} /> {t("files.recursive")}</label>
       )}

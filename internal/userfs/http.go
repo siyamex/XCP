@@ -212,6 +212,15 @@ func Handler(f *FS, touch func()) http.Handler {
 		e, err := f.Extract(in.Path, in.To)
 		reply(w, e, err)
 	})
+	mux.HandleFunc("POST /v1/image", func(w http.ResponseWriter, r *http.Request) {
+		var in ImageJob
+		if err := body(r, &in); err != nil {
+			reply(w, nil, err)
+			return
+		}
+		es, err := f.Image(in)
+		reply(w, map[string]any{"items": es}, err)
+	})
 	mux.HandleFunc("GET /v1/search", func(w http.ResponseWriter, r *http.Request) {
 		hits, more, err := f.Search(q(r, "path"), q(r, "q"))
 		reply(w, map[string]any{"items": hits, "more": more}, err)
