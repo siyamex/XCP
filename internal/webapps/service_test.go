@@ -202,6 +202,19 @@ func TestApps(t *testing.T) {
 	if p, _ := store.FreeAppPort(ctx, db.R, 20000, 29999); p != 20000 {
 		t.Errorf("free port: %d", p)
 	}
+	// A Ruby app on the freed domain: the table takes the kind, the overview has the runtime.
+	rb, err := s.Create(ctx, c, alice, "alice", Input{DomainID: "D1", Kind: "ruby", Root: "rb", Entry: "config.ru"})
+	if err != nil || rb.Mode != "" || rb.Port != 20000 {
+		t.Fatalf("ruby app: %+v %v", rb, err)
+	}
+	wait(rb.JobID)
+	if o, _ := s.Overview(ctx, alice, "alice"); o.Ruby == "" {
+		t.Error("no ruby runtime in the overview")
+	}
+	if job, err = s.Delete(ctx, c, alice, rb.ID); err != nil {
+		t.Fatal(err)
+	}
+	wait(job)
 	a, _ := db.AccountByID(ctx, "alice")
 	if res, err := s.RemoveAccount(ctx, a.Username); err != nil || !strings.Contains(res, "removed 1") {
 		t.Errorf("remove: %q %v", res, err)

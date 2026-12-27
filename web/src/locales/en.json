@@ -1830,9 +1830,9 @@
     "noneAnywhere": "No apps installed in your accounts yet."
   },
   "apps": {
-    "title": "Node.js and Python apps",
+    "title": "Node.js, Python and Ruby apps",
     "intro": "An app takes over a domain: the domain's site sends every request to it. It runs as you, starts again after a crash or a reboot, and must listen on 127.0.0.1 at the port in the PORT variable.",
-    "runtimes": "On this server: Node.js {{node}}, Python {{python}}.",
+    "runtimes": "On this server: Node.js {{node}}, Python {{python}}, Ruby {{ruby}}.",
     "missing": "not installed",
     "none": "No apps yet.",
     "add": "New app",
@@ -1845,6 +1845,8 @@
     "root": "Folder in your home",
     "entryNode": "Start file",
     "entryPython": "Application (module:callable)",
+    "entryRuby": "Rackup file",
+    "rubyHelp": "A Ruby app needs a Gemfile with puma in it; Install gems runs bundle install into the app's vendor/bundle.",
     "create": "Create app",
     "port": "port {{port}}",
     "stopped": "stopped",
@@ -1854,6 +1856,7 @@
     "restart": "Restart",
     "installNode": "npm install",
     "installPython": "Install requirements",
+    "installRuby": "Install gems",
     "installing": "Installing the dependencies…",
     "logs": "Logs",
     "hideLogs": "Hide logs",

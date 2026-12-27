@@ -1,4 +1,4 @@
-// Package webapps is Node.js and Python apps (USR-APP-03, 04; ADR-0059): an
+// Package webapps is Node.js, Python and Ruby apps (USR-APP-03, 04, 05; ADR-0059, ADR-0194): an
 // app takes over a domain of the account; a systemd unit runs it as the
 // account on a loopback port that the domain's virtual host proxies to.
 package webapps
@@ -96,6 +96,7 @@ type Overview struct {
 	Domains  []Domain `json:"domains"` // without an app yet
 	Node     string   `json:"node"`    // runtime versions; "" not installed
 	Python   string   `json:"python"`
+	Ruby     string   `json:"ruby"`
 	MaxApps  int      `json:"max_apps"`
 	Settings string   `json:"settings"` // "ok", or why the states are missing
 }
@@ -275,7 +276,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 		}
 	}
 	if rt, err := s.agent.AppRuntimes(sctx, &agentv1.AppRuntimesRequest{}); err == nil {
-		o.Node, o.Python = rt.GetNode(), rt.GetPython()
+		o.Node, o.Python, o.Ruby = rt.GetNode(), rt.GetPython(), rt.GetRuby()
 	}
 	for _, w := range apps {
 		o.Apps = append(o.Apps, s.view(w, names, states))

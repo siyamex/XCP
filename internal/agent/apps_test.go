@@ -8,7 +8,8 @@ import (
 func TestCheckApp(t *testing.T) {
 	node := App{ID: "01ABC", Kind: AppKindNode, Root: "apps/web", Entry: "server.js", Port: 20001, Env: map[string]string{"API_KEY": `a "quoted" \ value`}}
 	py := App{ID: "01DEF", Kind: AppKindPython, Mode: AppModeWSGI, Root: "py", Entry: "app:application", Port: 29999}
-	for _, a := range []App{node, py} {
+	rb := App{ID: "01GHI", Kind: AppKindRuby, Root: "rb", Entry: "config.ru", Port: 20002}
+	for _, a := range []App{node, py, rb} {
 		if err := CheckApp(a); err != nil {
 			t.Fatalf("%+v: %v", a, err)
 		}
@@ -21,7 +22,10 @@ func TestCheckApp(t *testing.T) {
 		"entry option":        func(a *App) { a.Entry = "--inspect=0.0.0.0 x.js" },
 		"entry escapes":       func(a *App) { a.Entry = "../../x.js" },
 		"port low":            func(a *App) { a.Port = 80 },
-		"kind":                func(a *App) { a.Kind = "ruby" },
+		"kind":                func(a *App) { a.Kind = "php" },
+		"ruby not .ru":        func(a *App) { a.Kind, a.Entry = AppKindRuby, "app.rb" },
+		"ruby option":         func(a *App) { a.Kind, a.Entry = AppKindRuby, "-C/etc/x.ru" },
+		"ruby mode":           func(a *App) { a.Kind, a.Mode, a.Entry = AppKindRuby, AppModeWSGI, "config.ru" },
 		"node mode":           func(a *App) { a.Mode = AppModeWSGI },
 		"env newline":         func(a *App) { a.Env = map[string]string{"X": "a\nExecStart=/bin/sh"} },
 		"env key":             func(a *App) { a.Env = map[string]string{"1X": "a"} },
@@ -69,6 +73,13 @@ func TestRenderApp(t *testing.T) {
 	}
 	if !strings.Contains(appInstallScript(App{Kind: AppKindPython, Mode: AppModeASGI}), "pip install --no-input --disable-pip-version-check uvicorn") {
 		t.Error("asgi installs uvicorn")
+	}
+	a = App{ID: "R", Kind: AppKindRuby, Root: "rb", Entry: "config.ru", Port: 20003}
+	if u := RenderAppUnit("bob", "/home/bob", "/e", a); !strings.Contains(u, "ExecStart=/usr/bin/bundle exec puma --bind tcp://127.0.0.1:20003 --environment production config.ru\n") {
+		t.Error(u)
+	}
+	if s := appInstallScript(a); !strings.Contains(s, "config set --local path vendor/bundle\n") || !strings.Contains(s, "bundle install\n") {
+		t.Error(s)
 	}
 }
 

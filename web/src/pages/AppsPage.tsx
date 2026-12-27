@@ -11,6 +11,8 @@ import { cn } from "../lib/cn";
 
 type App = components["schemas"]["WebApp"];
 type Overview = components["schemas"]["AppsOverview"];
+type Kind = App["kind"];
+const entryLabel = { node: "apps.entryNode", python: "apps.entryPython", ruby: "apps.entryRuby" } as const;
 
 const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
@@ -36,7 +38,7 @@ function envText(env: Record<string, string>) {
   return Object.keys(env).sort().map((k) => `${k}=${env[k]}`).join("\n");
 }
 
-/** Node.js and Python apps (USR-APP-03, 04; ADR-0059). */
+/** Node.js, Python and Ruby apps (USR-APP-03, 04, 05; ADR-0059, ADR-0194). */
 export function AppsPage() {
   const { t } = useTranslation();
   const me = useMe();
@@ -67,7 +69,7 @@ export function AppsPanel({ accountId }: { accountId: string }) {
   return (
     <>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        {t("apps.intro")} {t("apps.runtimes", { node: o.node || t("apps.missing"), python: o.python || t("apps.missing") })}
+        {t("apps.intro")} {t("apps.runtimes", { node: o.node || t("apps.missing"), python: o.python || t("apps.missing"), ruby: o.ruby || t("apps.missing") })}
       </p>
       {o.settings !== "ok" && <Alert kind="info">{o.settings}</Alert>}
       <JobNotice jobId={jobId} onDone={refresh} />
@@ -80,10 +82,10 @@ export function AppsPanel({ accountId }: { accountId: string }) {
 
 function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overview; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState({ domain_id: "", kind: "node" as "node" | "python", mode: "wsgi" as "wsgi" | "asgi", root: "", entry: "" });
+  const [form, setForm] = useState({ domain_id: "", kind: "node" as Kind, mode: "wsgi" as "wsgi" | "asgi", root: "", entry: "" });
   const domain = o.domains.find((d) => d.id === form.domain_id) ?? o.domains[0];
   const root = form.root || (domain ? `apps/${domain.name}` : "");
-  const entry = form.entry || (form.kind === "node" ? "server.js" : "app:app");
+  const entry = form.entry || { node: "server.js", python: "app:app", ruby: "config.ru" }[form.kind];
   const add = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/apps", {
       params: { path: { id: accountId } },
@@ -95,7 +97,7 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
   return (
     <Card className="space-y-3">
       <CardTitle id="add" className="scroll-mt-24">{t("apps.add")}</CardTitle>
-      <p className="text-sm text-slate-500">{t("apps.addHelp")}</p>
+      <p className="text-sm text-slate-500">{t("apps.addHelp")}{form.kind === "ruby" && <> {t("apps.rubyHelp")}</>}</p>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <Field id="ap-domain" label={t("apps.domain")}>
           <select id="ap-domain" className={selectClass} value={domain?.id} onChange={(e) => setForm({ ...form, domain_id: e.target.value, root: "" })}>
@@ -103,9 +105,10 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
           </select>
         </Field>
         <Field id="ap-kind" label={t("apps.kind")}>
-          <select id="ap-kind" className={selectClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as "node" | "python", entry: "" })}>
+          <select id="ap-kind" className={selectClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Kind, entry: "" })}>
             <option value="node">Node.js</option>
             <option value="python">Python</option>
+            <option value="ruby">Ruby (Rack)</option>
           </select>
         </Field>
         {form.kind === "python" && (
@@ -117,7 +120,7 @@ function CreateCard({ accountId, o, onStarted }: { accountId: string; o: Overvie
           </Field>
         )}
         <Field id="ap-root" label={t("apps.root")}><Input id="ap-root" value={root} onChange={(e) => setForm({ ...form, root: e.target.value })} /></Field>
-        <Field id="ap-entry" label={form.kind === "node" ? t("apps.entryNode") : t("apps.entryPython")}>
+        <Field id="ap-entry" label={t(entryLabel[form.kind])}>
           <Input id="ap-entry" value={entry} onChange={(e) => setForm({ ...form, entry: e.target.value })} />
         </Field>
         <div className="flex items-end"><Button type="submit" disabled={add.isPending}>{t("apps.create")}</Button></div>
@@ -145,7 +148,7 @@ function AppCard({ app, onStarted, onChanged }: { app: App; onStarted: (r: { job
         <div>
           <CardTitle>{app.domain}</CardTitle>
           <p className="text-sm text-slate-500">
-            {app.kind === "node" ? "Node.js" : `Python (${app.mode.toUpperCase()})`} · ~/{app.root} · {app.entry} · {t("apps.port", { port: app.port })}
+            {{ node: "Node.js", python: `Python (${app.mode.toUpperCase()})`, ruby: "Ruby" }[app.kind]} · ~/{app.root} · {app.entry} · {t("apps.port", { port: app.port })}
           </p>
         </div>
         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", stateStyle[app.state] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>
@@ -155,7 +158,7 @@ function AppCard({ app, onStarted, onChanged }: { app: App; onStarted: (r: { job
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" disabled={run.isPending} onClick={() => run.mutate(!app.enabled)}>{app.enabled ? t("apps.stop") : t("apps.start")}</Button>
         {app.enabled && <Button variant="ghost" disabled={restart.isPending} onClick={() => restart.mutate()}>{t("apps.restart")}</Button>}
-        <Button variant="ghost" disabled={install.isPending || installing} onClick={() => install.mutate()}>{app.kind === "node" ? t("apps.installNode") : t("apps.installPython")}</Button>
+        <Button variant="ghost" disabled={install.isPending || installing} onClick={() => install.mutate()}>{t({ node: "apps.installNode", python: "apps.installPython", ruby: "apps.installRuby" }[app.kind])}</Button>
         <Button variant="ghost" onClick={() => setShowLogs(!showLogs)}>{showLogs ? t("apps.hideLogs") : t("apps.logs")}</Button>
         <Button variant="ghost" onClick={() => setEditing(!editing)}>{editing ? t("common.cancel") : t("apps.settings")}</Button>
         <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("apps.confirmDelete", { domain: app.domain })) && remove.mutate()}>{t("common.delete")}</Button>
@@ -191,7 +194,7 @@ function EditForm({ app, onSaved }: { app: App; onSaved: (r: { job_id?: string }
           </Field>
         )}
         <Field id={`r-${app.id}`} label={t("apps.root")}><Input id={`r-${app.id}`} value={form.root} onChange={(e) => setForm({ ...form, root: e.target.value })} /></Field>
-        <Field id={`e-${app.id}`} label={app.kind === "node" ? t("apps.entryNode") : t("apps.entryPython")}>
+        <Field id={`e-${app.id}`} label={t(entryLabel[app.kind])}>
           <Input id={`e-${app.id}`} value={form.entry} onChange={(e) => setForm({ ...form, entry: e.target.value })} />
         </Field>
       </div>

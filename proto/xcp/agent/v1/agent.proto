@@ -2236,6 +2236,7 @@ message AppRuntimesRequest {}
 message AppRuntimesResponse {
   string node = 1;    // version; "" not installed
   string python = 2;
+  string ruby = 3;
 }
 
 message RecipeArchive {

@@ -4412,8 +4412,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * An account's Node.js and Python apps
-         * @description USR-APP-03, 04; ADR-0059. The apps with their state, the domains that can take one, and the server's runtimes.
+         * An account's Node.js, Python and Ruby apps
+         * @description USR-APP-03, 04, 05; ADR-0059, ADR-0194. The apps with their state, the domains that can take one, and the server's runtimes.
          */
         get: operations["listApps"];
         put?: never;
@@ -11735,12 +11735,12 @@ export interface components {
             domain_id: string;
             domain: string;
             /** @enum {string} */
-            kind: "node" | "python";
+            kind: "node" | "python" | "ruby";
             /** @enum {string} */
             mode: "" | "wsgi" | "asgi";
             /** @description Folder below the home */
             root: string;
-            /** @description Node.js: the .js file in the folder; Python: module:callable */
+            /** @description Node.js: the .js file in the folder; Python: module:callable; Ruby: the .ru file (puma runs it) */
             entry: string;
             /** @description Where it must listen on 127.0.0.1 (also in PORT) */
             port: number;
@@ -11762,7 +11762,7 @@ export interface components {
              * @description Creating only
              * @enum {string}
              */
-            kind?: "node" | "python";
+            kind?: "node" | "python" | "ruby";
             /**
              * @description Python: wsgi (gunicorn, the default) or asgi (uvicorn)
              * @enum {string}
@@ -11783,6 +11783,7 @@ export interface components {
             /** @description Node.js version on the server; empty: not installed */
             node: string;
             python: string;
+            ruby: string;
             max_apps: number;
             /** @description ok */
             settings: string;

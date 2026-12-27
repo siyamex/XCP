@@ -16,18 +16,21 @@ import (
 	"github.com/siyamex/XCP/internal/execx"
 )
 
-// Node.js and Python apps (USR-APP-03, 04; ADR-0059): one systemd unit per
+// Node.js, Python and Ruby apps (USR-APP-03, 04, 05; ADR-0059, ADR-0194): one systemd unit per
 // app, running as the account in its slice, listening on a loopback port
 // that the domain's virtual host proxies to.
 const (
 	NodePath       = "/usr/bin/node"
 	NpmPath        = "/usr/bin/npm"
 	Python3Path    = "/usr/bin/python3"
+	RubyPath       = "/usr/bin/ruby"
+	BundlePath     = "/usr/bin/bundle"
 	AppEnvDir      = "/etc/xcp/apps"
 	AppPortMin     = 20000
 	AppPortMax     = 29999
 	AppKindNode    = "node"
 	AppKindPython  = "python"
+	AppKindRuby    = "ruby"
 	AppModeWSGI    = "wsgi"
 	AppModeASGI    = "asgi"
 	AppMaxEnv      = 50
@@ -39,10 +42,10 @@ const (
 // App is one app of an account.
 type App struct {
 	ID      string
-	Kind    string // node or python
+	Kind    string // node, python or ruby
 	Mode    string // python: wsgi or asgi
 	Root    string // its folder, relative to the home folder
-	Entry   string // node: a .js file in Root; python: module:callable
+	Entry   string // node: a .js file in Root; python: module:callable; ruby: a .ru file in Root
 	Port    int
 	Env     map[string]string
 	Enabled bool // wanted running
@@ -97,8 +100,18 @@ func CheckApp(a App) error {
 		if !appModuleRe.MatchString(a.Entry) || len(a.Entry) > 200 {
 			return invalid("entry %q: module:callable, like app:app", a.Entry)
 		}
+	case AppKindRuby:
+		if a.Mode != "" {
+			return invalid("a Ruby app has no mode")
+		}
+		if err := checkAppPath(a.Entry, "rackup file"); err != nil {
+			return err
+		}
+		if filepath.Ext(a.Entry) != ".ru" {
+			return invalid("rackup file %q: a .ru file, like config.ru", a.Entry)
+		}
 	default:
-		return invalid("app kind %q: node or python", a.Kind)
+		return invalid("app kind %q: node, python or ruby", a.Kind)
 	}
 	if a.Port < AppPortMin || a.Port > AppPortMax {
 		return invalid("port %d: %d to %d", a.Port, AppPortMin, AppPortMax)
@@ -131,6 +144,8 @@ func appExec(home string, a App) string {
 	switch {
 	case a.Kind == AppKindNode:
 		return NodePath + " " + a.Entry
+	case a.Kind == AppKindRuby:
+		return BundlePath + " exec puma --bind tcp://127.0.0.1:" + port + " --environment production " + a.Entry
 	case a.Mode == AppModeASGI:
 		return dir + "/.venv/bin/uvicorn --host 127.0.0.1 --port " + port + " " + a.Entry
 	default:
@@ -349,8 +364,15 @@ func (a *Accounts) AppLogs(ctx context.Context, username, id string, lines int) 
 
 // appInstallScript is the fixed command that installs an app's dependencies.
 func appInstallScript(app App) string {
-	if app.Kind == AppKindNode {
+	switch app.Kind {
+	case AppKindNode:
 		return "exec " + NpmPath + " install --omit=dev --no-audit --no-fund --no-progress"
+	case AppKindRuby:
+		// The gems go in the app's folder; puma must be in the Gemfile, as bundle exec runs only its gems.
+		return "set -e\n" + BundlePath + " config set --local path vendor/bundle\n" +
+			BundlePath + " config set --local without development:test\n" +
+			BundlePath + " install\n" +
+			"exec " + BundlePath + " exec puma --version\n"
 	}
 	server := "gunicorn"
 	if app.Mode == AppModeASGI {
@@ -366,19 +388,16 @@ func (a *Accounts) AppInstall(ctx context.Context, username string, app App) (To
 	if err := errors.Join(checkPGAccountName(username), CheckApp(app)); err != nil {
 		return ToolResult{}, err
 	}
-	bin := NpmPath
-	if app.Kind == AppKindPython {
-		bin = Python3Path
-	}
+	bin := map[string]string{AppKindNode: NpmPath, AppKindPython: Python3Path, AppKindRuby: BundlePath}[app.Kind]
 	if _, err := os.Stat(bin); err != nil {
 		return ToolResult{}, fmt.Errorf("%w: %s", ErrNotInstalled, bin)
 	}
 	return a.runAsUser(ctx, username, app.Root, []string{"/bin/sh", "-c", appInstallScript(app)}, nil, AppInstallTime)
 }
 
-// AppRuntimes reports the versions of Node.js and Python on the server
+// AppRuntimes reports the versions of Node.js, Python and Ruby on the server
 // ("" when missing).
-func (a *Accounts) AppRuntimes(ctx context.Context) (node, python string) {
+func (a *Accounts) AppRuntimes(ctx context.Context) (node, python, ruby string) {
 	ver := func(bin string) string {
 		if _, err := os.Stat(bin); err != nil {
 			return ""
@@ -389,9 +408,12 @@ func (a *Accounts) AppRuntimes(ctx context.Context) (node, python string) {
 		}
 		v := strings.TrimSpace(string(res.Stdout) + string(res.Stderr))
 		v = strings.TrimPrefix(strings.TrimPrefix(v, "Python "), "v")
+		if r, ok := strings.CutPrefix(v, "ruby "); ok { // ruby 3.2.3 (2024-01-18 revision 52bb2ac0a6) [x86_64-linux-gnu]
+			v, _, _ = strings.Cut(r, " ")
+		}
 		return v
 	}
-	return ver(NodePath), ver(Python3Path)
+	return ver(NodePath), ver(Python3Path), ver(RubyPath)
 }
 
 // RemoveApps removes every app of an account (when it is terminated).

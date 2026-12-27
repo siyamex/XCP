@@ -4747,8 +4747,8 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       tags: [apps]
-      summary: An account's Node.js and Python apps
-      description: "USR-APP-03, 04; ADR-0059. The apps with their state, the domains that can take one, and the server's runtimes."
+      summary: An account's Node.js, Python and Ruby apps
+      description: "USR-APP-03, 04, 05; ADR-0059, ADR-0194. The apps with their state, the domains that can take one, and the server's runtimes."
       operationId: listApps
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       responses:
@@ -12763,10 +12763,10 @@ components:
         id: { type: string }
         domain_id: { type: string }
         domain: { type: string }
-        kind: { type: string, enum: [node, python] }
+        kind: { type: string, enum: [node, python, ruby] }
         mode: { type: string, enum: ["", wsgi, asgi] }
         root: { type: string, description: Folder below the home }
-        entry: { type: string, description: "Node.js: the .js file in the folder; Python: module:callable" }
+        entry: { type: string, description: "Node.js: the .js file in the folder; Python: module:callable; Ruby: the .ru file (puma runs it)" }
         port: { type: integer, description: "Where it must listen on 127.0.0.1 (also in PORT)" }
         env: { type: object, additionalProperties: { type: string } }
         enabled: { type: boolean, description: Wanted running }
@@ -12779,7 +12779,7 @@ components:
       additionalProperties: false
       properties:
         domain_id: { type: string, description: Creating only }
-        kind: { type: string, enum: [node, python], description: Creating only }
+        kind: { type: string, enum: [node, python, ruby], description: Creating only }
         mode: { type: string, enum: ["", wsgi, asgi], description: "Python: wsgi (gunicorn, the default) or asgi (uvicorn)" }
         root: { type: string }
         entry: { type: string }
@@ -12787,7 +12787,7 @@ components:
 
     AppsOverview:
       type: object
-      required: [apps, domains, node, python, max_apps, settings]
+      required: [apps, domains, node, python, ruby, max_apps, settings]
       properties:
         apps: { type: array, items: { $ref: "#/components/schemas/WebApp" } }
         domains:
@@ -12795,6 +12795,7 @@ components:
           items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
         node: { type: string, description: "Node.js version on the server; empty: not installed" }
         python: { type: string }
+        ruby: { type: string }
         max_apps: { type: integer }
         settings: { type: string, description: ok, or why the states are missing }
 

@@ -17043,6 +17043,7 @@ type AppRuntimesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Node          string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"` // version; "" not installed
 	Python        string                 `protobuf:"bytes,2,opt,name=python,proto3" json:"python,omitempty"`
+	Ruby          string                 `protobuf:"bytes,3,opt,name=ruby,proto3" json:"ruby,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17087,6 +17088,13 @@ func (x *AppRuntimesResponse) GetNode() string {
 func (x *AppRuntimesResponse) GetPython() string {
 	if x != nil {
 		return x.Python
+	}
+	return ""
+}
+
+func (x *AppRuntimesResponse) GetRuby() string {
+	if x != nil {
+		return x.Ruby
 	}
 	return ""
 }
@@ -23255,10 +23263,11 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x11AppInstallRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12'\n" +
 	"\x03app\x18\x02 \x01(\v2\x15.xcp.agent.v1.AppSpecR\x03app\"\x14\n" +
-	"\x12AppRuntimesRequest\"A\n" +
+	"\x12AppRuntimesRequest\"U\n" +
 	"\x13AppRuntimesResponse\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x12\x16\n" +
-	"\x06python\x18\x02 \x01(\tR\x06python\"O\n" +
+	"\x06python\x18\x02 \x01(\tR\x06python\x12\x12\n" +
+	"\x04ruby\x18\x03 \x01(\tR\x04ruby\"O\n" +
 	"\rRecipeArchive\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x14\n" +
