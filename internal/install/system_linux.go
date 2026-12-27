@@ -352,6 +352,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if _, err := os.Stat(agent.BundlePath); err != nil {
 		pkgs = append(pkgs, "ruby", "ruby-bundler", "ruby-dev", "build-essential") // Ruby apps; puma and other gems build C code (ADR-0194)
 	}
+	if _, err := os.Stat(agent.PodmanPath); err != nil {
+		pkgs = append(pkgs, "podman", "uidmap", "slirp4netns", "passt") // container apps, rootless as the account (ADR-0201)
+	}
 	newRedis := false
 	if _, err := os.Stat(agent.RedisServerPath); err != nil {
 		pkgs = append(pkgs, "redis-server") // a Redis per account (ADR-0065); the shared one stays off

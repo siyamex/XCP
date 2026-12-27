@@ -215,6 +215,29 @@ func TestApps(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(job)
+	// A container app needs the containers feature; its mode is the image's port.
+	ct := Input{DomainID: "D1", Kind: "container", Mode: "8080", Root: "data", Entry: "docker.io/library/nginx:1.27"}
+	if _, err := s.Create(ctx, c, alice, "alice", ct); !errors.As(err, new(*apperr.Conflict)) {
+		t.Errorf("container without the feature: %v", err)
+	}
+	if err := store.SaveFeatureList(ctx, db.W, &store.FeatureList{ID: "FA", Name: "FA", Features: []string{FeatureApps, FeatureContainers}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Create(ctx, c, alice, "alice", Input{DomainID: "D1", Kind: "container", Mode: "http", Root: "data", Entry: "docker.io/library/nginx:1.27"}); !errors.As(err, &ve) || ve.Field != "mode" {
+		t.Errorf("a port that is not a number: %v", err)
+	}
+	cn, err := s.Create(ctx, c, alice, "alice", ct)
+	if err != nil || cn.Mode != "8080" {
+		t.Fatalf("container app: %+v %v", cn, err)
+	}
+	wait(cn.JobID)
+	if o, _ := s.Overview(ctx, alice, "alice"); o.Podman == "" {
+		t.Error("no podman in the overview")
+	}
+	if job, err = s.Delete(ctx, c, alice, cn.ID); err != nil {
+		t.Fatal(err)
+	}
+	wait(job)
 	a, _ := db.AccountByID(ctx, "alice")
 	if res, err := s.RemoveAccount(ctx, a.Username); err != nil || !strings.Contains(res, "removed 1") {
 		t.Errorf("remove: %q %v", res, err)

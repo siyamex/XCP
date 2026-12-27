@@ -93,6 +93,11 @@ func (a *Accounts) runAsUserStdin(ctx context.Context, username, folder string, 
 
 // runAsMax runs argv as the account and keeps the last maxOut bytes of output.
 func (a *Accounts) runAsMax(ctx context.Context, username, folder string, argv, env []string, stdin io.Reader, limit time.Duration, maxOut int) (ToolResult, error) {
+	return a.runAsWith(ctx, username, folder, argv, env, stdin, limit, maxOut, []string{"NoNewPrivileges=yes"})
+}
+
+// runAsWith is runAsMax with the unit's properties given.
+func (a *Accounts) runAsWith(ctx context.Context, username, folder string, argv, env []string, stdin io.Reader, limit time.Duration, maxOut int, props []string) (ToolResult, error) {
 	u, err := lookup(username)
 	if err != nil {
 		return ToolResult{}, err
@@ -108,10 +113,13 @@ func (a *Accounts) runAsMax(ctx context.Context, username, folder string, argv, 
 	args := []string{
 		"--wait", "--pipe", "--quiet", "--collect", "--service-type=exec",
 		"--slice=" + SliceName(username), "--uid=" + u.Uid, "--gid=" + u.Gid,
-		"--working-directory=" + dir, "--property=NoNewPrivileges=yes",
+		"--working-directory=" + dir,
 		"--property=RuntimeMaxSec=" + strconv.Itoa(int(limit.Seconds())),
 		"--setenv=HOME=" + home, "--setenv=USER=" + username, "--setenv=LOGNAME=" + username,
 		"--setenv=PATH=/usr/local/bin:/usr/bin:/bin", "--setenv=TERM=dumb",
+	}
+	for _, p := range props {
+		args = append(args, "--property="+p)
 	}
 	for _, e := range env {
 		args = append(args, "--setenv="+e)

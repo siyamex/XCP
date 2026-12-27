@@ -42,10 +42,10 @@ const (
 // App is one app of an account.
 type App struct {
 	ID      string
-	Kind    string // node, python or ruby
-	Mode    string // python: wsgi or asgi
+	Kind    string // node, python, ruby or container
+	Mode    string // python: wsgi or asgi; container: the port the image listens on
 	Root    string // its folder, relative to the home folder
-	Entry   string // node: a .js file in Root; python: module:callable; ruby: a .ru file in Root
+	Entry   string // node: a .js file in Root; python: module:callable; ruby: a .ru file in Root; container: the image
 	Port    int
 	Env     map[string]string
 	Enabled bool // wanted running
@@ -110,8 +110,12 @@ func CheckApp(a App) error {
 		if filepath.Ext(a.Entry) != ".ru" {
 			return invalid("rackup file %q: a .ru file, like config.ru", a.Entry)
 		}
+	case AppKindContainer:
+		if err := checkContainer(a); err != nil {
+			return err
+		}
 	default:
-		return invalid("app kind %q: node, python or ruby", a.Kind)
+		return invalid("app kind %q: node, python, ruby or container", a.Kind)
 	}
 	if a.Port < AppPortMin || a.Port > AppPortMax {
 		return invalid("port %d: %d to %d", a.Port, AppPortMin, AppPortMax)
@@ -155,6 +159,9 @@ func appExec(home string, a App) string {
 
 // RenderAppUnit renders an app's unit.
 func RenderAppUnit(username, home, envDir string, a App) string {
+	if a.Kind == AppKindContainer {
+		return renderContainerUnit(username, home, envDir, a)
+	}
 	return fmt.Sprintf(`# Managed by XCP (ADR-0059). Changes are overwritten.
 [Unit]
 Description=XCP app %[1]s of %[2]s
@@ -289,6 +296,11 @@ func (a *Accounts) ApplyApps(ctx context.Context, st AppsState) error {
 	var errs []error
 	for _, app := range st.Apps {
 		unit := AppUnit(st.Username, app.ID)
+		if app.Kind == AppKindContainer && app.Enabled && !st.Suspended {
+			if err := a.ensureSubIDs(ctx, st.Username); err != nil {
+				return err
+			}
+		}
 		if !app.Enabled || st.Suspended {
 			errs = append(errs, a.Services.Do(ctx, unit, ActionStop), a.Services.Do(ctx, unit, ActionDisable))
 			continue
@@ -388,6 +400,9 @@ func (a *Accounts) AppInstall(ctx context.Context, username string, app App) (To
 	if err := errors.Join(checkPGAccountName(username), CheckApp(app)); err != nil {
 		return ToolResult{}, err
 	}
+	if app.Kind == AppKindContainer {
+		return a.podmanPull(ctx, username, app)
+	}
 	bin := map[string]string{AppKindNode: NpmPath, AppKindPython: Python3Path, AppKindRuby: BundlePath}[app.Kind]
 	if _, err := os.Stat(bin); err != nil {
 		return ToolResult{}, fmt.Errorf("%w: %s", ErrNotInstalled, bin)
@@ -395,9 +410,9 @@ func (a *Accounts) AppInstall(ctx context.Context, username string, app App) (To
 	return a.runAsUser(ctx, username, app.Root, []string{"/bin/sh", "-c", appInstallScript(app)}, nil, AppInstallTime)
 }
 
-// AppRuntimes reports the versions of Node.js, Python and Ruby on the server
-// ("" when missing).
-func (a *Accounts) AppRuntimes(ctx context.Context) (node, python, ruby string) {
+// AppRuntimes reports the versions of Node.js, Python, Ruby and Podman on
+// the server ("" when missing).
+func (a *Accounts) AppRuntimes(ctx context.Context) (node, python, ruby, podman string) {
 	ver := func(bin string) string {
 		if _, err := os.Stat(bin); err != nil {
 			return ""
@@ -411,9 +426,9 @@ func (a *Accounts) AppRuntimes(ctx context.Context) (node, python, ruby string) 
 		if r, ok := strings.CutPrefix(v, "ruby "); ok { // ruby 3.2.3 (2024-01-18 revision 52bb2ac0a6) [x86_64-linux-gnu]
 			v, _, _ = strings.Cut(r, " ")
 		}
-		return v
+		return strings.TrimPrefix(v, "podman version ")
 	}
-	return ver(NodePath), ver(Python3Path), ver(RubyPath)
+	return ver(NodePath), ver(Python3Path), ver(RubyPath), ver(PodmanPath)
 }
 
 // RemoveApps removes every app of an account (when it is terminated).

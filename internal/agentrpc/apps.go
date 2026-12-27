@@ -85,8 +85,8 @@ func (s *Server) AppInstall(ctx context.Context, req *agentv1.AppInstallRequest)
 
 // AppRuntimes implements agentv1.AgentServiceServer.
 func (s *Server) AppRuntimes(ctx context.Context, _ *agentv1.AppRuntimesRequest) (*agentv1.AppRuntimesResponse, error) {
-	node, python, ruby := s.Accounts.AppRuntimes(ctx)
-	return &agentv1.AppRuntimesResponse{Node: node, Python: python, Ruby: ruby}, nil
+	node, python, ruby, podman := s.Accounts.AppRuntimes(ctx)
+	return &agentv1.AppRuntimesResponse{Node: node, Python: python, Ruby: ruby, Podman: podman}, nil
 }
 
 // fakeApps is the fake's apps: what was applied, by account.
@@ -178,5 +178,5 @@ func (f *Fake) AppInstall(_ context.Context, req *agentv1.AppInstallRequest, _ .
 
 // AppRuntimes implements Client.
 func (f *Fake) AppRuntimes(context.Context, *agentv1.AppRuntimesRequest, ...grpc.CallOption) (*agentv1.AppRuntimesResponse, error) {
-	return &agentv1.AppRuntimesResponse{Node: "18.19.1", Python: "3.12.3", Ruby: "3.2.3"}, nil
+	return &agentv1.AppRuntimesResponse{Node: "18.19.1", Python: "3.12.3", Ruby: "3.2.3", Podman: "4.9.3"}, nil
 }

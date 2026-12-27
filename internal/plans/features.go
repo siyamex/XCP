@@ -46,6 +46,7 @@ var Catalog = []Feature{
 	{"terminal", "advanced"},
 	{"git", "advanced"},
 	{"apps", "advanced"},
+	{"containers", "advanced"},      // container apps, run by rootless Podman as the account (USR-APP-08)
 	{"malware_scanner", "advanced"}, // scan its own files (USR-ADV-04)
 	{"compilers", "advanced"},       // may run the compilers when the server restricts them (ADM-SEC-09)
 	{"stats", "stats"},

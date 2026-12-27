@@ -11789,9 +11789,9 @@ export interface components {
             domain_id: string;
             domain: string;
             /** @enum {string} */
-            kind: "node" | "python" | "ruby";
-            /** @enum {string} */
-            mode: "" | "wsgi" | "asgi";
+            kind: "node" | "python" | "ruby" | "container";
+            /** @description Python: wsgi or asgi; container: the port the image listens on; else empty */
+            mode: string;
             /** @description Folder below the home */
             root: string;
             /** @description Node.js: the .js file in the folder; Python: module:callable; Ruby: the .ru file (puma runs it) */
@@ -11813,15 +11813,12 @@ export interface components {
             /** @description Creating only */
             domain_id?: string;
             /**
-             * @description Creating only
+             * @description Creating only; container needs the containers feature (ADR-0201)
              * @enum {string}
              */
-            kind?: "node" | "python" | "ruby";
-            /**
-             * @description Python: wsgi (gunicorn, the default) or asgi (uvicorn)
-             * @enum {string}
-             */
-            mode?: "" | "wsgi" | "asgi";
+            kind?: "node" | "python" | "ruby" | "container";
+            /** @description Python: wsgi (gunicorn, the default) or asgi (uvicorn); container: the port the image listens on */
+            mode?: string;
             root?: string;
             entry?: string;
             env?: {
@@ -11838,6 +11835,8 @@ export interface components {
             node: string;
             python: string;
             ruby: string;
+            /** @description Podman's version for container apps; empty: not installed */
+            podman?: string;
             max_apps: number;
             /** @description ok */
             settings: string;

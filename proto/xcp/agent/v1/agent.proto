@@ -2239,6 +2239,7 @@ message AppRuntimesResponse {
   string node = 1;    // version; "" not installed
   string python = 2;
   string ruby = 3;
+  string podman = 4;  // container apps (ADR-0201)
 }
 
 message RecipeArchive {

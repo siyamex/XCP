@@ -33,6 +33,9 @@ import (
 // FeatureApps is the feature-list entry that allows apps.
 const FeatureApps = "apps"
 
+// FeatureContainers is the feature-list entry that allows container apps (ADR-0201).
+const FeatureContainers = "containers"
+
 // Jobs and bounds.
 const (
 	JobApply   = "apps.apply"
@@ -97,6 +100,7 @@ type Overview struct {
 	Node     string   `json:"node"`    // runtime versions; "" not installed
 	Python   string   `json:"python"`
 	Ruby     string   `json:"ruby"`
+	Podman   string   `json:"podman"`
 	MaxApps  int      `json:"max_apps"`
 	Settings string   `json:"settings"` // "ok", or why the states are missing
 }
@@ -213,7 +217,7 @@ func check(w *store.WebApp, env map[string]string) error {
 		field = "env"
 	case strings.Contains(msg, "kind"):
 		field = "kind"
-	case strings.Contains(msg, "wsgi"), strings.Contains(msg, "mode"):
+	case strings.Contains(msg, "wsgi"), strings.Contains(msg, "mode"), strings.HasPrefix(msg, "container port"):
 		field = "mode"
 	}
 	return &validate.Error{Field: field, Code: validate.CodeFormat, Message: msg}
@@ -276,7 +280,7 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 		}
 	}
 	if rt, err := s.agent.AppRuntimes(sctx, &agentv1.AppRuntimesRequest{}); err == nil {
-		o.Node, o.Python, o.Ruby = rt.GetNode(), rt.GetPython(), rt.GetRuby()
+		o.Node, o.Python, o.Ruby, o.Podman = rt.GetNode(), rt.GetPython(), rt.GetRuby(), rt.GetPodman()
 	}
 	for _, w := range apps {
 		o.Apps = append(o.Apps, s.view(w, names, states))
@@ -306,6 +310,15 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	if d.Kind == store.DomainAlias || strings.HasPrefix(d.Name, "*.") {
 		return App{}, &validate.Error{Field: "domain_id", Code: validate.CodeFormat, Message: "an alias or wildcard domain cannot have an app; use the domain it shows"}
+	}
+	if in.Kind == agent.AppKindContainer {
+		_, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID)
+		if err != nil {
+			return App{}, err
+		}
+		if !slices.Contains(features, FeatureContainers) {
+			return App{}, apperr.NewConflict("not_allowed", "the account's package does not allow container apps")
+		}
 	}
 	w := &store.WebApp{ID: ids.New(), AccountID: a.ID, DomainID: d.ID, Kind: in.Kind, Mode: in.Mode, Root: strings.Trim(in.Root, "/"), Entry: in.Entry, Enabled: true}
 	if w.Kind == agent.AppKindPython && w.Mode == "" {
@@ -369,7 +382,7 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		return App{}, apperr.NewConflict("fixed", "an app's domain and kind cannot change; remove it and make another")
 	}
 	w.Root, w.Entry = strings.Trim(in.Root, "/"), in.Entry
-	if w.Kind == agent.AppKindPython {
+	if w.Kind == agent.AppKindPython || w.Kind == agent.AppKindContainer {
 		w.Mode = in.Mode
 	}
 	if err := check(w, in.Env); err != nil {

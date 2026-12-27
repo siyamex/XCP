@@ -12835,8 +12835,8 @@ components:
         id: { type: string }
         domain_id: { type: string }
         domain: { type: string }
-        kind: { type: string, enum: [node, python, ruby] }
-        mode: { type: string, enum: ["", wsgi, asgi] }
+        kind: { type: string, enum: [node, python, ruby, container] }
+        mode: { type: string, maxLength: 5, description: "Python: wsgi or asgi; container: the port the image listens on; else empty" }
         root: { type: string, description: Folder below the home }
         entry: { type: string, description: "Node.js: the .js file in the folder; Python: module:callable; Ruby: the .ru file (puma runs it)" }
         port: { type: integer, description: "Where it must listen on 127.0.0.1 (also in PORT)" }
@@ -12851,8 +12851,8 @@ components:
       additionalProperties: false
       properties:
         domain_id: { type: string, description: Creating only }
-        kind: { type: string, enum: [node, python, ruby], description: Creating only }
-        mode: { type: string, enum: ["", wsgi, asgi], description: "Python: wsgi (gunicorn, the default) or asgi (uvicorn)" }
+        kind: { type: string, enum: [node, python, ruby, container], description: "Creating only; container needs the containers feature (ADR-0201)" }
+        mode: { type: string, maxLength: 5, description: "Python: wsgi (gunicorn, the default) or asgi (uvicorn); container: the port the image listens on" }
         root: { type: string }
         entry: { type: string }
         env: { type: object, additionalProperties: { type: string } }
@@ -12868,6 +12868,7 @@ components:
         node: { type: string, description: "Node.js version on the server; empty: not installed" }
         python: { type: string }
         ruby: { type: string }
+        podman: { type: string, description: "Podman's version for container apps; empty: not installed" }
         max_apps: { type: integer }
         settings: { type: string, description: ok, or why the states are missing }
 

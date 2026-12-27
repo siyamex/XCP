@@ -17060,6 +17060,7 @@ type AppRuntimesResponse struct {
 	Node          string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"` // version; "" not installed
 	Python        string                 `protobuf:"bytes,2,opt,name=python,proto3" json:"python,omitempty"`
 	Ruby          string                 `protobuf:"bytes,3,opt,name=ruby,proto3" json:"ruby,omitempty"`
+	Podman        string                 `protobuf:"bytes,4,opt,name=podman,proto3" json:"podman,omitempty"` // container apps (ADR-0201)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17111,6 +17112,13 @@ func (x *AppRuntimesResponse) GetPython() string {
 func (x *AppRuntimesResponse) GetRuby() string {
 	if x != nil {
 		return x.Ruby
+	}
+	return ""
+}
+
+func (x *AppRuntimesResponse) GetPodman() string {
+	if x != nil {
+		return x.Podman
 	}
 	return ""
 }
@@ -23283,11 +23291,12 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x11AppInstallRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12'\n" +
 	"\x03app\x18\x02 \x01(\v2\x15.xcp.agent.v1.AppSpecR\x03app\"\x14\n" +
-	"\x12AppRuntimesRequest\"U\n" +
+	"\x12AppRuntimesRequest\"m\n" +
 	"\x13AppRuntimesResponse\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x12\x16\n" +
 	"\x06python\x18\x02 \x01(\tR\x06python\x12\x12\n" +
-	"\x04ruby\x18\x03 \x01(\tR\x04ruby\"O\n" +
+	"\x04ruby\x18\x03 \x01(\tR\x04ruby\x12\x16\n" +
+	"\x06podman\x18\x04 \x01(\tR\x06podman\"O\n" +
 	"\rRecipeArchive\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x14\n" +
