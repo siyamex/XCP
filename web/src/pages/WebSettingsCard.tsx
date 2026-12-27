@@ -53,6 +53,7 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
   const [hotEmpty, setHotEmpty] = useState(initial.hotlink.allow_empty);
   const [blocked, setBlocked] = useState(initial.blocked.join("\n"));
   const [compress, setCompress] = useState(initial.compress);
+  const [microcache, setMicrocache] = useState(initial.microcache ?? false);
   const [cache, setCache] = useState(initial.cache_rules.map((r) => `${r.extensions.join(",")} ${r.days}`).join("\n"));
   const [mimes, setMimes] = useState((initial.mime_types ?? []).map((r) => `${r.extensions.join(",")} ${r.type}`).join("\n"));
   const [handlers, setHandlers] = useState((initial.handlers ?? []).map((r) => `${r.extensions.join(",")} ${r.handler}`).join("\n"));
@@ -74,7 +75,7 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
       return unwrap(api.PUT("/domains/{id}/web", {
         params: { path: { id: domainId } },
         body: {
-          error_pages, blocked: lines(blocked), compress, cache_rules, mime_types, handlers: handler_rules, protected_dirs: [], indexes: lines(indexes), hsts,
+          error_pages, blocked: lines(blocked), compress, microcache, cache_rules, mime_types, handlers: handler_rules, protected_dirs: [], indexes: lines(indexes), hsts,
           hotlink: { enabled: hot, hosts: lines(hotHosts), extensions: lines(hotExts), allow_empty: hotEmpty },
         },
       }));
@@ -109,6 +110,7 @@ function WebForm({ domainId, initial, onStarted }: { domainId: string; initial: 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t("domains.web.speed")}</legend>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} />{t("domains.web.compress")}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={microcache} onChange={(e) => setMicrocache(e.target.checked)} />{t("domains.web.microcache")}</label>
         <Field id="ws-cache" label={t("domains.web.cache")}>
           <textarea id="ws-cache" rows={3} className={areaClass} placeholder="css,js 30&#10;jpg,png,gif 90" value={cache} onChange={(e) => setCache(e.target.value)} />
         </Field>

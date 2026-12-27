@@ -538,6 +538,7 @@
       "blocked": "Blocked addresses (one per line, addresses or networks)",
       "speed": "Speed",
       "compress": "Compress text responses (gzip)",
+      "microcache": "Microcache: keep pages for 5 seconds for visitors without cookies (only when Nginx is in front)",
       "cache": "Browser caching: file types and days, one rule per line",
       "types": "Content types and handlers",
       "typesHint": "Change what the server sends for a file type, or what it does with it. One rule per line: the file types, a space, then the value.",

@@ -68,6 +68,53 @@ RemoteIPHeader X-Forwarded-For
 RemoteIPInternalProxy 127.0.0.1
 `
 
+// The microcache (ADM-WEB-09, ADR-0198): Nginx in front keeps the pages of
+// the sites that ask for it for a few seconds, for visitors without cookies
+// or credentials, so a burst of the same request reaches PHP once.
+const (
+	MicrocacheSeconds = 5
+	microcachePath    = "/var/lib/nginx/xcp-microcache" // Nginx creates it, for its workers
+)
+
+// microcacheDir holds one file per account: the host names it caches.
+func (w *Web) microcacheDir() string { return filepath.Join(filepath.Dir(w.frontFile()), "microcache") }
+
+// microcacheNames are the host names, of every account, that are cached.
+func (w *Web) microcacheNames() []string {
+	var out []string
+	files, _ := os.ReadDir(w.microcacheDir())
+	for _, f := range files {
+		b, err := os.ReadFile(filepath.Join(w.microcacheDir(), f.Name())) //nolint:gosec // G304: our own folder
+		if err == nil && f.Type().IsRegular() {
+			out = append(out, strings.Fields(string(b))...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// setMicrocache keeps the account's file of cached names; none: no file.
+func (w *Web) setMicrocache(s Site) error {
+	var names []string
+	for _, v := range s.Vhosts {
+		if !v.Web.Microcache {
+			continue
+		}
+		names = append(names, v.Name)
+		if !strings.HasPrefix(v.Name, "*.") {
+			names = append(names, "www."+v.Name)
+		}
+	}
+	p := filepath.Join(w.microcacheDir(), s.Username)
+	if len(names) == 0 {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return putFile(p, []byte(strings.Join(names, "\n")+"\n"))
+}
+
 // nginxCert is a site's certificate, with the names it serves.
 type nginxCert struct {
 	Names     []string
@@ -122,11 +169,27 @@ const nginxProxy = `        proxy_set_header Host $host;
 
 // renderNginx renders Nginx's configuration for the addresses and the sites'
 // certificates; defaultCert/Key answer names without one.
-func renderNginx(ips []string, certs []nginxCert, defaultCert, defaultKey string) string {
+func renderNginx(ips []string, certs []nginxCert, cached []string, defaultCert, defaultKey string) string {
 	var b strings.Builder
 	b.WriteString("# Managed by XCP (ADM-WEB-01): Nginx in front of Apache. Do not edit: changes are overwritten.\n")
 	b.WriteString("map $http_upgrade $xcp_connection {\n    default upgrade;\n    ''      close;\n}\n")
 	b.WriteString("proxy_http_version 1.1;\nclient_max_body_size 0;\nproxy_read_timeout 300s;\nproxy_send_timeout 300s;\nserver_tokens off;\n")
+	cache := ""
+	if len(cached) > 0 {
+		fmt.Fprintf(&b, "proxy_cache_path %s levels=1:2 keys_zone=xcp_micro:10m max_size=1g inactive=10m use_temp_path=off;\n", microcachePath)
+		b.WriteString("map $host $xcp_micro_site {\n    hostnames;\n    default 0;\n")
+		for _, n := range cached {
+			fmt.Fprintf(&b, "    %s 1;\n", n)
+		}
+		// A visitor with a cookie or credentials may see a page of their own: never stored, never served from the cache.
+		b.WriteString("}\nmap $http_cookie$http_authorization $xcp_micro_anon {\n    '' 1;\n    default 0;\n}\n")
+		b.WriteString("map $xcp_micro_site$xcp_micro_anon $xcp_micro_skip {\n    11 0;\n    default 1;\n}\n")
+		// Only the cached sites say how the cache answered: an empty header is not sent.
+		b.WriteString("map $xcp_micro_site $xcp_micro_status {\n    1 $upstream_cache_status;\n    default '';\n}\n")
+		cache = fmt.Sprintf("        proxy_cache xcp_micro;\n        proxy_cache_key $scheme$host$request_uri;\n        proxy_cache_valid 200 301 302 %ds;\n"+
+			"        proxy_cache_bypass $xcp_micro_skip;\n        proxy_no_cache $xcp_micro_skip;\n        proxy_cache_lock on;\n"+
+			"        proxy_cache_use_stale updating;\n        add_header X-Cache $xcp_micro_status;\n", MicrocacheSeconds)
+	}
 	listen := func(port int, extra string) {
 		for _, ip := range ips {
 			if a := listenAddr(ip, port); a != "" {
@@ -136,12 +199,12 @@ func renderNginx(ips []string, certs []nginxCert, defaultCert, defaultKey string
 	}
 	b.WriteString("server {\n")
 	listen(80, " default_server")
-	b.WriteString("    server_name _;\n    location / {\n        proxy_pass http://127.0.0.1:80;\n" + nginxProxy + "    }\n}\n")
+	b.WriteString("    server_name _;\n    location / {\n        proxy_pass http://127.0.0.1:80;\n" + nginxProxy + cache + "    }\n}\n")
 	tls := func(names string, cert, key, extra string) {
 		b.WriteString("server {\n")
 		listen(443, " ssl http2"+extra)
 		fmt.Fprintf(&b, "    server_name %s;\n    ssl_certificate %s;\n    ssl_certificate_key %s;\n", names, cert, key)
-		b.WriteString("    location / {\n        proxy_pass https://127.0.0.1:443;\n        proxy_ssl_server_name on;\n        proxy_ssl_name $host;\n        proxy_ssl_verify off;\n" + nginxProxy + "    }\n}\n")
+		b.WriteString("    location / {\n        proxy_pass https://127.0.0.1:443;\n        proxy_ssl_server_name on;\n        proxy_ssl_name $host;\n        proxy_ssl_verify off;\n" + nginxProxy + cache + "    }\n}\n")
 	}
 	tls("_", defaultCert, defaultKey, " default_server")
 	for _, c := range certs {
@@ -178,7 +241,7 @@ func (w *Web) nginxConfig() string {
 	if ips == nil {
 		return ""
 	}
-	return renderNginx(ips(), siteCerts(w.CertDir), w.DefaultCert, w.DefaultKey)
+	return renderNginx(ips(), siteCerts(w.CertDir), w.microcacheNames(), w.DefaultCert, w.DefaultKey)
 }
 
 func (w *Web) nginxDir() string {

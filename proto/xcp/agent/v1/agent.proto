@@ -1027,6 +1027,7 @@ message WebOptions {
   repeated MimeRule mime_types = 13;  // content types of file types (USR-WEB-07)
   repeated HandlerRule handlers = 14;  // what the server does with file types (USR-WEB-07)
   repeated EnvVar env = 15;  // environment variables of the site (USR-ADV-05)
+  bool microcache = 16;  // Nginx in front keeps its pages for a few seconds (ADM-WEB-09)
 }
 
 message EnvVar {

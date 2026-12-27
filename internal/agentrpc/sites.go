@@ -44,7 +44,7 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 		}
 		if w := v.GetWeb(); w != nil {
 			vh.Web = agent.WebOptions{
-				ErrorPages: w.GetErrorPages(), Blocked: w.GetBlocked(), Compress: w.GetCompress(),
+				ErrorPages: w.GetErrorPages(), Blocked: w.GetBlocked(), Compress: w.GetCompress(), Microcache: w.GetMicrocache(),
 				Hotlink: agent.Hotlink{Enabled: w.GetHotlink(), Hosts: w.GetHotlinkHosts(), Extensions: w.GetHotlinkExts(), AllowEmpty: w.GetHotlinkAllowEmpty()},
 			}
 			for _, d := range w.GetProtectedDirs() {

@@ -866,6 +866,9 @@ func (w *Web) Apply(ctx context.Context, s Site) (SiteResult, error) {
 			}
 		}
 	}
+	if err == nil {
+		err = w.setMicrocache(s)
+	}
 	if err == nil && w.Front() == FrontNginx {
 		if _, nerr := w.syncNginx(ctx); nerr != nil {
 			return SiteResult{Changed: changed, PHPVersion: version}, fmt.Errorf("nginx: %w", nerr)
@@ -1011,6 +1014,9 @@ func (w *Web) Remove(ctx context.Context, username string) (bool, error) {
 	if err == nil {
 		_ = os.Remove(certDir) // empty now
 		_ = os.Remove(pwDir)
+	}
+	if err == nil {
+		err = w.setMicrocache(Site{Username: username})
 	}
 	if err == nil && w.Front() == FrontNginx {
 		_, err = w.syncNginx(ctx)

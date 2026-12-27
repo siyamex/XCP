@@ -11,7 +11,7 @@ import (
 
 func TestRenderNginx(t *testing.T) {
 	certs := []nginxCert{{Names: []string{"example.com", "www.example.com"}, Cert: "/c/example.com.crt", Key: "/c/example.com.key"}}
-	got := renderNginx([]string{"192.0.2.10", "2001:db8::10"}, certs, "/p.crt", "/p.key")
+	got := renderNginx([]string{"192.0.2.10", "2001:db8::10"}, certs, nil, "/p.crt", "/p.key")
 	for _, want := range []string{
 		"    listen 192.0.2.10:80 default_server;\n    listen [2001:db8::10]:80 default_server;\n",
 		"        proxy_pass http://127.0.0.1:80;\n        proxy_set_header Host $host;\n",
@@ -101,5 +101,51 @@ func TestSetFront(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(ports); string(b) != frontPorts || w.Front() != FrontNginx {
 		t.Errorf("not rolled back: %s %s", b, w.Front())
+	}
+}
+
+func TestMicrocache(t *testing.T) {
+	w := &Web{FrontFile: filepath.Join(t.TempDir(), "front")}
+	site := func(user string, cached ...string) Site {
+		s := Site{Username: user}
+		for _, n := range cached {
+			s.Vhosts = append(s.Vhosts, Vhost{Name: n, Web: WebOptions{Microcache: true}})
+		}
+		s.Vhosts = append(s.Vhosts, Vhost{Name: user + ".example"})
+		return s
+	}
+	if err := w.setMicrocache(site("alice", "a.example", "*.w.example")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.setMicrocache(site("bob", "b.example")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(w.microcacheNames(), " "); got != "*.w.example a.example b.example www.a.example www.b.example" {
+		t.Errorf("names: %s", got)
+	}
+	if err := w.setMicrocache(site("bob")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(w.microcacheNames(), " "); got != "*.w.example a.example www.a.example" {
+		t.Errorf("after bob turned it off: %s", got)
+	}
+
+	conf := renderNginx([]string{"192.0.2.10"}, nil, []string{"a.example"}, "/p.crt", "/p.key")
+	for _, want := range []string{
+		"proxy_cache_path " + microcachePath + " ",
+		"map $host $xcp_micro_site {\n    hostnames;\n    default 0;\n    a.example 1;\n}\n",
+		"map $http_cookie$http_authorization $xcp_micro_anon {\n    '' 1;\n",
+		"map $xcp_micro_site$xcp_micro_anon $xcp_micro_skip {\n    11 0;\n    default 1;\n}\n",
+		"        proxy_no_cache $xcp_micro_skip;\n",
+	} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("missing %q in\n%s", want, conf)
+		}
+	}
+	if n := strings.Count(conf, "proxy_cache xcp_micro;"); n != 2 {
+		t.Errorf("the cache is in %d locations, want both", n)
+	}
+	if strings.Contains(renderNginx([]string{"192.0.2.10"}, nil, nil, "/p.crt", "/p.key"), "proxy_cache") {
+		t.Error("no site cached, but the cache is set up")
 	}
 }

@@ -9277,7 +9277,10 @@ export interface paths {
          * @description USR-FTP-04, ADR-0197. Read only, from public_ftp, on the account's dedicated addresses, when the admin allows it.
          */
         get: operations["ftpAnonymous"];
-        /** Turn the account's anonymous FTP on or off */
+        /**
+         * Turn the account's anonymous FTP on or off
+         * @description 409 not_allowed: the admin has not allowed it; 409 no_address: the account has no dedicated address.
+         */
         put: operations["setFtpAnonymous"];
         post?: never;
         delete?: never;
@@ -12145,6 +12148,8 @@ export interface components {
                 }[];
             }[];
             compress: boolean;
+            /** @description With Nginx in front: pages are kept for a few seconds for visitors without cookies (ADM-WEB-09) */
+            microcache?: boolean;
             cache_rules: {
                 extensions: string[];
                 days: number;
@@ -29075,7 +29080,6 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
-            /** @description not_allowed: the admin has not allowed it; no_address: the account has no dedicated address */
             409: components["responses"]["Problem"];
         };
     };

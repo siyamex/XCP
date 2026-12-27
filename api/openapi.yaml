@@ -13192,6 +13192,7 @@ components:
               max_ips: { type: integer }
               users: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, locked: { type: boolean } } } }
         compress: { type: boolean }
+        microcache: { type: boolean, description: "With Nginx in front: pages are kept for a few seconds for visitors without cookies (ADM-WEB-09)" }
         cache_rules:
           type: array
           items:

@@ -281,7 +281,7 @@ func (s *Service) SetEnv(ctx context.Context, c auth.Client, p *auth.Principal, 
 func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 	w := &agentv1.WebOptions{
 		ErrorPages: o.ErrorPages, Hotlink: o.Hotlink.Enabled, HotlinkHosts: o.Hotlink.Hosts, HotlinkExts: o.Hotlink.Extensions,
-		HotlinkAllowEmpty: o.Hotlink.AllowEmpty, Blocked: o.Blocked, Compress: o.Compress,
+		HotlinkAllowEmpty: o.Hotlink.AllowEmpty, Blocked: o.Blocked, Compress: o.Compress, Microcache: o.Microcache,
 	}
 	for _, d := range o.ProtectedDirs {
 		pd := &agentv1.ProtectedDir{Path: d.Path, Realm: d.Realm}

@@ -4607,6 +4607,7 @@ type WebOptions struct {
 	MimeTypes         []*MimeRule            `protobuf:"bytes,13,rep,name=mime_types,json=mimeTypes,proto3" json:"mime_types,omitempty"` // content types of file types (USR-WEB-07)
 	Handlers          []*HandlerRule         `protobuf:"bytes,14,rep,name=handlers,proto3" json:"handlers,omitempty"`                    // what the server does with file types (USR-WEB-07)
 	Env               []*EnvVar              `protobuf:"bytes,15,rep,name=env,proto3" json:"env,omitempty"`                              // environment variables of the site (USR-ADV-05)
+	Microcache        bool                   `protobuf:"varint,16,opt,name=microcache,proto3" json:"microcache,omitempty"`               // Nginx in front keeps its pages for a few seconds (ADM-WEB-09)
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -4744,6 +4745,13 @@ func (x *WebOptions) GetEnv() []*EnvVar {
 		return x.Env
 	}
 	return nil
+}
+
+func (x *WebOptions) GetMicrocache() bool {
+	if x != nil {
+		return x.Microcache
+	}
+	return false
 }
 
 type EnvVar struct {
@@ -22404,7 +22412,7 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\fpreview_host\x18\x0e \x01(\tR\vpreviewHost\x1a9\n" +
 	"\vPhpIniEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf0\x05\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x90\x06\n" +
 	"\n" +
 	"WebOptions\x12I\n" +
 	"\verror_pages\x18\x01 \x03(\v2(.xcp.agent.v1.WebOptions.ErrorPagesEntryR\n" +
@@ -22425,7 +22433,10 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"mime_types\x18\r \x03(\v2\x16.xcp.agent.v1.MimeRuleR\tmimeTypes\x125\n" +
 	"\bhandlers\x18\x0e \x03(\v2\x19.xcp.agent.v1.HandlerRuleR\bhandlers\x12&\n" +
-	"\x03env\x18\x0f \x03(\v2\x14.xcp.agent.v1.EnvVarR\x03env\x1a=\n" +
+	"\x03env\x18\x0f \x03(\v2\x14.xcp.agent.v1.EnvVarR\x03env\x12\x1e\n" +
+	"\n" +
+	"microcache\x18\x10 \x01(\bR\n" +
+	"microcache\x1a=\n" +
 	"\x0fErrorPagesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"2\n" +
