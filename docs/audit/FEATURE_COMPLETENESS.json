@@ -1,0 +1,3011 @@
+{
+  "generated": "2026-12-27",
+  "commit": "e438275",
+  "statuses": [
+    "IMPLEMENTED",
+    "PARTIALLY IMPLEMENTED",
+    "UI ONLY",
+    "BACKEND ONLY",
+    "NOT IMPLEMENTED",
+    "BROKEN",
+    "NEEDS VERIFICATION"
+  ],
+  "features": [
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer registration",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing/service.go (Place); web/src/pages/StorePage.tsx",
+      "tables": [
+        "orders",
+        "logins",
+        "accounts"
+      ],
+      "endpoints": [
+        "POST /store/orders"
+      ],
+      "missing_or_problem": "Only by buying a hosting package: the order creates the hosting account and its login. No sign-up without a purchase."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer login and logout",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/auth/service.go; internal/httpapi/handlers.go; test/e2e/install/signin.py",
+      "tables": [
+        "logins",
+        "sessions"
+      ],
+      "endpoints": [
+        "POST /auth/login",
+        "POST /auth/logout"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Email verification",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "no code found (only OIDC email_verified handling)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Store orders accept any email address; nothing confirms it."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Password reset (self-service)",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "no forgot/reset endpoint in api/openapi.yaml",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "A customer who forgets the password needs an admin or reseller (PUT /accounts/{id}/password). No reset email or token."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer profile",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing/money.go (Profile); web/src/pages/BillingPage.tsx",
+      "tables": [
+        "billing_profiles",
+        "logins"
+      ],
+      "endpoints": [
+        "GET/PUT /me/billing/profile",
+        "PUT /billing/accounts/{id}/profile"
+      ],
+      "missing_or_problem": "One JSON profile per hosting account: name, company, address, country, tax ID, phone."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Individual and company accounts",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing/money.go",
+      "tables": [
+        "billing_profiles"
+      ],
+      "endpoints": [
+        "/me/billing/profile"
+      ],
+      "missing_or_problem": "A company name field only; no account type."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Multiple contacts per customer",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/team (subuser logins with permissions)",
+      "tables": [
+        "logins (subuser)"
+      ],
+      "endpoints": [
+        "/team/{id}"
+      ],
+      "missing_or_problem": "Team logins give panel access; there are no billing contacts and no per-contact email routing."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Billing address",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/money.go; orders.buyer snapshot",
+      "tables": [
+        "billing_profiles",
+        "orders"
+      ],
+      "endpoints": [
+        "/me/billing/profile"
+      ],
+      "missing_or_problem": "Snapshot kept on each invoice (orders.buyer)."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Multiple addresses",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "One address per account."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer account status",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/accounts; internal/auth",
+      "tables": [
+        "accounts.status",
+        "logins.status"
+      ],
+      "endpoints": [
+        "/accounts/{id}/suspend",
+        "/accounts/{id}/unsuspend"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer groups",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No groups, no group pricing or discounts."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Internal customer notes",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/accounts (Note); migration 0026",
+      "tables": [
+        "account_notes"
+      ],
+      "endpoints": [
+        "/accounts/{id}/note"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer activity history",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/audit",
+      "tables": [
+        "audit_log"
+      ],
+      "endpoints": [
+        "GET /audit"
+      ],
+      "missing_or_problem": "Admins filter the audit log; there is no per-customer timeline page."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer service history",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing (Orders, Subscriptions)",
+      "tables": [
+        "orders",
+        "subscriptions",
+        "account_addons"
+      ],
+      "endpoints": [
+        "/billing/orders"
+      ],
+      "missing_or_problem": "One hosting service per account by design (subscriptions.account_id is the key)."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer invoice history",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/renewals.go (Billing); web/src/pages/BillingPage.tsx",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /me/billing",
+        "GET /billing/invoices"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer payment history",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "orders.method, paid_at, payment_intent",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /me/billing"
+      ],
+      "missing_or_problem": "Payments are fields on the invoice row; no transactions table, one payment per invoice."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer credit balance",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/invoices.go (applyCredit, AddCredit)",
+      "tables": [
+        "credit_ledger"
+      ],
+      "endpoints": [
+        "POST /billing/accounts/{id}/credit",
+        "POST /me/billing/invoices/{id}/credit"
+      ],
+      "missing_or_problem": "Ledger per currency."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Custom customer fields",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Tax identification",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing/money.go:309",
+      "tables": [
+        "billing_profiles"
+      ],
+      "endpoints": [
+        "/me/billing/profile"
+      ],
+      "missing_or_problem": "Stored and printed, never validated (no VIES); any value triggers the EU reverse charge."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer search and filtering",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/search; internal/accounts",
+      "tables": [
+        "accounts"
+      ],
+      "endpoints": [
+        "GET /search",
+        "GET /accounts"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer account suspension",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/accounts (Suspend); agent",
+      "tables": [
+        "accounts"
+      ],
+      "endpoints": [
+        "/accounts/{id}/suspend"
+      ],
+      "missing_or_problem": "Real suspension on the server through the agent."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer data export (privacy)",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Backups export hosting data; no export of the personal and billing data held about a customer."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Customer data deletion and privacy workflow",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/accounts (Terminate); migration 0080",
+      "tables": [
+        "accounts",
+        "tickets",
+        "orders"
+      ],
+      "endpoints": [
+        "POST /accounts/{id}/terminate"
+      ],
+      "missing_or_problem": "Termination deletes the account and cascades its tickets; invoices keep the buyer snapshot. No anonymisation or retention policy."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Duplicate customer detection",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Only username and domain uniqueness."
+    },
+    {
+      "module": "M1 Customer and CRM",
+      "feature": "Self-service account management",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "web/src/pages/BillingPage.tsx, MyPlanPage.tsx",
+      "tables": [],
+      "endpoints": [
+        "/me/*"
+      ],
+      "missing_or_problem": "Profile, password, 2FA, plan, invoices yes; email change, password reset, contacts no."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product categories and groups",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "The store is a flat list of packages."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product creation and editing",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/plans; internal/billing/service.go (SetPrice)",
+      "tables": [
+        "packages",
+        "store_prices",
+        "store_cycles"
+      ],
+      "endpoints": [
+        "/packages",
+        "/billing/prices"
+      ],
+      "missing_or_problem": "Products are hosting packages; domains and add-ons are separate kinds."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product descriptions",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "store_prices.blurb",
+      "tables": [
+        "store_prices"
+      ],
+      "endpoints": [
+        "/billing/prices/{id}"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Billing cycles (one-time, monthly, quarterly, semiannual, annual, 2 and 3 years)",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "migration 0102; internal/billing/service.go",
+      "tables": [
+        "store_cycles",
+        "subscriptions.cycle"
+      ],
+      "endpoints": [
+        "/billing/prices/{id}"
+      ],
+      "missing_or_problem": "Covered by TestCyclesAndProfileOnOrder."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Free products",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "TestFreePlanAndRefusals",
+      "tables": [
+        "orders.method='free'"
+      ],
+      "endpoints": [
+        "POST /store/orders"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Trial products",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Setup fees",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "internal/billing/extras.go (manual invoice only)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Only by a manual invoice raised by hand."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product add-ons",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/extras.go; TestAddonsRaiseRenewLapseAndStop",
+      "tables": [
+        "store_addons",
+        "account_addons"
+      ],
+      "endpoints": [
+        "/billing/addons",
+        "/me/billing/addons"
+      ],
+      "missing_or_problem": "Applied to the account's limits."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Configurable product options",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Add-ons are the nearest thing."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Custom pricing per customer",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "coupons, manual invoices",
+      "tables": [
+        "coupons"
+      ],
+      "endpoints": [
+        "/billing/coupons"
+      ],
+      "missing_or_problem": "No per-customer price override."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product visibility and hidden products",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "store_prices.for_sale",
+      "tables": [
+        "store_prices"
+      ],
+      "endpoints": [
+        "/billing/prices/{id}"
+      ],
+      "missing_or_problem": "On sale or not; no hidden-but-orderable-by-link."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Ordering restrictions",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No stock, one-per-customer or required-domain rules."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Product bundles",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Promotional pricing (coupons)",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/coupons.go; TestCouponsAndQuote",
+      "tables": [
+        "coupons"
+      ],
+      "endpoints": [
+        "/billing/coupons"
+      ],
+      "missing_or_problem": "Percent or fixed, once or recurring, expiry, use limit, packages and cycles."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Upgrades",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TestUpgradeNowIsProrated",
+      "tables": [
+        "orders (kind=upgrade)"
+      ],
+      "endpoints": [
+        "POST /me/billing/upgrade"
+      ],
+      "missing_or_problem": "Prorated now; the account moves when paid."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Downgrades",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "TestPlanChangeAtRenewal",
+      "tables": [
+        "subscriptions.next_package_id"
+      ],
+      "endpoints": [
+        "PUT /me/billing/plan"
+      ],
+      "missing_or_problem": "At the next renewal only; no credit for the rest of the period."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Service cancellation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TestCancelAtTheEndOfThePaidTime",
+      "tables": [
+        "subscriptions.cancelled",
+        "subscription_cancellations"
+      ],
+      "endpoints": [
+        "POST /me/billing/cancel",
+        "POST /me/billing/resume"
+      ],
+      "missing_or_problem": "End of the paid period; immediate cancellation is an admin action."
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Service renewal",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/renewals.go",
+      "tables": [
+        "subscriptions",
+        "orders"
+      ],
+      "endpoints": [
+        "POST /me/billing/renew",
+        "POST /store/renew"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Service status management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "subscriptions.state; accounts.status",
+      "tables": [
+        "subscriptions",
+        "accounts"
+      ],
+      "endpoints": [
+        "/billing/subscriptions/{id}"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Custom product fields",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M2 Products and Services",
+      "feature": "Non-hosting product types",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "domains, add-ons, manual invoice lines",
+      "tables": [
+        "domain_prices",
+        "store_addons"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "No generic product (licence, VPS, SSL certificate, service with a manual or module fulfilment)."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Product catalogue",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "web/src/pages/StorePage.tsx",
+      "tables": [
+        "store_prices"
+      ],
+      "endpoints": [
+        "GET /store/plans"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Shopping cart with several products",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "One package per order; a domain is a separate order."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Domain search during checkout",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/billing/domains.go (SearchDomain, RDAP)",
+      "tables": [
+        "domain_prices"
+      ],
+      "endpoints": [
+        "GET /store/domains/search"
+      ],
+      "missing_or_problem": "Search exists for the domain order, not inside the hosting order."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Domain registration with hosting (one order)",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Two orders and two payments."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Domain transfer with hosting",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Discount codes",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/coupons.go",
+      "tables": [
+        "coupons"
+      ],
+      "endpoints": [
+        "POST /store/quote"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Registration during checkout",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/service.go (Place, provisionJob)",
+      "tables": [
+        "orders.password_sealed"
+      ],
+      "endpoints": [
+        "POST /store/orders"
+      ],
+      "missing_or_problem": "The chosen password is sealed (secretbox) and wiped after provisioning."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Existing customer checkout",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "client area: upgrade, add-ons, renew, domains",
+      "tables": [],
+      "endpoints": [
+        "/me/billing/*"
+      ],
+      "missing_or_problem": "A second hosting service creates a second account and a second login."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Payment method selection",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/invoices.go (Pay)",
+      "tables": [
+        "orders.method"
+      ],
+      "endpoints": [
+        "POST /store/orders/{id}/pay"
+      ],
+      "missing_or_problem": "Stripe, PayPal, bank transfer, credit."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Terms and conditions acceptance",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "web/src/pages/StorePage.tsx:171",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "A link is shown; acceptance is not a checkbox and is not recorded."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Order confirmation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TestCustomerEmails; StorePage Status",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /store/orders/{id}"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Pending orders",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "statuses awaiting_payment, needs_attention",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /billing/orders"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Manual order approval",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Paid orders always provision; only failures wait for a person."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Automatic order acceptance",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/service.go (markPaid -> JobProvision)",
+      "tables": [
+        "jobs"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Fraud verification",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Only rate limits on the public form."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Order cancellation",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing (CancelInvoice)",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/cancel"
+      ],
+      "missing_or_problem": "Unpaid orders."
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Order modification",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Order status tracking",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "StorePage Status",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /store/orders/{id}"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Order history",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "BillingAdmin.tsx",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /billing/orders"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M3 Orders and Checkout",
+      "feature": "Checkout-to-provisioning workflow",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "test/e2e/install/billing.py; TestPaidOrderBecomesOneAccount",
+      "tables": [
+        "orders",
+        "jobs",
+        "accounts"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "e2e uses a fake Stripe; no live gateway tried here."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Automatic invoice generation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/renewals.go (raiseRenewal); TestInvoicesBeforeTheEndRemindersAndCredit",
+      "tables": [
+        "orders",
+        "subscriptions"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Days before the end are a setting."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Manual invoices",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/extras.go; TestManualInvoice",
+      "tables": [
+        "orders (kind=manual",
+        "lines)"
+      ],
+      "endpoints": [
+        "POST /billing/invoices"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Recurring and one-time invoices",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "renewals.go",
+      "tables": [
+        "orders",
+        "subscriptions"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice numbering",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "service.go:761 (MAX+1 per seller in the paying transaction); TestReceiptsAreNumbered",
+      "tables": [
+        "orders.invoice_no (unique per seller)"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Numbers are given at payment, so unpaid invoices have none (proforma model)."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice PDF",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "web/src/pages/InvoiceView.tsx",
+      "tables": [],
+      "endpoints": [
+        "GET /store/orders/{id}/invoice"
+      ],
+      "missing_or_problem": "A printable page saved as PDF by the browser; no PDF file is generated or attached to emails."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice customisation",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "seller details in settings; branding",
+      "tables": [],
+      "endpoints": [
+        "/billing/settings"
+      ],
+      "missing_or_problem": "No template editor."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice editing",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "An unpaid invoice can be cancelled and raised again, not edited."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice cancellation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "CancelInvoice",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/cancel"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Due dates, paid, unpaid and overdue",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "orders.due_at, remindInvoices",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Partial payments",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Credit can cover part; the rest is one payment."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Multiple line items",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "orders.lines (JSON)",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Manual, upgrade and add-on invoices only; renewals are one line."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Discounts",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "orders.discount_minor",
+      "tables": [
+        "orders",
+        "coupons"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Taxes",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing/money.go (chargeFor)",
+      "tables": [
+        "orders.tax_*"
+      ],
+      "endpoints": [
+        "/billing/settings"
+      ],
+      "missing_or_problem": "One rate per country; prices with or without tax."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "VAT",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "money.go:309",
+      "tables": [
+        "orders.reverse_charge"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Reverse charge without VAT number validation; no regional or compound taxes."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Multiple currencies",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "each price has a currency; credit per currency",
+      "tables": [
+        "store_prices.currency"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "The customer cannot choose a currency."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Exchange rate management",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Credit balance and application",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "invoices.go (applyCredit)",
+      "tables": [
+        "credit_ledger"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "New invoices use credit first."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Refund management",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "renewals.go (Refund); TestRefund",
+      "tables": [
+        "orders.refunded_at",
+        "credit_ledger"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/refund"
+      ],
+      "missing_or_problem": "Full refunds only (card, PayPal or credit). A partial refund made at Stripe is only noted."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Transaction management",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "orders.method, payment_intent, paypal_order",
+      "tables": [
+        "orders",
+        "stripe_events"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "No transactions table: one payment per invoice, no history of attempts."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Payment reconciliation",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Nothing compares the gateways' records with the invoices."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Late payment fees",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Invoice reminders and overdue notices",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "invoices.go (remindInvoices)",
+      "tables": [
+        "orders.reminded"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Issued, due, and 1, 3 and 7 days late."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Proration and mid-cycle upgrades",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "TestProrate, TestUpgradeNowIsProrated",
+      "tables": [
+        "orders (kind=upgrade)"
+      ],
+      "endpoints": [
+        "POST /me/billing/upgrade"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Billing cycle change",
+      "priority": "P2",
+      "status": "NEEDS VERIFICATION",
+      "evidence": "renewed() takes the cycle of what was paid",
+      "tables": [
+        "subscriptions.cycle"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Not traced end to end from the client area."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Payment receipts",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "Receipt; TestReceiptKeepsTheSellerAndTaxOfThatDay",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /store/orders/{id}/receipt"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Credit adjustments",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "AddCredit",
+      "tables": [
+        "credit_ledger"
+      ],
+      "endpoints": [
+        "POST /billing/accounts/{id}/credit"
+      ],
+      "missing_or_problem": "With a reason and the actor."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "No duplicate invoices for one period",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "renewals.go:118 (check) and :164 (insert)",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "The open-invoice check runs outside the insert transaction and no unique index backs it; invoices do not record the period they cover."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "No duplicate payment processing",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "service.go:734-775 (event id, status check and job in one transaction)",
+      "tables": [
+        "stripe_events",
+        "jobs"
+      ],
+      "endpoints": [
+        "/store/stripe-webhook"
+      ],
+      "missing_or_problem": "Unique provisioning job per order."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Immutable financial audit trail",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/audit (hash chain); orders rows",
+      "tables": [
+        "audit_log",
+        "orders"
+      ],
+      "endpoints": [
+        "GET /audit/verify"
+      ],
+      "missing_or_problem": "Events are chained, but invoice rows themselves are updated in place."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Payment failures and retries",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No saved payment methods, so nothing to retry; a failed checkout leaves the invoice open."
+    },
+    {
+      "module": "M4 Billing and Invoicing",
+      "feature": "Timezone and billing-date boundaries",
+      "priority": "P1",
+      "status": "NEEDS VERIFICATION",
+      "evidence": "store.FormatTime (UTC)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Dates are UTC; month-end cycle arithmetic (addCycle) not reviewed in this audit."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Multiple gateways",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "stripe.go, paypal.go, invoices.go",
+      "tables": [],
+      "endpoints": [
+        "/billing/settings"
+      ],
+      "missing_or_problem": "Stripe, PayPal, bank transfer, credit."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Gateway configuration and enable/disable",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "service.go (SaveSettings); TestPaymentsOffWithoutKeys",
+      "tables": [
+        "settings (sealed)"
+      ],
+      "endpoints": [
+        "PUT /billing/settings"
+      ],
+      "missing_or_problem": "Keys sealed with secretbox."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Card payments",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "stripe.go (hosted Checkout)",
+      "tables": [
+        "orders.stripe_session"
+      ],
+      "endpoints": [
+        "POST /store/orders/{id}/pay"
+      ],
+      "missing_or_problem": "No card data touches the panel."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "PayPal",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "paypal.go (Orders v2, capture on return); TestPayPal",
+      "tables": [
+        "orders.paypal_order"
+      ],
+      "endpoints": [
+        "POST /store/orders/{id}/paypal-capture"
+      ],
+      "missing_or_problem": "No PayPal webhook: if the buyer never returns, the approved payment is not captured."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Bank transfer and offline payments",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TestBankTransferOnlyStore",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/paid"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Local payment gateways",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Recurring or tokenised payments",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "stripe.go:36 mode=payment",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Every invoice is paid by hand."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Webhook verification",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "stripe.go (verifySignature with time tolerance)",
+      "tables": [
+        "stripe_events"
+      ],
+      "endpoints": [
+        "/store/stripe-webhook"
+      ],
+      "missing_or_problem": "PayPal is verified by the server-side capture call."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Transaction IDs",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "orders.payment_intent (\"paypal:\" prefix for PayPal)",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Failed payment handling",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "TestStripeDownFallsBackToBankTransfer; TestWrongAmountNeedsAPerson",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "No failed-payment notice to the customer."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Refund processing",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "Refund, refundPayPal; TestRefund",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/refund"
+      ],
+      "missing_or_problem": "Full refunds only."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Manual payment recording",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "MarkPaid",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/paid"
+      ],
+      "missing_or_problem": "Always recorded as method \"bank\"; no reference or amount field."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Gateway logs",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "stripe_events (ids only), audit",
+      "tables": [
+        "stripe_events",
+        "audit_log"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "No request/response log per gateway."
+    },
+    {
+      "module": "M5 Payment Gateways",
+      "feature": "Pluggable gateway architecture",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "gateways are coded into internal/billing",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Adding a gateway means changing the billing package."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Register and manage several servers",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/nodes; test/e2e/install/nodes.sh",
+      "tables": [
+        "nodes"
+      ],
+      "endpoints": [
+        "/server/nodes"
+      ],
+      "missing_or_problem": "XCP's own servers (nodes), mutual TLS."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Server groups",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Server credentials",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/nodes/pki.go",
+      "tables": [
+        "nodes"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Certificates, no passwords."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Server connection testing and availability",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "nodes (Check, CheckAll, Online)",
+      "tables": [
+        "nodes"
+      ],
+      "endpoints": [
+        "/server/nodes/{id}/check"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Server capacity",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/serverinfo, internal/stats",
+      "tables": [],
+      "endpoints": [
+        "/server/status"
+      ],
+      "missing_or_problem": "Shown, not used to place new accounts."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Automatic account creation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "service.go (provisionJob -> accounts.Create -> agent)",
+      "tables": [
+        "accounts",
+        "jobs"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Store orders always go to the main server, never a node."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Automatic suspension and unsuspension",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "renewals.go:467 and renewed(); TestRenewalsSuspendAndRenewLifts",
+      "tables": [
+        "subscriptions",
+        "accounts"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "An admin's own suspension is never lifted by a payment."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Automatic termination",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "invoices.go (terminateLapsed)",
+      "tables": [
+        "subscriptions",
+        "accounts"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Off unless the admin sets the days."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Account password changes",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/accounts",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [
+        "PUT /accounts/{id}/password"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Package upgrades and downgrades",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "movePackage",
+      "tables": [
+        "accounts.package_id"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Usage synchronisation",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/resources, internal/logd",
+      "tables": [
+        "resource_usage"
+      ],
+      "endpoints": [
+        "/accounts/{id}/resources",
+        "/accounts/{id}/usage-history"
+      ],
+      "missing_or_problem": "Local and nodes; no external panels."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Server-specific product configuration",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Manual provisioning",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/accounts (Create)",
+      "tables": [
+        "accounts"
+      ],
+      "endpoints": [
+        "POST /accounts"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Provisioning error handling and logs",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "needs_attention + Retry; jobs log; audit",
+      "tables": [
+        "orders",
+        "jobs",
+        "audit_log"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/retry"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "cPanel/WHM provisioning",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "only a backup importer (internal/importer)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "XCP is the control panel itself; it does not drive other panels."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "DirectAdmin provisioning",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "only a backup importer",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Plesk provisioning",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No Plesk importer either."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "MyOwnFreeHost reseller accounts",
+      "priority": "P2",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/mofh; test/e2e/install/mofh.py",
+      "tables": [
+        "mofh_*"
+      ],
+      "endpoints": [
+        "/mofh/*"
+      ],
+      "missing_or_problem": "Admin feature, not connected to the store."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "Adapter architecture for other platforms",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "the agent gRPC API is the only target",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No server-module interface for VPS, cloud or other panels."
+    },
+    {
+      "module": "M6 Hosting and Servers",
+      "feature": "XCP as a server module for WHMCS and FOSSBilling",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "integrations/whmcs, integrations/fossbilling; whmcs.py, fossbilling.py",
+      "tables": [],
+      "endpoints": [
+        "/accounts/*"
+      ],
+      "missing_or_problem": "The reverse direction: other billing systems provision XCP."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain availability search",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "domains.go (RDAP); TestRDAPRefusesLocalServers",
+      "tables": [],
+      "endpoints": [
+        "GET /store/domains/search"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain registration",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "registrar.go (Namecheap); TestDomainRegistrar",
+      "tables": [
+        "domain_registrations"
+      ],
+      "endpoints": [
+        "POST /store/domain-orders"
+      ],
+      "missing_or_problem": "One registrar, tested against a fake only; manual registration otherwise."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain transfers",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "Registrar interface has Register and Renew only",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain renewals",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "domainRenewals",
+      "tables": [
+        "domain_registrations",
+        "orders"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Invoices and registrar renewal; not tried against a live registrar."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain pricing and TLD management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "SetDomainPrice",
+      "tables": [
+        "domain_prices"
+      ],
+      "endpoints": [
+        "/billing/domain-prices"
+      ],
+      "missing_or_problem": "One price per TLD per year."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Registration periods",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "DomainOrderInput.Years",
+      "tables": [
+        "orders.years"
+      ],
+      "endpoints": [
+        "POST /store/domain-orders"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Nameserver management",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "At the registrar."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "DNS management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/zones, internal/dnsrr",
+      "tables": [
+        "dns_*"
+      ],
+      "endpoints": [
+        "/dns/*"
+      ],
+      "missing_or_problem": "For domains hosted on XCP."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "WHOIS contact management",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "EPP/auth codes",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Domain lock and privacy",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Expiry tracking",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "domain_registrations.expires_at",
+      "tables": [
+        "domain_registrations"
+      ],
+      "endpoints": [
+        "GET /billing/domain-registrations"
+      ],
+      "missing_or_problem": "Local record only."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Renewal reminders and invoicing",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "domainRenewals; remindInvoices",
+      "tables": [
+        "orders (kind=domain_renewal)"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Registrar synchronisation and status",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "The local expiry date is never checked against the registrar."
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Manual domain management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "MarkRegistered",
+      "tables": [
+        "domain_registrations"
+      ],
+      "endpoints": [
+        "POST /billing/orders/{id}/registered"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M7 Domains",
+      "feature": "Several registrars through modules",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "registrar.go (Go interface)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "One module; adding one means changing core code."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Ticket creation, replies and history",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/tickets; test/e2e/install/tickets.py",
+      "tables": [
+        "tickets",
+        "ticket_messages"
+      ],
+      "endpoints": [
+        "/tickets",
+        "/tickets/{id}/messages"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Departments",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "migration 0080",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Assignment to staff",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "tickets.handler_id",
+      "tables": [
+        "tickets"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "The owning reseller or the admins handle it; no assignment to one staff member."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Priority",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Statuses",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "tickets.status, waiting flag",
+      "tables": [
+        "tickets"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Open or closed, plus who it waits for."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Private internal notes",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "ticket_messages.note",
+      "tables": [
+        "ticket_messages"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "File attachments",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Search and filtering",
+      "priority": "P2",
+      "status": "NEEDS VERIFICATION",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [
+        "GET /tickets"
+      ],
+      "missing_or_problem": "Not reviewed in detail."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Notifications",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "messages.NoticeTicketReply",
+      "tables": [
+        "notice_templates"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "The customer is emailed on a reply; staff are not emailed on new tickets."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Email-to-ticket",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Escalation",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "POST /tickets/{id}/escalate",
+      "tables": [
+        "tickets.escalated"
+      ],
+      "endpoints": [
+        "/tickets/{id}/escalate"
+      ],
+      "missing_or_problem": "From a reseller to the admins."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Predefined replies",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Ticket reporting",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Closing and reopening",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "POST /tickets/{id}/close",
+      "tables": [
+        "tickets.closed_at"
+      ],
+      "endpoints": [
+        "/tickets/{id}/close"
+      ],
+      "missing_or_problem": "Reopening not verified."
+    },
+    {
+      "module": "M8 Support Tickets",
+      "feature": "Ticket history survives the account",
+      "priority": "P1",
+      "status": "BROKEN",
+      "evidence": "migration 0080: account_id REFERENCES accounts ON DELETE CASCADE",
+      "tables": [
+        "tickets"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Terminating an account deletes its whole support history."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Dashboard, services and hosting details",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "web/src/pages/DashboardPage.tsx, MyPlanPage.tsx",
+      "tables": [],
+      "endpoints": [
+        "/me",
+        "/me/billing"
+      ],
+      "missing_or_problem": "The full control panel is the portal; one hosting service per login."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Profile and password management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "PreferencesCard, /me/password",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [
+        "/me/password"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Two-factor authentication",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/auth/totp.go, passkeys.go; passkeys.py",
+      "tables": [
+        "logins",
+        "recovery_codes"
+      ],
+      "endpoints": [
+        "/me/2fa/*",
+        "/me/passkeys"
+      ],
+      "missing_or_problem": "TOTP and passkeys, recovery codes."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Invoices, credit and order history",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "BillingPage.tsx",
+      "tables": [
+        "orders",
+        "credit_ledger"
+      ],
+      "endpoints": [
+        "/me/billing"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "New service ordering",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "StorePage",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Through the public store, as a new account."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Upgrade, downgrade, cancel",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "MyPlanPage.tsx",
+      "tables": [
+        "subscriptions"
+      ],
+      "endpoints": [
+        "/me/billing/*"
+      ],
+      "missing_or_problem": "Downgrade at renewal only."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Domain registration and management",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "domain orders; DNS pages",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No nameservers, transfers, lock or EPP codes."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Support tickets",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TicketsPage.tsx",
+      "tables": [
+        "tickets"
+      ],
+      "endpoints": [
+        "/tickets"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Knowledgebase",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Support links (internal/support links) point to outside pages."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Downloads",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Announcements",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/announcements; announcements.py",
+      "tables": [
+        "announcements"
+      ],
+      "endpoints": [
+        "/me/announcements"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Quotes",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "POST /store/quote is a price preview, not a sales quote."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Notification preferences",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "/me/preferences",
+      "tables": [],
+      "endpoints": [
+        "/me/preferences"
+      ],
+      "missing_or_problem": "Panel preferences; billing emails cannot be switched."
+    },
+    {
+      "module": "M9 Customer Portal",
+      "feature": "Mobile responsiveness",
+      "priority": "P1",
+      "status": "NEEDS VERIFICATION",
+      "evidence": "Tailwind layout, collapsible sidebar",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Not tested on a phone in this audit."
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Dashboard with revenue and counts",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/billing (Summary, AlertCounts); DashboardPage",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /billing/summary"
+      ],
+      "missing_or_problem": "See the revenue findings in BROKEN_FUNCTIONALITY.md."
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Pending orders, unpaid and overdue invoices",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "AlertCounts, Report",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "/billing/orders",
+        "/billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Server and provisioning overview",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "ServerPages, NodesPage, jobs",
+      "tables": [
+        "jobs",
+        "nodes"
+      ],
+      "endpoints": [
+        "/server/jobs"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Global search",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/search",
+      "tables": [],
+      "endpoints": [
+        "GET /search"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Multiple administrators",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "logins.role=admin",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [
+        "/staff"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Role-based permissions",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "roles admin, reseller, user, subuser; staff areas (migration 0069)",
+      "tables": [
+        "logins.staff_areas"
+      ],
+      "endpoints": [
+        "/staff/{id}"
+      ],
+      "missing_or_problem": "Areas per staff login; no permission groups and no per-action permissions in billing."
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Staff activity and login history",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/audit (auth.login events)",
+      "tables": [
+        "audit_log",
+        "sessions"
+      ],
+      "endpoints": [
+        "GET /audit"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Admin two-factor authentication and policy",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/auth/policy.go",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M10 Admin and Staff",
+      "feature": "Bulk operations",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "test/e2e/install/bulk.py",
+      "tables": [],
+      "endpoints": [
+        "/accounts/bulk"
+      ],
+      "missing_or_problem": "For hosting accounts; none for invoices or orders."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Scheduled tasks and job queue",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/jobs (queue, scheduler, leases, lock keys)",
+      "tables": [
+        "jobs"
+      ],
+      "endpoints": [
+        "/server/jobs"
+      ],
+      "missing_or_problem": "Expired leases are claimed again."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Recurring invoices, reminders, suspension, termination",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "renewals.go (renewalsFor)",
+      "tables": [
+        "orders",
+        "subscriptions"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "One daily run per store."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Per-account failure isolation in the daily billing run",
+      "priority": "P1",
+      "status": "BROKEN",
+      "evidence": "internal/billing/renewals.go:466-492",
+      "tables": [
+        "subscriptions"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "One account whose suspension keeps failing (an offline node, say) stops that store's suspensions, reminders and terminations for everyone."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Automatic payment collection",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No saved payment methods."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Domain expiry synchronisation",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Currency rate synchronisation",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Retry failed operations",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "jobs MaxAttempts, Permanent errors, admin retry",
+      "tables": [
+        "jobs"
+      ],
+      "endpoints": [
+        "POST /server/jobs/{id}/retry"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Idempotency and duplicate execution prevention",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "EnqueueOptions{LockKey, Unique}; stripe_events",
+      "tables": [
+        "jobs",
+        "stripe_events"
+      ],
+      "endpoints": [],
+      "missing_or_problem": "Renewal invoice creation is the exception (see M4)."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Job failure notifications",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "A job that fails for good alerts nobody."
+    },
+    {
+      "module": "M11 Automation",
+      "feature": "Configurable schedules",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "settings: days before, grace days, termination days",
+      "tables": [
+        "settings"
+      ],
+      "endpoints": [
+        "/billing/settings"
+      ],
+      "missing_or_problem": "Run times are fixed."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "SMTP configuration",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/messages/smtp.go",
+      "tables": [
+        "settings"
+      ],
+      "endpoints": [
+        "/messages/test"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Email templates and variables",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/messages/notices.go",
+      "tables": [
+        "message_templates",
+        "notice_templates"
+      ],
+      "endpoints": [
+        "/messages/notices/{kind}"
+      ],
+      "missing_or_problem": "Account notices and welcome are templates; every billing email is fixed English text in Go."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Order, invoice, payment, renewal, suspension and termination emails",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "TestCustomerEmails; renewals.go; invoices.go",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Plain text, English only."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Failed payment notifications",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Password reset emails",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "See M1."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Bulk email",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "POST /messages/broadcast",
+      "tables": [],
+      "endpoints": [
+        "/messages/broadcast"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Email sending log",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "service.go:111 (notify logs a warning only)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No record of what was sent to whom."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Delivery failure handling",
+      "priority": "P1",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "service.go:115",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "A failed send is logged and dropped: no retry, no queue."
+    },
+    {
+      "module": "M12 Email and Notifications",
+      "feature": "Other channels",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/webhooks",
+      "tables": [
+        "webhooks"
+      ],
+      "endpoints": [
+        "/webhooks"
+      ],
+      "missing_or_problem": "Signed webhooks can feed Telegram, SMS and so on; no built-in channel."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Password hashing",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/pwhash (Argon2id)",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Two-factor authentication",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "totp.go (replay protection), passkeys.go",
+      "tables": [
+        "logins"
+      ],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Role-based access and resource scoping",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "auth.Principal checks; seller scoping in billing (sellerOf)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Per-feature tests (resellers.py, staff.py, team.py, billing unit tests); no single suite covers every endpoint."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "API authentication and restrictions",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/auth/tokens.go (scope, IP allow list)",
+      "tables": [
+        "api_tokens"
+      ],
+      "endpoints": [
+        "/me/tokens"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Session management",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "sessions table (hashed tokens)",
+      "tables": [
+        "sessions"
+      ],
+      "endpoints": [
+        "/me/sessions"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "CSRF protection",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "auth.CSRFToken; internal/httpapi",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Rate limiting",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/auth/limiter.go; billing limit()",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Logins and public store forms; not the API in general."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Account lockout",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "limiter.go",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "Counters are in memory and reset when xcp-api restarts."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Secure password reset",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "See M1."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Encrypted credential storage",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/secretbox (gateway keys, order passwords, TOTP secrets)",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Admin, customer and financial audit logs",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/audit (hash chain, verify)",
+      "tables": [
+        "audit_log"
+      ],
+      "endpoints": [
+        "/audit",
+        "/audit/verify"
+      ],
+      "missing_or_problem": "Deleting the newest entries leaves a valid shorter chain (documented in audit.go)."
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Security event monitoring",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/logd (brute force), firewall, security centre",
+      "tables": [],
+      "endpoints": [
+        "/server/firewall",
+        "/server/firewall/bans"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M13 Security",
+      "feature": "Backup and recovery",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/backups, system backups; sysbackup.py",
+      "tables": [
+        "backups"
+      ],
+      "endpoints": [
+        "/server/backups/system"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Monthly and yearly revenue",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "reports.go; TestReportAndCSV",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "GET /billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Daily and weekly revenue",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Revenue by product",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "reports.go:111",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "/billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Revenue by customer",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Revenue by payment gateway",
+      "priority": "P2",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "method in the invoices CSV",
+      "tables": [
+        "orders.method"
+      ],
+      "endpoints": [
+        "/billing/invoices.csv"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "New and cancelled services",
+      "priority": "P1",
+      "status": "IMPLEMENTED",
+      "evidence": "reports.go:154",
+      "tables": [
+        "orders",
+        "subscription_cancellations"
+      ],
+      "endpoints": [
+        "/billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Customer retention",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Outstanding and overdue balances",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "reports.go:140",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "/billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Invoice and transaction export (CSV)",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "InvoicesCSV",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "/billing/invoices.csv"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Refund reports",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "refunded column in the monthly report",
+      "tables": [
+        "orders.refunded_at"
+      ],
+      "endpoints": [
+        "/billing/report"
+      ],
+      "missing_or_problem": "Shown in the month the sale was paid, not the month of the refund."
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Tax reports",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "tax by country",
+      "tables": [
+        "orders.tax_*"
+      ],
+      "endpoints": [
+        "/billing/report"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Domain and ticket reports",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "PDF export",
+      "priority": "P2",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M14 Reports",
+      "feature": "Reports reconcile with invoices and payments",
+      "priority": "P0",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "renewals.go:888 (revenue)",
+      "tables": [
+        "orders"
+      ],
+      "endpoints": [
+        "/billing/summary"
+      ],
+      "missing_or_problem": "Credit-paid amounts counted as revenue; refunds rewrite past months."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "REST API with documentation",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "api/openapi.yaml (460 paths); ApiExplorerPage",
+      "tables": [],
+      "endpoints": [
+        "/openapi.json"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "API tokens with scopes",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "tokens.go",
+      "tables": [
+        "api_tokens"
+      ],
+      "endpoints": [
+        "/me/tokens"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Webhooks with signatures, retries and delivery log",
+      "priority": "P0",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/webhooks (HMAC-SHA256, 6 attempts); webhooks.py",
+      "tables": [
+        "webhooks",
+        "webhook_deliveries"
+      ],
+      "endpoints": [
+        "/webhooks/*"
+      ],
+      "missing_or_problem": ""
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Plugin architecture",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "internal/plugins (static pages in a sandboxed frame)",
+      "tables": [
+        "plugins"
+      ],
+      "endpoints": [
+        "/server/plugins"
+      ],
+      "missing_or_problem": "No server-side code, so no payment, registrar or server modules as plugins."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Payment gateway modules",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "See M5."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Hosting server modules",
+      "priority": "P0",
+      "status": "NOT IMPLEMENTED",
+      "evidence": "-",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "See M6."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Domain registrar modules",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "registrar.go",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "A Go interface inside the billing package."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Account hooks",
+      "priority": "P2",
+      "status": "IMPLEMENTED",
+      "evidence": "internal/hooks; hooks.py",
+      "tables": [
+        "hooks"
+      ],
+      "endpoints": [
+        "/server/hooks"
+      ],
+      "missing_or_problem": "Scripts run on account events."
+    },
+    {
+      "module": "M15 Developer Framework",
+      "feature": "Developer documentation",
+      "priority": "P1",
+      "status": "PARTIALLY IMPLEMENTED",
+      "evidence": "docs/adr (200+ ADRs), integrations/*/README.md",
+      "tables": [],
+      "endpoints": [],
+      "missing_or_problem": "No guide for writing a module."
+    }
+  ]
+}
