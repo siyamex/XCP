@@ -16,7 +16,7 @@ type Entry = components["schemas"]["FileEntry"];
 type Encoding = NonNullable<components["schemas"]["FileText"]["encoding"]>;
 
 const archiveRe = /\.(zip|tar|tar\.gz|tgz|tar\.zst|tzst|7z)$/i;
-const imageRe = /\.(jpe?g|png|gif)$/i;
+const resizableRe = /\.(jpe?g|png|gif)$/i; // what the image tools read (ADR-0195)
 const imageRe = /\.(png|jpe?g|gif|webp)$/i;
 
 function formatSize(n: number) {
@@ -99,7 +99,7 @@ export function FileManager({ accountId }: { accountId: string }) {
     onSuccess: () => { setDialog(undefined); setSelected([]); refresh(); },
   });
   const go = (p: string) => { setDir(p); setSelected([]); setDialog(undefined); };
-  const images = selected.filter((p) => imageRe.test(p));
+  const images = selected.filter((p) => resizableRe.test(p));
 
   const upload = async (files: { file: File; rel: string }[]) => {
     setUploads(files.map((f) => ({ name: f.rel, size: f.file.size, done: 0 })));
@@ -266,7 +266,7 @@ function DialogForm({ d, dir, accountId, op, onClose, onEdit, onGo, selected }: 
       case "extract": return op.mutate({ name: "extract", body: { path: d.entry.path, to: value } });
       case "compress": return op.mutate({ name: "compress", body: { paths: selected, to: join(dir, value), format } });
       case "image": return op.mutate({ name: "image", body: {
-        paths: selected.filter((p) => imageRe.test(p)), folder: value.trim() ? join(dir, value.trim()) : "",
+        paths: selected.filter((p) => resizableRe.test(p)), folder: value.trim() ? join(dir, value.trim()) : "",
         width: Number(img.width) || 0, height: Number(img.height) || 0, format: img.format,
       } });
     }
