@@ -1724,8 +1724,8 @@
     "seeImport": "see the import"
   },
   "imports": {
-    "title": "Import from cPanel or DirectAdmin",
-    "intro": "Put cPanel backups (cpmove-USER.tar.gz, or a full backup from cPanel's Backup page) or DirectAdmin backups (user.RESELLER.USER.tar.gz or .tar.zst) in /var/backups/xcp-import on this server (or upload one here), read one, check what it holds, then import it as a new account. Domains, files, databases and their users, mailboxes with their mail, forwarders and cron jobs come over; passwords of mailboxes and database users are kept.",
+    "title": "Import from cPanel, DirectAdmin or HestiaCP",
+    "intro": "Put cPanel backups (cpmove-USER.tar.gz, or a full backup from cPanel's Backup page) DirectAdmin backups (user.RESELLER.USER.tar.gz or .tar.zst) or HestiaCP backups (USER.DATE.tar) in /var/backups/xcp-import on this server (or upload one here), read one, check what it holds, then import it as a new account. Domains, files, databases and their users, mailboxes with their mail, forwarders and cron jobs come over; passwords of mailboxes and database users are kept.",
     "files": "Backups in the import folder",
     "add": "Add a backup",
     "uploadFile": "Upload from this computer",
@@ -2886,7 +2886,7 @@
       "git": "Git deployment",
       "installer": "App installer",
       "wordpress": "WordPress",
-      "imports": "Import from cPanel or DirectAdmin",
+      "imports": "Import from cPanel, DirectAdmin or HestiaCP",
       "transfers": "Transfer from a cPanel server",
       "waf": "Web application firewall",
       "redis": "Redis",

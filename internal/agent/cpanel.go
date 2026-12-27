@@ -91,12 +91,12 @@ func (m *CPManifest) warn(format string, args ...any) {
 	}
 }
 
-var importFileRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.(tar\.gz|tgz|tar\.zst)$`)
+var importFileRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}\.(tar\.gz|tgz|tar\.zst|tar)$`)
 
 // CheckImportFile checks a file name in the import folder.
 func CheckImportFile(name string) error {
 	if !importFileRe.MatchString(name) || strings.HasPrefix(name, ".") {
-		return invalid("%q: a .tar.gz or .tar.zst file in %s", name, ImportDir)
+		return invalid("%q: a .tar.gz, .tar.zst or .tar file in %s", name, ImportDir)
 	}
 	return nil
 }
@@ -159,6 +159,9 @@ func (a *Accounts) openImport(name string) (*tar.Reader, func(), error) {
 			return nil, nil, invalid("%s is not a zstd file: %v", name, err)
 		}
 		return tar.NewReader(zr), func() { zr.Close(); f.Close(); root.Close() }, nil
+	}
+	if strings.HasSuffix(name, ".tar") {
+		return tar.NewReader(bufio.NewReaderSize(f, 1<<20)), func() { f.Close(); root.Close() }, nil
 	}
 	zr, err := gzip.NewReader(bufio.NewReaderSize(f, 1<<20))
 	if err != nil {
@@ -612,9 +615,12 @@ func (a *Accounts) RestoreImportHome(ctx context.Context, name, source, username
 		return err
 	}
 	var err error
-	if source == SourceDirectAdmin {
+	switch source {
+	case SourceDirectAdmin:
 		err = a.restoreDAHome(ctx, name, username)
-	} else {
+	case SourceHestia:
+		err = a.restoreHestiaHome(ctx, name, username)
+	default:
 		err = a.RestoreCPanelHome(ctx, name, username)
 	}
 	if err == nil {
@@ -626,7 +632,7 @@ func (a *Accounts) RestoreImportHome(ctx context.Context, name, source, username
 // RestoreImportDatabase loads a dump of a backup of either panel into a
 // database of the account, as a temporary user limited to it.
 func (a *Accounts) RestoreImportDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, source, username, from, to string) error {
-	if source != SourceDirectAdmin {
+	if source != SourceDirectAdmin && source != SourceHestia {
 		return a.RestoreCPanelDatabase(ctx, my, run, name, username, from, to)
 	}
 	if err := CheckMySQLName(username, to, MaxDatabaseName); err != nil {
@@ -637,6 +643,9 @@ func (a *Accounts) RestoreImportDatabase(ctx context.Context, my *MySQL, run *ex
 	}
 	if !pgNameRe.MatchString(strings.ToLower(from)) || len(from) > MaxDatabaseName {
 		return invalid("%q is not a database name", from)
+	}
+	if source == SourceHestia {
+		return a.restoreHestiaDatabase(ctx, my, run, name, from, to)
 	}
 	return a.restoreDADatabase(ctx, my, run, name, from, to)
 }

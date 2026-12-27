@@ -101,7 +101,7 @@ func (s *Service) Fetch(ctx context.Context, c auth.Client, p *auth.Principal, u
 		return "", &validate.Error{Field: "url", Code: validate.CodeFormat, Message: "an http or https address"}
 	}
 	if err := agent.CheckImportFile(name); err != nil {
-		return "", &validate.Error{Field: "name", Code: validate.CodeFormat, Message: "a name ending in .tar.gz, .tgz or .tar.zst"}
+		return "", &validate.Error{Field: "name", Code: validate.CodeFormat, Message: "a name ending in .tar.gz, .tgz, .tar.zst or .tar"}
 	}
 	id, err := s.jobs.Enqueue(ctx, JobFetch, fetchPayload{URL: url, Name: name}, jobs.EnqueueOptions{MaxAttempts: 1, CreatedBy: p.Login.ID})
 	if err != nil {

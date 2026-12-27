@@ -47,17 +47,25 @@ func kvLines(b []byte) map[string]string {
 	return out
 }
 
-// isDirectAdmin tells a DirectAdmin backup from a cPanel one by its first
-// entry: DirectAdmin's have no top folder.
+// importSource tells which panel made a backup by its first entry:
+// DirectAdmin's and Hestia's have no top folder of their own.
 func (a *Accounts) importSource(name string) (string, error) {
 	tr, done, err := a.openImport(name)
 	if err != nil {
 		return "", err
 	}
 	defer done()
-	hdr, err := tr.Next()
-	if err != nil {
-		return "", invalid("the backup is empty or damaged: %v", err)
+	var hdr *tar.Header
+	for {
+		if hdr, err = tr.Next(); err != nil {
+			return "", invalid("the backup is empty or damaged: %v", err)
+		}
+		if rel := strings.TrimPrefix(path.Clean("/"+hdr.Name), "/"); rel != "" { // Hestia's tars start with "./"
+			if top, _, _ := strings.Cut(rel, "/"); slices.Contains(hestiaTops, top) {
+				return SourceHestia, nil
+			}
+			break
+		}
 	}
 	first, _ := cpRel(hdr.Name)
 	if first == "backup" || first == "domains" {
@@ -72,8 +80,11 @@ func (a *Accounts) InspectImport(ctx context.Context, name string) (CPManifest, 
 	if err != nil {
 		return CPManifest{}, err
 	}
-	if src == SourceDirectAdmin {
+	switch src {
+	case SourceDirectAdmin:
 		return a.InspectDirectAdmin(ctx, name)
+	case SourceHestia:
+		return a.InspectHestia(ctx, name)
 	}
 	m, err := a.InspectCPanel(ctx, name)
 	m.Source = SourceCPanel
