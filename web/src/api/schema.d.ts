@@ -9390,7 +9390,7 @@ export interface paths {
             header?: never;
             path: {
                 id: string;
-                op: "mkdir" | "rename" | "copy" | "trash" | "trash-restore" | "trash-empty" | "chmod" | "compress" | "extract";
+                op: "mkdir" | "rename" | "copy" | "trash" | "trash-restore" | "trash-empty" | "chmod" | "compress" | "extract" | "image";
             };
             cookie?: never;
         };
@@ -9405,7 +9405,11 @@ export interface paths {
          *     trash-restore {id, names?} puts items of one batch of the trash back where
          *     they came from (all of them without names; what has something in its place
          *     stays and is listed as a conflict); trash-empty {ids?} deletes batches for
-         *     good (all without ids).
+         *     good (all without ids). image {paths, folder, width, height, format:
+         *     "" | jpeg | png | gif, quality} resizes JPEG, PNG and GIF files into the
+         *     width x height box (0: free; never larger) and converts them; results go in
+         *     folder ("": beside each original, named -WxH when the format stays) and
+         *     come back as {items} (ADR-0195).
          */
         post: operations["fileOp"];
         delete?: never;
@@ -12087,8 +12091,10 @@ export interface components {
             protected_dirs: {
                 path: string;
                 realm: string;
+                max_ips?: number;
                 users: {
                     name: string;
+                    locked?: boolean;
                 }[];
             }[];
             compress: boolean;
@@ -12215,7 +12221,7 @@ export interface components {
         };
         NoticeTemplate: {
             /** @enum {string} */
-            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply";
+            kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply" | "leech_locked";
             subject: string;
             body: string;
             /** @description false: the built-in text, or the admin's for a reseller */
@@ -18756,9 +18762,13 @@ export interface operations {
                         path: string;
                         /** @description The title of the password prompt */
                         realm: string;
+                        /** @description Leech protection (ADR-0196): a user signing in from more addresses within 2 hours is locked; 0 off */
+                        max_ips?: number;
                         users: {
                             name: string;
+                            /** @description A new password also unlocks */
                             password?: string;
+                            unlock?: boolean;
                         }[];
                     }[];
                 };
@@ -25723,7 +25733,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply";
+                kind: "suspended" | "unsuspended" | "disk_warning" | "disk_full" | "traffic_warning" | "traffic_full" | "ssl_failed" | "ssl_expiring" | "site_down" | "site_up" | "ticket_reply" | "leech_locked";
             };
             cookie?: never;
         };
@@ -29135,7 +29145,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                op: "mkdir" | "rename" | "copy" | "trash" | "trash-restore" | "trash-empty" | "chmod" | "compress" | "extract";
+                op: "mkdir" | "rename" | "copy" | "trash" | "trash-restore" | "trash-empty" | "chmod" | "compress" | "extract" | "image";
             };
             cookie?: never;
         };

@@ -72,6 +72,7 @@ func TestExportAccountHasEveryTableAndOnlyTheAccountsRows(t *testing.T) {
 		"usage_disk":              true, // the same: the server's history of the account's disk use
 		"malware_scans":           true, // the quarantine stays on this server
 		"malware_findings":        true,
+		"leech_logins":            true, // the last two hours of sign-ins, read from this server's logs
 	}
 	for rows.Next() {
 		var name, ddl string

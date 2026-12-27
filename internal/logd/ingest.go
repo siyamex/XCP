@@ -80,8 +80,14 @@ func (in *Ingester) Tick(ctx context.Context) error {
 			next = append(next, store.LogOffset{Source: key, Inode: no.Inode, Offset: no.Offset})
 		}
 	}
+	var logins []Login
 	for _, f := range files {
-		read(f, func(l []byte) { sums.AddWeb(l) })
+		read(f, func(l []byte) {
+			sums.AddWeb(l)
+			if lg, ok := ParseLogin(l); ok {
+				logins = append(logins, lg)
+			}
+		})
 	}
 	if in.FTPLog != "" {
 		read(in.FTPLog, func(l []byte) { sums.AddFTP(l, time.Local) })
@@ -142,6 +148,11 @@ func (in *Ingester) Tick(ctx context.Context) error {
 	})
 	if err == nil && stored > 0 {
 		in.Log.Info("counted", "domains", stored, "sources", len(next))
+	}
+	if err == nil && len(logins) > 0 {
+		if lerr := in.leech(ctx, logins, time.Now()); lerr != nil {
+			in.Log.Warn("leech protection", "err", lerr) // its logins are not read again
+		}
 	}
 	return err
 }

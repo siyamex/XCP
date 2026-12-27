@@ -564,7 +564,11 @@
       "removeFolder": "Remove folder",
       "addUser": "Add a user",
       "removeUser": "Remove",
-      "none": "No protected folders."
+      "none": "No protected folders.",
+      "leech": "Leech protection: most addresses per user in 2 hours (0: off)",
+      "leechHint": "A user who signs in from more addresses is locked and you get an email: the password was probably shared.",
+      "locked": "Locked by leech protection",
+      "unlock": "Unlock"
     }
   },
   "dns": {
@@ -3751,7 +3755,8 @@
       "ssl_expiring": "Uploaded certificate expires soon",
       "site_down": "A watched page is not answering",
       "site_up": "A watched page answers again",
-      "ticket_reply": "Your ticket was answered"
+      "ticket_reply": "Your ticket was answered",
+      "leech_locked": "A protected folder's password was locked"
     },
     "preview": "Preview",
     "sendTest": "Send me a test",

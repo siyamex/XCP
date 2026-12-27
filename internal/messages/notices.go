@@ -31,10 +31,11 @@ const (
 	NoticeSiteDown       = "site_down"    // a watched page stopped answering (USR-STAT-06)
 	NoticeSiteUp         = "site_up"      // and answers again
 	NoticeTicketReply    = "ticket_reply" // the handling side answered a ticket (ADR-0106)
+	NoticeLeechLocked    = "leech_locked" // leech protection locked a user of a protected folder (ADR-0196)
 )
 
 // NoticeKinds lists them in display order.
-var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring, NoticeSiteDown, NoticeSiteUp, NoticeTicketReply}
+var NoticeKinds = []string{NoticeSuspended, NoticeUnsuspended, NoticeDiskWarning, NoticeDiskFull, NoticeTrafficWarning, NoticeTrafficFull, NoticeSSLFailed, NoticeSSLExpiring, NoticeSiteDown, NoticeSiteUp, NoticeTicketReply, NoticeLeechLocked}
 
 // SSLExpiryDays is how close to expiry an uploaded certificate's notice goes out.
 const SSLExpiryDays = 14
@@ -60,6 +61,7 @@ var defaultNotices = map[string][2]string{
 	NoticeSSLExpiring:    {"The certificate for {{name}} expires on {{date}}", "Hello,\n\nThe certificate you uploaded for {{name}} expires on {{date}}. After that, visitors see a security warning.\n\nUpload a renewed certificate, or switch the domain to the free automatic certificate, under SSL/TLS in {{product_name}}: {{panel_url}}\n"},
 	NoticeSiteDown:       {"{{name}} is not answering", "Hello,\n\nThe page {{url}} has stopped answering since {{since}}.\n\nWhat we saw: {{reason}}\n\nWe tell you again when it works. Uptime checks are under Statistics in {{product_name}}: {{panel_url}}\n"},
 	NoticeSiteUp:         {"{{name}} answers again", "Hello,\n\nThe page {{url}} answers again. It was not available for {{duration}}.\n"},
+	NoticeLeechLocked:    {"A password of {{name}}{{folder}} was locked", "Hello,\n\nThe user {{user}} of the protected folder {{name}}{{folder}} signed in from {{addresses}} different addresses within {{hours}} hours, more than you allow, so the password may have been shared. The user cannot sign in until you unlock it or give it a new password under Domains → Password-protected folders in {{product_name}}: {{panel_url}}\n"},
 	NoticeTicketReply:    {"Reply to your ticket: {{subject}}", "Hello,\n\n{{from}} answered your ticket \"{{subject}}\":\n\n{{message}}\n\nAnswer in {{product_name}}: {{panel_url}}/tickets\n"},
 }
 
@@ -153,6 +155,11 @@ type noticePayload struct {
 	Extra     map[string]string `json:"extra"`
 }
 
+// NoticeJob is the payload of a JobNotice, for queueing from elsewhere (xcp-logd).
+func NoticeJob(accountID, kind string, extra map[string]string) any {
+	return noticePayload{AccountID: accountID, Kind: kind, Extra: extra}
+}
+
 // AccountEvent queues the notice of something that happened to an account
 // (suspended or reactivated). reason is shown in the suspension notice.
 func (s *Service) AccountEvent(ctx context.Context, a *store.Account, kind, reason string) {
@@ -194,6 +201,9 @@ func (s *Service) noticeJob(ctx context.Context, j *jobs.Job, _ jobs.Reporter) (
 	}
 	if a.Email == "" {
 		return map[string]string{"skipped": "no email address"}, nil
+	}
+	if !s.noticesOn(ctx) {
+		return map[string]string{"skipped": "notices are off"}, nil
 	}
 	t := s.noticeTemplate(ctx, a.OwnerID, p.Kind)
 	v := s.vars(ctx, a)

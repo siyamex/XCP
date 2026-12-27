@@ -2,6 +2,7 @@ package domains_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"log/slog"
@@ -503,10 +504,7 @@ func TestProtectedDirs(t *testing.T) {
 	}
 	dm := list[0]
 	var ws domains.WebSettings
-	in := []domains.ProtectedInput{{Path: "/private", Realm: "Staff", Users: []struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	}{{Name: "amy", Password: "a long enough password"}}}}
+	in := []domains.ProtectedInput{{Path: "/private", Realm: "Staff", Users: []domains.ProtectedUser{{Name: "amy", Password: "a long enough password"}}}}
 	ws, err = e.svc.SetProtectedDirs(ctx, client, user, dm.ID, in)
 	if err != nil {
 		t.Fatal(err)
@@ -527,10 +525,22 @@ func TestProtectedDirs(t *testing.T) {
 	if raw2 != raw {
 		t.Error("the hash changed without a new password")
 	}
-	in[0].Users = append(in[0].Users, struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	}{Name: "bob"})
+	// Leech protection's lock (set by xcp-logd) stays through a save and goes with unlock.
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error {
+		return store.SetDomainWeb(ctx, tx, dm.ID, strings.Replace(raw, `"hash":`, `"locked":true,"hash":`, 1), time.Now())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in[0].MaxIPs = 3
+	if ws, err = e.svc.SetProtectedDirs(ctx, client, user, dm.ID, in); err != nil || !ws.ProtectedDirs[0].Users[0].Locked || ws.ProtectedDirs[0].MaxIPs != 3 {
+		t.Errorf("lock kept: %+v %v", ws.ProtectedDirs, err)
+	}
+	in[0].Users[0].Unlock = true
+	if ws, err = e.svc.SetProtectedDirs(ctx, client, user, dm.ID, in); err != nil || ws.ProtectedDirs[0].Users[0].Locked {
+		t.Errorf("unlock: %+v %v", ws.ProtectedDirs, err)
+	}
+	in[0].Users[0].Unlock = false
+	in[0].Users = append(in[0].Users, domains.ProtectedUser{Name: "bob"})
 	if _, err := e.svc.SetProtectedDirs(ctx, client, user, dm.ID, in); err == nil {
 		t.Error("a new user without a password")
 	}

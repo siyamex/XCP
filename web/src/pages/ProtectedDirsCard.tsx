@@ -9,8 +9,8 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 type Domain = components["schemas"]["Domain"];
 type Settings = components["schemas"]["WebSettings"];
 
-type UserRow = { name: string; password: string; existing: boolean };
-type Dir = { path: string; realm: string; users: UserRow[] };
+type UserRow = { name: string; password: string; existing: boolean; locked?: boolean; unlock?: boolean };
+type Dir = { path: string; realm: string; max_ips: number; users: UserRow[] };
 
 const selectClass = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 
@@ -44,7 +44,7 @@ export function ProtectedDirsCard({ domains, onStarted }: { domains: Domain[]; o
 }
 
 function fromSettings(s: Settings): Dir[] {
-  return s.protected_dirs.map((d) => ({ path: d.path, realm: d.realm, users: d.users.map((u) => ({ name: u.name, password: "", existing: true })) }));
+  return s.protected_dirs.map((d) => ({ path: d.path, realm: d.realm, max_ips: d.max_ips ?? 0, users: d.users.map((u) => ({ name: u.name, password: "", existing: true, locked: u.locked })) }));
 }
 
 function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial: Settings; onStarted: (r: { job_id?: string }) => void }) {
@@ -53,7 +53,7 @@ function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial:
   const save = useMutation({
     mutationFn: () => unwrap(api.PUT("/domains/{id}/protected-dirs", {
       params: { path: { id: domainId } },
-      body: { dirs: dirs.map((d) => ({ path: d.path, realm: d.realm, users: d.users.map((u) => ({ name: u.name, ...(u.password ? { password: u.password } : {}) })) })) },
+      body: { dirs: dirs.map((d) => ({ path: d.path, realm: d.realm, max_ips: d.max_ips, users: d.users.map((u) => ({ name: u.name, ...(u.password ? { password: u.password } : {}), ...(u.unlock ? { unlock: true } : {}) })) })) },
     })),
     onSuccess: (r) => { setDirs(fromSettings(r)); onStarted(r); },
   });
@@ -67,6 +67,10 @@ function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial:
             <Field id={`pd-realm-${i}`} label={t("domains.protected.realm")}><Input id={`pd-realm-${i}`} placeholder="Restricted area" value={d.realm} onChange={(e) => setDir(i, { ...d, realm: e.target.value })} /></Field>
             <div className="flex items-end"><Button type="button" variant="ghost" onClick={() => setDirs(dirs.filter((_, j) => j !== i))}>{t("domains.protected.removeFolder")}</Button></div>
           </div>
+          <Field id={`pd-leech-${i}`} label={t("domains.protected.leech")}>
+            <Input id={`pd-leech-${i}`} type="number" min={0} max={100} className="max-w-32" value={d.max_ips} onChange={(e) => setDir(i, { ...d, max_ips: Number(e.target.value) || 0 })} />
+          </Field>
+          {d.max_ips > 0 && <p className="text-xs text-slate-500">{t("domains.protected.leechHint")}</p>}
           {d.users.map((u, k) => (
             <div key={k} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
               <Field id={`pd-u-${i}-${k}`} label={t("domains.protected.user")}>
@@ -75,7 +79,15 @@ function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial:
               <Field id={`pd-p-${i}-${k}`} label={u.existing ? t("domains.protected.newPassword") : t("domains.protected.password")}>
                 <Input id={`pd-p-${i}-${k}`} type="password" autoComplete="new-password" required={!u.existing} value={u.password} onChange={(e) => setDir(i, { ...d, users: d.users.map((x, j) => (j === k ? { ...x, password: e.target.value } : x)) })} />
               </Field>
-              <div className="flex items-end"><Button type="button" variant="ghost" onClick={() => setDir(i, { ...d, users: d.users.filter((_, j) => j !== k) })}>{t("domains.protected.removeUser")}</Button></div>
+              <div className="flex items-end gap-2">
+                {u.locked && (
+                  <label className="flex items-center gap-1 text-sm text-amber-700 dark:text-amber-400" title={t("domains.protected.locked")}>
+                    <input type="checkbox" checked={!!u.unlock} onChange={(e) => setDir(i, { ...d, users: d.users.map((x, j) => (j === k ? { ...x, unlock: e.target.checked } : x)) })} />
+                    {t("domains.protected.locked")}: {t("domains.protected.unlock")}
+                  </label>
+                )}
+                <Button type="button" variant="ghost" onClick={() => setDir(i, { ...d, users: d.users.filter((_, j) => j !== k) })}>{t("domains.protected.removeUser")}</Button>
+              </div>
             </div>
           ))}
           <Button type="button" variant="ghost" onClick={() => setDir(i, { ...d, users: [...d.users, { name: "", password: "", existing: false }] })}>{t("domains.protected.addUser")}</Button>
@@ -83,7 +95,7 @@ function DirsForm({ domainId, initial, onStarted }: { domainId: string; initial:
       ))}
       {dirs.length === 0 && <p className="text-sm text-slate-500">{t("domains.protected.none")}</p>}
       <div className="flex gap-2">
-        <Button type="button" variant="secondary" onClick={() => setDirs([...dirs, { path: "", realm: "", users: [] }])}>{t("domains.protected.addFolder")}</Button>
+        <Button type="button" variant="secondary" onClick={() => setDirs([...dirs, { path: "", realm: "", max_ips: 0, users: [] }])}>{t("domains.protected.addFolder")}</Button>
         <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
       </div>
       {save.isError && <ErrorAlert error={save.error} />}

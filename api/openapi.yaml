@@ -3411,9 +3411,10 @@ paths:
                     properties:
                       path: { type: string, description: A folder below the document root, like /private }
                       realm: { type: string, description: The title of the password prompt }
+                      max_ips: { type: integer, minimum: 0, maximum: 100, description: "Leech protection (ADR-0196): a user signing in from more addresses within 2 hours is locked; 0 off" }
                       users:
                         type: array
-                        items: { type: object, required: [name], properties: { name: { type: string }, password: { type: string } } }
+                        items: { type: object, required: [name], properties: { name: { type: string }, password: { type: string, description: A new password also unlocks }, unlock: { type: boolean } } }
       responses:
         "202":
           description: Saved; a job applies it.
@@ -8107,7 +8108,7 @@ paths:
       operationId: putNotice
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply, leech_locked] } }
       requestBody:
         required: true
         content:
@@ -13121,7 +13122,8 @@ components:
             properties:
               path: { type: string }
               realm: { type: string }
-              users: { type: array, items: { type: object, required: [name], properties: { name: { type: string } } } }
+              max_ips: { type: integer }
+              users: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, locked: { type: boolean } } } }
         compress: { type: boolean }
         cache_rules:
           type: array
@@ -13248,7 +13250,7 @@ components:
       type: object
       required: [kind, subject, body, custom]
       properties:
-        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply] }
+        kind: { type: string, enum: [suspended, unsuspended, disk_warning, disk_full, traffic_warning, traffic_full, ssl_failed, ssl_expiring, site_down, site_up, ticket_reply, leech_locked] }
         subject: { type: string }
         body: { type: string }
         custom: { type: boolean, description: "false: the built-in text, or the admin's for a reseller" }

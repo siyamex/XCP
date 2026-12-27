@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/siyamex/XCP/internal/validate"
 )
@@ -246,18 +247,24 @@ type ProtectedDir struct {
 	Path  string   `json:"path"`  // folder below the document root, like "/private"
 	Realm string   `json:"realm"` // the prompt's title
 	Users []HtUser `json:"users"`
+	// Leech protection (USR-WEB-11, ADR-0196): a user who signs in from more
+	// than MaxIPs addresses within LeechWindow is locked; 0 is off.
+	MaxIPs int `json:"max_ips,omitempty"`
 }
 
 // HtUser is one login of a protected folder.
 type HtUser struct {
-	Name string `json:"name"`
-	Hash string `json:"hash,omitempty"`
+	Name   string `json:"name"`
+	Hash   string `json:"hash,omitempty"`
+	Locked bool   `json:"locked,omitempty"` // by leech protection: left out of the password file
 }
 
 // Bounds of directory privacy.
 const (
 	MaxProtectedDirs  = 20
 	MaxProtectedUsers = 30
+	MaxLeechIPs       = 100
+	LeechWindow       = 2 * time.Hour
 )
 
 var (
@@ -414,6 +421,9 @@ func (o WebOptions) Clean() (WebOptions, error) {
 		if len(d.Users) > MaxProtectedUsers {
 			return out, fmt.Errorf("protected folder %s: at most %d users", d.Path, MaxProtectedUsers)
 		}
+		if d.MaxIPs < 0 || d.MaxIPs > MaxLeechIPs {
+			return out, fmt.Errorf("protected folder %s: leech protection allows 1 to %d addresses (0: off)", d.Path, MaxLeechIPs)
+		}
 		seenUser := map[string]bool{}
 		users := []HtUser{}
 		for _, u := range d.Users {
@@ -430,7 +440,7 @@ func (o WebOptions) Clean() (WebOptions, error) {
 			users = append(users, u)
 		}
 		slices.SortFunc(users, func(a, b HtUser) int { return strings.Compare(a.Name, b.Name) })
-		out.ProtectedDirs = append(out.ProtectedDirs, ProtectedDir{Path: d.Path, Realm: d.Realm, Users: users})
+		out.ProtectedDirs = append(out.ProtectedDirs, ProtectedDir{Path: d.Path, Realm: d.Realm, Users: users, MaxIPs: d.MaxIPs})
 	}
 	slices.SortFunc(out.ProtectedDirs, func(a, b ProtectedDir) int { return strings.Compare(a.Path, b.Path) })
 	if len(o.Indexes) > MaxIndexDirs {

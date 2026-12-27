@@ -286,7 +286,9 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 	for _, d := range o.ProtectedDirs {
 		pd := &agentv1.ProtectedDir{Path: d.Path, Realm: d.Realm}
 		for _, u := range d.Users {
-			pd.Users = append(pd.Users, &agentv1.HtUser{Name: u.Name, Hash: u.Hash})
+			if !u.Locked { // locked by leech protection: cannot sign in
+				pd.Users = append(pd.Users, &agentv1.HtUser{Name: u.Name, Hash: u.Hash})
+			}
 		}
 		w.ProtectedDirs = append(w.ProtectedDirs, pd)
 	}
@@ -315,12 +317,17 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 // ProtectedInput is a protected folder as sent by the user: users with a
 // password get a new hash, users without keep the one they have.
 type ProtectedInput struct {
-	Path  string `json:"path"`
-	Realm string `json:"realm"`
-	Users []struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	} `json:"users"`
+	Path   string          `json:"path"`
+	Realm  string          `json:"realm"`
+	Users  []ProtectedUser `json:"users"`
+	MaxIPs int             `json:"max_ips"`
+}
+
+// ProtectedUser is a user of a protected folder as sent by the user.
+type ProtectedUser struct {
+	Name     string `json:"name"`
+	Password string `json:"password"`
+	Unlock   bool   `json:"unlock"` // a user locked by leech protection may sign in again (so does a new password)
 }
 
 // SetProtectedDirs replaces the domain's password-protected folders (ADR-0025).
@@ -337,18 +344,20 @@ func (s *Service) SetProtectedDirs(ctx context.Context, c auth.Client, p *auth.P
 		return WebSettings{}, err
 	}
 	cur := decodeWeb(raw)
-	known := map[string]string{} // folder + "|" + user -> hash
+	known := map[string]agent.HtUser{} // folder + "|" + user
 	for _, pd := range cur.ProtectedDirs {
 		for _, u := range pd.Users {
-			known[pd.Path+"|"+u.Name] = u.Hash
+			known[pd.Path+"|"+u.Name] = u
 		}
 	}
 	var dirs []agent.ProtectedDir
 	for _, x := range in {
-		pd := agent.ProtectedDir{Path: strings.TrimSuffix(x.Path, "/"), Realm: x.Realm}
+		pd := agent.ProtectedDir{Path: strings.TrimSuffix(x.Path, "/"), Realm: x.Realm, MaxIPs: x.MaxIPs}
 		for _, u := range x.Users {
-			hash := known[pd.Path+"|"+u.Name]
+			k := known[pd.Path+"|"+u.Name]
+			hash, locked := k.Hash, k.Locked && !u.Unlock
 			if u.Password != "" {
+				locked = false
 				if err := validate.Password(u.Password); err != nil {
 					return WebSettings{}, validate.WithField(err, "password")
 				}
@@ -361,7 +370,7 @@ func (s *Service) SetProtectedDirs(ctx context.Context, c auth.Client, p *auth.P
 			if hash == "" {
 				return WebSettings{}, badField("password", validate.CodeRequired, "a new user needs a password: "+u.Name)
 			}
-			pd.Users = append(pd.Users, agent.HtUser{Name: u.Name, Hash: hash})
+			pd.Users = append(pd.Users, agent.HtUser{Name: u.Name, Hash: hash, Locked: locked})
 		}
 		dirs = append(dirs, pd)
 	}
