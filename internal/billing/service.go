@@ -949,7 +949,7 @@ func (s *Service) markPaidWith(ctx context.Context, c auth.Client, p *auth.Princ
 		}
 		var o Order
 		var sess, pi string
-		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session, kind, account_id, email, payment_intent FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess, &o.Kind, &o.AccountID, &o.Email, &pi); errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor - part_minor, currency, status, stripe_session, kind, account_id, email, payment_intent FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess, &o.Kind, &o.AccountID, &o.Email, &pi); errors.Is(err, sql.ErrNoRows) {
 			return nil // not ours
 		} else if err != nil {
 			return err
@@ -1021,7 +1021,7 @@ func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal
 	}
 	var st string
 	var due int64
-	if err := s.db.R.QueryRowContext(ctx, `SELECT status, amount_minor - credit_minor FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).Scan(&st, &due); errors.Is(err, sql.ErrNoRows) {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT status, amount_minor - credit_minor - part_minor FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).Scan(&st, &due); errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	} else if err != nil {
 		return err
@@ -1029,8 +1029,11 @@ func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal
 	if st != AwaitingPayment {
 		return apperr.NewConflict("not_awaiting_payment", "this order is not waiting for payment")
 	}
-	if in.AmountMinor != 0 && in.AmountMinor != due {
-		return bad("amount_minor", "the invoice is paid only in full: "+strconv.FormatInt(due, 10)+" is due; put a part payment on the account's credit instead")
+	if in.AmountMinor < 0 || in.AmountMinor > due {
+		return bad("amount_minor", "at most what is due: "+strconv.FormatInt(due, 10))
+	}
+	if in.AmountMinor != 0 && in.AmountMinor < due {
+		return s.partPayment(ctx, c, p, id, in)
 	}
 	return s.markPaidWith(ctx, c, p, id, "", "", 0, "", payInfo{Method: in.Method, Reference: in.Reference, Note: in.Note})
 }
@@ -1040,7 +1043,7 @@ type MarkPaidInput struct {
 	Method      string `json:"method"` // bank (the default), cash, cheque, card, stripe, paypal, other
 	Reference   string `json:"reference"`
 	Note        string `json:"note"`
-	AmountMinor int64  `json:"amount_minor"` // what arrived, as a check: it must be what is due; 0 skips the check
+	AmountMinor int64  `json:"amount_minor"` // what arrived; 0 is what is due. Less is a part payment (an account's invoice only, ADR-0216)
 }
 
 // Retry queues a needs_attention order again, after the admin fixed what was wrong (a taken name, say).

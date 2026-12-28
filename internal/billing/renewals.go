@@ -163,6 +163,12 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	if t, err := store.ParseTime(until); err == nil && t.Before(s.now()) {
 		due = store.FormatTime(s.now()) // already late: due now
 	}
+	// The line names the period it pays for, from the end of the paid time (or today, when that is past).
+	from := s.now()
+	if t, err := store.ParseTime(until); err == nil && t.After(from) {
+		from = t
+	}
+	lines, _ := json.Marshal([]Line{{Description: describe("renewal", sub.Name, "", sub.Cycle) + ", " + from.Format("2 Jan 2006") + " to " + addCycle(from, sub.Cycle).Format("2 Jan 2006"), AmountMinor: sub.Amount}})
 	id := ids.New()
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -174,9 +180,9 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 		case !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id)
-			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon, sub.Seller); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id, lines, recurring_minor)
+			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon, sub.Seller, string(lines), sub.Amount); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -310,7 +316,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 	// What was paid for decides the next period: its cycle and price, and its package when the customer chose another one.
 	var pkg, name, cycle, cur string
 	var amount int64
-	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, cycle, COALESCE(price_minor, amount_minor), currency FROM orders WHERE id = ?`, orderID).Scan(&pkg, &name, &cycle, &amount, &cur); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, cycle, COALESCE(recurring_minor, price_minor, amount_minor), currency FROM orders WHERE id = ?`, orderID).Scan(&pkg, &name, &cycle, &amount, &cur); err != nil {
 		return err
 	}
 	if state == "suspended" {
@@ -512,6 +518,10 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 			return nil, err
 		}
 	}
+	fees, err := s.lateFees(ctx, inv)
+	if err != nil {
+		return nil, err
+	}
 	nudged, err := s.remindInvoices(ctx)
 	if err != nil {
 		return nil, err
@@ -520,7 +530,7 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed}, nil
+	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed, "late_fees": fees}, nil
 }
 
 // renewHint is the sentence about renewing in an email; "" for a package that is paid once.

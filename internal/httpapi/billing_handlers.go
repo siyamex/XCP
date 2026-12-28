@@ -565,6 +565,19 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) editInvoice(w http.ResponseWriter, r *http.Request) error {
+	var in billing.EditInvoiceInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.EditInvoice(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) getAccountCredit(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.Billing.AccountCredit(r.Context(), principal(r), r.PathValue("id"))
 	if err != nil {

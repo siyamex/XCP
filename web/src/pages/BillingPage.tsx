@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
-import { FraudCard } from "./BillingCatalogue";
+import { EditInvoiceForm, FraudCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
@@ -226,8 +226,8 @@ function OrdersCard() {
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/cancel", { params: { path: { id } } })), onSuccess: done });
   const [find, setFind] = useState("");
   const [page, setPage] = useState(0);
-  const [open, setOpen] = useState<{ id: string; what: "pay" | "refund" } | null>(null);
-  const toggle = (id: string, what: "pay" | "refund") => setOpen(open?.id === id && open.what === what ? null : { id, what });
+  const [open, setOpen] = useState<{ id: string; what: "pay" | "refund" | "edit" } | null>(null);
+  const toggle = (id: string, what: "pay" | "refund" | "edit") => setOpen(open?.id === id && open.what === what ? null : { id, what });
   // shortcut: searched and paged in the browser over the newest 500 orders the API returns; move both to the API when stores outgrow that.
   const needle = find.trim().toLowerCase();
   const found = (q.data?.items ?? []).filter((o) => !needle || [o.email, o.username, o.domain, o.package, o.id].some((x) => x?.toLowerCase().includes(needle)));
@@ -242,6 +242,7 @@ function OrdersCard() {
       <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}{o.review && <p className="max-w-md text-xs text-amber-700 dark:text-amber-300">{t("catalogue.held", { why: o.review })}</p>}{!!o.trial_days && <p className="text-xs text-slate-500">{t("catalogue.trialN", { n: o.trial_days })}</p>}{o.answers?.map((a) => <p key={a.label} className="max-w-md text-xs text-slate-500">{a.label}: {a.answer}</p>)}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" aria-expanded={open?.id === o.id && open.what === "pay"} onClick={() => toggle(o.id, "pay")}>{t("billing.markPaid")}</Button>}
+        {o.status === "awaiting_payment" && <Button variant="ghost" aria-expanded={open?.id === o.id && open.what === "edit"} onClick={() => toggle(o.id, "edit")}>{t("invoiceEdit.edit")}</Button>}
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{o.review ? t("catalogue.approve") : t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
@@ -254,7 +255,7 @@ function OrdersCard() {
       </td>
     </tr>,
     open?.id === o.id && <tr key={o.id + "-m"}><td colSpan={5} className="bg-slate-50 p-4 dark:bg-slate-900/40">
-      {open.what === "pay" ? <MarkPaidForm order={o} onDone={() => { setOpen(null); done(); }} /> : <RefundForm order={o} onDone={() => { setOpen(null); done(); }} />}
+      {open.what === "pay" ? <MarkPaidForm order={o} onDone={() => { setOpen(null); done(); }} /> : open.what === "edit" ? <EditInvoiceForm order={o} onDone={() => { setOpen(null); done(); }} /> : <RefundForm order={o} onDone={() => { setOpen(null); done(); }} />}
     </td></tr>,
   ];
   return (
@@ -293,7 +294,9 @@ const SELECT = "rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm da
 function MarkPaidForm({ order: o, onDone }: { order: Order; onDone: () => void }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ method: "bank" as (typeof PAY_METHODS)[number], reference: "", note: "" });
-  const pay = useMutation({ mutationFn: () => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id: o.id } }, body: f })), onSuccess: onDone });
+  const [amount, setAmount] = useState(""); // empty: all that is due
+  const minor = Math.round(parseFloat(amount || "0") * 100);
+  const pay = useMutation({ mutationFn: () => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id: o.id } }, body: { ...f, amount_minor: minor } })), onSuccess: onDone });
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
       <p className="text-sm text-slate-500">{t("billing2.payHelp")}</p>
@@ -303,9 +306,10 @@ function MarkPaidForm({ order: o, onDone }: { order: Order; onDone: () => void }
         </Field>
         <Field id={`mp-r-${o.id}`} label={t("billing2.reference")}><Input id={`mp-r-${o.id}`} maxLength={100} placeholder={t("billing2.referenceHelp")} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
         <Field id={`mp-n-${o.id}`} label={t("billing2.note")}><Input id={`mp-n-${o.id}`} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+        {o.account_id && <Field id={`mp-a-${o.id}`} label={t("invoiceEdit.amount")}><Input id={`mp-a-${o.id}`} inputMode="decimal" placeholder={t("invoiceEdit.allDue")} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>}
       </div>
       <ErrorAlert error={pay.error} />
-      <Button type="submit" disabled={pay.isPending}>{t("billing2.recordPayment", { amount: money(o.amount_minor, o.currency) })}</Button>
+      <Button type="submit" disabled={pay.isPending}>{minor > 0 ? t("invoiceEdit.recordPart", { amount: money(minor, o.currency) }) : t("billing2.recordPayment", { amount: money(o.amount_minor, o.currency) })}</Button>
     </form>
   );
 }

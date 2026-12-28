@@ -194,7 +194,7 @@ func (s *Service) CapturePayPal(ctx context.Context, c auth.Client, orderID stri
 	ctx = s.byOrder(ctx, orderID) // that store's PayPal account
 	var ppID, st, cur string
 	var due int64
-	err := s.db.R.QueryRowContext(ctx, `SELECT paypal_order, status, currency, amount_minor - credit_minor FROM orders WHERE id = ?`, orderID).Scan(&ppID, &st, &cur, &due)
+	err := s.db.R.QueryRowContext(ctx, `SELECT paypal_order, status, currency, amount_minor - credit_minor - part_minor FROM orders WHERE id = ?`, orderID).Scan(&ppID, &st, &cur, &due)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", store.ErrNotFound
 	}

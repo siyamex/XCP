@@ -2379,6 +2379,20 @@
     "agree": "I accept the",
     "trialOrder": "Nothing to pay now: the first invoice comes when the {{n}}-day trial ends."
   },
+  "invoiceEdit": {
+    "edit": "Edit",
+    "help": "Change the lines or the due date. The tax is worked out again; a new due date starts the reminders again.",
+    "helpDueOnly": "Only the due date of this invoice can change: it is priced by what it sets up.",
+    "description": "Description",
+    "lineAmount": "Amount",
+    "addLine": "Add a line",
+    "dueAt": "Due on",
+    "amount": "Amount received",
+    "allDue": "All that is due",
+    "recordPart": "Record a part payment of {{amount}}",
+    "lateFee": "Late fee (% of the invoice)",
+    "lateFeeDays": "Added this many days after the due date"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

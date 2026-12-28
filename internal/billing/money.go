@@ -29,11 +29,16 @@ var cycleWords = map[string]string{
 
 func validCycle(c string) bool { return c == "once" || cycleMonths[c] > 0 }
 
+// addCycle is t one period later. The day is kept, or is the month's last when the month is shorter: 31 January and a month
+// is 28 (or 29) February, not 3 March as time.AddDate would make it.
 func addCycle(t time.Time, cycle string) time.Time {
-	if m := cycleMonths[cycle]; m > 0 {
-		return t.AddDate(0, m, 0)
+	m := cycleMonths[cycle]
+	if m == 0 {
+		m = 1
 	}
-	return t.AddDate(0, 1, 0)
+	first := time.Date(t.Year(), t.Month(), 1, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location()).AddDate(0, m, 0)
+	last := first.AddDate(0, 1, -1).Day()
+	return first.AddDate(0, 0, min(t.Day(), last)-1)
 }
 
 // CyclePrice is the price of one billing cycle of a package.

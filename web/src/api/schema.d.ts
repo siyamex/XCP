@@ -2450,6 +2450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/orders/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change an unpaid invoice
+         * @description ADR-0216. lines (manual and renewal invoices) are priced again with the invoice's discount and the buyer's tax; due_at (any unpaid invoice) starts the reminders again. Left out: unchanged. 409 not_awaiting_payment, not_editable.
+         */
+        post: operations["editInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/accounts/{id}/credit": {
         parameters: {
             query?: never;
@@ -10730,9 +10750,14 @@ export interface components {
             due_at?: string;
             /**
              * Format: int64
-             * @description Still to pay: the total less credit; 0 once paid.
+             * @description Still to pay: the total less credit and part payments; 0 once paid.
              */
             due_minor: number;
+            /**
+             * Format: int64
+             * @description ADR-0216. Paid in parts so far, while the invoice is open.
+             */
+            part_minor?: number;
             lines: {
                 description: string;
                 /** Format: int64 */
@@ -10786,6 +10811,9 @@ export interface components {
             terminate_days: number;
             /** @description Bank transfer instructions; empty offers no bank transfer. */
             bank: string;
+            /** @description ADR-0216. A fee of this part of the invoice (500 = 5%), added once when it is late_fee_days past due; 0 none. */
+            late_fee_bp?: number;
+            late_fee_days?: number;
         };
         StoreSeller: {
             name: string;
@@ -18132,6 +18160,44 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    editInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines?: {
+                        description: string;
+                        /** Format: int64 */
+                        amount_minor: number;
+                    }[];
+                    /** Format: date-time */
+                    due_at?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getAccountCredit: {
         parameters: {
             query?: never;
@@ -19422,7 +19488,7 @@ export interface operations {
                     note?: string;
                     /**
                      * Format: int64
-                     * @description What arrived, as a check: must be the amount due. 0 or left out: no check.
+                     * @description What arrived; 0 or left out is the amount due. Less is a part payment (ADR-0216): recorded, and the invoice stays open for the rest. Only an account's invoice takes part payments.
                      */
                     amount_minor?: number;
                 };

@@ -25,6 +25,8 @@ type Invoicing struct {
 	GraceDays     int    `json:"grace_days"`     // suspend this many days after the paid time ended (default 3)
 	TerminateDays int    `json:"terminate_days"` // remove a suspended account this many days later; 0: never
 	Bank          string `json:"bank"`           // bank transfer instructions; empty: no bank transfer
+	LateFeeBP     int    `json:"late_fee_bp"`    // a fee of this part of the invoice (basis points) added once when it is late (ADR-0216); 0: none
+	LateFeeDays   int    `json:"late_fee_days"`  // added this many days after the due date
 }
 
 func cleanInvoicing(in Invoicing) (Invoicing, error) {
@@ -38,6 +40,10 @@ func cleanInvoicing(in Invoicing) (Invoicing, error) {
 		return in, bad("invoicing", "remove after 0 (never) to 365 days")
 	case in.TerminateDays > 0 && in.TerminateDays < 7:
 		return in, bad("invoicing", "remove accounts no sooner than 7 days after they are suspended")
+	case in.LateFeeBP < 0 || in.LateFeeBP > 5000:
+		return in, bad("invoicing", "a late fee of 0 to 50%")
+	case in.LateFeeDays < 0 || in.LateFeeDays > 90:
+		return in, bad("invoicing", "a late fee 0 to 90 days after the due date")
 	case len(in.Bank) > 1000 || strings.ContainsAny(in.Bank, "<>"):
 		return in, bad("invoicing", "bank instructions are up to 1000 characters, without < or >")
 	}
@@ -70,7 +76,8 @@ type Invoice struct {
 	Status           string          `json:"status"` // awaiting_payment, paid, active, needs_attention, cancelled
 	Created          time.Time       `json:"created_at"`
 	DueAt            *time.Time      `json:"due_at,omitempty"`
-	DueMinor         int64           `json:"due_minor"` // still to pay: the total less credit
+	DueMinor         int64           `json:"due_minor"`  // still to pay: the total less credit and part payments
+	PartMinor        int64           `json:"part_minor"` // paid in parts so far, not yet settling it (ADR-0216)
 	Lines            []Line          `json:"lines"`
 	Methods          []string        `json:"methods"` // how it can be paid now: stripe, paypal, bank
 	BankInstructions string          `json:"bank_instructions,omitempty"`
@@ -94,9 +101,9 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 	var number sql.NullInt64
 	var price, net, tax sql.NullInt64
 	err := s.db.R.QueryRowContext(ctx, `SELECT id, status, created_at, due_at, invoice_no, COALESCE(paid_at, ''), kind, package_name, domain, email, amount_minor, currency, seller, cycle,
-		price_minor, net_minor, tax_minor, discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, refunded_minor, method, lines, tax2_name, tax2_bp, tax2_minor FROM orders WHERE id = ?`, id).
+		price_minor, net_minor, tax_minor, discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, refunded_minor, method, lines, tax2_name, tax2_bp, tax2_minor, part_minor FROM orders WHERE id = ?`, id).
 		Scan(&x.ID, &x.Status, &created, &due, &number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj, &x.Cycle,
-			&price, &net, &tax, &x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.RefundedMinor, &x.Method, &lines, &x.Tax2Name, &x.Tax2BP, &x.Tax2Minor)
+			&price, &net, &tax, &x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.RefundedMinor, &x.Method, &lines, &x.Tax2Name, &x.Tax2BP, &x.Tax2Minor, &x.PartMinor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, store.ErrNotFound
 	}
@@ -149,7 +156,7 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 	}
 	x.Methods = []string{}
 	if x.Status == AwaitingPayment {
-		x.DueMinor = x.AmountMinor - x.CreditMinor
+		x.DueMinor = x.AmountMinor - x.CreditMinor - x.PartMinor
 		key, _, site, err := s.secrets(ctx)
 		if err != nil {
 			return x, err
@@ -287,19 +294,24 @@ func (s *Service) CancelInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 // cancelInvoice cancels one unpaid order and gives its credit back; it reports whether one was cancelled.
 func (s *Service) cancelInvoice(ctx context.Context, tx *sql.Tx, id, actor string) (int64, error) {
 	var account, cur string
-	var credit int64
-	err := tx.QueryRowContext(ctx, `SELECT account_id, currency, credit_minor FROM orders WHERE id = ? AND status = ?`, id, AwaitingPayment).Scan(&account, &cur, &credit)
+	var credit, part int64
+	err := tx.QueryRowContext(ctx, `SELECT account_id, currency, credit_minor, part_minor FROM orders WHERE id = ? AND status = ?`, id, AwaitingPayment).Scan(&account, &cur, &credit, &part)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
 	if err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, credit_minor = 0 WHERE id = ?`, Cancelled, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, credit_minor = 0, part_minor = 0 WHERE id = ?`, Cancelled, id); err != nil {
 		return 0, err
 	}
 	if credit > 0 && account != "" {
 		if err := s.ledger(ctx, tx, account, credit, cur, "Invoice cancelled: its credit returned", id, actor); err != nil {
+			return 0, err
+		}
+	}
+	if part > 0 { // part payments are only taken on an account's invoice, so there is an account to keep them
+		if err := s.ledger(ctx, tx, account, part, cur, "Invoice cancelled: its part payments kept as credit", id, actor); err != nil {
 			return 0, err
 		}
 	}
@@ -457,11 +469,11 @@ func (s *Service) AddCredit(ctx context.Context, c auth.Client, p *auth.Principa
 // applyCredit uses the account's credit on an unpaid order, as much as there is; it reports what is still to pay.
 func (s *Service) applyCredit(ctx context.Context, tx *sql.Tx, orderID string) (int64, error) {
 	var account, cur, st string
-	var amount, used int64
-	if err := tx.QueryRowContext(ctx, `SELECT account_id, currency, amount_minor, credit_minor, status FROM orders WHERE id = ?`, orderID).Scan(&account, &cur, &amount, &used, &st); err != nil {
+	var amount, used, part int64
+	if err := tx.QueryRowContext(ctx, `SELECT account_id, currency, amount_minor, credit_minor, part_minor, status FROM orders WHERE id = ?`, orderID).Scan(&account, &cur, &amount, &used, &part, &st); err != nil {
 		return 0, err
 	}
-	due := amount - used
+	due := amount - used - part
 	if account == "" || st != AwaitingPayment || due <= 0 {
 		return due, nil
 	}
@@ -558,7 +570,7 @@ var reminderStages = []struct {
 
 // remindInvoices writes about unpaid invoices on their due date and 1, 3 and 7 days after; only the latest stage reached, once.
 func (s *Service) remindInvoices(ctx context.Context) (int, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT id, email, due_at, reminded, amount_minor - credit_minor, currency FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at <= ? AND seller_id = ?`,
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, email, due_at, reminded, amount_minor - credit_minor - part_minor, currency FROM orders WHERE status = ? AND due_at IS NOT NULL AND due_at <= ? AND seller_id = ?`,
 		AwaitingPayment, store.FormatTime(s.now()), sellerOf(ctx))
 	if err != nil {
 		return 0, err

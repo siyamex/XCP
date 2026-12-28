@@ -159,7 +159,7 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		out.Tax = append(out.Tax, r)
 	}
 	rows.Close()
-	if out.Outstanding, err = s.sums(ctx, `SELECT currency, SUM(amount_minor - COALESCE(credit_minor, 0)) FROM orders WHERE status = ? AND seller_id = '' GROUP BY 1 ORDER BY 1`, AwaitingPayment); err != nil {
+	if out.Outstanding, err = s.sums(ctx, `SELECT currency, SUM(amount_minor - COALESCE(credit_minor, 0) - part_minor) FROM orders WHERE status = ? AND seller_id = '' GROUP BY 1 ORDER BY 1`, AwaitingPayment); err != nil {
 		return out, err
 	}
 	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE status = ? AND seller_id = '' AND due_at IS NOT NULL AND due_at < ?`, AwaitingPayment, store.FormatTime(s.now())).Scan(&out.Overdue); err != nil {

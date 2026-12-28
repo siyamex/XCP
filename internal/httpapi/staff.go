@@ -94,6 +94,7 @@ var staffRoutes = map[string]string{
 	"POST /api/v1/billing/invoices":                                 StaffBilling,
 	"POST /api/v1/billing/orders/{id}/paid":                         StaffBilling,
 	"POST /api/v1/billing/orders/{id}/cancel":                       StaffBilling,
+	"POST /api/v1/billing/orders/{id}/edit":                         StaffBilling,
 	"POST /api/v1/billing/orders/{id}/retry":                        StaffBilling,
 	"POST /api/v1/billing/orders/{id}/registered":                   StaffBilling,
 	"POST /api/v1/billing/orders/{id}/dispute-cleared":              StaffBilling,

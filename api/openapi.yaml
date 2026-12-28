@@ -2549,6 +2549,30 @@ paths:
         "204": { description: Cancelled. }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/edit:
+    post:
+      tags: [server]
+      summary: Change an unpaid invoice
+      description: "ADR-0216. lines (manual and renewal invoices) are priced again with the invoice's discount and the buyer's tax; due_at (any unpaid invoice) starts the reminders again. Left out: unchanged. 409 not_awaiting_payment, not_editable."
+      operationId: editInvoice
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                lines: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [description, amount_minor], properties: { description: { type: string, maxLength: 200 }, amount_minor: { type: integer, format: int64 } } } }
+                due_at: { type: string, format: date-time }
+      responses:
+        "200": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/accounts/{id}/credit:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string }, description: "The account." }
@@ -3175,7 +3199,7 @@ paths:
                 method: { type: string, enum: [bank, cash, cheque, card, stripe, paypal, other], description: "bank when left out" }
                 reference: { type: string, maxLength: 100 }
                 note: { type: string, maxLength: 500 }
-                amount_minor: { type: integer, format: int64, description: "What arrived, as a check: must be the amount due. 0 or left out: no check." }
+                amount_minor: { type: integer, format: int64, description: "What arrived; 0 or left out is the amount due. Less is a part payment (ADR-0216): recorded, and the invoice stays open for the rest. Only an account's invoice takes part payments." }
       responses:
         "204": { description: Queued. }
         "403": { $ref: "#/components/responses/Problem" }
@@ -11632,7 +11656,8 @@ components:
             status: { type: string, enum: [awaiting_payment, paid, active, needs_attention, cancelled] }
             created_at: { type: string, format: date-time }
             due_at: { type: string, format: date-time }
-            due_minor: { type: integer, format: int64, description: "Still to pay: the total less credit; 0 once paid." }
+            due_minor: { type: integer, format: int64, description: "Still to pay: the total less credit and part payments; 0 once paid." }
+            part_minor: { type: integer, format: int64, description: "ADR-0216. Paid in parts so far, while the invoice is open." }
             lines: { type: array, items: { type: object, required: [description, amount_minor], properties: { description: { type: string }, amount_minor: { type: integer, format: int64 } } } }
             methods: { type: array, items: { type: string }, description: "How it can be paid now: stripe, paypal, bank or a gateway's id; empty unless awaiting payment." }
             bank_instructions: { type: string }
@@ -11677,6 +11702,8 @@ components:
         grace_days: { type: integer, minimum: 0, maximum: 60, description: "Suspend this many days after the paid time ended." }
         terminate_days: { type: integer, minimum: 0, maximum: 365, description: "Remove a suspended account this many days later (7 or more); 0 never." }
         bank: { type: string, maxLength: 1000, description: "Bank transfer instructions; empty offers no bank transfer." }
+        late_fee_bp: { type: integer, minimum: 0, maximum: 5000, description: "ADR-0216. A fee of this part of the invoice (500 = 5%), added once when it is late_fee_days past due; 0 none." }
+        late_fee_days: { type: integer, minimum: 0, maximum: 90 }
     StoreSeller:
       type: object
       additionalProperties: false

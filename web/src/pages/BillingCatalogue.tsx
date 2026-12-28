@@ -45,3 +45,45 @@ export function FraudCard() {
     </Card>
   );
 }
+
+type Order = components["schemas"]["StoreOrder"];
+type Line = { description: string; amount_minor: number };
+
+/** Changes an unpaid invoice: its lines (manual and renewal invoices) and its due date (ADR-0216). */
+export function EditInvoiceForm({ order: o, onDone }: { order: Order; onDone: () => void }) {
+  const { t } = useTranslation();
+  const inv = useQuery({ queryKey: ["store-invoice", o.id], queryFn: () => unwrap(api.GET("/store/orders/{id}/invoice", { params: { path: { id: o.id } } })) });
+  const [lines, setLines] = useState<{ description: string; amount: string }[]>();
+  const [due, setDue] = useState<string>();
+  const editable = o.kind === "manual" || o.kind === "renewal";
+  const save = useMutation({
+    mutationFn: () => {
+      const body: { lines?: Line[]; due_at?: string } = {};
+      if (lines) body.lines = lines.filter((l) => l.description.trim()).map((l) => ({ description: l.description, amount_minor: Math.round(parseFloat(l.amount || "0") * 100) }));
+      if (due) body.due_at = new Date(due + "T12:00:00Z").toISOString();
+      return unwrap(api.POST("/billing/orders/{id}/edit", { params: { path: { id: o.id } }, body }));
+    },
+    onSuccess: onDone,
+  });
+  if (inv.isPending) return <Spinner />;
+  if (!inv.data) return <ErrorAlert error={inv.error} />;
+  const shown = lines ?? inv.data.lines.map((l) => ({ description: l.description, amount: (l.amount_minor / 100).toFixed(2) }));
+  const set = (i: number, v: Partial<(typeof shown)[number]>) => setLines(shown.map((l, j) => (j === i ? { ...l, ...v } : l)));
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <p className="text-sm text-slate-500">{t(editable ? "invoiceEdit.help" : "invoiceEdit.helpDueOnly")}</p>
+      {editable && shown.map((l, i) => (
+        <div key={i} className="flex gap-2">
+          <Input aria-label={t("invoiceEdit.description")} className="flex-1" maxLength={200} value={l.description} onChange={(e) => set(i, { description: e.target.value })} />
+          <Input aria-label={t("invoiceEdit.lineAmount")} className="w-28" inputMode="decimal" value={l.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+        </div>
+      ))}
+      {editable && shown.length < 50 && <Button type="button" variant="ghost" onClick={() => setLines([...shown, { description: "", amount: "" }])}>{t("invoiceEdit.addLine")}</Button>}
+      <label className="block text-sm">{t("invoiceEdit.dueAt")}
+        <Input className="mt-1 w-44" type="date" value={due ?? inv.data.due_at?.slice(0, 10) ?? ""} onChange={(e) => setDue(e.target.value)} />
+      </label>
+      <ErrorAlert error={save.error} />
+      <Button type="submit" disabled={save.isPending || (!lines && !due)}>{t("billing.save")}</Button>
+    </form>
+  );
+}
