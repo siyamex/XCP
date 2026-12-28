@@ -49,6 +49,8 @@ refund, which was always the whole amount.
   and a note. The invoice lists its payments and refunds.
 - **B1: tickets outlive their account.** Migration 0116 rebuilds `tickets` with `account_id ... ON DELETE SET NULL`. The messages
   are copied across. The ticket keeps the opener's name.
+  Rows left behind by deletes made with foreign keys off (the sqlite3 shell's default) do not stop the upgrade: a gone account
+  becomes NULL, and a message whose ticket is gone is not copied (found on the test VM, where 114 such messages stopped xcp-api).
 - **B4: one open renewal invoice.** The check for an open renewal invoice runs again inside the write transaction, and writes run
   one at a time. There is no unique index, because an existing duplicate would make that migration fail.
 - **B5: VIES.** The reverse charge needs the buyer's VAT number to be valid at VIES (the EU's VAT number check). Results are kept in

@@ -29,6 +29,17 @@ func TestTicketsOutliveAccounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Left behind by deletes made with foreign keys off, as on the test VM: they must not stop the upgrade.
+	for _, q := range []string{
+		`PRAGMA foreign_keys = OFF`,
+		`INSERT INTO tickets (id, subject, opener_id, opener_role, opener_name, account_id, created_at, updated_at) VALUES ('T2', 'Gone', 'L2', 'user', 'bob', 'NOACC', 'x', 'x')`,
+		`INSERT INTO ticket_messages (id, ticket_id, author_id, author_role, author_name, body, created_at) VALUES ('M3', 'NOTICKET', 'L2', 'user', 'bob', 'orphan', 'x')`,
+		`PRAGMA foreign_keys = ON`,
+	} {
+		if _, err := w.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := runMigrations(ctx, w, path, ms); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +60,9 @@ func TestTicketsOutliveAccounts(t *testing.T) {
 	}
 	if n := count(`SELECT COUNT(*) FROM ticket_messages`); n != 2 {
 		t.Fatalf("messages after the account went: %d", n)
+	}
+	if n := count(`SELECT COUNT(*) FROM tickets WHERE id = 'T2' AND account_id IS NULL`); n != 1 {
+		t.Fatal("the ticket of a gone account was not kept")
 	}
 	if _, err := w.ExecContext(ctx, `DELETE FROM tickets WHERE id = 'T1'`); err != nil {
 		t.Fatal(err)

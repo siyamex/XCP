@@ -16,7 +16,10 @@ CREATE TABLE tickets_new (
     updated_at      TEXT NOT NULL,
     closed_at       TEXT
 ) STRICT;
-INSERT INTO tickets_new SELECT id, subject, status, opener_id, opener_role, opener_name, account_id, handler_id, escalated, created_at, updated_at, closed_at FROM tickets;
+-- Rows left behind by deletes made with foreign keys off (the sqlite3 shell's default) must not stop the upgrade: an account that is gone
+-- becomes NULL, and a message whose ticket is gone, which no page can show, is not copied.
+INSERT INTO tickets_new SELECT id, subject, status, opener_id, opener_role, opener_name,
+    CASE WHEN account_id IN (SELECT id FROM accounts) THEN account_id END, handler_id, escalated, created_at, updated_at, closed_at FROM tickets;
 
 CREATE TABLE ticket_messages_new (
     id           TEXT PRIMARY KEY,
@@ -28,7 +31,8 @@ CREATE TABLE ticket_messages_new (
     note         INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL
 ) STRICT;
-INSERT INTO ticket_messages_new SELECT id, ticket_id, author_id, author_role, author_name, body, note, created_at FROM ticket_messages ORDER BY rowid;
+INSERT INTO ticket_messages_new SELECT id, ticket_id, author_id, author_role, author_name, body, note, created_at FROM ticket_messages
+    WHERE ticket_id IN (SELECT id FROM tickets) ORDER BY rowid;
 
 DROP TABLE ticket_messages;
 DROP TABLE tickets;
