@@ -2403,6 +2403,53 @@ paths:
         "200": { description: The saved details., content: { application/json: { schema: { $ref: "#/components/schemas/BillingProfile" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: "The account." }
+    get:
+      tags: [server]
+      summary: Everything the store holds about an account's customer (admin only)
+      description: "ADR-0217. Billing details, subscription, invoices with their payments, credit, the emails sent, and tickets without staff notes, as one JSON file."
+      operationId: exportAccountCustomer
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The data., content: { application/json: { schema: { type: object } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/timeline:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: "The account." }
+    get:
+      tags: [server]
+      summary: An account's history (admin only)
+      description: "ADR-0217. Invoices, payments, credit, emails, tickets and audit events, the newest first; at most 300."
+      operationId: accountTimeline
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The history., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Happening" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/privacy/erase:
+    post:
+      tags: [server]
+      summary: Forget a customer who has no account left (admin only)
+      description: "ADR-0217. Takes the email, name and address off their orders and unpaid invoices, and the email off numbered invoices (their name and address stay until the retention time); deletes the emails sent to them. 409 customer_has_accounts."
+      operationId: eraseCustomer
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [email], properties: { email: { type: string } } } } } }
+      responses:
+        "200": { description: What was changed., content: { application/json: { schema: { type: object, required: [orders, invoices, emails], properties: { orders: { type: integer }, invoices: { type: integer }, emails: { type: integer } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/export:
+    get:
+      tags: [server]
+      summary: Everything the store holds about the signed-in customer
+      description: "ADR-0217. As GET /billing/accounts/{id}/export, for the customer's own account."
+      operationId: exportMyData
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The data., content: { application/json: { schema: { type: object } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /me/billing/renew:
     post:
       tags: [server]
@@ -11447,6 +11494,22 @@ components:
         country: { type: string, description: "ISO 3166-1 alpha-2, such as DE." }
         tax_id: { type: string, maxLength: 30, description: "A VAT or GST number, for businesses." }
         phone: { type: string, maxLength: 40 }
+        type: { type: string, enum: ["", individual, company], description: "ADR-0217. Empty: not said." }
+        invoice_cc: { type: string, description: "ADR-0217. Up to 5 more email addresses, comma separated, that get a copy of every billing email. Not kept on invoices." }
+    StorePrivacy:
+      type: object
+      additionalProperties: false
+      required: [retention_years]
+      properties:
+        retention_years: { type: integer, minimum: 0, maximum: 30, description: "ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them." }
+    Happening:
+      type: object
+      required: [at, kind, text]
+      properties:
+        at: { type: string }
+        kind: { type: string, description: "invoice, payment, refund, credit, email, ticket, event" }
+        text: { type: string }
+        ref: { type: string, description: "The invoice or ticket it is about." }
     StoreTax:
       type: object
       additionalProperties: false
@@ -11824,7 +11887,7 @@ components:
         trial_days: { type: integer }
     BillingSettings:
       type: object
-      required: [stripe_key_set, stripe_webhook_set, site_url, seller, page, templates, mail_kinds, fraud]
+      required: [stripe_key_set, stripe_webhook_set, site_url, seller, page, templates, mail_kinds, fraud, privacy]
       properties:
         stripe_key_set: { type: boolean }
         stripe_webhook_set: { type: boolean }
@@ -11849,6 +11912,7 @@ components:
             properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret_set: { type: boolean } }
         templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. The store's own text per email kind." }
         fraud: { $ref: "#/components/schemas/StoreFraud" }
+        privacy: { $ref: "#/components/schemas/StorePrivacy" }
         mail_kinds:
           type: array
           items:
@@ -12009,6 +12073,7 @@ components:
             required: [id, name, url]
             properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret: { type: string } }
         fraud: { $ref: "#/components/schemas/StoreFraud" }
+        privacy: { $ref: "#/components/schemas/StorePrivacy" }
         templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again." }
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:

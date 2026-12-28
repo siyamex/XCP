@@ -2393,6 +2393,28 @@
     "lateFee": "Late fee (% of the invoice)",
     "lateFeeDays": "Added this many days after the due date"
   },
+  "crm": {
+    "type": "Customer type",
+    "types": { "none": "Not said", "individual": "An individual", "company": "A company" },
+    "cc": "Send copies of billing emails to",
+    "ccHelp": "Up to 5 more addresses, such as the accounts department. They get every invoice, receipt and reminder.",
+    "myData": "Your data",
+    "myDataHelp": "Download everything this store holds about you: your details, invoices, payments, credit, the emails we sent and your tickets.",
+    "download": "Download my data",
+    "timeline": "History",
+    "show": "Show",
+    "hide": "Hide",
+    "export": "Export the customer's data",
+    "empty": "Nothing yet.",
+    "kinds": { "invoice": "Invoice", "payment": "Payment", "refund": "Refund", "credit": "Credit", "email": "Email", "ticket": "Ticket", "event": "Event" },
+    "privacyTitle": "Customer privacy",
+    "privacyHelp": "Invoices are kept as tax law asks. Once a customer's account is gone and this many years have passed since an invoice was paid, their name and address are taken off it; the amounts and the country stay. 0 keeps them for ever.",
+    "retention": "Keep names on invoices for (years)",
+    "eraseEmail": "Forget a former customer by email",
+    "erase": "Forget",
+    "confirmErase": "Forget {{email}}? Their orders and unpaid invoices lose the name, address and email, and the emails sent to them are deleted. This cannot be undone.",
+    "erased": "Done: {{orders}} orders cleared, {{invoices}} invoices without the email, {{emails}} emails deleted."
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

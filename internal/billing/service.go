@@ -427,6 +427,7 @@ type stored struct {
 	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
 	Templates     map[string]Template `json:"templates,omitempty"` // the store's own text per email kind (ADR-0214)
 	Fraud         *FraudConf          `json:"fraud,omitempty"`     // checks on new orders (ADR-0215)
+	Privacy       *Privacy            `json:"privacy,omitempty"`   // how long gone customers stay on invoices (ADR-0217)
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -449,6 +450,7 @@ type Settings struct {
 	Templates  map[string]Template `json:"templates"`
 	MailKinds  []MailKind          `json:"mail_kinds"`
 	Fraud      FraudConf           `json:"fraud"`
+	Privacy    Privacy             `json:"privacy"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -467,6 +469,7 @@ type SettingsInput struct {
 	Affiliates    *AffiliateConf       `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
 	Templates     *map[string]Template `json:"templates"`  // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
 	Fraud         *FraudConf           `json:"fraud"`      // nil keeps the saved checks
+	Privacy       *Privacy             `json:"privacy"`    // nil keeps the saved retention
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -490,6 +493,9 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		out.Templates = map[string]Template{}
 	}
 	out.Fraud = FraudConf{ReviewCountries: []string{}, Block: []string{}}
+	if st.Privacy != nil {
+		out.Privacy = *st.Privacy
+	}
 	if st.Fraud != nil {
 		out.Fraud = *st.Fraud
 	}
@@ -570,6 +576,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Templates != nil {
 		if st.Templates, err = cleanTemplates(*in.Templates); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Privacy != nil {
+		if st.Privacy, err = cleanPrivacy(*in.Privacy); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -848,7 +859,7 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon, affiliate, seller_id, link_login)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon), referrer(ctx, tx, in.Ref), sellerOf(ctx), in.LinkLogin); err != nil {
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer.onInvoice()), couponCode(in.Coupon), referrer(ctx, tx, in.Ref), sellerOf(ctx), in.LinkLogin); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET recurring_minor = ?, trial_days = ?, addons = ?, answers = ?, review = ?, ip = ?, terms_at = ?, terms_url = ?, lines = ? WHERE id = ?`,

@@ -502,6 +502,48 @@ func (s *Server) putMyBillingProfile(w http.ResponseWriter, r *http.Request) err
 	return nil
 }
 
+func (s *Server) exportCustomer(w http.ResponseWriter, r *http.Request, accountID string) error {
+	v, err := s.Billing.ExportCustomer(r.Context(), principal(r), accountID)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="customer-data.json"`)
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) exportAccountCustomer(w http.ResponseWriter, r *http.Request) error {
+	return s.exportCustomer(w, r, r.PathValue("id"))
+}
+
+func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) error {
+	return s.exportCustomer(w, r, principal(r).Login.AccountID)
+}
+
+func (s *Server) accountTimeline(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Timeline(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
+func (s *Server) eraseCustomer(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.EraseCustomer(r.Context(), client(r), principal(r), in.Email)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) getAccountBillingProfile(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.Billing.AccountProfile(r.Context(), principal(r), r.PathValue("id"))
 	if err != nil {

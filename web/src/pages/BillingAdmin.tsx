@@ -9,6 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 import { ProfileCard } from "./MyPlanPage";
+import { TimelineCard } from "./BillingCatalogue";
 
 type Coupon = components["schemas"]["StoreCoupon"];
 type Addon = components["schemas"]["StoreAddon"];
@@ -342,6 +343,7 @@ export function AccountBilling({ accountId, currency }: { accountId: string; cur
         </Card>
       )}
       <ProfileCard accountId={accountId} />
+      <TimelineCard accountId={accountId} />
     </div>
   );
 }

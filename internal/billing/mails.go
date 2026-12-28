@@ -139,13 +139,18 @@ func (s *Service) notify(ctx context.Context, to, kind string, vars map[string]s
 			}
 		}
 	}
-	id := ids.New()
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			id, sellerOf(ctx), to, subject, body, store.FormatTime(s.now()), kind); err != nil {
-			return err
+		for _, addr := range append([]string{to}, s.copiesFor(ctx, to)...) { // the customer's billing contacts get a copy (ADR-0217)
+			id := ids.New()
+			if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				id, sellerOf(ctx), addr, subject, body, store.FormatTime(s.now()), kind); err != nil {
+				return err
+			}
+			if err := s.queueMail(ctx, tx, id, addr); err != nil {
+				return err
+			}
 		}
-		return s.queueMail(ctx, tx, id, to)
+		return nil
 	})
 	if err != nil {
 		s.log.Warn("store: email not queued", "subject", subject, "error", err)

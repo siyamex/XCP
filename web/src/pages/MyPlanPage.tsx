@@ -9,6 +9,7 @@ import { MyDomainsCard } from "../components/Nameservers";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
+import { MyDataCard } from "./BillingCatalogue";
 
 /** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
 function useStoreTail() {
@@ -67,6 +68,7 @@ export function MyPlanPage() {
       {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
       <MailPrefsCard />
+      {(s || receipts.length > 0) && <MyDataCard />}
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>
@@ -249,6 +251,12 @@ export function ProfileCard({ accountId }: { accountId?: string }) {
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(v); }}>
         {field("name", "name")}{field("company", "organization")}{field("address", "street-address")}{field("city", "address-level2")}
         {field("region", "address-level1")}{field("postcode", "postal-code")}{field("country", "country")}{field("tax_id")}{field("phone", "tel")}
+        <Field id={`bp-type-${accountId ?? "me"}`} label={t("crm.type")}>
+          <select id={`bp-type-${accountId ?? "me"}`} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={v.type ?? ""} onChange={(e) => setF({ ...v, type: e.target.value as Profile["type"] })}>
+            {["", "individual", "company"].map((k) => <option key={k} value={k}>{t(`crm.types.${k || "none"}`)}</option>)}
+          </select>
+        </Field>
+        <div className="sm:col-span-2"><Field id={`bp-cc-${accountId ?? "me"}`} label={t("crm.cc")}><Input id={`bp-cc-${accountId ?? "me"}`} placeholder="accounts@example.com, boss@example.com" value={v.invoice_cc ?? ""} onChange={(e) => setF({ ...v, invoice_cc: e.target.value })} /></Field><p className="mt-1 text-xs text-slate-500">{t("crm.ccHelp")}</p></div>
         <div className="sm:col-span-2"><ErrorAlert error={save.error} /></div>
         <div><Button type="submit" variant="secondary" disabled={save.isPending || !f}>{t("billing.save")}</Button></div>
       </form>

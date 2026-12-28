@@ -126,7 +126,10 @@ type Profile struct {
 	Country  string `json:"country"` // ISO 3166-1 alpha-2, upper case
 	TaxID    string `json:"tax_id"`  // a VAT or GST number, for businesses
 	Phone    string `json:"phone"`
-	vatOK    bool   // VIES knows TaxID: only then is a reverse charge given (set by chargeFor, never from input)
+	// ADR-0217: an individual or a company (empty: not said), and up to 5 more addresses that get a copy of the billing emails.
+	Type      string `json:"type,omitempty"`
+	InvoiceCC string `json:"invoice_cc,omitempty"`
+	vatOK     bool   // VIES knows TaxID: only then is a reverse charge given (set by chargeFor, never from input)
 }
 
 func cleanProfile(p Profile) (Profile, error) {
@@ -134,8 +137,16 @@ func cleanProfile(p Profile) (Profile, error) {
 	p = Profile{
 		Name: t(p.Name), Company: t(p.Company), Address: t(p.Address), City: t(p.City), Region: t(p.Region), Postcode: t(p.Postcode),
 		Country: strings.ToUpper(t(p.Country)), TaxID: strings.ToUpper(strings.ReplaceAll(t(p.TaxID), " ", "")), Phone: t(p.Phone),
+		Type: t(p.Type), InvoiceCC: p.InvoiceCC,
 	}
+	cc, err := cleanCC(p.InvoiceCC)
+	if err != nil {
+		return p, err
+	}
+	p.InvoiceCC = cc
 	switch {
+	case p.Type != "" && p.Type != "individual" && p.Type != "company":
+		return p, bad("type", "individual or company")
 	case len(p.Name) > 120 || len(p.Company) > 120 || len(p.City) > 80 || len(p.Region) > 80 || len(p.Postcode) > 20 || len(p.Phone) > 40 || len(p.TaxID) > 30:
 		return p, bad("profile", "a field is too long")
 	case len(p.Address) > 300:

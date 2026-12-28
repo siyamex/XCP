@@ -361,7 +361,7 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer, affiliate, transfer, transfer_code)
-			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?, ?, ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer), referrer(ctx, tx, in.Ref), in.Transfer, sealedCode); err != nil {
+			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?, ?, ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer.onInvoice()), referrer(ctx, tx, in.Ref), in.Transfer, sealedCode); err != nil {
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.domain_order", id, map[string]any{"domain": domain, "years": in.Years, "amount_minor": amount, "transfer": in.Transfer}))

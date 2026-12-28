@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
+import { fmtDateTime } from "../lib/format";
 
 type Fraud = components["schemas"]["StoreFraud"];
 
@@ -85,5 +86,92 @@ export function EditInvoiceForm({ order: o, onDone }: { order: Order; onDone: ()
       <ErrorAlert error={save.error} />
       <Button type="submit" disabled={save.isPending || (!lines && !due)}>{t("billing.save")}</Button>
     </form>
+  );
+}
+
+/** Saves data as a JSON file in the browser's downloads. */
+function downloadJSON(name: string, data: unknown) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/** The customer takes a copy of everything the store holds about them (ADR-0217). */
+export function MyDataCard() {
+  const { t } = useTranslation();
+  const get = useMutation({ mutationFn: () => unwrap(api.GET("/me/billing/export")), onSuccess: (d) => downloadJSON("my-data.json", d) });
+  return (
+    <Card className="space-y-2">
+      <CardTitle>{t("crm.myData")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("crm.myDataHelp")}</p>
+      <ErrorAlert error={get.error} />
+      <Button variant="secondary" disabled={get.isPending} onClick={() => get.mutate()}>{t("crm.download")}</Button>
+    </Card>
+  );
+}
+
+/** An account's history across billing, emails, tickets and the audit log, with its data export (ADR-0217). */
+export function TimelineCard({ accountId }: { accountId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["billing-timeline", accountId], enabled: open, queryFn: () => unwrap(api.GET("/billing/accounts/{id}/timeline", { params: { path: { id: accountId } } })) });
+  const get = useMutation({ mutationFn: () => unwrap(api.GET("/billing/accounts/{id}/export", { params: { path: { id: accountId } } })), onSuccess: (d) => downloadJSON(`customer-${accountId}.json`, d) });
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>{t("crm.timeline")}</CardTitle>
+        <div className="flex gap-2">
+          <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "crm.hide" : "crm.show")}</Button>
+          <Button variant="secondary" disabled={get.isPending} onClick={() => get.mutate()}>{t("crm.export")}</Button>
+        </div>
+      </div>
+      <ErrorAlert error={get.error ?? q.error} />
+      {open && (q.isPending ? <Spinner /> : q.data && (
+        <ol className="max-h-96 space-y-1 overflow-y-auto text-sm">
+          {q.data.items.map((h, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="w-36 shrink-0 text-xs text-slate-500">{fmtDateTime(h.at)}</span>
+              <span className="w-16 shrink-0 text-xs font-medium uppercase text-slate-500">{t(`crm.kinds.${h.kind}`, { defaultValue: h.kind })}</span>
+              <span className="min-w-0 break-words">{h.text}</span>
+            </li>
+          ))}
+          {q.data.items.length === 0 && <li className="text-slate-500">{t("crm.empty")}</li>}
+        </ol>
+      ))}
+    </Card>
+  );
+}
+
+/** How long gone customers stay on invoices, and forgetting one now (ADR-0217). */
+export function PrivacyCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-settings"], queryFn: () => unwrap(api.GET("/billing/settings")) });
+  const [years, setYears] = useState<string>();
+  const [email, setEmail] = useState("");
+  const save = useMutation({
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { site_url: q.data?.site_url ?? "", privacy: { retention_years: parseInt(years || "0", 10) || 0 } } })),
+    onSuccess: (s) => { qc.setQueryData(["billing-settings"], s); setYears(undefined); },
+  });
+  const erase = useMutation({ mutationFn: () => unwrap(api.POST("/billing/privacy/erase", { body: { email } })) });
+  if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("crm.privacyTitle")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("crm.privacyHelp")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">{t("crm.retention")}<Input className="mt-1 w-24" inputMode="numeric" placeholder="0" value={years ?? String(q.data.privacy.retention_years || "")} onChange={(e) => setYears(e.target.value)} /></label>
+        <Button variant="secondary" disabled={save.isPending || years === undefined} onClick={() => save.mutate()}>{t("billing.save")}</Button>
+      </div>
+      <ErrorAlert error={save.error} />
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (window.confirm(t("crm.confirmErase", { email }))) erase.mutate(); }}>
+        <label className="text-sm">{t("crm.eraseEmail")}<Input className="mt-1 w-72" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <Button type="submit" variant="ghost" disabled={erase.isPending}>{t("crm.erase")}</Button>
+      </form>
+      <ErrorAlert error={erase.error} />
+      {erase.data && <Alert kind="success">{t("crm.erased", erase.data)}</Alert>}
+    </Card>
   );
 }

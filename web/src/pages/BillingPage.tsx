@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
-import { EditInvoiceForm, FraudCard } from "./BillingCatalogue";
+import { EditInvoiceForm, FraudCard, PrivacyCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
@@ -51,7 +51,7 @@ export function BillingPage() {
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
       {tab === "logs" && <><EmailLogCard /><GatewayLogCard /></>}
-      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard /><EmailTextsCard /></>}
+      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard />{admin && <PrivacyCard />}<EmailTextsCard /></>}
     </div>
   );
 }

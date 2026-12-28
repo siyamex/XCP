@@ -79,7 +79,7 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, kind, account_id, buyer, due_at, lines)
 			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, 'manual', ?, ?, ?, ?)`, id, truncate(in.Lines[0].Description, 120), a.Email, a.Username, ch.TotalMinor, cur, AwaitingPayment,
-			store.FormatTime(s.now()), a.ID, profileJSON(buyer), store.FormatTime(due), string(lines)); err != nil {
+			store.FormatTime(s.now()), a.ID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines)); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -202,7 +202,7 @@ func (s *Service) UpgradeMine(ctx context.Context, c auth.Client, p *auth.Princi
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, lines, seller_id)
 			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'upgrade', ?, ?, ?, ?, ?)`, id, pl[0].PackageID, pl[0].Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), store.FormatTime(s.now()), string(lines), sub.Seller); err != nil {
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer.onInvoice()), store.FormatTime(s.now()), string(lines), sub.Seller); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -492,7 +492,7 @@ func (s *Service) raiseAddon(ctx context.Context, c auth.Client, accountID, emai
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, lines)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'addon', ?, ?, ?, ?)`, id, a.ID, a.Name, email, username, accountAddonID, ch.TotalMinor, a.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), a.Cycle, accountID, profileJSON(buyer), store.FormatTime(due), string(lines)); err != nil {
+			store.FormatTime(s.now()), a.Cycle, accountID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines)); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {

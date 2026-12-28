@@ -182,7 +182,7 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id, lines, recurring_minor)
 			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
-			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon, sub.Seller, string(lines), sub.Amount); err != nil {
+			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer.onInvoice()), due, sub.Coupon, sub.Seller, string(lines), sub.Amount); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -530,7 +530,11 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed, "late_fees": fees}, nil
+	retired, err := s.retire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed, "late_fees": fees, "anonymised": retired}, nil
 }
 
 // renewHint is the sentence about renewing in an email; "" for a package that is paid once.

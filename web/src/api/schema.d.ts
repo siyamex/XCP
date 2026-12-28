@@ -2213,6 +2213,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/accounts/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Everything the store holds about an account's customer (admin only)
+         * @description ADR-0217. Billing details, subscription, invoices with their payments, credit, the emails sent, and tickets without staff notes, as one JSON file.
+         */
+        get: operations["exportAccountCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * An account's history (admin only)
+         * @description ADR-0217. Invoices, payments, credit, emails, tickets and audit events, the newest first; at most 300.
+         */
+        get: operations["accountTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/privacy/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget a customer who has no account left (admin only)
+         * @description ADR-0217. Takes the email, name and address off their orders and unpaid invoices, and the email off numbered invoices (their name and address stay until the retention time); deletes the emails sent to them. 409 customer_has_accounts.
+         */
+        post: operations["eraseCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything the store holds about the signed-in customer
+         * @description ADR-0217. As GET /billing/accounts/{id}/export, for the customer's own account.
+         */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/renew": {
         parameters: {
             query?: never;
@@ -10487,6 +10573,25 @@ export interface components {
             /** @description A VAT or GST number, for businesses. */
             tax_id?: string;
             phone?: string;
+            /**
+             * @description ADR-0217. Empty: not said.
+             * @enum {string}
+             */
+            type?: "" | "individual" | "company";
+            /** @description ADR-0217. Up to 5 more email addresses, comma separated, that get a copy of every billing email. Not kept on invoices. */
+            invoice_cc?: string;
+        };
+        StorePrivacy: {
+            /** @description ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them. */
+            retention_years: number;
+        };
+        Happening: {
+            at: string;
+            /** @description invoice, payment, refund, credit, email, ticket, event */
+            kind: string;
+            text: string;
+            /** @description The invoice or ticket it is about. */
+            ref?: string;
         };
         /** @description ADR-0170. With no rules, the seller block's single rate applies, included in prices. */
         StoreTax: {
@@ -10965,6 +11070,7 @@ export interface components {
                 [key: string]: components["schemas"]["MailTemplate"];
             };
             fraud: components["schemas"]["StoreFraud"];
+            privacy: components["schemas"]["StorePrivacy"];
             mail_kinds: {
                 kind: string;
                 vars: string[] | null;
@@ -11107,6 +11213,7 @@ export interface components {
                 secret?: string;
             }[];
             fraud?: components["schemas"]["StoreFraud"];
+            privacy?: components["schemas"]["StorePrivacy"];
             /** @description ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again. */
             templates?: {
                 [key: string]: components["schemas"]["MailTemplate"];
@@ -17858,6 +17965,110 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    exportAccountCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    accountTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Happening"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    eraseCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What was changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orders: number;
+                        invoices: number;
+                        emails: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
             403: components["responses"]["Problem"];
         };
     };
