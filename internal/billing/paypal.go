@@ -15,6 +15,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -244,7 +245,55 @@ func (s *Service) CapturePayPal(ctx context.Context, c auth.Client, orderID stri
 	return Paid, nil
 }
 
-// refundPayPal gives a PayPal capture back in full.
+// JobPayPalSweep takes the money of PayPal payments the buyer approved but never came back from (B7, ADR-0204).
+const JobPayPalSweep = "billing.paypal_sweep"
+
+// paypalSweepJob finds the unpaid invoices with a PayPal payment started in the last three days, asks PayPal for each one's state, and
+// captures those that were approved, as the buyer's return would have. The capture's idempotency key is the same, so a buyer coming back at
+// the same moment cannot be charged twice. shortcut: polled every ten minutes instead of PayPal's webhook, which would need a public
+// address, a webhook id and a signature check; add it if a store has many open PayPal payments.
+func (s *Service) paypalSweepJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (any, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, paypal_order FROM orders WHERE status = ? AND paypal_order <> '' AND created_at > ?`,
+		AwaitingPayment, store.FormatTime(s.now().AddDate(0, 0, -3)))
+	if err != nil {
+		return nil, err
+	}
+	type open struct{ id, pp string }
+	var list []open
+	for rows.Next() {
+		var o open
+		if err := rows.Scan(&o.id, &o.pp); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		list = append(list, o)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	captured := 0
+	for _, o := range list {
+		octx := s.byOrder(ctx, o.id)
+		var st struct {
+			Status string `json:"status"`
+		}
+		if err := s.paypalCall(octx, http.MethodGet, "/v2/checkout/orders/"+url.PathEscape(o.pp), "", nil, &st); err != nil {
+			r.Logf("order %s: %v", o.id, err)
+			continue
+		}
+		if st.Status != "APPROVED" {
+			continue // not approved yet, or let go
+		}
+		if got, err := s.CapturePayPal(octx, auth.Client{RequestID: "paypal-sweep"}, o.id); err != nil {
+			r.Logf("order %s: %v", o.id, err)
+		} else if got == Paid {
+			captured++
+		}
+	}
+	return map[string]int{"checked": len(list), "captured": captured}, nil
+}
+
 // refundPayPal gives amount back to the buyer's PayPal; idem keeps a retried request from refunding twice. It returns PayPal's refund id.
 func (s *Service) refundPayPal(ctx context.Context, captureID string, amount int64, cur, idem string) (string, error) {
 	var out struct {

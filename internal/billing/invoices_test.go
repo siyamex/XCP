@@ -38,10 +38,12 @@ func (r *rig) monthlyCustomer(user string) (string, time.Time) {
 type mailbox struct {
 	mu   sync.Mutex
 	sent []string
+	r    *rig
 }
 
-func (m *mailbox) use(s *Service) {
-	s.UseMail(func(_ context.Context, to, subject, body string) error {
+func (m *mailbox) use(r *rig) {
+	m.r = r
+	r.s.UseMail(func(_ context.Context, to, subject, body string) error {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.sent = append(m.sent, to+"|"+subject+"|"+body)
@@ -50,6 +52,7 @@ func (m *mailbox) use(s *Service) {
 }
 
 func (m *mailbox) subjects() string {
+	m.r.mailed()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []string
@@ -80,7 +83,7 @@ func TestInvoicesBeforeTheEndRemindersAndCredit(t *testing.T) {
 	r.configure()
 	ctx, c := context.Background(), auth.Client{}
 	var mb mailbox
-	mb.use(r.s)
+	mb.use(r)
 	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 10, GraceDays: 3, TerminateDays: 3}}); err == nil {
 		t.Fatal("removal 3 days after suspension was accepted")
 	}
@@ -187,7 +190,7 @@ func TestCancellingGivesCreditBackAndLapsedAccountsGo(t *testing.T) {
 	r.configure()
 	ctx, c := context.Background(), auth.Client{}
 	var mb mailbox
-	mb.use(r.s)
+	mb.use(r)
 	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &Invoicing{DaysBefore: 7, GraceDays: 2, TerminateDays: 10}}); err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +248,7 @@ type paypalFake struct {
 	value    string // what a capture reports
 	refunds  []string
 	idem     []string
+	approved bool // what a GET of an order says: APPROVED, or still waiting for the buyer
 }
 
 func newPayPalFake(t *testing.T) *paypalFake {
@@ -274,6 +278,12 @@ func newPayPalFake(t *testing.T) *paypalFake {
 				f.value = in.PurchaseUnits[0].Amount.Value
 			}
 			fmt.Fprintf(w, `{"id":"PP-%s","status":"PAYER_ACTION_REQUIRED","links":[{"rel":"payer-action","href":"https://paypal.example/approve"}]}`, in.PurchaseUnits[0].ReferenceID)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v2/checkout/orders/"):
+			st := "PAYER_ACTION_REQUIRED"
+			if f.approved {
+				st = "APPROVED"
+			}
+			fmt.Fprintf(w, `{"status":%q}`, st)
 		case strings.HasSuffix(r.URL.Path, "/capture"):
 			f.captured++
 			ref := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v2/checkout/orders/PP-"), "/capture")
@@ -346,6 +356,48 @@ func TestPayPal(t *testing.T) {
 	var cf *apperr.Conflict
 	if _, err := r.s.CapturePayPal(ctx, c, "nope"); !errors.Is(err, store.ErrNotFound) && !errors.As(err, &cf) {
 		t.Fatal(err)
+	}
+}
+
+// B7: a buyer who approved at PayPal and closed the tab still pays: the sweep captures the approved order, once.
+func TestPayPalSweep(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	pp := newPayPalFake(t)
+	r.s.UsePayPalAPI(pp.srv.URL)
+	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", PayPal: &PayPalInput{ClientID: "cid", Secret: "csecret"}}); err != nil {
+		t.Fatal(err)
+	}
+	acc, until := r.monthlyCustomer("pat")
+	me := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser, AccountID: acc}, Session: &store.Session{}}
+	r.s.now = func() time.Time { return until.AddDate(0, 0, -1) }
+	res, err := r.s.RenewMine(ctx, c, me)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.Pay(ctx, c, res.ID, PayInput{Method: "paypal"}); err != nil {
+		t.Fatal(err)
+	}
+	sweep := func() map[string]int {
+		out, err := r.s.paypalSweepJob(ctx, nil, quiet{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.(map[string]int)
+	}
+	if got := sweep(); got["checked"] != 1 || got["captured"] != 0 || pp.captured != 0 {
+		t.Fatalf("not approved yet, but: %v, %d captures", got, pp.captured)
+	}
+	pp.mu.Lock()
+	pp.approved = true
+	pp.mu.Unlock()
+	if got := sweep(); got["captured"] != 1 {
+		t.Fatalf("%v", got)
+	}
+	r.waitStatus(res.ID, Active)
+	if got := sweep(); got["checked"] != 0 || pp.captured != 1 {
+		t.Fatalf("swept again: %v, %d captures", got, pp.captured)
 	}
 }
 

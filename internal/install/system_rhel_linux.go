@@ -43,6 +43,8 @@ func remiName(v string) string { return "php" + strings.ReplaceAll(v, ".", "") }
 var rhelAliases = map[string]string{
 	"apache2.service":                "httpd.service",
 	"redis-server.service":           "redis.service",
+	"ssh.service":                    "sshd.service", // B10: the agent manages SSH and cron by their Debian names
+	"cron.service":                   "crond.service",
 	"php" + rhelPHP + "-fpm.service": remiName(rhelPHP) + "-php-fpm.service",
 }
 
@@ -185,6 +187,8 @@ func (s *LinuxSystem) rhelWebLayout(ctx context.Context) error {
 		"/opt/remi/" + r + "/root/usr/sbin/php-fpm": "/usr/sbin/php-fpm" + rhelPHP,
 		"/usr/bin/" + r:                                     "/usr/bin/php",
 		"/usr/lib/systemd/system/httpd.service":             "/etc/systemd/system/apache2.service",
+		"/usr/lib/systemd/system/sshd.service":              "/etc/systemd/system/ssh.service",
+		"/usr/lib/systemd/system/crond.service":             "/etc/systemd/system/cron.service",
 		"/usr/lib/systemd/system/" + r + "-php-fpm.service": "/etc/systemd/system/php" + rhelPHP + "-fpm.service",
 	} {
 		if err := link(target, path); err != nil {

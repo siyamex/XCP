@@ -102,11 +102,53 @@ func NewService(db *store.DB, rec *audit.Recorder, box *secretbox.Box, opt Optio
 		ipLimit:   NewLimiter(20, 15*time.Minute, 15*time.Minute),
 		userLimit: NewLimiter(5, 15*time.Minute, 15*time.Minute),
 	}
+	if err := s.keepLocks(context.Background()); err != nil {
+		return nil, err
+	}
 	// Verifying against a dummy hash for unknown usernames makes the reply
 	// take as long as for real ones, so timing does not reveal valid names.
 	var err error
 	s.dummyHash, err = s.hasher.Hash(context.Background(), ids.New())
 	return s, err
+}
+
+// keepLocks loads the sign-in locks still running and keeps each new one in the database, so a restart does not lift them (B9).
+func (s *Service) keepLocks(ctx context.Context) error {
+	now := store.FormatTime(s.now())
+	if _, err := s.db.W.ExecContext(ctx, `DELETE FROM login_locks WHERE locked_until <= ?`, now); err != nil {
+		return err
+	}
+	rows, err := s.db.R.QueryContext(ctx, `SELECT key, locked_until FROM login_locks`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key, until string
+		if err := rows.Scan(&key, &until); err != nil {
+			return err
+		}
+		t, err := store.ParseTime(until)
+		if err != nil {
+			continue
+		}
+		if k, ok := strings.CutPrefix(key, "ip:"); ok {
+			s.ipLimit.Restore(k, t)
+		} else if k, ok := strings.CutPrefix(key, "user:"); ok {
+			s.userLimit.Restore(k, t)
+		}
+	}
+	keep := func(prefix string) func(string, time.Time) {
+		return func(key string, until time.Time) {
+			// Best effort: a full disk must not stop sign-ins; the lock still holds in memory.
+			if _, err := s.db.W.ExecContext(context.Background(), `INSERT INTO login_locks (key, locked_until) VALUES (?, ?)
+				ON CONFLICT (key) DO UPDATE SET locked_until = excluded.locked_until`, prefix+key, store.FormatTime(until)); err != nil {
+				s.opt.Log.Warn("keeping a sign-in lock", "err", err)
+			}
+		}
+	}
+	s.ipLimit.OnLock, s.userLimit.OnLock = keep("ip:"), keep("user:")
+	return rows.Err()
 }
 
 // LoginResult is returned by a successful first factor.

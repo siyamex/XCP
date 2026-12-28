@@ -30,7 +30,10 @@ const graceDays = 3
 
 // Schedule adds the daily check.
 func (s *Service) Schedule(sched *jobs.Scheduler) error {
-	return sched.Every("23 4 * * *", JobRenewals, struct{}{})
+	if err := sched.Every("23 4 * * *", JobRenewals, struct{}{}); err != nil {
+		return err
+	}
+	return sched.Every("*/10 * * * *", JobPayPalSweep, struct{}{})
 }
 
 // RenewInput names the subscription to pay for. The email must be the one of the order.
@@ -471,21 +474,24 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	done := 0
+	done, failed := 0, 0
 	for _, id := range due {
 		_, err := s.accts.Suspend(ctx, auth.Client{RequestID: "renewals"}, owner, id, "Not renewed: pay the renewal at the store page to continue.")
+		var conflict *apperr.Conflict
+		var inv *validate.Error
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			_, err = s.db.W.ExecContext(ctx, `DELETE FROM subscriptions WHERE account_id = ?`, id) // the account is gone
+		case errors.As(err, &conflict) || errors.As(err, &inv):
+			r.Logf("account %s: %v", id, err) // suspended by an admin already, or busy: left as it is, so a payment never lifts an admin's suspension
+			err = nil
 		case err != nil:
-			var conflict *apperr.Conflict
-			var inv *validate.Error
-			if errors.As(err, &conflict) || errors.As(err, &inv) {
-				r.Logf("account %s: %v", id, err) // suspended by an admin already, or busy: left as it is, so a payment never lifts an admin's suspension
-				err = nil
-			}
+			// B11: an account that cannot be suspended now (its node is offline, say) is noted for the alerts, and the run goes on.
+			r.Logf("account %s: could not suspend: %v", id, err)
+			failed++
+			_, err = s.db.W.ExecContext(ctx, `UPDATE subscriptions SET suspend_error = ? WHERE account_id = ?`, err.Error(), id)
 		default:
-			_, err = s.db.W.ExecContext(ctx, `UPDATE subscriptions SET state = 'suspended' WHERE account_id = ?`, id)
+			_, err = s.db.W.ExecContext(ctx, `UPDATE subscriptions SET state = 'suspended', suspend_error = '' WHERE account_id = ?`, id)
 			var to string
 			var ended bool
 			_ = s.db.R.QueryRowContext(ctx, `SELECT email, cancelled FROM subscriptions WHERE account_id = ?`, id).Scan(&to, &ended)
@@ -514,7 +520,7 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"issued": issued, "suspended": done, "reminded": reminded + nudged, "removed": removed}, nil
+	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed}, nil
 }
 
 // renewHint is the sentence about renewing in an email; "" for a package that is paid once.
@@ -1017,8 +1023,8 @@ func (s *Service) StorePage(ctx context.Context) (Page, error) {
 	return st.Page, err
 }
 
-// AlertCounts is what the alerts check asks: the orders that need a person.
-func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains int, err error) {
+// AlertCounts is what the alerts check asks: the orders that need a person, and the accounts the billing run could not suspend.
+func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains, unsuspended int, err error) {
 	q := func(dst *int, query string, args ...any) {
 		if err == nil {
 			err = s.db.R.QueryRowContext(ctx, query, args...).Scan(dst)
@@ -1027,7 +1033,8 @@ func (s *Service) AlertCounts(ctx context.Context) (attention, disputes, domains
 	q(&attention, `SELECT COUNT(*) FROM orders WHERE status = ? AND seller_id = ''`, NeedsAttention) // the admins' store: a reseller sees theirs on their billing page
 	q(&disputes, `SELECT COUNT(*) FROM orders WHERE disputed_at IS NOT NULL AND refunded_at IS NULL AND seller_id = ''`)
 	q(&domains, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND status = ?`, Paid)
-	return attention, disputes, domains, err
+	q(&unsuspended, `SELECT COUNT(*) FROM subscriptions WHERE state = 'active' AND suspend_error <> ''`)
+	return attention, disputes, domains, unsuspended, err
 }
 
 // ClearDispute is the admin saying the dispute is dealt with (won, lost or withdrawn): the flag and its note go.

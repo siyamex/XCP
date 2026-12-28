@@ -524,7 +524,7 @@ func TestAutoRestart(t *testing.T) {
 func TestStoreAlerts(t *testing.T) {
 	e := newEnv(t)
 	attention, disputes, domains := 2, 0, 0
-	e.svc.Store = func(context.Context) (int, int, int, error) { return attention, disputes, domains, nil }
+	e.svc.Store = func(context.Context) (int, int, int, int, error) { return attention, disputes, domains, 0, nil }
 	e.check(t)
 	e.check(t) // an alert opens when it is found twice in a row
 	open := e.open(t)

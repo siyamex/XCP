@@ -363,3 +363,20 @@ func TestConfirmSecondFactor(t *testing.T) {
 		t.Errorf("reauth not recorded: %v", err)
 	}
 }
+
+// B9: a sign-in lock outlives a restart of the API.
+func TestLockSurvivesRestart(t *testing.T) {
+	e := newEnv(t)
+	e.createAdmin(t, "root2", pw)
+	for range 5 {
+		_, _ = e.svc.Login(ctx, client, "root2", "wrong")
+	}
+	again, err := NewService(e.db, e.audit, e.svc.box, e.svc.opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rl *RateLimitedError
+	if _, err := again.Login(ctx, Client{IP: "198.51.100.7"}, "root2", pw); !errors.As(err, &rl) {
+		t.Fatalf("the lock went with the restart: %v", err)
+	}
+}

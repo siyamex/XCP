@@ -111,14 +111,52 @@ func (s *Service) emit(ctx context.Context, ev string, data map[string]any) {
 // UseMail sets how customers are written to: welcome, reminder before the end, suspension, thanks for a renewal.
 func (s *Service) UseMail(f func(ctx context.Context, to, subject, body string) error) { s.mail = f }
 
-// notify sends one email and never fails the caller: a mail problem must not undo a payment or a suspension.
+// JobMail sends one of the store's emails; the queue retries it while the mail server is down (B8).
+const JobMail = "billing.mail"
+
+// notify queues one email and never fails the caller: a mail problem must not undo a payment or a suspension. The email is kept in
+// billing_emails, and a job sends it, with retries, so a mail server that is down for a while loses nothing (B8, ADR-0204).
 func (s *Service) notify(ctx context.Context, to, subject, body string) {
 	if s.mail == nil || to == "" {
 		return
 	}
-	if err := s.mail(ctx, to, subject, body); err != nil {
-		s.log.Warn("store: email not sent", "subject", subject, "error", err)
+	id := ids.New()
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, sellerOf(ctx), to, subject, body, store.FormatTime(s.now())); err != nil {
+			return err
+		}
+		_, err := s.jobs.EnqueueTx(ctx, tx, JobMail, map[string]string{"id": id}, jobs.EnqueueOptions{MaxAttempts: 8, CreatedBy: "system", LockKey: "billing-mail:" + strings.ToLower(to)}) // in order, per customer
+		return err
+	})
+	if err != nil {
+		s.log.Warn("store: email not queued", "subject", subject, "error", err)
 	}
+}
+
+// mailJob sends a queued email; an error makes the queue try again later, and the last failure marks the email failed.
+func (s *Service) mailJob(ctx context.Context, j *jobs.Job, _ jobs.Reporter) (any, error) {
+	var in struct{ ID string }
+	if err := json.Unmarshal(j.Payload, &in); err != nil {
+		return nil, err
+	}
+	var to, subject, body, status string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT to_addr, subject, body, status FROM billing_emails WHERE id = ?`, in.ID).Scan(&to, &subject, &body, &status); err != nil {
+		return nil, err
+	}
+	if status == "sent" || s.mail == nil {
+		return nil, nil
+	}
+	if err := s.mail(ctx, to, subject, body); err != nil {
+		st := "queued"
+		if j.Attempts >= j.MaxAttempts {
+			st = "failed"
+		}
+		_, _ = s.db.W.ExecContext(ctx, `UPDATE billing_emails SET attempts = attempts + 1, error = ?, status = ? WHERE id = ?`, err.Error(), st, in.ID)
+		return nil, err
+	}
+	_, err := s.db.W.ExecContext(ctx, `UPDATE billing_emails SET attempts = attempts + 1, error = '', status = 'sent', sent_at = ? WHERE id = ?`, store.FormatTime(s.now()), in.ID)
+	return nil, err
 }
 
 // storeURL is the public store page, "" until the address is saved.
@@ -133,6 +171,8 @@ func (s *Service) storeURL(ctx context.Context) string {
 func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobProvision, 2, s.provisionJob)
 	w.Register(JobRenewals, 1, s.renewalsJob)
+	w.Register(JobMail, 2, s.mailJob)
+	w.Register(JobPayPalSweep, 1, s.paypalSweepJob)
 }
 
 var system = &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}

@@ -117,7 +117,7 @@ type Service struct {
 	// Updates tells whether a newer XCP release is out (nil: not checked).
 	Updates func(ctx context.Context) (latest string, available bool, err error)
 	// Store counts what the store needs a person for (nil: no store).
-	Store func(ctx context.Context) (attention, disputes, domains int, err error)
+	Store func(ctx context.Context) (attention, disputes, domains, unsuspended int, err error)
 	// HTTP sends webhooks; TelegramAPI is Telegram's Bot API base.
 	HTTP        *http.Client
 	TelegramAPI string

@@ -7,9 +7,12 @@ import (
 
 // Limiter counts failures per key (an IP or a username) in a fixed window
 // and locks the key once max failures are reached. It is in memory: a
-// restart clears it, and xcp-logd adds firewall bans for persistent attackers
-// (ADM-SEC-01).
+// restart clears it, unless OnLock keeps the locks (the panel's sign-in does,
+// B9), and xcp-logd adds firewall bans for persistent attackers (ADM-SEC-01).
 type Limiter struct {
+	// OnLock, when set, hears of each lock after it is made, to keep it across a restart.
+	OnLock func(key string, until time.Time)
+
 	mu      sync.Mutex
 	entries map[string]*limitEntry
 	max     int
@@ -46,8 +49,22 @@ func (l *Limiter) Allowed(key string) (bool, time.Duration) {
 	return true, 0
 }
 
+// Restore locks key until the given time: a lock kept from before a restart.
+func (l *Limiter) Restore(key string, until time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.entries[key] = &limitEntry{windowStart: l.now(), lockedUntil: until}
+}
+
 // Fail records a failure for key.
 func (l *Limiter) Fail(key string) {
+	if until := l.fail(key); !until.IsZero() && l.OnLock != nil {
+		l.OnLock(key, until)
+	}
+}
+
+// fail counts the failure and returns the end of the lock it made, if it made one.
+func (l *Limiter) fail(key string) time.Time {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -64,7 +81,9 @@ func (l *Limiter) Fail(key string) {
 		e.lockedUntil = now.Add(l.lockFor)
 		e.failures = 0
 		e.windowStart = now
+		return e.lockedUntil
 	}
+	return time.Time{}
 }
 
 // Reset forgets key (after a successful login).

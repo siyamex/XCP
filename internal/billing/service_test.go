@@ -224,6 +224,19 @@ func (r *rig) status(id string) (st, detail string) {
 	return st, detail
 }
 
+// mailed waits until the store's queued emails are sent (B8: they go through the job queue).
+func (r *rig) mailed() {
+	r.t.Helper()
+	for range 500 {
+		var n int
+		if err := r.db.R.QueryRow(`SELECT COUNT(*) FROM billing_emails WHERE status = 'queued'`).Scan(&n); err == nil && n == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	r.t.Fatal("emails still queued")
+}
+
 func (r *rig) waitStatus(id, want string) {
 	r.t.Helper()
 	for range 300 {
@@ -545,6 +558,15 @@ func TestRenewalsSuspendAndRenewLifts(t *testing.T) {
 	if _, st := r.subscription("ACC1"); st != "active" {
 		t.Fatal("an admin's suspension became ours: " + st)
 	}
+	// B11: one that cannot be suspended now is noted for the alerts, and the run does not stop there.
+	r.accts.suspendErr = errors.New("node offline")
+	res2, err := r.s.renewalsJob(ctx, nil, quiet{})
+	if err != nil || res2.(map[string]int)["suspend_failed"] != 1 {
+		t.Fatalf("%v %v", res2, err)
+	}
+	if _, _, _, n, err := r.s.AlertCounts(ctx); err != nil || n != 1 {
+		t.Fatalf("not in the alerts: %d %v", n, err)
+	}
 	// An account that no longer exists drops its subscription.
 	r.accts.suspendErr = store.ErrNotFound
 	if _, err := r.s.renewalsJob(ctx, nil, quiet{}); err != nil {
@@ -570,9 +592,9 @@ func TestCustomerEmails(t *testing.T) {
 			t.Errorf("mail to %q: %q", to, body)
 		}
 		subjects = append(subjects, subject)
-		return errors.New("a mail problem must not matter")
+		return nil // a failing one is retried: TestMailIsRetriedAndLogged
 	})
-	got := func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), subjects...) }
+	got := func() []string { r.mailed(); mu.Lock(); defer mu.Unlock(); return append([]string(nil), subjects...) }
 	if _, err := r.s.SetPrice(ctx, auth.Client{}, r.admin, "PBIG", PriceInput{PriceMinor: 500, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
 		t.Fatal(err)
 	}
@@ -912,6 +934,7 @@ func TestCancelAtTheEndOfThePaidTime(t *testing.T) {
 		t.Fatal("suspended before the end")
 	}
 	run(until.Add(time.Hour)) // an hour after the end: no grace days for a cancelled one
+	r.mailed()
 	mu.Lock()
 	got := slices.DeleteFunc(append([]string(nil), subjects...), func(s string) bool { return s == "Your hosting is ready" }) // sent by the provisioning job, maybe not yet
 	mu.Unlock()
@@ -1151,6 +1174,7 @@ func TestSellingDomains(t *testing.T) {
 	if st, _ := r.status(o.ID); st != Active {
 		t.Fatal(st)
 	}
+	r.mailed()
 	mu.Lock()
 	got := append([]string(nil), subjects...)
 	mu.Unlock()
@@ -1415,5 +1439,50 @@ func TestMarkPaidRecordsPayment(t *testing.T) {
 	var by string
 	if err := r.db.R.QueryRowContext(ctx, `SELECT created_by FROM payments WHERE order_id = ?`, o.ID).Scan(&by); err != nil || by != "ADM" {
 		t.Fatal(by, err)
+	}
+}
+
+// B8: a store email that cannot be sent stays queued for the next try, the last try marks it failed, and a sent one is logged.
+func TestMailIsRetriedAndLogged(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	down := true
+	r.s.UseMail(func(context.Context, string, string, string) error {
+		if down {
+			return errors.New("smtp down")
+		}
+		return nil
+	})
+	for _, id := range []string{"M1", "M2"} {
+		if _, err := r.db.W.Exec(`INSERT INTO billing_emails (id, to_addr, subject, body, created_at) VALUES (?, 'a@example.com', 'Invoice', 'x', 'now')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func(id string) (st string, n int, e string) {
+		_ = r.db.R.QueryRow(`SELECT status, attempts, error FROM billing_emails WHERE id = ?`, id).Scan(&st, &n, &e)
+		return
+	}
+	job := func(id string, attempt int) error {
+		_, err := r.s.mailJob(ctx, &jobs.Job{Payload: []byte(`{"id":"` + id + `"}`), Attempts: attempt, MaxAttempts: 8}, quiet{})
+		return err
+	}
+	if err := job("M1", 1); err == nil {
+		t.Fatal("a failed send must fail the job, so the queue retries it")
+	}
+	if st, n, e := state("M1"); st != "queued" || n != 1 || e != "smtp down" {
+		t.Fatal(st, n, e)
+	}
+	if err := job("M2", 8); err == nil {
+		t.Fatal("the last try failed quietly")
+	}
+	if st, _, _ := state("M2"); st != "failed" {
+		t.Fatal(st)
+	}
+	down = false
+	if err := job("M1", 2); err != nil {
+		t.Fatal(err)
+	}
+	if st, n, e := state("M1"); st != "sent" || n != 2 || e != "" {
+		t.Fatal(st, n, e)
 	}
 }

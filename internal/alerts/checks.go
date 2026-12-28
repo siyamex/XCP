@@ -425,7 +425,7 @@ func (s *Service) checkUpdate(ctx context.Context, _ *cycle, _ Settings) ([]Find
 
 // checkStore opens an alert for each thing the store needs a person for: they resolve by themselves when the count is back to zero.
 func (s *Service) checkStore(ctx context.Context, _ *cycle, _ Settings) ([]Finding, error) {
-	attention, disputes, domains, err := s.Store(ctx)
+	attention, disputes, domains, unsuspended, err := s.Store(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +446,12 @@ func (s *Service) checkStore(ctx context.Context, _ *cycle, _ Settings) ([]Findi
 		out = append(out, Finding{
 			KindStore, "domains", Warning, fmt.Sprintf("%d paid domain order(s) wait to be registered", domains),
 			"Register the names at your registrar, then mark them registered in Store and billing.",
+		})
+	}
+	if unsuspended > 0 {
+		out = append(out, Finding{
+			KindStore, "suspend_failed", Warning, fmt.Sprintf("%d unpaid account(s) could not be suspended", unsuspended),
+			"The daily billing run could not suspend them (an offline node, say) and goes on trying each day. The reason is in the billing job's log.",
 		})
 	}
 	return out, nil

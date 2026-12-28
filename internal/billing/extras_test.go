@@ -254,7 +254,7 @@ func TestManualInvoice(t *testing.T) {
 	r.configure()
 	ctx, c := context.Background(), auth.Client{}
 	var mb mailbox
-	mb.use(r.s)
+	mb.use(r)
 	acc, _ := r.monthlyCustomer("mo")
 	for _, bad := range []ManualInvoiceInput{
 		{AccountID: acc, Currency: "usd"},
