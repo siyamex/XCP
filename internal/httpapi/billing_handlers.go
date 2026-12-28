@@ -831,6 +831,32 @@ func (s *Server) billingReport(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) billingReconcile(w http.ResponseWriter, r *http.Request) error {
+	from, to, err := reportRange(r, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	v, err := s.Billing.Reconcile(r.Context(), principal(r), from, to)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) billingBulk(w http.ResponseWriter, r *http.Request) error {
+	var in billing.BulkInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.Bulk(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
 func (s *Server) billingInvoicesCSV(w http.ResponseWriter, r *http.Request) error {
 	from, to, err := reportRange(r, time.Now().UTC())
 	if err != nil {

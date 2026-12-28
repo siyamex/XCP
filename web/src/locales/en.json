@@ -2415,6 +2415,30 @@
     "confirmErase": "Forget {{email}}? Their orders and unpaid invoices lose the name, address and email, and the emails sent to them are deleted. This cannot be undone.",
     "erased": "Done: {{orders}} orders cleared, {{invoices}} invoices without the email, {{emails}} emails deleted."
   },
+  "bulk": {
+    "pick": "Choose this invoice",
+    "pickAll": "Choose every unpaid invoice on this page",
+    "picked": "{{n}} chosen",
+    "remind": "Email a reminder",
+    "markPaid": "Mark paid",
+    "cancel": "Cancel",
+    "done": "Done",
+    "confirmPaid": "Mark {{n}} invoices paid in full?",
+    "confirmCancel": "Cancel {{n}} invoices? Credit used on them goes back to the accounts.",
+    "result": "{{ok}} done, {{failed}} not done."
+  },
+  "reconcile": {
+    "title": "Payment check",
+    "help": "Compares Stripe's paid checkouts with the invoices, and each paid invoice with its payment records. Finds a payment whose webhook never came, a second payment of one invoice, and records that do not add up.",
+    "from": "From",
+    "to": "To",
+    "run": "Check",
+    "checked": "{{n}} paid Stripe checkouts checked.",
+    "noStripe": "No Stripe key is saved: only the invoices' own records were checked.",
+    "unrecorded": "{{n}} invoices from before payment records were kept were not checked.",
+    "truncated": "There were more checkouts than one check reads: check a shorter time.",
+    "allGood": "Everything agrees."
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

@@ -175,3 +175,62 @@ export function PrivacyCard() {
     </Card>
   );
 }
+
+/** One action on the unpaid invoices ticked in the list (ADR-0218). */
+export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [method, setMethod] = useState("bank");
+  const run = useMutation({
+    mutationFn: (action: "cancel" | "remind" | "mark_paid") => unwrap(api.POST("/billing/orders/bulk", { body: { ids, action, method } })),
+  });
+  const failed = run.data?.items.filter((r) => !r.ok) ?? [];
+  return (
+    <div className="mx-4 my-2 space-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/40">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{t("bulk.picked", { n: ids.length })}</span>
+        <Button variant="secondary" disabled={run.isPending} onClick={() => run.mutate("remind")}>{t("bulk.remind")}</Button>
+        <select aria-label={t("billing2.paidHow")} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={method} onChange={(e) => setMethod(e.target.value)}>
+          {["bank", "cash", "cheque", "card", "stripe", "paypal", "other"].map((m) => <option key={m} value={m}>{t(`invoice.methods.${m}`)}</option>)}
+        </select>
+        <Button variant="secondary" disabled={run.isPending} onClick={() => window.confirm(t("bulk.confirmPaid", { n: ids.length })) && run.mutate("mark_paid")}>{t("bulk.markPaid")}</Button>
+        <Button variant="ghost" disabled={run.isPending} onClick={() => window.confirm(t("bulk.confirmCancel", { n: ids.length })) && run.mutate("cancel")}>{t("bulk.cancel")}</Button>
+        {run.data && <Button variant="ghost" onClick={onDone}>{t("bulk.done")}</Button>}
+      </div>
+      <ErrorAlert error={run.error} />
+      {run.data && <p>{t("bulk.result", { ok: run.data.items.length - failed.length, failed: failed.length })}</p>}
+      {failed.length > 0 && <ul className="text-xs text-red-700 dark:text-red-400">{failed.map((r) => <li key={r.id}>{r.id}: {r.error}</li>)}</ul>}
+    </div>
+  );
+}
+
+/** Stripe's paid checkouts and the invoices' payment records, checked against each other (ADR-0218). */
+export function ReconcileCard() {
+  const { t } = useTranslation();
+  const year = new Date().getUTCFullYear();
+  const [from, setFrom] = useState(`${year}-${String(new Date().getUTCMonth() + 1).padStart(2, "0")}-01`);
+  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const run = useMutation({ mutationFn: () => unwrap(api.GET("/billing/reconcile", { params: { query: { from, to } } })) });
+  const r = run.data;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("reconcile.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("reconcile.help")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">{t("reconcile.from")}<Input className="mt-1" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-sm">{t("reconcile.to")}<Input className="mt-1" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <Button disabled={run.isPending} onClick={() => run.mutate()}>{t("reconcile.run")}</Button>
+      </div>
+      <ErrorAlert error={run.error} />
+      {r && <>
+        <p className="text-sm">{r.stripe ? t("reconcile.checked", { n: r.checked }) : t("reconcile.noStripe")}{r.unrecorded > 0 && ` ${t("reconcile.unrecorded", { n: r.unrecorded })}`}</p>
+        {r.error && <Alert kind="error">{r.error}</Alert>}
+        {r.truncated && <Alert kind="info">{t("reconcile.truncated")}</Alert>}
+        {r.issues.length === 0 ? <Alert kind="success">{t("reconcile.allGood")}</Alert> : (
+          <ul className="space-y-1 text-sm">
+            {r.issues.map((m, i) => <li key={i}><a className="font-mono text-xs hover:underline" href={`/store?invoice=${m.order_id}`} target="_blank" rel="noreferrer">{m.order_id}</a> {m.reference && <span className="text-xs text-slate-500">{m.reference}</span>} · {m.detail}</li>)}
+          </ul>
+        )}
+      </>}
+    </Card>
+  );
+}

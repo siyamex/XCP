@@ -125,15 +125,16 @@ func (f *fakeAccts) Terminate(_ context.Context, _ auth.Client, p *auth.Principa
 func (f *fakeAccts) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.made) }
 
 type rig struct {
-	t       *testing.T
-	s       *Service
-	db      *store.DB
-	accts   *fakeAccts
-	stripe  *httptest.Server
-	forms   []map[string][]string
-	idem    []string
-	refunds []string
-	admin   *auth.Principal
+	sessions string // what Stripe lists as checkouts
+	t        *testing.T
+	s        *Service
+	db       *store.DB
+	accts    *fakeAccts
+	stripe   *httptest.Server
+	forms    []map[string][]string
+	idem     []string
+	refunds  []string
+	admin    *auth.Principal
 }
 
 func newRig(t *testing.T) *rig {
@@ -166,6 +167,10 @@ func newRig(t *testing.T) *rig {
 		_ = req.ParseForm()
 		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || (req.URL.Path != "/v1/checkout/sessions" && req.URL.Path != "/v1/refunds") {
 			http.Error(w, `{"error":{"message":"no"}}`, http.StatusUnauthorized)
+			return
+		}
+		if req.Method == http.MethodGet { // the list of checkouts, for reconciliation (ADR-0218)
+			fmt.Fprint(w, firstNonEmpty(r.sessions, `{"data":[],"has_more":false}`))
 			return
 		}
 		if req.URL.Path == "/v1/refunds" {

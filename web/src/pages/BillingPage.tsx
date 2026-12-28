@@ -8,7 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
-import { EditInvoiceForm, FraudCard, PrivacyCard } from "./BillingCatalogue";
+import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
@@ -50,7 +50,7 @@ export function BillingPage() {
       {tab === "customers" && <SubscriptionsCard />}
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
-      {tab === "logs" && <><EmailLogCard /><GatewayLogCard /></>}
+      {tab === "logs" && <><ReconcileCard /><EmailLogCard /><GatewayLogCard /></>}
       {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard />{admin && <PrivacyCard />}<EmailTextsCard /></>}
     </div>
   );
@@ -226,6 +226,8 @@ function OrdersCard() {
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/cancel", { params: { path: { id } } })), onSuccess: done });
   const [find, setFind] = useState("");
   const [page, setPage] = useState(0);
+  const [picked, setPicked] = useState<string[]>([]); // unpaid invoices chosen for a bulk action (ADR-0218)
+  const pick = (id: string, on: boolean) => setPicked(on ? [...picked, id] : picked.filter((x) => x !== id));
   const [open, setOpen] = useState<{ id: string; what: "pay" | "refund" | "edit" } | null>(null);
   const toggle = (id: string, what: "pay" | "refund" | "edit") => setOpen(open?.id === id && open.what === what ? null : { id, what });
   // shortcut: searched and paged in the browser over the newest 500 orders the API returns; move both to the API when stores outgrow that.
@@ -236,6 +238,7 @@ function OrdersCard() {
   const shown = found.slice(cur * ORDERS_PER_PAGE, (cur + 1) * ORDERS_PER_PAGE);
   const row = (o: Order) => [
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
+      <td className="py-3 pl-4">{o.status === "awaiting_payment" && <input type="checkbox" aria-label={t("bulk.pick")} checked={picked.includes(o.id)} onChange={(e) => pick(o.id, e.target.checked)} />}</td>
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}${sq && `&${sq}`}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
@@ -254,7 +257,7 @@ function OrdersCard() {
         </>}
       </td>
     </tr>,
-    open?.id === o.id && <tr key={o.id + "-m"}><td colSpan={5} className="bg-slate-50 p-4 dark:bg-slate-900/40">
+    open?.id === o.id && <tr key={o.id + "-m"}><td colSpan={6} className="bg-slate-50 p-4 dark:bg-slate-900/40">
       {open.what === "pay" ? <MarkPaidForm order={o} onDone={() => { setOpen(null); done(); }} /> : open.what === "edit" ? <EditInvoiceForm order={o} onDone={() => { setOpen(null); done(); }} /> : <RefundForm order={o} onDone={() => { setOpen(null); done(); }} />}
     </td></tr>,
   ];
@@ -265,14 +268,15 @@ function OrdersCard() {
         <Input aria-label={t("billing.findOrder")} placeholder={t("billing.findOrder")} className="max-w-xs" type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(0); }} />
       </div>
       <div className="px-4"><ErrorAlert error={retry.error ?? registered.error ?? clear.error ?? cancel.error} /></div>
+      {picked.length > 0 && <BulkBar ids={picked} onDone={() => { setPicked([]); done(); }} />}
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-            <tr>{["billing.when", "billing.package", "billing.customer", "billing.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
+            <tr><th className="pl-4"><input type="checkbox" aria-label={t("bulk.pickAll")} checked={picked.length > 0 && shown.filter((o) => o.status === "awaiting_payment").every((o) => picked.includes(o.id))} onChange={(e) => setPicked(e.target.checked ? shown.filter((o) => o.status === "awaiting_payment").map((o) => o.id) : [])} /></th>{["billing.when", "billing.package", "billing.customer", "billing.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
             {shown.map(row)}
-            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
           </tbody>
         </table>
       )}

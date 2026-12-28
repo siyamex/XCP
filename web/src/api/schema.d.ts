@@ -2660,6 +2660,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a time's payments against Stripe and the invoices
+         * @description ADR-0218. Paid Stripe checkouts the panel does not show as paid (a missed webhook, a cancelled invoice, a second payment), and paid invoices whose payment records do not add up. Up to a year; at most 2000 checkouts (truncated says when there were more).
+         */
+        get: operations["billingReconcile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One action on several invoices
+         * @description ADR-0218. cancel, remind (email the customer now) or mark_paid (in full, by method), on up to 100 invoices; each one's result is given and a failure does not stop the others.
+         */
+        post: operations["billingBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/invoices.csv": {
         parameters: {
             query?: never;
@@ -10584,6 +10624,29 @@ export interface components {
         StorePrivacy: {
             /** @description ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them. */
             retention_years: number;
+        };
+        Reconciliation: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description Stripe was asked (a key is saved). */
+            stripe: boolean;
+            /** @description Paid Stripe checkouts looked at. */
+            checked: number;
+            issues: {
+                order_id: string;
+                reference: string;
+                /** Format: int64 */
+                amount_minor: number;
+                currency: string;
+                detail: string;
+            }[];
+            /** @description Paid invoices without payment records (paid before ADR-0203): not checked. */
+            unrecorded: number;
+            /** @description Stripe could not be asked; the panel's own check still ran. */
+            error?: string;
+            truncated?: boolean;
         };
         Happening: {
             at: string;
@@ -18574,6 +18637,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingReport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    billingReconcile: {
+        parameters: {
+            query?: {
+                /** @description First day (UTC); the first of this year by default. */
+                from?: string;
+                /** @description Last day counted (UTC); today by default. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    billingBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /** @enum {string} */
+                    action: "cancel" | "remind" | "mark_paid";
+                    /** @description For mark_paid: bank (the default), cash, cheque, card, stripe, paypal, other. */
+                    method?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Each invoice's result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            ok: boolean;
+                            error?: string;
+                        }[];
+                    };
                 };
             };
             400: components["responses"]["Problem"];

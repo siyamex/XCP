@@ -2705,6 +2705,41 @@ paths:
         "200": { description: The report., content: { application/json: { schema: { $ref: "#/components/schemas/BillingReport" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/reconcile:
+    get:
+      tags: [server]
+      summary: Check a time's payments against Stripe and the invoices
+      description: "ADR-0218. Paid Stripe checkouts the panel does not show as paid (a missed webhook, a cancelled invoice, a second payment), and paid invoices whose payment records do not add up. Up to a year; at most 2000 checkouts (truncated says when there were more)."
+      operationId: billingReconcile
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string, format: date }, description: "First day (UTC); the first of this year by default." }, { name: to, in: query, schema: { type: string, format: date }, description: "Last day counted (UTC); today by default." }]
+      responses:
+        "200": { description: The check., content: { application/json: { schema: { $ref: "#/components/schemas/Reconciliation" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/orders/bulk:
+    post:
+      tags: [server]
+      summary: One action on several invoices
+      description: "ADR-0218. cancel, remind (email the customer now) or mark_paid (in full, by method), on up to 100 invoices; each one's result is given and a failure does not stop the others."
+      operationId: billingBulk
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids, action]
+              properties:
+                ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+                action: { type: string, enum: [cancel, remind, mark_paid] }
+                method: { type: string, description: "For mark_paid: bank (the default), cash, cheque, card, stripe, paypal, other." }
+      responses:
+        "200": { description: Each invoice's result., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [id, ok], properties: { id: { type: string }, ok: { type: boolean }, error: { type: string } } } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/invoices.csv:
     get:
       tags: [server]
@@ -11502,6 +11537,18 @@ components:
       required: [retention_years]
       properties:
         retention_years: { type: integer, minimum: 0, maximum: 30, description: "ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them." }
+    Reconciliation:
+      type: object
+      required: [from, to, stripe, checked, issues, unrecorded]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        stripe: { type: boolean, description: "Stripe was asked (a key is saved)." }
+        checked: { type: integer, description: "Paid Stripe checkouts looked at." }
+        issues: { type: array, items: { type: object, required: [order_id, reference, amount_minor, currency, detail], properties: { order_id: { type: string }, reference: { type: string }, amount_minor: { type: integer, format: int64 }, currency: { type: string }, detail: { type: string } } } }
+        unrecorded: { type: integer, description: "Paid invoices without payment records (paid before ADR-0203): not checked." }
+        error: { type: string, description: "Stripe could not be asked; the panel's own check still ran." }
+        truncated: { type: boolean }
     Happening:
       type: object
       required: [at, kind, text]

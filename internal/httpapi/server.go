@@ -271,6 +271,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/store/orders/{id}/paypal-capture", access: public, h: s.storePayPalCapture},
 		{method: "POST", path: "/api/v1/billing/orders/{id}/cancel", access: authed, roles: adminOrReseller, h: s.cancelInvoice},
 		{method: "POST", path: "/api/v1/billing/orders/{id}/edit", access: authed, roles: adminOrReseller, h: s.editInvoice},
+		{method: "POST", path: "/api/v1/billing/orders/bulk", access: authed, roles: adminOrReseller, h: s.billingBulk},
+		{method: "GET", path: "/api/v1/billing/reconcile", access: authed, roles: adminOrReseller, h: s.billingReconcile},
 		{method: "GET", path: "/api/v1/billing/accounts/{id}/credit", access: authed, roles: adminOnly, h: s.getAccountCredit},
 		{method: "POST", path: "/api/v1/billing/accounts/{id}/credit", access: authed, roles: adminOnly, h: s.addAccountCredit},
 		{method: "POST", path: "/api/v1/me/billing/invoices/{id}/credit", access: authed, roles: []string{store.RoleUser}, h: s.useMyCredit},
