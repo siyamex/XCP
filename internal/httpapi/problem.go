@@ -95,6 +95,8 @@ func toProblem(err error, log *slog.Logger) (Problem, http.Header) {
 		return p(http.StatusUnauthorized, "mfa_required", err.Error()), h
 	case errors.Is(err, auth.ErrInvalidCode):
 		return p(http.StatusUnauthorized, "invalid_code", err.Error()), h
+	case errors.Is(err, auth.ErrResetToken):
+		return p(http.StatusBadRequest, "invalid_token", err.Error()), h
 	case errors.Is(err, auth.ErrLoginDisabled):
 		return p(http.StatusForbidden, "login_disabled", err.Error()), h
 	case errors.Is(err, auth.ErrReauthRequired):

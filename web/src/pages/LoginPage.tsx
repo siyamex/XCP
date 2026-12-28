@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, setCsrfToken, unwrap } from "../api/client";
@@ -112,6 +112,7 @@ export function LoginPage() {
                 value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Button type="submit" className="w-full" disabled={busy}>{t("login.submit")}</Button>
+            <Link to="/reset-password" className="block text-center text-sm text-slate-500 hover:underline">{t("login.forgot")}</Link>
             {passkeysSupported() && (
               <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onPasskey(false)}>{t("login.passkey")}</Button>
             )}

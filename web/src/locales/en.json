@@ -49,7 +49,22 @@
     "verify": "Verify",
     "usePasskey": "Use a passkey instead",
     "passkey": "Sign in with a passkey",
-    "back": "Use another account"
+    "back": "Use another account",
+    "forgot": "Forgot your password?"
+  },
+  "reset": {
+    "title": "Reset your password",
+    "help": "Enter your username or the email address of your login. If it is ours, we email you a link to choose a new password.",
+    "login": "Username or email address",
+    "send": "Email me a link",
+    "sent": "If that login is ours and has an email address, a link is on its way. It works for an hour.",
+    "chooseTitle": "Choose a new password",
+    "chooseHelp": "Choose a long password you do not use elsewhere. You are then signed out everywhere; two-factor sign-in stays as it is.",
+    "newPassword": "New password",
+    "again": "The new password again",
+    "save": "Save the new password",
+    "changed": "Your password is changed. Sign in with it now.",
+    "backToLogin": "Back to sign in"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -173,6 +188,8 @@
     "passkey_host": "Passkeys need the panel's name in the address bar, not an IP address.",
     "passkey_cancelled": "No passkey was used. Try again, or sign in with your password.",
     "rate_limited": "Too many attempts. Please wait and try again.",
+    "invalid_token": "This reset link is not valid any more: ask for a new one.",
+    "passwords_differ": "The two passwords are not the same.",
     "login_disabled": "This login is suspended. Contact your provider.",
     "unauthenticated": "Your session has ended. Please sign in again.",
     "csrf_failed": "Security check failed. Reload the page and try again.",

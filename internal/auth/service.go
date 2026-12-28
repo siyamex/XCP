@@ -80,6 +80,9 @@ type Service struct {
 	now         func() time.Time
 	dummyHash   string
 	cer         ceremonies // passkey ceremonies in progress
+	resetMail   *ResetMail // nil: no self-service reset
+	resetIP     *Limiter   // reset requests per address
+	resetLogin  *Limiter   // reset emails per login
 }
 
 // NewService returns an auth service.
@@ -98,9 +101,11 @@ func NewService(db *store.DB, rec *audit.Recorder, box *secretbox.Box, opt Optio
 	}
 	s := &Service{
 		db: db, audit: rec, box: box, opt: opt, now: time.Now,
-		hasher:    NewHasher(opt.Argon, max(opt.HashParallel, 2)),
-		ipLimit:   NewLimiter(20, 15*time.Minute, 15*time.Minute),
-		userLimit: NewLimiter(5, 15*time.Minute, 15*time.Minute),
+		hasher:     NewHasher(opt.Argon, max(opt.HashParallel, 2)),
+		ipLimit:    NewLimiter(20, 15*time.Minute, 15*time.Minute),
+		userLimit:  NewLimiter(5, 15*time.Minute, 15*time.Minute),
+		resetIP:    NewLimiter(10, 15*time.Minute, 15*time.Minute),
+		resetLogin: NewLimiter(3, time.Hour, time.Hour),
 	}
 	if err := s.keepLocks(context.Background()); err != nil {
 		return nil, err

@@ -338,6 +338,14 @@ func serve(args []string) error {
 	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
 		return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
 	})
+	a.Auth.UseResetMail(auth.ResetMail{ // self-service password reset (ADR-0205)
+		Send: func(ctx context.Context, to, subject, body string) error {
+			return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
+		},
+		PanelURL: func(ctx context.Context) string {
+			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+		},
+	})
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
 	dnsprov := dnsprovider.NewService(a.DB, a.Audit, queue, a.Box)
 	dbup := dbupgrade.NewService(a.DB, a.Audit, queue, agent)

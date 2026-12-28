@@ -211,6 +211,8 @@ func New(d Deps) *Server {
 	s.routes = []route{
 		{method: "GET", path: "/api/v1/health", access: public, h: s.health},
 		{method: "POST", path: "/api/v1/auth/login", access: public, h: s.login},
+		{method: "POST", path: "/api/v1/auth/password-reset", access: public, h: s.requestReset},
+		{method: "POST", path: "/api/v1/auth/password-reset/confirm", access: public, h: s.confirmReset},
 		{method: "POST", path: "/api/v1/auth/support", access: public, h: s.redeemSupportLink},
 		{method: "GET", path: "/api/v1/auth/oidc", access: public, h: s.ssoPublic},
 		{method: "GET", path: "/api/v1/auth/oidc/start", access: public, h: s.ssoStart},

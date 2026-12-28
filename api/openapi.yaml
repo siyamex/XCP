@@ -133,6 +133,35 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /auth/password-reset:
+    post:
+      tags: [auth]
+      summary: Mail a password reset link
+      description: "ADR-0205. Mails a link, good for an hour, to the login with this username or email address. 204 whether or not such a login exists. At most 10 requests per address in 15 minutes and 3 emails per login an hour."
+      operationId: requestPasswordReset
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [login], properties: { login: { type: string, maxLength: 254 } } } } }
+      responses:
+        "204": { description: Mailed if such a login exists. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      summary: Set a new password with a reset link's token
+      description: "ADR-0205. Signs the login out everywhere; two-factor sign-in stays. 400 invalid_token when the link is wrong, used or older than an hour."
+      operationId: confirmPasswordReset
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [token, password], properties: { token: { type: string, maxLength: 200 }, password: { type: string, maxLength: 1024 } } } } }
+      responses:
+        "204": { description: The password is set. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /auth/2fa/verify:
     post:
       tags: [auth]

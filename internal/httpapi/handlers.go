@@ -45,6 +45,37 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// requestReset mails a reset link (ADR-0205); 204 whether or not the login exists.
+func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Login string `json:"login"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if err := s.Auth.RequestReset(r.Context(), client(r), req.Login); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// confirmReset sets the new password with the link's token.
+func (s *Server) confirmReset(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if err := s.Auth.ResetPassword(r.Context(), client(r), req.Token, req.Password); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 type codeRequest struct {
 	Code string `json:"code"`
 }
