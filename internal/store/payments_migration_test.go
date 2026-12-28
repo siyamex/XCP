@@ -58,4 +58,30 @@ func TestPaymentsBackfill(t *testing.T) {
 	if err := w.QueryRowContext(ctx, `SELECT refunded_minor FROM orders WHERE id = 'O1'`).Scan(&refunded); err != nil || refunded != 1000 {
 		t.Fatal(refunded, err)
 	}
+
+	// 0124: a numbered invoice and the payments record cannot be rewritten; what is written beside them still can be.
+	for _, q := range []string{
+		`UPDATE orders SET amount_minor = 1 WHERE id = 'O2'`,
+		`UPDATE orders SET paid_at = '2026-03-01' WHERE id = 'O2'`,
+		`UPDATE orders SET invoice_no = NULL WHERE id = 'O2'`,
+		`DELETE FROM orders WHERE id = 'O2'`,
+		`UPDATE payments SET amount_minor = 1`,
+		`DELETE FROM payments`,
+	} {
+		if _, err := w.ExecContext(ctx, q); err == nil {
+			t.Fatalf("allowed: %s", q)
+		}
+	}
+	for _, q := range []string{
+		`UPDATE orders SET status = 'suspended', detail = 'x', disputed_at = '2026-03-01', seller = '{"name":"X"}' WHERE id = 'O2'`, // seller from '' once
+		`UPDATE orders SET amount_minor = 1 WHERE id = 'O3'`,
+		`DELETE FROM orders WHERE id = 'O3'`,
+	} {
+		if _, err := w.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := w.ExecContext(ctx, `UPDATE orders SET seller = '{}' WHERE id = 'O2'`); err == nil {
+		t.Fatal("seller rewritten")
+	}
 }

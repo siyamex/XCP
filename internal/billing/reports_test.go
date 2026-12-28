@@ -82,6 +82,10 @@ func TestReportAndCSV(t *testing.T) {
 
 	// B3: the invoice was paid last month and is refunded now. Last month stays as it was; the refund is taken off this month.
 	lastMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 3)
+	// a paid invoice cannot be backdated (migration 0124), so the test lifts that guard to make one
+	if _, err := r.db.W.ExecContext(ctx, `DROP TRIGGER orders_numbered_frozen`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.db.W.ExecContext(ctx, `UPDATE orders SET paid_at = ? WHERE id = ?`, store.FormatTime(lastMonth), inv.ID); err != nil {
 		t.Fatal(err)
 	}
