@@ -20,10 +20,11 @@ type Session struct {
 	LastSeenAt     time.Time
 	ExpiresAt      time.Time
 	ReauthAt       *time.Time
+	AccountID      string // a linked account the session works on; "" is the login's own (ADR-0207)
 }
 
 const sessionColumns = `id_hash, login_id, COALESCE(impersonator_id, ''), mfa_passed, ip, user_agent,
-	created_at, last_seen_at, expires_at, reauth_at`
+	created_at, last_seen_at, expires_at, reauth_at, account_id`
 
 func scanSession(s scanner) (*Session, error) {
 	var (
@@ -31,7 +32,7 @@ func scanSession(s scanner) (*Session, error) {
 		created, seen, expires string
 		reauth                 sql.NullString
 	)
-	err := s.Scan(&x.IDHash, &x.LoginID, &x.ImpersonatorID, &x.MFAPassed, &x.IP, &x.UserAgent, &created, &seen, &expires, &reauth)
+	err := s.Scan(&x.IDHash, &x.LoginID, &x.ImpersonatorID, &x.MFAPassed, &x.IP, &x.UserAgent, &created, &seen, &expires, &reauth, &x.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -78,6 +79,11 @@ func (db *DB) PassSessionMFA(ctx context.Context, idHash []byte, now, expires ti
 // SetSessionReauth records a successful re-authentication.
 func (db *DB) SetSessionReauth(ctx context.Context, idHash []byte, t time.Time) error {
 	return execOne(ctx, db.W, `UPDATE sessions SET reauth_at = ? WHERE id_hash = ?`, FormatTime(t), idHash)
+}
+
+// SetSessionAccount sets the account a session works on ("" for the login's own).
+func (db *DB) SetSessionAccount(ctx context.Context, idHash []byte, accountID string) error {
+	return execOne(ctx, db.W, `UPDATE sessions SET account_id = ? WHERE id_hash = ?`, accountID, idHash)
 }
 
 // DeleteSession removes one session (logout).

@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/billing"
+	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -48,12 +50,27 @@ func (s *Server) storeOrder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	in.LinkLogin = s.signedInCustomer(r)
 	res, err := s.Billing.Place(ctx, client(r), in)
 	if err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusCreated, res)
 	return nil
+}
+
+// signedInCustomer is the customer's login when the store page is used while signed in, with the CSRF header that proves the page is
+// ours; "" otherwise. Their new account is then linked to that login (ADR-0207).
+func (s *Server) signedInCustomer(r *http.Request) string {
+	c, err := r.Cookie(s.cookieName)
+	if err != nil || c.Value == "" || !auth.CheckCSRF(c.Value, r.Header.Get("X-CSRF-Token")) {
+		return ""
+	}
+	p, err := s.Auth.Authenticate(r.Context(), c.Value)
+	if err != nil || p.Login.Role != store.RoleUser || p.Session.ImpersonatorID != "" {
+		return ""
+	}
+	return p.Login.ID
 }
 
 func (s *Server) storeOrderStatus(w http.ResponseWriter, r *http.Request) error {

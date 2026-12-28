@@ -126,6 +126,48 @@ func (s *Server) confirmEmail(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// myAccounts lists the hosting accounts a customer's login reaches (ADR-0207).
+func (s *Server) myAccounts(w http.ResponseWriter, r *http.Request) error {
+	list, err := s.Auth.MyAccounts(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": list})
+	return nil
+}
+
+func (s *Server) linkAccount(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	a, err := s.Auth.LinkAccount(r.Context(), client(r), principal(r), req.Username, req.Password)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, a)
+	return nil
+}
+
+func (s *Server) switchAccount(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Auth.SwitchAccount(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) unlinkAccount(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Auth.UnlinkAccount(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 type codeRequest struct {
 	Code string `json:"code"`
 }

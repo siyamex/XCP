@@ -609,6 +609,8 @@ type OrderInput struct {
 	Profile   *Profile `json:"profile,omitempty"` // the customer's billing details, for the invoice and its tax
 	Coupon    string   `json:"coupon,omitempty"`
 	Ref       string   `json:"ref,omitempty"` // an affiliate's code, from their link
+	// LinkLogin is the signed-in customer who ordered: the new account is linked to their login (ADR-0207). Set by the server only.
+	LinkLogin string `json:"-"`
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -699,9 +701,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: ch.TotalMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon, affiliate, seller_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
-			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon), referrer(ctx, tx, in.Ref), sellerOf(ctx)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon, affiliate, seller_id, link_login)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
+			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon), referrer(ctx, tx, in.Ref), sellerOf(ctx), in.LinkLogin); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
@@ -1078,6 +1080,11 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 	r.Logf("order %s became account %s", in.OrderID, a.ID)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, account_id = ?, password_sealed = NULL, detail = '' WHERE id = ?`, Active, a.ID, in.OrderID); err != nil {
+			return err
+		}
+		// Ordered while signed in as a customer: the new account is one more of theirs (ADR-0207).
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO login_accounts (login_id, account_id, created_at)
+			SELECT l.id, ?, ? FROM orders o JOIN logins l ON l.id = o.link_login AND l.role = 'user' WHERE o.id = ?`, a.ID, store.FormatTime(s.now()), in.OrderID); err != nil {
 			return err
 		}
 		// The account remembers who referred it, for commissions on its later payments.

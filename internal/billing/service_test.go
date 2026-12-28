@@ -1486,3 +1486,29 @@ func TestMailIsRetriedAndLogged(t *testing.T) {
 		t.Fatal(st, n, e)
 	}
 }
+
+// ADR-0207: an order placed while signed in as a customer becomes one more account of that customer's login.
+func TestOrderWhileSignedInLinksTheAccount(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx := context.Background()
+	now := store.FormatTime(time.Now())
+	for _, q := range []string{
+		`INSERT INTO accounts (id, username, uid, package_id, primary_domain, email, php_version, status, status_detail, created_at, updated_at) VALUES ('ACC0', 'first', 30000, 'PBIG', 'first.example', '', '', 'active', '', '` + now + `', '` + now + `')`,
+		`INSERT INTO accounts (id, username, uid, package_id, primary_domain, email, php_version, status, status_detail, created_at, updated_at) VALUES ('ACC1', 'made', 30001, 'PBIG', 'made.example', '', '', 'active', '', '` + now + `', '` + now + `')`,
+		`INSERT INTO logins (id, username, role, password_hash, status, email, account_id, created_at, updated_at) VALUES ('CUST', 'first', 'user', 'x', 'active', '', 'ACC0', '` + now + `', '` + now + `')`,
+	} {
+		if _, err := r.db.W.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := r.s.Place(ctx, auth.Client{}, OrderInput{PackageID: "PFREE", Email: "first@example.com", Username: "second", Domain: "second.example", Password: "a long enough password 1", LinkLogin: "CUST"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(res.ID, Active)
+	var n int
+	if err := r.db.R.QueryRow(`SELECT COUNT(*) FROM login_accounts WHERE login_id = 'CUST' AND account_id = 'ACC1'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("not linked: %d %v", n, err)
+	}
+}

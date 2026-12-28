@@ -9,6 +9,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { PointingText, type Pointing } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
+import { useMe } from "../auth";
 import { money } from "./BillingPage";
 import { InvoiceView } from "./InvoiceView";
 
@@ -45,11 +46,13 @@ export function StorePage() {
   useState(storeRef); // saves a ?ref= from the link once, on the first render
   const orderId = params.get("order") ?? params.get("invoice");
   const returned = params.get("paypal") === "1" ? "paypal" : params.get("canceled") === "1" ? "canceled" : params.get("paid") === "1" ? "paid" : "";
+  const me = useMe().data; // signed in, an order joins the customer's accounts (ADR-0207); this also sets the CSRF token it is sent with
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
       <div className="flex items-center justify-between"><BrandMark /><Link to="/login" className="text-sm text-blue-700 hover:underline dark:text-blue-400">{t("store.signIn")}</Link></div>
       <h1 className="text-3xl font-bold">{page?.title || t("store.title")}</h1>
       {page?.intro && <p className="text-slate-600 dark:text-slate-400">{page.intro}</p>}
+      {!orderId && me?.role === "user" && !me.sub_user && <Alert kind="info">{t("store.signedInAs", { user: me.username })}</Alert>}
       {orderId ? <Status id={orderId} returned={returned} /> : <Shop terms={page?.terms_url} />}
       <BrandFooter />
     </div>

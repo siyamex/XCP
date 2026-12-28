@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ExternalLink, LayoutGrid, LogOut, Menu, Monit
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "./LanguagePicker";
+import { AccountSwitcher } from "./AccountSwitcher";
 import { useLogout, useMe } from "../auth";
 import { BrandFooter, BrandMark, useBranding } from "../branding";
 import { cn } from "../lib/cn";
@@ -126,6 +127,7 @@ export function AppLayout() {
             <kbd className="hidden rounded-md border border-slate-300 px-1.5 text-[11px] sm:inline dark:border-slate-600">Ctrl K</kbd>
           </button>
           <span className="ml-auto" />
+          <AccountSwitcher />
           <LanguagePicker />
           <button type="button" title={t(`topbar.theme.${theme}`)} aria-label={t(`topbar.theme.${theme}`)}
             className="rounded-full border border-slate-200 p-2 text-amber-500 hover:bg-slate-50 dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-800"

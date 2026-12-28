@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../api/client";
 import { errorKey, useMe } from "../auth";
 import { PasskeysCard } from "./PasskeysCard";
+import { LinkedAccountsCard } from "../components/AccountSwitcher";
 import { TokensCard } from "./TokensCard";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
 import { PreferencesCard } from "./PreferencesCard";
@@ -240,6 +241,7 @@ export function SecurityPage() {
         <>
           <PreferencesCard />
           <EmailCard />
+          {me.role === "user" && !me.sub_user && <LinkedAccountsCard />}
           <TwoFactor enabled={me.totp_enabled} />
           <PasskeysCard />
           {!me.mfa_enrollment_required && <Sessions />}

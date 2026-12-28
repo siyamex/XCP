@@ -274,6 +274,51 @@ paths:
         "204": { description: The link is mailed. }
         "400": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /me/accounts:
+    get:
+      tags: [auth]
+      summary: The hosting accounts this customer's login reaches
+      description: "ADR-0207. Its own account and the ones it linked; current is the one this session works on. 403 for other roles."
+      operationId: listMyAccounts
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The accounts., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/LinkedAccount" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [auth]
+      summary: Link another hosting account of this customer
+      description: "ADR-0207. The other account's login and password prove it is theirs. 401 invalid_credentials for a wrong pair (also for an unknown username); 409 second_factor when that login uses two-factor sign-in."
+      operationId: linkMyAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [username, password], properties: { username: { type: string, maxLength: 64 }, password: { type: string, maxLength: 1024 } } } } }
+      responses:
+        "201": { description: Linked., content: { application/json: { schema: { $ref: "#/components/schemas/LinkedAccount" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /me/accounts/{id}/switch:
+    post:
+      tags: [auth]
+      summary: Work on another of the customer's accounts in this session
+      operationId: switchMyAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Switched. }
+        "404": { $ref: "#/components/responses/Problem" }
+  /me/accounts/{id}:
+    delete:
+      tags: [auth]
+      summary: Unlink an account; it and its own login stay
+      operationId: unlinkMyAccount
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Unlinked. }
+        "404": { $ref: "#/components/responses/Problem" }
   /me/reauth:
     post:
       tags: [me]
@@ -12363,6 +12408,15 @@ components:
         staff_areas: { type: array, items: { type: string }, description: "A staff login: an admin that may use only these areas of the admin's panel (ADM-RSL-07). Absent for a full admin." }
         features: { type: array, items: { type: string }, description: "A user login: the features its account's package allows (the menu leaves the rest out). Absent for other logins." }
 
+    LinkedAccount:
+      type: object
+      required: [id, username, domain, own, current]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        domain: { type: string }
+        own: { type: boolean, description: "The login's own account." }
+        current: { type: boolean, description: "The one this session works on." }
     EmailState:
       type: object
       required: [email, verified]

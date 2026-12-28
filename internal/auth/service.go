@@ -330,6 +330,13 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 	if !s.accountAllows(ctx, l) {
 		return nil, ErrUnauthenticated // the account is suspended: its sub-users wait, their sessions stay
 	}
+	if sess.AccountID != "" && sess.AccountID != l.AccountID && l.Role == store.RoleUser {
+		if s.linked(ctx, l.ID, sess.AccountID) {
+			l.AccountID = sess.AccountID // the session works on another account of this customer (ADR-0207)
+		} else {
+			_ = s.db.SetSessionAccount(ctx, sess.IDHash, "") // the link is gone: back to the login's own
+		}
+	}
 	if now := s.now(); now.Sub(sess.LastSeenAt) > time.Minute { // limit DB writes to one per minute
 		_ = s.db.TouchSession(ctx, sess.IDHash, now)
 		sess.LastSeenAt = now

@@ -67,6 +67,18 @@
     "confirm": "Confirm",
     "confirmed": "Your email address is confirmed."
   },
+  "linked": {
+    "title": "Your hosting accounts",
+    "help": "Have more than one hosting account with us? Link the others here with their own username and password, then pick one at the top of any page. Their own logins keep working.",
+    "own": "the one you signed in with",
+    "current": "open now",
+    "username": "The other account's username",
+    "password": "Its password",
+    "link": "Link it",
+    "unlink": "Unlink",
+    "confirmUnlink": "Unlink {{name}}? The account and its own login stay; you just no longer reach it from here.",
+    "switch": "Hosting account"
+  },
   "reset": {
     "title": "Reset your password",
     "help": "Enter your username or the email address of your login. If it is ours, we email you a link to choose a new password.",
@@ -2432,6 +2444,7 @@
     "changeHelp2": "A bigger plan on the same billing period can start now: you pay only the difference for the rest of this period. Any other change happens at your next renewal, and nothing is charged now."
   },
   "store": {
+    "signedInAs": "You are signed in as {{user}}: what you order here is added to your hosting accounts, and you can switch to it at the top of the control panel.",
     "acceptTerms": "By ordering you accept the",
     "terms": "terms",
     "domainTitle": "Find a domain",

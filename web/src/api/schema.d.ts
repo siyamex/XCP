@@ -214,6 +214,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hosting accounts this customer's login reaches
+         * @description ADR-0207. Its own account and the ones it linked; current is the one this session works on. 403 for other roles.
+         */
+        get: operations["listMyAccounts"];
+        put?: never;
+        /**
+         * Link another hosting account of this customer
+         * @description ADR-0207. The other account's login and password prove it is theirs. 401 invalid_credentials for a wrong pair (also for an unknown username); 409 second_factor when that login uses two-factor sign-in.
+         */
+        post: operations["linkMyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounts/{id}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Work on another of the customer's accounts in this session */
+        post: operations["switchMyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink an account; it and its own login stay */
+        delete: operations["unlinkMyAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/reauth": {
         parameters: {
             query?: never;
@@ -11371,6 +11429,15 @@ export interface components {
             /** @description A user login: the features its account's package allows (the menu leaves the rest out). Absent for other logins. */
             features?: string[];
         };
+        LinkedAccount: {
+            id: string;
+            username: string;
+            domain: string;
+            /** @description The login's own account. */
+            own: boolean;
+            /** @description The one this session works on. */
+            current: boolean;
+        };
         EmailState: {
             email: string;
             /** @description A link mailed to it was opened. */
@@ -13679,6 +13746,102 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    listMyAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LinkedAccount"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    linkMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Linked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedAccount"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    switchMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    unlinkMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
         };
     };
     reauth: {
