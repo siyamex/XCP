@@ -27,6 +27,12 @@ type Registrar interface {
 	Transfer(ctx context.Context, domain string, years int, authCode string, contact Profile, email string) error
 	Nameservers(ctx context.Context, domain string) ([]string, error)
 	SetNameservers(ctx context.Context, domain string, nameservers []string) error
+	// ADR-0223: what the registrar has, the transfer lock, privacy, the transfer code, and the holder.
+	Info(ctx context.Context, domain string) (DomainInfo, error)
+	SetLock(ctx context.Context, domain string, on bool) error
+	SetPrivacy(ctx context.Context, domain string, on bool, email string) error
+	AuthCode(ctx context.Context, domain string) (string, error) // errByHand when the API has no way
+	SetContact(ctx context.Context, domain string, contact Profile, email string) error
 }
 
 // Namecheap's API addresses; tests point registrarAPI elsewhere.
@@ -194,6 +200,25 @@ type namecheapResponse struct {
 	DNSSet struct {
 		Updated string `xml:"Updated,attr"`
 	} `xml:"CommandResponse>DomainDNSSetCustomResult"`
+	Info struct { // ADR-0223
+		Status  string `xml:"Status,attr"`
+		Expired string `xml:"DomainDetails>ExpiredDate"`
+		Guard   struct {
+			Enabled string `xml:"Enabled,attr"`
+			ID      string `xml:"ID"`
+		} `xml:"Whoisguard"`
+	} `xml:"CommandResponse>DomainGetInfoResult"`
+	Lock struct {
+		Status string `xml:"RegistrarLockStatus,attr"`
+	} `xml:"CommandResponse>DomainGetRegistrarLockResult"`
+	SetLock  namecheapOK `xml:"CommandResponse>DomainSetRegistrarLockResult"`
+	GuardOn  namecheapOK `xml:"CommandResponse>WhoisguardEnableResult"`
+	GuardOff namecheapOK `xml:"CommandResponse>WhoisguardDisableResult"`
+	Contacts namecheapOK `xml:"CommandResponse>DomainSetContactResult"`
+}
+
+type namecheapOK struct {
+	OK string `xml:"IsSuccess,attr"`
 }
 
 func (n *namecheap) call(ctx context.Context, command string, f url.Values) (namecheapResponse, error) {
@@ -241,28 +266,7 @@ func (n *namecheap) Register(ctx context.Context, domain string, years int, p Pr
 	if len(ns) > 0 {
 		f.Set("Nameservers", strings.Join(ns, ","))
 	}
-	first, last, _ := strings.Cut(p.Name, " ")
-	if last = strings.TrimSpace(last); last == "" {
-		last = first
-	}
-	region := p.Region
-	if region == "" {
-		region = p.City
-	}
-	for _, role := range []string{"Registrant", "Tech", "Admin", "AuxBilling"} {
-		f.Set(role+"FirstName", first)
-		f.Set(role+"LastName", last)
-		f.Set(role+"Address1", p.Address)
-		f.Set(role+"City", p.City)
-		f.Set(role+"StateProvince", region)
-		f.Set(role+"PostalCode", p.Postcode)
-		f.Set(role+"Country", p.Country)
-		f.Set(role+"Phone", p.Phone)
-		f.Set(role+"EmailAddress", email)
-		if p.Company != "" {
-			f.Set(role+"OrganizationName", p.Company)
-		}
-	}
+	contactFields(f, p, email)
 	res, err := n.call(ctx, "namecheap.domains.create", f)
 	if err != nil {
 		return err

@@ -363,6 +363,44 @@ func (s *Server) getDomainNameservers(w http.ResponseWriter, r *http.Request) er
 	return nil
 }
 
+func (s *Server) putDomainProtection(w http.ResponseWriter, r *http.Request) error {
+	var in billing.DomainProtection
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.SetDomainProtection(r.Context(), client(r), principal(r), r.PathValue("domain"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) domainAuthCode(w http.ResponseWriter, r *http.Request) error {
+	code, err := s.Billing.DomainAuthCode(r.Context(), client(r), principal(r), r.PathValue("domain"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]string{"auth_code": code})
+	return nil
+}
+
+func (s *Server) putDomainContact(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Contact billing.Profile `json:"contact"`
+		Email   string          `json:"email"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Billing.SetDomainContact(r.Context(), client(r), principal(r), r.PathValue("domain"), in.Contact, in.Email); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) putDomainNameservers(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Nameservers []string `json:"nameservers"`

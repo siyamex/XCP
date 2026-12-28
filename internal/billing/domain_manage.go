@@ -204,24 +204,12 @@ func (s *Service) MyDomains(ctx context.Context, p *auth.Principal) ([]DomainReg
 	if p == nil || p.Login == nil || p.Login.Role != store.RoleUser {
 		return nil, apperr.ErrForbidden
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT domain, email, account_id, registrar, status, registered_at, expires_at FROM domain_registrations d
+	rows, err := s.db.R.QueryContext(ctx, `SELECT `+registrationCols+` FROM domain_registrations d
 		WHERE (account_id <> '' AND account_id = ?)
 		   OR EXISTS (SELECT 1 FROM logins l WHERE l.id = ? AND l.email_verified_at IS NOT NULL AND l.email <> '' AND lower(l.email) = lower(d.email))
 		ORDER BY expires_at, domain`, p.Login.AccountID, p.Login.ID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DomainRegistration{}
-	for rows.Next() {
-		var d DomainRegistration
-		var reg, exp string
-		if err := rows.Scan(&d.Domain, &d.Email, &d.AccountID, &d.Registrar, &d.Status, &reg, &exp); err != nil {
-			return nil, err
-		}
-		d.RegisteredAt, _ = store.ParseTime(reg)
-		d.ExpiresAt, _ = store.ParseTime(exp)
-		out = append(out, d)
-	}
-	return out, rows.Err()
+	return scanRegistrations(rows)
 }

@@ -2470,6 +2470,18 @@
     "confirm": "Remove this card? Your invoices will then be paid by hand.",
     "autoCharge": "Save customers' cards at Stripe checkout and charge their invoices on the due date (retried 3 and 7 days later)"
   },
+  "domainCtl": {
+    "locked": "Transfer lock (refuse moves to another registrar)",
+    "privacy": "Hide the holder's details from WHOIS",
+    "authCode": "Show transfer code",
+    "changeHolder": "Change holder",
+    "holderHelp": "The domain holder at the registrar. Phone as +country code, a dot, the number: +1.5555551234. Country as two letters: US, GB.",
+    "saveHolder": "Save holder",
+    "cancel": "Cancel",
+    "holderSaved": "The holder was changed at the registrar.",
+    "syncFailed": "registrar check failed",
+    "f": { "name": "Name", "company": "Company", "address": "Street address", "city": "City", "region": "State or region", "postcode": "Postcode", "country": "Country", "phone": "Phone", "email": "Email" }
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

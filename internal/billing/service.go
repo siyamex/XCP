@@ -1321,6 +1321,9 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		if err := s.orderExtras(ctx, tx, in.OrderID, a.ID, o.Addons); err != nil {
 			return err
 		}
+		if err := s.saveCard(ctx, tx, in.OrderID); err != nil { // the card its checkout saved, now that there is an account (ADR-0222)
+			return err
+		}
 		if o.Cycle == "once" {
 			return nil
 		}
@@ -1339,7 +1342,6 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		err = s.accts.ApplyNow(ctx, a.ID)
 	}
 	if err == nil {
-		s.saveCard(ctx, in.OrderID) // the card its checkout saved, now that there is an account to keep it for
 		s.notify(ctx, o.Email, "hosting_ready", kv("invoice_id", in.OrderID, "package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
 	}
 	return map[string]string{"account_id": a.ID}, err

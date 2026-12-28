@@ -116,21 +116,24 @@ func (s *Service) rememberCard(ctx context.Context, orderID, customer, paymentIn
 		s.log.Warn("saved card", "order", orderID, "error", err)
 		return
 	}
-	s.saveCard(ctx, orderID)
+	if err := s.saveCard(ctx, s.db.W, orderID); err != nil {
+		s.log.Warn("saved card", "order", orderID, "error", err)
+	}
 }
 
 // saveCard moves the card an order's checkout saved onto its account; before the account is made it does nothing, and the
 // provisioning calls it again.
-func (s *Service) saveCard(ctx context.Context, orderID string) {
-	_, err := s.db.W.ExecContext(ctx, `INSERT INTO saved_cards (account_id, seller_id, customer, method, brand, last4, exp, created_at)
+func (s *Service) saveCard(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, orderID string,
+) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO saved_cards (account_id, seller_id, customer, method, brand, last4, exp, created_at)
 		SELECT o.account_id, o.seller_id, json_extract(o.card, '$.customer'), json_extract(o.card, '$.method'), json_extract(o.card, '$.brand'),
 			json_extract(o.card, '$.last4'), json_extract(o.card, '$.exp'), ?
 		FROM orders o WHERE o.id = ? AND o.account_id <> '' AND o.card <> ''
 		ON CONFLICT (account_id) DO UPDATE SET seller_id = excluded.seller_id, customer = excluded.customer, method = excluded.method,
 			brand = excluded.brand, last4 = excluded.last4, exp = excluded.exp, created_at = excluded.created_at`, store.FormatTime(s.now()), orderID)
-	if err != nil {
-		s.log.Warn("saved card", "order", orderID, "error", err)
-	}
+	return err
 }
 
 // autoCharge charges the open invoices of the store's accounts with a saved card: on the due date, then twice more.

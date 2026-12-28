@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -37,6 +38,24 @@ func fakeNamecheap(t *testing.T) (*httptest.Server, func() []url.Values) {
 		d := req.PostForm.Get("DomainName")
 		if len(d) > 7 && d[:7] == "refused" {
 			fmt.Fprint(w, `<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="2033409">Domain is not available</Error></Errors></ApiResponse>`)
+			return
+		}
+		ok := `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse>%s</CommandResponse></ApiResponse>`
+		switch cmd := req.PostForm.Get("Command"); {
+		case strings.HasPrefix(d, "sync") && cmd == "namecheap.domains.getInfo": // ADR-0223, only for domains named sync...
+			fmt.Fprintf(w, ok, `<DomainGetInfoResult Status="Ok" DomainName="x"><DomainDetails><ExpiredDate>06/30/2031</ExpiredDate></DomainDetails><Whoisguard Enabled="False"><ID>77</ID></Whoisguard></DomainGetInfoResult>`)
+			return
+		case strings.HasPrefix(d, "sync") && cmd == "namecheap.domains.getRegistrarLock":
+			fmt.Fprintf(w, ok, `<DomainGetRegistrarLockResult Domain="x" RegistrarLockStatus="true"/>`)
+			return
+		case cmd == "namecheap.domains.setRegistrarLock":
+			fmt.Fprintf(w, ok, `<DomainSetRegistrarLockResult Domain="x" IsSuccess="true"/>`)
+			return
+		case cmd == "namecheap.whoisguard.enable":
+			fmt.Fprintf(w, ok, `<WhoisguardEnableResult DomainName="x" IsSuccess="true"/>`)
+			return
+		case cmd == "namecheap.domains.setContacts":
+			fmt.Fprintf(w, ok, `<DomainSetContactResult Domain="x" IsSuccess="true"/>`)
 			return
 		}
 		switch req.PostForm.Get("Command") {
@@ -143,7 +162,7 @@ func TestDomainRegistrar(t *testing.T) {
 		t.Fatalf("%s %v", due, err)
 	}
 	r.payByStripe(ren, 1200)
-	if got = calls(); len(got) != 2 || got[1].Get("Command") != "namecheap.domains.renew" || got[1].Get("Years") != "1" {
+	if got = calls(); got[len(got)-1].Get("Command") != "namecheap.domains.renew" || got[len(got)-1].Get("Years") != "1" { // after the daily checks (ADR-0223)
 		t.Fatalf("calls: %v", got)
 	}
 	regs, _ = r.s.DomainRegistrations(ctx, r.admin)

@@ -3065,6 +3065,48 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /billing/domain-registrations/{domain}/protection:
+    put:
+      tags: [server]
+      summary: Switch a domain's transfer lock and privacy at the registrar (admin only)
+      description: "ADR-0223. A field left out is not changed. 404 and 409 as for the name servers."
+      operationId: setDomainProtection
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { locked: { type: boolean }, privacy: { type: boolean } } } } } }
+      responses:
+        "200": { description: The domain., content: { application/json: { schema: { $ref: "#/components/schemas/DomainRegistration" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/domain-registrations/{domain}/auth-code:
+    post:
+      tags: [server]
+      summary: The code that moves the domain to another registrar (admin only)
+      description: "ADR-0223. Asked of the registrar each time and recorded in the audit log. 409 by_hand when the registrar's API cannot give it."
+      operationId: getDomainAuthCode
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The code., content: { application/json: { schema: { type: object, required: [auth_code], properties: { auth_code: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/domain-registrations/{domain}/contact:
+    put:
+      tags: [server]
+      summary: Change the domain's holder (the WHOIS contact) at the registrar (admin only)
+      description: "ADR-0223. The registrar's rules: name, street address, city, postcode, country and a phone like +1.5555551234."
+      operationId: setDomainContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [contact, email], properties: { contact: { $ref: "#/components/schemas/BillingProfile" }, email: { type: string } } } } } }
+      responses:
+        "204": { description: Changed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /me/billing/domains/{domain}/nameservers:
     get:
       tags: [server]
@@ -3088,6 +3130,48 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [nameservers], properties: { nameservers: { type: array, items: { type: string }, minItems: 2, maxItems: 12 } } } } } }
       responses:
         "200": { description: The name servers., content: { application/json: { schema: { type: object, required: [nameservers], properties: { nameservers: { type: array, items: { type: string } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/domains/{domain}/protection:
+    put:
+      tags: [server]
+      summary: Switch a domain's transfer lock and privacy at the registrar (the owning customer)
+      description: "ADR-0223. A field left out is not changed. 404 and 409 as for the name servers."
+      operationId: setMyDomainProtection
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { locked: { type: boolean }, privacy: { type: boolean } } } } } }
+      responses:
+        "200": { description: The domain., content: { application/json: { schema: { $ref: "#/components/schemas/DomainRegistration" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/domains/{domain}/auth-code:
+    post:
+      tags: [server]
+      summary: The code that moves the domain to another registrar (the owning customer)
+      description: "ADR-0223. Asked of the registrar each time and recorded in the audit log. 409 by_hand when the registrar's API cannot give it."
+      operationId: getMyDomainAuthCode
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The code., content: { application/json: { schema: { type: object, required: [auth_code], properties: { auth_code: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/domains/{domain}/contact:
+    put:
+      tags: [server]
+      summary: Change the domain's holder (the WHOIS contact) at the registrar (the owning customer)
+      description: "ADR-0223. The registrar's rules: name, street address, city, postcode, country and a phone like +1.5555551234."
+      operationId: setMyDomainContact
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [contact, email], properties: { contact: { $ref: "#/components/schemas/BillingProfile" }, email: { type: string } } } } } }
+      responses:
+        "204": { description: Changed. }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -12181,6 +12265,11 @@ components:
         status: { type: string, enum: [active, expired] }
         registered_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
+        reg_status: { type: string, description: "ADR-0223. The registrar's status, from the daily check." }
+        locked: { type: boolean }
+        privacy: { type: boolean }
+        synced_at: { type: string, format: date-time }
+        sync_error: { type: string }
     BillingSettingsInput:
       type: object
       additionalProperties: false

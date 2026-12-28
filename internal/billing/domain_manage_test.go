@@ -184,9 +184,12 @@ func TestRegistrarBridge(t *testing.T) {
 	if ns, err := reg.Nameservers(ctx, "a.com"); err != nil || len(ns) != 2 {
 		t.Fatal(ns, err)
 	}
+	if err := reg.SetLock(ctx, "a.com", true); err != nil { // ADR-0223
+		t.Fatal(err)
+	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(got) != 2 || got[0]["action"] != "transfer" || got[0]["auth_code"] != "code-1" || got[1]["action"] != "get_nameservers" {
+	if len(got) != 3 || got[0]["action"] != "transfer" || got[0]["auth_code"] != "code-1" || got[1]["action"] != "get_nameservers" || got[2]["action"] != "set_lock" || got[2]["locked"] != true {
 		t.Fatalf("%v", got)
 	}
 }

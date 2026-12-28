@@ -528,6 +528,9 @@ const domainNoticeDays = 30
 // domainRenewals marks domains past their end as expired and raises the renewal invoice of each domain that ends within domainNoticeDays,
 // once per period (the invoice is due the day the domain ends).
 func (s *Service) domainRenewals(ctx context.Context, r jobs.Reporter) (int, error) {
+	if err := s.domainSync(ctx, r); err != nil { // the registrar's end dates first, so a domain renewed elsewhere is not invoiced
+		return 0, err
+	}
 	now := s.now()
 	if _, err := s.db.W.ExecContext(ctx, `UPDATE domain_registrations SET status = 'expired' WHERE status = 'active' AND expires_at < ?`, store.FormatTime(now)); err != nil {
 		return 0, err
@@ -618,6 +621,33 @@ type DomainRegistration struct {
 	Status       string    `json:"status"`    // active or expired
 	RegisteredAt time.Time `json:"registered_at"`
 	ExpiresAt    time.Time `json:"expires_at"`
+	// ADR-0223: as the registrar last said, checked daily; SyncError when it could not be asked.
+	RegStatus string     `json:"reg_status"`
+	Locked    bool       `json:"locked"`
+	Privacy   bool       `json:"privacy"`
+	SyncedAt  *time.Time `json:"synced_at,omitempty"`
+	SyncError string     `json:"sync_error,omitempty"`
+}
+
+const registrationCols = `domain, email, account_id, registrar, status, registered_at, expires_at, reg_status, locked, privacy, COALESCE(synced_at, ''), sync_error`
+
+func scanRegistrations(rows *sql.Rows) ([]DomainRegistration, error) {
+	defer rows.Close()
+	out := []DomainRegistration{}
+	for rows.Next() {
+		var d DomainRegistration
+		var reg, exp, synced string
+		if err := rows.Scan(&d.Domain, &d.Email, &d.AccountID, &d.Registrar, &d.Status, &reg, &exp, &d.RegStatus, &d.Locked, &d.Privacy, &synced, &d.SyncError); err != nil {
+			return nil, err
+		}
+		d.RegisteredAt, _ = store.ParseTime(reg)
+		d.ExpiresAt, _ = store.ParseTime(exp)
+		if t, err := store.ParseTime(synced); err == nil {
+			d.SyncedAt = &t
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 // DomainRegistrations lists the domains sold here, those ending soonest first, for the admin.
@@ -625,21 +655,9 @@ func (s *Service) DomainRegistrations(ctx context.Context, p *auth.Principal) ([
 	if err := admin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT domain, email, account_id, registrar, status, registered_at, expires_at FROM domain_registrations ORDER BY expires_at, domain`)
+	rows, err := s.db.R.QueryContext(ctx, `SELECT `+registrationCols+` FROM domain_registrations ORDER BY expires_at, domain`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DomainRegistration{}
-	for rows.Next() {
-		var d DomainRegistration
-		var reg, exp string
-		if err := rows.Scan(&d.Domain, &d.Email, &d.AccountID, &d.Registrar, &d.Status, &reg, &exp); err != nil {
-			return nil, err
-		}
-		d.RegisteredAt, _ = store.ParseTime(reg)
-		d.ExpiresAt, _ = store.ParseTime(exp)
-		out = append(out, d)
-	}
-	return out, rows.Err()
+	return scanRegistrations(rows)
 }

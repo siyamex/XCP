@@ -3072,6 +3072,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/domain-registrations/{domain}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a domain's transfer lock and privacy at the registrar (admin only)
+         * @description ADR-0223. A field left out is not changed. 404 and 409 as for the name servers.
+         */
+        put: operations["setDomainProtection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/domain-registrations/{domain}/auth-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The code that moves the domain to another registrar (admin only)
+         * @description ADR-0223. Asked of the registrar each time and recorded in the audit log. 409 by_hand when the registrar's API cannot give it.
+         */
+        post: operations["getDomainAuthCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/domain-registrations/{domain}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the domain's holder (the WHOIS contact) at the registrar (admin only)
+         * @description ADR-0223. The registrar's rules: name, street address, city, postcode, country and a phone like +1.5555551234.
+         */
+        put: operations["setDomainContact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/domains/{domain}/nameservers": {
         parameters: {
             query?: never;
@@ -3089,6 +3149,66 @@ export interface paths {
          * @description ADR-0211. 2 to 12 host names. Same answers as the GET.
          */
         put: operations["setMyDomainNameservers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/domains/{domain}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a domain's transfer lock and privacy at the registrar (the owning customer)
+         * @description ADR-0223. A field left out is not changed. 404 and 409 as for the name servers.
+         */
+        put: operations["setMyDomainProtection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/domains/{domain}/auth-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The code that moves the domain to another registrar (the owning customer)
+         * @description ADR-0223. Asked of the registrar each time and recorded in the audit log. 409 by_hand when the registrar's API cannot give it.
+         */
+        post: operations["getMyDomainAuthCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/domains/{domain}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the domain's holder (the WHOIS contact) at the registrar (the owning customer)
+         * @description ADR-0223. The registrar's rules: name, street address, city, postcode, country and a phone like +1.5555551234.
+         */
+        put: operations["setMyDomainContact"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11384,6 +11504,13 @@ export interface components {
             registered_at: string;
             /** Format: date-time */
             expires_at: string;
+            /** @description ADR-0223. The registrar's status, from the daily check. */
+            reg_status?: string;
+            locked?: boolean;
+            privacy?: boolean;
+            /** Format: date-time */
+            synced_at?: string;
+            sync_error?: string;
         };
         BillingSettingsInput: {
             stripe_key?: string;
@@ -19530,6 +19657,96 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    setDomainProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locked?: boolean;
+                    privacy?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The domain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRegistration"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getDomainAuthCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth_code: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setDomainContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    contact: components["schemas"]["BillingProfile"];
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getMyDomainNameservers: {
         parameters: {
             query?: never;
@@ -19584,6 +19801,96 @@ export interface operations {
                         nameservers: string[];
                     };
                 };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setMyDomainProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locked?: boolean;
+                    privacy?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The domain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainRegistration"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMyDomainAuthCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth_code: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setMyDomainContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    contact: components["schemas"]["BillingProfile"];
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

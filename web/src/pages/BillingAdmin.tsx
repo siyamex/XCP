@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
-import { NameserversEditor } from "../components/Nameservers";
+import { DomainControls, NameserversEditor } from "../components/Nameservers";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
@@ -450,10 +450,10 @@ export function DomainRegistrationsCard() {
                 <td className="py-2 font-medium">{d.domain}{d.status === "expired" && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("registrar.expired")}</span>}</td>
                 <td className="py-2">{d.email}</td>
                 <td className="py-2">{d.registrar || t("registrar.byHand")}</td>
-                <td className="py-2">{fmtDate(d.expires_at)}</td>
+                <td className="py-2">{fmtDate(d.expires_at)}{d.sync_error && <span className="block text-xs text-red-600" title={d.sync_error}>{t("domainCtl.syncFailed")}</span>}</td>
                 <td className="py-2 text-right">{d.registrar && <Button variant="ghost" aria-expanded={open === d.domain} onClick={() => setOpen(open === d.domain ? "" : d.domain)}>{t("nameservers.edit")}</Button>}</td>
               </tr>,
-              open === d.domain && <tr key={`${d.domain}-ns`}><td colSpan={5} className="pb-3"><NameserversEditor domain={d.domain} mine={false} /></td></tr>,
+              open === d.domain && <tr key={`${d.domain}-ns`}><td colSpan={5} className="pb-3"><NameserversEditor domain={d.domain} mine={false} /><DomainControls domain={d.domain} mine={false} locked={d.locked} privacy={d.privacy} /></td></tr>,
             ])}
             {q.data.items.length === 0 && <tr><td colSpan={5} className="py-3 text-slate-500">{t("registrar.none")}</td></tr>}
           </tbody>
