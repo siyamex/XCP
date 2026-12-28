@@ -62,11 +62,13 @@ import { RootTerminalPage } from "./pages/RootTerminalPage";
 import { JobsPage, ServicesPage, SessionsPage } from "./pages/ServerPages";
 import { StatsPage } from "./pages/StatsPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 
 const rootRoute = createRootRoute({ component: () => <><BrandingEffects /><Outlet /></> });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
 const resetRoute = createRoute({ getParentRoute: () => rootRoute, path: "/reset-password", component: ResetPasswordPage });
+const verifyEmailRoute = createRoute({ getParentRoute: () => rootRoute, path: "/verify-email", component: VerifyEmailPage });
 const supportRoute = createRoute({ getParentRoute: () => rootRoute, path: "/support/$token", component: SupportRedeemPage });
 const storeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/store", component: StorePage });
 const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/archives/$address", component: PublicArchivePage });
@@ -141,6 +143,7 @@ const sessionsRoute = createRoute({ getParentRoute: () => appRoute, path: "/sess
 const routeTree = rootRoute.addChildren([
   loginRoute,
   resetRoute,
+  verifyEmailRoute,
   storeRoute,
   archiveRoute,
   supportRoute,

@@ -17,6 +17,40 @@ function ErrorAlert({ error }: { error: unknown }) {
   return <Alert>{detail ?? t(`errors.${errorKey(error)}`, { defaultValue: t("errors.unknown") })}</Alert>;
 }
 
+/** The login's email address: confirm it, or change it with the password; a new one counts once its link is opened (ADR-0206). */
+function EmailCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["my-email"], queryFn: () => unwrap(api.GET("/me/email")) });
+  const [f, setF] = useState({ email: "", password: "" });
+  const [sent, setSent] = useState("");
+  const check = useMutation({ mutationFn: () => unwrap(api.POST("/me/email/check")), onSuccess: () => setSent(q.data?.email ?? "") });
+  const change = useMutation({
+    mutationFn: () => unwrap(api.PUT("/me/email", { body: f })),
+    onSuccess: () => { setSent(f.email); setF({ email: "", password: "" }); void qc.invalidateQueries({ queryKey: ["my-email"] }); },
+  });
+  const st = q.data;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("myEmail.title")}</CardTitle>
+      {st && (
+        <p className="text-sm">
+          {st.email ? <><span className="font-medium">{st.email}</span> · {st.verified ? t("myEmail.verified") : t("myEmail.unverified")}</> : t("myEmail.none")}
+          {st.pending && <span className="block text-slate-500">{t("myEmail.pending", { email: st.pending })}</span>}
+        </p>
+      )}
+      {sent && <Alert kind="success">{t("myEmail.sent", { email: sent })}</Alert>}
+      <ErrorAlert error={check.error ?? change.error} />
+      {st?.email && !st.verified && <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>{t("myEmail.sendCheck")}</Button>}
+      <form className="grid gap-3 sm:grid-cols-3 sm:items-end" onSubmit={(e) => { e.preventDefault(); change.mutate(); }}>
+        <Field id="em-new" label={t("myEmail.new")}><Input id="em-new" type="email" required maxLength={254} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field id="em-pw" label={t("myEmail.password")}><Input id="em-pw" type="password" autoComplete="current-password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+        <Button type="submit" disabled={change.isPending}>{t("myEmail.change")}</Button>
+      </form>
+    </Card>
+  );
+}
+
 function ChangePassword({ forced }: { forced: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -205,6 +239,7 @@ export function SecurityPage() {
       {!me.must_change_password && (
         <>
           <PreferencesCard />
+          <EmailCard />
           <TwoFactor enabled={me.totp_enabled} />
           <PasskeysCard />
           {!me.mfa_enrollment_required && <Sessions />}

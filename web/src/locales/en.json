@@ -52,6 +52,21 @@
     "back": "Use another account",
     "forgot": "Forgot your password?"
   },
+  "myEmail": {
+    "title": "Email address",
+    "verified": "confirmed",
+    "unverified": "not confirmed yet",
+    "none": "This login has no email address. Add one so you can reset your password yourself.",
+    "pending": "Changing to {{email}}: open the link we mailed there.",
+    "sent": "A link is on its way to {{email}}. It works for a day.",
+    "sendCheck": "Email me a link to confirm it",
+    "new": "New email address",
+    "password": "Your password",
+    "change": "Change",
+    "confirmTitle": "Confirm your email address",
+    "confirm": "Confirm",
+    "confirmed": "Your email address is confirmed."
+  },
   "reset": {
     "title": "Reset your password",
     "help": "Enter your username or the email address of your login. If it is ours, we email you a link to choose a new password.",

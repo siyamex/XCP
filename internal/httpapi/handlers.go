@@ -76,6 +76,56 @@ func (s *Server) confirmReset(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// myEmail is the login's address and whether it was confirmed (ADR-0206).
+func (s *Server) myEmail(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Auth.Email(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, st)
+	return nil
+}
+
+// changeEmail mails a link to the new address; it takes effect when the link is opened.
+func (s *Server) changeEmail(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if err := s.Auth.ChangeEmail(r.Context(), client(r), principal(r), req.Password, req.Email); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// checkEmail mails a link that confirms the current address.
+func (s *Server) checkEmail(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Auth.SendEmailCheck(r.Context(), client(r), principal(r)); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// confirmEmail opens a check link.
+func (s *Server) confirmEmail(w http.ResponseWriter, r *http.Request) error {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if err := s.Auth.VerifyEmail(r.Context(), client(r), req.Token); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 type codeRequest struct {
 	Code string `json:"code"`
 }

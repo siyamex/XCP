@@ -162,6 +162,21 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /auth/email/confirm:
+    post:
+      tags: [auth]
+      summary: Open an email check link
+      description: "ADR-0206. The address the link was mailed to becomes the login's, confirmed. 400 invalid_token when it is wrong, used or older than a day."
+      operationId: confirmEmail
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [token], properties: { token: { type: string, maxLength: 200 } } } } }
+      responses:
+        "204": { description: Confirmed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /auth/2fa/verify:
     post:
       tags: [auth]
@@ -226,6 +241,39 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /me/email:
+    get:
+      tags: [auth]
+      summary: The login's email address and whether it was confirmed
+      operationId: getMyEmail
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The address., content: { application/json: { schema: { $ref: "#/components/schemas/EmailState" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [auth]
+      summary: Change the login's email address
+      description: "ADR-0206. Needs the current password. Mails a link to the new address; it becomes the login's only when the link is opened, within a day. 429 after three links in an hour."
+      operationId: changeMyEmail
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [email, password], properties: { email: { type: string, maxLength: 254 }, password: { type: string, maxLength: 1024 } } } } }
+      responses:
+        "204": { description: The link is mailed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /me/email/check:
+    post:
+      tags: [auth]
+      summary: Mail a link that confirms the current address
+      operationId: checkMyEmail
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: The link is mailed. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /me/reauth:
     post:
       tags: [me]
@@ -12314,6 +12362,14 @@ components:
         permissions: { type: array, items: { type: string }, description: "A sub-user's areas" }
         staff_areas: { type: array, items: { type: string }, description: "A staff login: an admin that may use only these areas of the admin's panel (ADM-RSL-07). Absent for a full admin." }
         features: { type: array, items: { type: string }, description: "A user login: the features its account's package allows (the menu leaves the rest out). Absent for other logins." }
+
+    EmailState:
+      type: object
+      required: [email, verified]
+      properties:
+        email: { type: string }
+        verified: { type: boolean, description: "A link mailed to it was opened." }
+        pending: { type: string, description: "A new address waiting for its link to be opened." }
 
     Session:
       type: object
