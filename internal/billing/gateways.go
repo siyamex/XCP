@@ -165,7 +165,17 @@ func (s *Service) callGateway(ctx context.Context, id string, in map[string]any,
 	if err != nil {
 		return err
 	}
-	return s.postSigned(ctx, s.gatewayClient(ctx), g.Name, g.URL, secret, in, out)
+	err = s.postSigned(ctx, s.gatewayClient(ctx), g.Name, g.URL, secret, in, out)
+	action, _ := in["action"].(string)
+	order, _ := in["invoice"].(string)
+	detail := "ok"
+	if err != nil {
+		detail = err.Error()
+	} else if b, mErr := json.Marshal(out); mErr == nil {
+		detail = string(b)
+	}
+	s.gwLog(ctx, id, "out", action, order, err == nil, detail, "")
+	return err
 }
 
 // postSigned posts JSON signed with the secret to a bridge and reads its JSON answer; name is the bridge in error messages.
@@ -257,6 +267,14 @@ func (s *Service) GatewayCallback(ctx context.Context, c auth.Client, gw string,
 	}
 	if err := VerifySignature(secret, body, sig, s.now()); err != nil {
 		return err
+	}
+	s.gwLog(ctx, gw, "in", "callback", ev.Invoice, true, string(body), "")
+	if ev.Status == "failed" && ev.EventID != "" {
+		var reason struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.Unmarshal(body, &reason)
+		s.paymentFailed(ctx, gw, ev.Invoice, "gw:"+gw+":"+ev.EventID, truncate(reason.Reason, 200))
 	}
 	if ev.Status != "paid" {
 		return nil // pending, failed: the invoice stays unpaid

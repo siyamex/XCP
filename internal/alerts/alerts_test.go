@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -551,5 +552,32 @@ func TestStoreAlerts(t *testing.T) {
 		if strings.HasPrefix(k, "store/") {
 			t.Fatalf("%s is still open", k)
 		}
+	}
+}
+
+func TestFailedJobAlerts(t *testing.T) {
+	e := newEnv(t)
+	at := store.FormatTime(e.now.Add(-time.Hour))
+	old := store.FormatTime(e.now.Add(-48 * time.Hour))
+	for i, row := range []struct{ kind, status, when, err string }{
+		{"billing.mail", "failed", at, "smtp: connection refused"},
+		{"billing.mail", "failed", at, "smtp: connection refused"},
+		{"backup.copy", "failed", old, "too old to count"},
+		{"backup.copy", "succeeded", at, ""},
+	} {
+		if _, err := e.db.W.ExecContext(ctx, `INSERT INTO jobs (id, kind, status, run_after, created_at, finished_at, error) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			fmt.Sprint("J", i), row.kind, row.status, row.when, row.when, row.when, row.err); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.check(t)
+	e.check(t)
+	open := e.open(t)
+	a, ok := open["job_failed/billing.mail"]
+	if !ok || !strings.Contains(a.Subject, "2 billing.mail") || !strings.Contains(a.Detail, "connection refused") {
+		t.Fatalf("%+v", open)
+	}
+	if _, ok := open["job_failed/backup.copy"]; ok {
+		t.Fatal("an old or succeeded job opened an alert")
 	}
 }

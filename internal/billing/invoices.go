@@ -608,7 +608,7 @@ func (s *Service) remindInvoices(ctx context.Context) (int, error) {
 			subject, body = "Invoice overdue", fmt.Sprintf("Your invoice of %s was due on %s and is not paid yet.", money(x.amount, x.cur), due.Format("2 January 2006"))
 		}
 		body += "\n\nPay it at " + s.payURL(ctx, x.id) + fmt.Sprintf("\n\nHosting that is not paid %d days after its due date is suspended until it is.\n", grace)
-		s.notify(ctx, x.email, subject, body)
+		s.notify(ctx, x.email, "invoice_reminder", kv("amount", money(x.amount, x.cur), "due", due.Format("2 January 2006"), "pay_url", s.payURL(ctx, x.id), "stage", stage), subject, body)
 		if _, err := s.db.W.ExecContext(ctx, `UPDATE orders SET reminded = ? WHERE id = ?`, stage, x.id); err != nil {
 			return sent, err
 		}
@@ -672,7 +672,7 @@ func (s *Service) terminateLapsed(ctx context.Context, inv Invoicing) (int, erro
 		}); err != nil {
 			return done, err
 		}
-		s.notify(ctx, x.email, "Your hosting was removed", "Your hosting ("+x.user+") was suspended for non-payment and has now been removed, with its files, mail and databases.\n")
+		s.notify(ctx, x.email, "hosting_removed", kv("username", x.user), "Your hosting was removed", "Your hosting ("+x.user+") was suspended for non-payment and has now been removed, with its files, mail and databases.\n")
 		done++
 	}
 	return done, nil

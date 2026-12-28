@@ -2296,6 +2296,30 @@ paths:
       responses:
         "200": { description: The billing of the account., content: { application/json: { schema: { $ref: "#/components/schemas/MyBilling" } } } }
         "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/mail-prefs:
+    get:
+      tags: [server]
+      summary: Which of the store's emails the customer gets
+      description: "ADR-0214. optional are the kinds it may switch off (receipts, reminders); off the ones it did."
+      operationId: getMyMailPrefs
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The choices., content: { application/json: { schema: { $ref: "#/components/schemas/MailPrefs" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Switch some of the store's emails off
+      operationId: putMyMailPrefs
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [off], properties: { off: { type: array, items: { type: string } } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/MailPrefs" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /me/billing/profile:
     get:
       tags: [server]
@@ -3082,6 +3106,45 @@ paths:
         "204": { description: Cancelled. }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /billing/emails:
+    get:
+      tags: [server]
+      summary: The store's email log
+      description: "ADR-0214. The newest 300 emails of the caller's store, to one address (to) or in one state."
+      operationId: listBillingEmails
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: to, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [queued, sent, failed] } }
+      responses:
+        "200": { description: The emails., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/SentMail" } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/emails/{id}/resend:
+    post:
+      tags: [server]
+      summary: Send an email of the log again
+      operationId: resendBillingEmail
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Queued. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/gateway-log:
+    get:
+      tags: [server]
+      summary: What passed between the store and its payment gateways
+      description: "ADR-0214. Requests to gateways (out) with their answers, and their callbacks and Stripe's failure events (in): the newest 300, of one gateway or invoice."
+      operationId: listGatewayLog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: gateway, in: query, required: false, schema: { type: string } }
+        - { name: invoice, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: The log., content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/GatewayLogEntry" } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/orders:
     get:
       tags: [server]
@@ -11710,7 +11773,7 @@ components:
         transfer_code: { type: boolean, description: "ADR-0211. A domain transfer whose auth code is still kept: GET /billing/orders/{id}/transfer-code shows it." }
     BillingSettings:
       type: object
-      required: [stripe_key_set, stripe_webhook_set, site_url, seller, page]
+      required: [stripe_key_set, stripe_webhook_set, site_url, seller, page, templates, mail_kinds]
       properties:
         stripe_key_set: { type: boolean }
         stripe_webhook_set: { type: boolean }
@@ -11733,6 +11796,13 @@ components:
             type: object
             required: [id, name, url, secret_set]
             properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret_set: { type: boolean } }
+        templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. The store's own text per email kind." }
+        mail_kinds:
+          type: array
+          items:
+            type: object
+            required: [kind, vars, optional]
+            properties: { kind: { type: string }, vars: { type: array, nullable: true, items: { type: string } }, optional: { type: boolean } }
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
@@ -11746,6 +11816,47 @@ components:
             client_ip: { type: string }
             key_set: { type: boolean }
             sandbox: { type: boolean }
+    MailTemplate:
+      type: object
+      additionalProperties: false
+      description: "ADR-0214. {{name}} is replaced by the kind's variables, and by subject, body (the built-in text), store_url and email."
+      required: [subject, body]
+      properties:
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 8000 }
+    SentMail:
+      type: object
+      required: [id, to, kind, subject, body, status, attempts, error, created_at]
+      properties:
+        id: { type: string }
+        to: { type: string }
+        kind: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        status: { type: string, enum: [queued, sent, failed] }
+        attempts: { type: integer }
+        error: { type: string }
+        created_at: { type: string }
+        sent_at: { type: string }
+    GatewayLogEntry:
+      type: object
+      required: [id, gateway, direction, action, order_id, ok, detail, created_at]
+      properties:
+        id: { type: string }
+        gateway: { type: string }
+        direction: { type: string, enum: [in, out] }
+        action: { type: string }
+        order_id: { type: string }
+        ok: { type: boolean }
+        detail: { type: string }
+        created_at: { type: string }
+    MailPrefs:
+      type: object
+      required: [email, optional, off]
+      properties:
+        email: { type: string }
+        optional: { type: array, items: { type: string } }
+        off: { type: array, items: { type: string } }
     AffiliateProgram:
       type: object
       additionalProperties: false
@@ -11834,6 +11945,7 @@ components:
             additionalProperties: false
             required: [id, name, url]
             properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret: { type: string } }
+        templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again." }
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
@@ -12564,7 +12676,7 @@ components:
       required: [id, kind, key, severity, subject, detail, opened_at, last_seen, resolved_at]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] }
+        kind: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store, job_failed] }
         key: { type: string, description: "What it is about: a service, a mount, an account" }
         severity: { type: string, enum: [warning, critical] }
         subject: { type: string }
@@ -12584,7 +12696,7 @@ components:
         mail_queue: { type: integer, minimum: 10, maximum: 500 }
         ssl_days: { type: integer, minimum: 1, maximum: 29, description: Automatic certificates this close to expiry were not renewed }
         bans_per_hour: { type: integer, minimum: 1, maximum: 1000 }
-        off: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] } }
+        off: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store, job_failed] } }
     AlertContact:
       type: object
       required: [id, name, channel, hint, kinds, enabled, created_at]
@@ -12608,7 +12720,7 @@ components:
         secret: { type: string, description: "webhook: key of the X-XCP-Signature HMAC-SHA256" }
         token: { type: string, description: "Telegram bot token" }
         chat: { type: string, description: "Telegram chat ID or @channel" }
-        kinds: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store] } }
+        kinds: { type: array, items: { type: string, enum: [service_down, disk_full, high_load, mail_queue, ssl_expiry, backup_failure, brute_force, quota, bandwidth, update_available, store, job_failed] } }
         enabled: { type: boolean }
     ServerIP:
       type: object

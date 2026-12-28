@@ -417,9 +417,9 @@ func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email s
 	}
 	if reg == nil {
 		if kind == "domain" {
-			s.notify(ctx, email, "Payment received for "+domain, "We received your payment for the domain "+domain+" and are registering it. You will get another email when it is done.\n")
+			s.notify(ctx, email, "domain_paid", kv("domain", domain), "Payment received for "+domain, "We received your payment for the domain "+domain+" and are registering it. You will get another email when it is done.\n")
 		} else {
-			s.notify(ctx, email, "Payment received for "+domain, "We received your payment for renewing the domain "+domain+". You will get another email when it is done.\n")
+			s.notify(ctx, email, "domain_renewal_paid", kv("domain", domain), "Payment received for "+domain, "We received your payment for renewing the domain "+domain+". You will get another email when it is done.\n")
 		}
 		return "waiting for the registration", nil
 	}
@@ -512,11 +512,11 @@ func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Princip
 		return err
 	}
 	if transfer {
-		s.notify(ctx, email, "Your domain "+domain+" was transferred", "Your domain "+domain+" was transferred to us and is paid until "+until.Format("2 January 2006")+".\n")
+		s.notify(ctx, email, "domain_transferred", kv("domain", domain, "until", until.Format("2 January 2006")), "Your domain "+domain+" was transferred", "Your domain "+domain+" was transferred to us and is paid until "+until.Format("2 January 2006")+".\n")
 	} else if kind == "domain" {
-		s.notify(ctx, email, "Your domain "+domain+" is registered", "Your domain "+domain+" is registered until "+until.Format("2 January 2006")+".\n\nPoint its name servers where this host tells you, or ask us to set it up.\n")
+		s.notify(ctx, email, "domain_registered", kv("domain", domain, "until", until.Format("2 January 2006")), "Your domain "+domain+" is registered", "Your domain "+domain+" is registered until "+until.Format("2 January 2006")+".\n\nPoint its name servers where this host tells you, or ask us to set it up.\n")
 	} else {
-		s.notify(ctx, email, "Your domain "+domain+" is renewed", "Your domain "+domain+" is renewed until "+until.Format("2 January 2006")+".\n")
+		s.notify(ctx, email, "domain_renewed", kv("domain", domain, "until", until.Format("2 January 2006")), "Your domain "+domain+" is renewed", "Your domain "+domain+" is renewed until "+until.Format("2 January 2006")+".\n")
 	}
 	return nil
 }
@@ -603,7 +603,7 @@ func (s *Service) domainRenewals(ctx context.Context, r jobs.Reporter) (int, err
 			continue
 		}
 		until, _ := store.ParseTime(d.expires)
-		s.notify(ctx, d.email, "New invoice: renewal of "+d.domain, "Your domain "+d.domain+" ends on "+until.Format("2 January 2006")+". Renewing it for a year costs "+money(left, pr.Currency)+
+		s.notify(ctx, d.email, "domain_invoice", kv("domain", d.domain, "until", until.Format("2 January 2006"), "amount", money(left, pr.Currency), "pay_url", s.payURL(ctx, id)), "New invoice: renewal of "+d.domain, "Your domain "+d.domain+" ends on "+until.Format("2 January 2006")+". Renewing it for a year costs "+money(left, pr.Currency)+
 			".\n\nView and pay the invoice at "+s.payURL(ctx, id)+"\n\nIf it is not paid by then, the domain may be lost.\n")
 	}
 	return n, nil

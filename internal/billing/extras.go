@@ -98,7 +98,7 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 			return Invoice{}, err
 		}
 	} else {
-		s.notify(ctx, a.Email, "New invoice", "You have a new invoice of "+money(left, cur)+", due on "+due.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
+		s.notify(ctx, a.Email, "invoice_new", kv("amount", money(left, cur), "due", due.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice", "You have a new invoice of "+money(left, cur)+", due on "+due.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
 	return s.Invoice(ctx, id)
 }
@@ -514,7 +514,7 @@ func (s *Service) raiseAddon(ctx context.Context, c auth.Client, accountID, emai
 		return OrderResult{ID: id, Status: Paid}, s.markPaid(ctx, c, system, id, "", "", 0, "", method)
 	}
 	if issued {
-		s.notify(ctx, email, "New invoice: "+a.Name, "Your invoice for the next period of "+a.Name+" is ready: "+money(left, a.Currency)+", due on "+due.Format("2 January 2006")+
+		s.notify(ctx, email, "addon_invoice", kv("addon", a.Name, "amount", money(left, a.Currency), "due", due.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice: "+a.Name, "Your invoice for the next period of "+a.Name+" is ready: "+money(left, a.Currency)+", due on "+due.Format("2 January 2006")+
 			".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
 	return OrderResult{ID: id, Status: AwaitingPayment}, nil

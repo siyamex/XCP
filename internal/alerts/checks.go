@@ -52,6 +52,7 @@ func (s *Service) checks() []check {
 		{KindBans, s.checkBans},
 		{KindQuota, s.checkQuota},
 		{KindBandwidth, s.checkBandwidth},
+		{KindJobs, s.checkJobs},
 	}
 	if s.Updates != nil {
 		out = append(out, check{KindUpdate, s.checkUpdate})
@@ -455,4 +456,32 @@ func (s *Service) checkStore(ctx context.Context, _ *cycle, _ Settings) ([]Findi
 		})
 	}
 	return out, nil
+}
+
+// checkJobs opens an alert for each kind of background job that failed for good in the last day, with the last error: nobody
+// watches the jobs page, and a failed backup copy, mail or provisioning should reach a person (ADR-0214).
+func (s *Service) checkJobs(ctx context.Context, _ *cycle, _ Settings) ([]Finding, error) {
+	since := store.FormatTime(s.Now().Add(-24 * time.Hour))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT kind, COUNT(*), (SELECT COALESCE(error, '') FROM jobs j2 WHERE j2.kind = j.kind AND j2.status = 'failed'
+		ORDER BY finished_at DESC LIMIT 1) FROM jobs j WHERE status = 'failed' AND finished_at >= ? GROUP BY kind ORDER BY kind`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Finding
+	for rows.Next() {
+		var kind, last string
+		var n int
+		if err := rows.Scan(&kind, &n, &last); err != nil {
+			return nil, err
+		}
+		if r := []rune(last); len(r) > 300 {
+			last = string(r[:300]) + "…"
+		}
+		out = append(out, Finding{
+			KindJobs, kind, Warning, fmt.Sprintf("%d %s job(s) failed in the last day", n, kind),
+			"They were tried and gave up. The last error: " + last + " — the Jobs page has each one.",
+		})
+	}
+	return out, rows.Err()
 }

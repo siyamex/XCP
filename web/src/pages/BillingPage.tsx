@@ -8,6 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
+import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
@@ -48,12 +49,13 @@ export function BillingPage() {
       {tab === "customers" && <SubscriptionsCard />}
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
-      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /></>}
+      {tab === "logs" && <><EmailLogCard /><GatewayLogCard /></>}
+      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><EmailTextsCard /></>}
     </div>
   );
 }
 
-const TABS = ["orders", "products", "customers", "domains", "reports", "settings"] as const;
+const TABS = ["orders", "products", "customers", "domains", "reports", "logs", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 function SettingsCard() {

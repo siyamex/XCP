@@ -199,7 +199,7 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	}
 	if issued {
 		d, _ := store.ParseTime(due)
-		s.notify(ctx, sub.Email, "New invoice: "+sub.Name+" hosting", "Your invoice for the next period of your "+sub.Name+" hosting ("+sub.Username+") is ready: "+
+		s.notify(ctx, sub.Email, "renewal_invoice", kv("package", sub.Name, "username", sub.Username, "amount", money(left, sub.Currency), "due", d.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice: "+sub.Name+" hosting", "Your invoice for the next period of your "+sub.Name+" hosting ("+sub.Username+") is ready: "+
 			money(left, sub.Currency)+", due on "+d.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
 	return id, nil
@@ -347,7 +347,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 			_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET detail = ? WHERE id = ?`, "Paid and renewed, but the account could not be moved to the new package: "+why, orderID)
 		}
 	}
-	s.notify(ctx, to, "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
+	s.notify(ctx, to, "renewal_received", kv("until", addCycle(from, cycle).Format("2 January 2006")), "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
 	return nil
 }
 
@@ -496,9 +496,9 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 			var ended bool
 			_ = s.db.R.QueryRowContext(ctx, `SELECT email, cancelled FROM subscriptions WHERE account_id = ?`, id).Scan(&to, &ended)
 			if ended {
-				s.notify(ctx, to, "Your hosting has ended", "As you asked, your hosting was not renewed and has now been suspended.\n\nChanged your mind? Renew at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+				s.notify(ctx, to, "hosting_ended", kv("store_url", s.storeURL(ctx)), "Your hosting has ended", "As you asked, your hosting was not renewed and has now been suspended.\n\nChanged your mind? Renew at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
 			} else {
-				s.notify(ctx, to, "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
+				s.notify(ctx, to, "hosting_suspended", kv("store_url", s.storeURL(ctx)), "Your hosting was suspended", "Your hosting was suspended because the renewal was not paid.\n\nPay at "+s.storeURL(ctx)+" with your username and this email address, and it is switched on again.\n")
 			}
 			done++
 		}
@@ -554,7 +554,7 @@ func (s *Service) remind(ctx context.Context) (int, error) {
 	}
 	for _, d := range list {
 		t, _ := store.ParseTime(d.until)
-		s.notify(ctx, d.email, "Your hosting renews soon", "Your "+d.pkg+" hosting ("+d.user+") is paid until "+t.Format("2 January 2006")+".\n\nPay the next period at "+s.storeURL(ctx)+" with your username and this email address. If it is not paid "+strconv.Itoa(s.grace(ctx))+" days after that date, the account is suspended until it is.\n")
+		s.notify(ctx, d.email, "renews_soon", kv("package", d.pkg, "username", d.user, "until", t.Format("2 January 2006"), "store_url", s.storeURL(ctx)), "Your hosting renews soon", "Your "+d.pkg+" hosting ("+d.user+") is paid until "+t.Format("2 January 2006")+".\n\nPay the next period at "+s.storeURL(ctx)+" with your username and this email address. If it is not paid "+strconv.Itoa(s.grace(ctx))+" days after that date, the account is suspended until it is.\n")
 		if _, err := s.db.W.ExecContext(ctx, `UPDATE subscriptions SET reminded = ? WHERE account_id = ?`, d.until, d.id); err != nil {
 			return 0, err
 		}

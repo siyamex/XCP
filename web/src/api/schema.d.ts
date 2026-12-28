@@ -2086,6 +2086,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/mail-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which of the store's emails the customer gets
+         * @description ADR-0214. optional are the kinds it may switch off (receipts, reminders); off the ones it did.
+         */
+        get: operations["getMyMailPrefs"];
+        /** Switch some of the store's emails off */
+        put: operations["putMyMailPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/profile": {
         parameters: {
             query?: never;
@@ -3108,6 +3129,63 @@ export interface paths {
          * @description The account stays as it is (suspended or not) and is never suspended for non-payment again. The customer can no longer renew it here.
          */
         delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's email log
+         * @description ADR-0214. The newest 300 emails of the caller's store, to one address (to) or in one state.
+         */
+        get: operations["listBillingEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/emails/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an email of the log again */
+        post: operations["resendBillingEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/gateway-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What passed between the store and its payment gateways
+         * @description ADR-0214. Requests to gateways (out) with their answers, and their callbacks and Stripe's failure events (in): the newest 300, of one gateway or invoice.
+         */
+        get: operations["listGatewayLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10817,6 +10895,15 @@ export interface components {
                 url: string;
                 secret_set: boolean;
             }[];
+            /** @description ADR-0214. The store's own text per email kind. */
+            templates: {
+                [key: string]: components["schemas"]["MailTemplate"];
+            };
+            mail_kinds: {
+                kind: string;
+                vars: string[] | null;
+                optional: boolean;
+            }[];
             affiliates?: components["schemas"]["AffiliateProgram"];
             registrar?: {
                 /** @description namecheap, bridge, or empty when domains are registered by hand */
@@ -10831,6 +10918,40 @@ export interface components {
                 key_set: boolean;
                 sandbox: boolean;
             };
+        };
+        /** @description ADR-0214. {{name}} is replaced by the kind's variables, and by subject, body (the built-in text), store_url and email. */
+        MailTemplate: {
+            subject: string;
+            body: string;
+        };
+        SentMail: {
+            id: string;
+            to: string;
+            kind: string;
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            status: "queued" | "sent" | "failed";
+            attempts: number;
+            error: string;
+            created_at: string;
+            sent_at?: string;
+        };
+        GatewayLogEntry: {
+            id: string;
+            gateway: string;
+            /** @enum {string} */
+            direction: "in" | "out";
+            action: string;
+            order_id: string;
+            ok: boolean;
+            detail: string;
+            created_at: string;
+        };
+        MailPrefs: {
+            email: string;
+            optional: string[];
+            off: string[];
         };
         /** @description ADR-0178. percent_bp is the commission in basis points of an order's amount before tax (1000 = 10%, at most 5000); 0 is no program. recurring: every payment of a referred account earns it, not only the first. */
         AffiliateProgram: {
@@ -10911,6 +11032,10 @@ export interface components {
                 url: string;
                 secret?: string;
             }[];
+            /** @description ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again. */
+            templates?: {
+                [key: string]: components["schemas"]["MailTemplate"];
+            };
             affiliates?: components["schemas"]["AffiliateProgram"];
             /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
             registrar?: {
@@ -11649,7 +11774,7 @@ export interface components {
         Alert: {
             id: string;
             /** @enum {string} */
-            kind: "service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store";
+            kind: "service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store" | "job_failed";
             /** @description What it is about: a service, a mount, an account */
             key: string;
             /** @enum {string} */
@@ -11676,7 +11801,7 @@ export interface components {
             /** @description Automatic certificates this close to expiry were not renewed */
             ssl_days: number;
             bans_per_hour: number;
-            off: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store")[];
+            off: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store" | "job_failed")[];
         };
         AlertContact: {
             id: string;
@@ -11705,7 +11830,7 @@ export interface components {
             token?: string;
             /** @description Telegram chat ID or @channel */
             chat?: string;
-            kinds?: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store")[];
+            kinds?: ("service_down" | "disk_full" | "high_load" | "mail_queue" | "ssl_expiry" | "backup_failure" | "brute_force" | "quota" | "bandwidth" | "update_available" | "store" | "job_failed")[];
             enabled: boolean;
         };
         ServerIP: {
@@ -17400,6 +17525,57 @@ export interface operations {
             403: components["responses"]["Problem"];
         };
     };
+    getMyMailPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPrefs"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    putMyMailPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    off: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPrefs"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getMyBillingProfile: {
         parameters: {
             query?: never;
@@ -19061,6 +19237,77 @@ export interface operations {
             };
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listBillingEmails: {
+        parameters: {
+            query?: {
+                to?: string;
+                status?: "queued" | "sent" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The emails. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentMail"][];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    resendBillingEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listGatewayLog: {
+        parameters: {
+            query?: {
+                gateway?: string;
+                invoice?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayLogEntry"][];
+                };
+            };
+            403: components["responses"]["Problem"];
         };
     };
     listBillingOrders: {

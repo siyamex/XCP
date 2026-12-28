@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MailPrefsCard } from "./BillingLogs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
@@ -65,6 +66,7 @@ export function MyPlanPage() {
       {(s || receipts.length > 0) && <ProfileCard />}
       {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
+      <MailPrefsCard />
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>

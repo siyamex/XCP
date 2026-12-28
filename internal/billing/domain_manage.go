@@ -24,7 +24,7 @@ import (
 // status if transfers become common.
 func (s *Service) transferPaid(ctx context.Context, reg Registrar, name, orderID, domain, email string, sealed []byte, r jobs.Reporter) (any, error) {
 	if reg == nil {
-		s.notify(ctx, email, "Payment received for "+domain, "We received your payment for transferring the domain "+domain+" to us and are starting the transfer. You will get another email when it is done.\n")
+		s.notify(ctx, email, "domain_transfer_paid", kv("domain", domain), "Payment received for "+domain, "We received your payment for transferring the domain "+domain+" to us and are starting the transfer. You will get another email when it is done.\n")
 		return "waiting for the transfer", nil
 	}
 	if len(sealed) == 0 {
@@ -54,7 +54,7 @@ func (s *Service) transferPaid(ctx context.Context, reg Registrar, name, orderID
 		"transfer requested at "+name+"; mark it registered when the registrar reports it done", orderID); err != nil {
 		return nil, err
 	}
-	s.notify(ctx, email, "Transfer of "+domain+" started", "We asked for the transfer of "+domain+". Its current registrar may email the holder to approve it. It usually completes within 5 days; you will get another email then.\n")
+	s.notify(ctx, email, "domain_transfer_started", kv("domain", domain), "Transfer of "+domain+" started", "We asked for the transfer of "+domain+". Its current registrar may email the holder to approve it. It usually completes within 5 days; you will get another email then.\n")
 	return "transfer requested", nil
 }
 

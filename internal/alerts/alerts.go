@@ -41,11 +41,12 @@ const (
 	KindQuota     = "quota"
 	KindBandwidth = "bandwidth"
 	KindUpdate    = "update_available"
-	KindStore     = "store" // orders that need a person, disputed payments, domains to register (ADR-0145)
+	KindStore     = "store"      // orders that need a person, disputed payments, domains to register (ADR-0145)
+	KindJobs      = "job_failed" // background jobs that failed for good in the last day (ADR-0214)
 )
 
 // Kinds are all alert kinds, in the order the panel shows them.
-var Kinds = []string{KindService, KindDisk, KindLoad, KindMailQueue, KindSSL, KindBackup, KindBans, KindQuota, KindBandwidth, KindUpdate, KindStore}
+var Kinds = []string{KindService, KindDisk, KindLoad, KindMailQueue, KindSSL, KindBackup, KindBans, KindQuota, KindBandwidth, KindUpdate, KindStore, KindJobs}
 
 // Severities.
 const (

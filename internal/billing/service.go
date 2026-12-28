@@ -114,26 +114,6 @@ func (s *Service) UseMail(f func(ctx context.Context, to, subject, body string) 
 // JobMail sends one of the store's emails; the queue retries it while the mail server is down (B8).
 const JobMail = "billing.mail"
 
-// notify queues one email and never fails the caller: a mail problem must not undo a payment or a suspension. The email is kept in
-// billing_emails, and a job sends it, with retries, so a mail server that is down for a while loses nothing (B8, ADR-0204).
-func (s *Service) notify(ctx context.Context, to, subject, body string) {
-	if s.mail == nil || to == "" {
-		return
-	}
-	id := ids.New()
-	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			id, sellerOf(ctx), to, subject, body, store.FormatTime(s.now())); err != nil {
-			return err
-		}
-		_, err := s.jobs.EnqueueTx(ctx, tx, JobMail, map[string]string{"id": id}, jobs.EnqueueOptions{MaxAttempts: 8, CreatedBy: "system", LockKey: "billing-mail:" + strings.ToLower(to)}) // in order, per customer
-		return err
-	})
-	if err != nil {
-		s.log.Warn("store: email not queued", "subject", subject, "error", err)
-	}
-}
-
 // mailJob sends a queued email; an error makes the queue try again later, and the last failure marks the email failed.
 func (s *Service) mailJob(ctx context.Context, j *jobs.Job, _ jobs.Reporter) (any, error) {
 	var in struct{ ID string }
@@ -352,17 +332,18 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 // ---- Stripe settings ----
 
 type stored struct {
-	KeySealed     []byte         `json:"key"`
-	WebhookSealed []byte         `json:"webhook"`
-	SiteURL       string         `json:"site_url"`
-	Seller        Seller         `json:"seller"`
-	Page          Page           `json:"page"`
-	Tax           Tax            `json:"tax"`
-	Invoicing     *Invoicing     `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
-	PayPal        *PayPal        `json:"paypal,omitempty"`
-	Gateways      []Gateway      `json:"gateways,omitempty"`
-	Registrar     *RegistrarConf `json:"registrar,omitempty"`
-	Affiliates    *AffiliateConf `json:"affiliates,omitempty"`
+	KeySealed     []byte              `json:"key"`
+	WebhookSealed []byte              `json:"webhook"`
+	SiteURL       string              `json:"site_url"`
+	Seller        Seller              `json:"seller"`
+	Page          Page                `json:"page"`
+	Tax           Tax                 `json:"tax"`
+	Invoicing     *Invoicing          `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
+	PayPal        *PayPal             `json:"paypal,omitempty"`
+	Gateways      []Gateway           `json:"gateways,omitempty"`
+	Registrar     *RegistrarConf      `json:"registrar,omitempty"`
+	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
+	Templates     map[string]Template `json:"templates,omitempty"` // the store's own text per email kind (ADR-0214)
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -379,25 +360,28 @@ type Settings struct {
 		SecretSet bool   `json:"secret_set"`
 		Sandbox   bool   `json:"sandbox"`
 	} `json:"paypal"`
-	Gateways   []GatewayView `json:"gateways"`
-	Registrar  RegistrarView `json:"registrar"`
-	Affiliates AffiliateConf `json:"affiliates"`
+	Gateways   []GatewayView       `json:"gateways"`
+	Registrar  RegistrarView       `json:"registrar"`
+	Affiliates AffiliateConf       `json:"affiliates"`
+	Templates  map[string]Template `json:"templates"`
+	MailKinds  []MailKind          `json:"mail_kinds"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
 type SettingsInput struct {
-	StripeKey     string          `json:"stripe_key"`
-	StripeWebhook string          `json:"stripe_webhook_secret"`
-	StripeRemove  bool            `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
-	SiteURL       string          `json:"site_url"`
-	Seller        *Seller         `json:"seller"`     // nil keeps the saved one
-	Page          *Page           `json:"page"`       // nil keeps the saved one
-	Tax           *Tax            `json:"tax"`        // nil keeps the saved one
-	Invoicing     *Invoicing      `json:"invoicing"`  // nil keeps the saved one
-	PayPal        *PayPalInput    `json:"paypal"`     // nil keeps the saved one
-	Gateways      *[]GatewayInput `json:"gateways"`   // nil keeps the saved ones; the list replaces them
-	Registrar     *RegistrarInput `json:"registrar"`  // nil keeps the saved one
-	Affiliates    *AffiliateConf  `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
+	StripeKey     string               `json:"stripe_key"`
+	StripeWebhook string               `json:"stripe_webhook_secret"`
+	StripeRemove  bool                 `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
+	SiteURL       string               `json:"site_url"`
+	Seller        *Seller              `json:"seller"`     // nil keeps the saved one
+	Page          *Page                `json:"page"`       // nil keeps the saved one
+	Tax           *Tax                 `json:"tax"`        // nil keeps the saved one
+	Invoicing     *Invoicing           `json:"invoicing"`  // nil keeps the saved one
+	PayPal        *PayPalInput         `json:"paypal"`     // nil keeps the saved one
+	Gateways      *[]GatewayInput      `json:"gateways"`   // nil keeps the saved ones; the list replaces them
+	Registrar     *RegistrarInput      `json:"registrar"`  // nil keeps the saved one
+	Affiliates    *AffiliateConf       `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
+	Templates     *map[string]Template `json:"templates"`  // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -416,7 +400,10 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), Gateways: gatewayViews(st.Gateways)}
+	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), Gateways: gatewayViews(st.Gateways), Templates: st.Templates, MailKinds: MailKinds}
+	if out.Templates == nil {
+		out.Templates = map[string]Template{}
+	}
 	if st.Affiliates != nil {
 		out.Affiliates = *st.Affiliates
 	}
@@ -489,6 +476,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Affiliates != nil {
 		if st.Affiliates, err = cleanAffiliates(*in.Affiliates); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Templates != nil {
+		if st.Templates, err = cleanTemplates(*in.Templates); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -967,6 +959,10 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 			}
 			return nil
 		}
+	case "checkout.session.async_payment_failed": // a bank debit or transfer that did not go through (ADR-0214)
+		if o.ClientReferenceID != "" {
+			s.paymentFailed(s.byOrder(ctx, o.ClientReferenceID), "stripe", o.ClientReferenceID, "stripe:"+raw.ID, "the bank did not complete the payment")
+		}
 	case "charge.refunded": // a refund made here or in the Stripe dashboard
 		return s.onPayment(ctx, c, raw.ID, o.PaymentIntent, "store.refund_seen", func(tx *sql.Tx, id string) error {
 			// amount_refunded is the total so far: record only what our own refunds (and earlier events) did not record yet.
@@ -1122,7 +1118,7 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return err
 	})
 	if err == nil {
-		s.notify(ctx, o.Email, "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
+		s.notify(ctx, o.Email, "hosting_ready", kv("package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
 	}
 	return map[string]string{"account_id": a.ID}, err
 }
