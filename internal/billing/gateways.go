@@ -255,7 +255,7 @@ func (s *Service) GatewayCallback(ctx context.Context, c auth.Client, gw string,
 	if err != nil {
 		return errSignature
 	}
-	if err := verifySignature(secret, body, sig, s.now()); err != nil {
+	if err := VerifySignature(secret, body, sig, s.now()); err != nil {
 		return err
 	}
 	if ev.Status != "paid" {

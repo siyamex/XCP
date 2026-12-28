@@ -154,7 +154,7 @@ func TestRegistrarBridge(t *testing.T) {
 	var mu sync.Mutex
 	br := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body, _ := io.ReadAll(req.Body)
-		if verifySignature(gwSecret, body, req.Header.Get(sigHeader), r.s.now()) != nil {
+		if VerifySignature(gwSecret, body, req.Header.Get(sigHeader), r.s.now()) != nil {
 			http.Error(w, "bad signature", http.StatusUnauthorized)
 			return
 		}

@@ -39,15 +39,28 @@ func ticketNotifier(db *store.DB, msgs *messages.Service, from, panelURL func(co
 					return
 				}
 				if l, err := db.LoginByID(ctx, t.OpenerID); err == nil && l.Email != "" {
-					send(ctx, log, from, l.Email, "Reply to your ticket: "+t.Subject, fmt.Sprintf("%s answered your ticket %q:\n\n%s\n\nAnswer in the panel: %s/tickets\n", roleName[m.AuthorRole], t.Subject, snippet(m.Body), panelURL(ctx)))
+					send(ctx, log, from, l.Email, "Reply to your ticket: "+t.Subject+" [#"+t.ID+"]", fmt.Sprintf("%s answered your ticket %q:\n\n%s\n\nAnswer in the panel: %s/tickets\n", roleName[m.AuthorRole], t.Subject, snippet(m.Body), panelURL(ctx)))
 				}
 				return
 			}
+			// The one it is given to hears first, then the department's address, then the side that answers (ADR-0213).
 			to := ""
-			if t.HandlerID == "" {
+			if t.AssigneeID != "" {
+				if l, err := db.LoginByID(ctx, t.AssigneeID); err == nil {
+					to = l.Email
+				}
+			}
+			if to == "" && t.DepartmentID != "" {
+				_ = db.R.QueryRowContext(ctx, `SELECT email FROM ticket_departments WHERE id = ?`, t.DepartmentID).Scan(&to)
+			}
+			switch {
+			case to != "":
+			case t.HandlerID == "":
 				_ = db.GetSetting(ctx, "server.admin_email", &to)
-			} else if l, err := db.LoginByID(ctx, t.HandlerID); err == nil {
-				to = l.Email
+			default:
+				if l, err := db.LoginByID(ctx, t.HandlerID); err == nil {
+					to = l.Email
+				}
 			}
 			if to == "" {
 				return
@@ -60,7 +73,11 @@ func ticketNotifier(db *store.DB, msgs *messages.Service, from, panelURL func(co
 			if body == "" {
 				body = "(no note)"
 			}
-			send(ctx, log, from, to, "Ticket: "+t.Subject, fmt.Sprintf("%s %s %s:\n\n%s\n\nOpen it in the panel: %s/tickets\n", roleName[m.AuthorRole], strings.TrimSpace(m.AuthorName), what, body, panelURL(ctx)))
+			prio := ""
+			if t.Priority == "high" || t.Priority == "urgent" {
+				prio = "[" + strings.ToUpper(t.Priority) + "] "
+			}
+			send(ctx, log, from, to, prio+"Ticket: "+t.Subject+" [#"+t.ID+"]", fmt.Sprintf("%s %s %s:\n\n%s\n\nOpen it in the panel: %s/tickets\n", roleName[m.AuthorRole], strings.TrimSpace(m.AuthorName), what, body, panelURL(ctx)))
 		}()
 	}
 }
@@ -68,5 +85,21 @@ func ticketNotifier(db *store.DB, msgs *messages.Service, from, panelURL func(co
 func send(ctx context.Context, log *slog.Logger, from func(context.Context) string, to, subject, body string) {
 	if err := (messages.SMTP{}).Send(ctx, from(ctx), to, subject, body); err != nil {
 		log.Warn("ticket mail", "err", err)
+	}
+}
+
+// ticketAssigned tells the admin or staff member a ticket was given to (ADR-0213).
+func ticketAssigned(db *store.DB, from, panelURL func(context.Context) string, log *slog.Logger) func(context.Context, store.Ticket, string) {
+	return func(reqCtx context.Context, t store.Ticket, assignee string) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(reqCtx), 30*time.Second)
+			defer cancel()
+			l, err := db.LoginByID(ctx, assignee)
+			if err != nil || l.Email == "" {
+				return
+			}
+			send(ctx, log, from, l.Email, "Ticket given to you: "+t.Subject+" [#"+t.ID+"]",
+				fmt.Sprintf("The ticket %q from %s (priority %s) is now yours.\n\nOpen it in the panel: %s/tickets\n", t.Subject, t.OpenerName, t.Priority, panelURL(ctx)))
+		}()
 	}
 }

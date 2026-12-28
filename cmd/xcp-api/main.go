@@ -359,18 +359,19 @@ func serve(args []string) error {
 	ssos := sso.New(a.DB, a.Audit, a.Auth, a.Box, a.Log)
 	samls := samlsso.New(a.DB, a.Audit, a.Auth, a.Box, a.Log)
 	tks := tickets.NewService(a.DB, a.Audit)
-	tks.OnMessage = ticketNotifier(a.DB, msgs,
-		func(ctx context.Context) string {
-			var e string
-			_ = a.DB.GetSetting(ctx, "server.admin_email", &e)
-			if e != "" {
-				return e
-			}
-			return "noreply@" + hostnameOf(ctx, certs)
-		},
-		func(ctx context.Context) string {
-			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
-		}, a.Log)
+	tkFrom := func(ctx context.Context) string {
+		var e string
+		_ = a.DB.GetSetting(ctx, "server.admin_email", &e)
+		if e != "" {
+			return e
+		}
+		return "noreply@" + hostnameOf(ctx, certs)
+	}
+	tkURL := func(ctx context.Context) string {
+		return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+	}
+	tks.OnMessage = ticketNotifier(a.DB, msgs, tkFrom, tkURL, a.Log)
+	tks.OnAssign = ticketAssigned(a.DB, tkFrom, tkURL, a.Log)
 	upt := uptime.NewService(a.DB, a.Audit, a.Plans, msgs, a.Log)
 	sup := support.NewService(a.DB, a.Audit, a.Auth, httpapi.StaffAreaList)
 	advs := advisor.NewService(advisor.Deps{

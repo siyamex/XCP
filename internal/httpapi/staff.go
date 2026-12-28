@@ -24,10 +24,11 @@ const (
 	StaffBilling        = "billing"          // orders, invoices, subscriptions and reports: read; raise, cancel and mark invoices paid
 	StaffBillingRefunds = "billing_refunds"  // refunds, account credit and affiliate payouts: money going out
 	StaffBillingStore   = "billing_settings" // prices, add-ons, coupons, domain prices, subscriptions' dates and the store's settings
+	StaffTickets        = "tickets"          // the support tickets the admin answers, its departments and canned replies (ADR-0213)
 )
 
 // StaffAreaList is every area, in the order the page shows them.
-var StaffAreaList = []string{StaffAccounts, StaffDNS, StaffMail, StaffDatabases, StaffMonitoring, StaffBilling, StaffBillingRefunds, StaffBillingStore}
+var StaffAreaList = []string{StaffAccounts, StaffDNS, StaffMail, StaffDatabases, StaffMonitoring, StaffBilling, StaffBillingRefunds, StaffBillingStore, StaffTickets}
 
 // staffRoutes are the routes of a single method and path in an area. What is
 // not here and not in staffPrefixes is closed: terminating accounts,
@@ -127,6 +128,15 @@ var staffRoutes = map[string]string{
 	"PUT /api/v1/billing/settings":                                  StaffBillingStore,
 	"PUT /api/v1/billing/subscriptions/{id}":                        StaffBillingStore,
 	"DELETE /api/v1/billing/subscriptions/{id}":                     StaffBillingStore,
+	"GET /api/v1/tickets":                                           StaffTickets,
+	"GET /api/v1/tickets/{id}":                                      StaffTickets,
+	"PATCH /api/v1/tickets/{id}":                                    StaffTickets,
+	"POST /api/v1/tickets/{id}/messages":                            StaffTickets,
+	"POST /api/v1/tickets/{id}/close":                               StaffTickets,
+	"GET /api/v1/tickets/{id}/attachments/{file}":                   StaffTickets,
+	"GET /api/v1/tickets/options":                                   StaffTickets,
+	"PUT /api/v1/tickets/desk":                                      StaffTickets,
+	"GET /api/v1/tickets/report":                                    StaffTickets,
 }
 
 // staffPrefixes are whole families of routes (every method) in an area: the

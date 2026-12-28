@@ -75,8 +75,8 @@ func firstNonEmpty(vs ...string) string {
 // errSignature is returned for any event that is not proven to come from Stripe.
 var errSignature = errors.New("bad signature")
 
-// verifySignature checks a Stripe-Signature header ("t=...,v1=...") against the raw body.
-func verifySignature(secret string, body []byte, header string, now time.Time) error {
+// VerifySignature checks a Stripe-Signature header (and the same header of the bridges and of inbound ticket mail, ADR-0213) ("t=...,v1=...") against the raw body.
+func VerifySignature(secret string, body []byte, header string, now time.Time) error {
 	var ts string
 	var sigs []string
 	for _, part := range strings.Split(header, ",") {

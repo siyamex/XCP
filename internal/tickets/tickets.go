@@ -44,6 +44,8 @@ type Service struct {
 	audit *audit.Recorder
 	// OnMessage is called after a message that the other side should hear about (not for notes).
 	OnMessage func(ctx context.Context, e Event)
+	// OnAssign is called when a ticket is given to someone (ADR-0213).
+	OnAssign func(ctx context.Context, t store.Ticket, assigneeID string)
 }
 
 // NewService returns the service.
@@ -53,29 +55,37 @@ func NewService(db *store.DB, rec *audit.Recorder) *Service {
 
 // Ticket is a ticket as its reader sees it.
 type Ticket struct {
-	ID         string    `json:"id"`
-	Subject    string    `json:"subject"`
-	Status     string    `json:"status"` // open: waits for the handler; answered: waits for the opener; closed
-	OpenerName string    `json:"opener_name"`
-	OpenerRole string    `json:"opener_role"` // user or reseller
-	Handler    string    `json:"handler"`     // reseller, admin
-	Escalated  bool      `json:"escalated"`
-	Mine       bool      `json:"mine"`    // the reader opened it (else it is in the reader's inbox)
-	Waiting    bool      `json:"waiting"` // it waits for the reader
-	Messages   int       `json:"messages,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID         string `json:"id"`
+	Subject    string `json:"subject"`
+	Status     string `json:"status"` // open: waits for the handler; answered: waits for the opener; closed
+	OpenerName string `json:"opener_name"`
+	OpenerRole string `json:"opener_role"` // user or reseller
+	Handler    string `json:"handler"`     // reseller, admin
+	Escalated  bool   `json:"escalated"`
+	Priority   string `json:"priority"`
+	Department string `json:"department"` // its name; "" for none
+	// DepartmentID and AssigneeID are shown to the answering side only.
+	DepartmentID string    `json:"department_id,omitempty"`
+	AssigneeID   string    `json:"assignee_id,omitempty"`
+	Assignee     string    `json:"assignee,omitempty"`
+	Mine         bool      `json:"mine"`    // the reader opened it (else it is in the reader's inbox)
+	Waiting      bool      `json:"waiting"` // it waits for the reader
+	Messages     int       `json:"messages,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // Message is one message of a ticket.
 type Message struct {
-	ID        string    `json:"id"`
-	Author    string    `json:"author"`
-	Role      string    `json:"role"` // user, reseller, admin
-	Mine      bool      `json:"mine"`
-	Note      bool      `json:"note"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        string     `json:"id"`
+	Author    string     `json:"author"`
+	Role      string     `json:"role"` // user, reseller, admin
+	Mine      bool       `json:"mine"`
+	Note      bool       `json:"note"`
+	Via       string     `json:"via"` // panel or email
+	Body      string     `json:"body"`
+	Files     []FileInfo `json:"files"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 // Thread is a ticket with its messages.
@@ -146,13 +156,23 @@ func handlerName(t *store.Ticket) string {
 	return "reseller"
 }
 
-func (s *Service) view(p *auth.Principal, t *store.Ticket) Ticket {
+func (s *Service) view(ctx context.Context, p *auth.Principal, t *store.Ticket) Ticket {
 	sd := sideOf(p, t)
 	waiting := (sd == sideHandler && t.Status == store.TicketOpen) || (sd == sideOpener && t.Status == store.TicketAnswered)
-	return Ticket{
+	v := Ticket{
 		ID: t.ID, Subject: t.Subject, Status: t.Status, OpenerName: t.OpenerName, OpenerRole: t.OpenerRole, Handler: handlerName(t), Escalated: t.Escalated,
-		Mine: t.OpenerID == p.Login.ID || (p.Login.Role == store.RoleUser && sd == sideOpener), Waiting: waiting, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		Priority: t.Priority, Mine: t.OpenerID == p.Login.ID || (p.Login.Role == store.RoleUser && sd == sideOpener), Waiting: waiting, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
+	if t.DepartmentID != "" {
+		_ = s.db.R.QueryRowContext(ctx, `SELECT name FROM ticket_departments WHERE id = ?`, t.DepartmentID).Scan(&v.Department)
+	}
+	if sd == sideHandler {
+		v.DepartmentID, v.AssigneeID = t.DepartmentID, t.AssigneeID
+		if t.AssigneeID != "" {
+			_ = s.db.R.QueryRowContext(ctx, `SELECT username FROM logins WHERE id = ?`, t.AssigneeID).Scan(&v.Assignee)
+		}
+	}
+	return v
 }
 
 func (s *Service) load(ctx context.Context, p *auth.Principal, id string) (*store.Ticket, side, error) {
@@ -170,16 +190,40 @@ func (s *Service) load(ctx context.Context, p *auth.Principal, id string) (*stor
 	return t, sd, nil
 }
 
+// ListFilter narrows a list (ADR-0213). Assignee "me" is the caller.
+type ListFilter struct {
+	Status       string
+	All          bool
+	DepartmentID string
+	Priority     string
+	AssigneeID   string
+	Query        string
+}
+
 // List returns the caller's tickets: an admin's the ones it handles (scope "all": every ticket), a
 // reseller's the ones handed to it and the ones it opened, a customer's those of its account.
-func (s *Service) List(ctx context.Context, p *auth.Principal, status string, all bool) (List, error) {
+func (s *Service) List(ctx context.Context, p *auth.Principal, lf ListFilter) (List, error) {
 	out := List{Items: []Ticket{}}
 	if p == nil {
 		return out, apperr.ErrForbidden
 	}
-	if status != "" && status != store.TicketOpen && status != store.TicketAnswered && status != store.TicketClosed {
-		return out, bad("status", "open, answered or closed")
+	status, all := lf.Status, lf.All
+	switch status {
+	case "", store.TicketOpen, store.TicketAnswered, store.TicketClosed, store.TicketOnHold, store.TicketInProgress:
+	default:
+		return out, bad("status", "open, answered, on_hold, in_progress or closed")
 	}
+	if lf.Priority != "" && !validPriority(lf.Priority) {
+		return out, bad("priority", "low, normal, high or urgent")
+	}
+	if lf.AssigneeID == "me" {
+		lf.AssigneeID = p.Login.ID
+	}
+	if r := []rune(strings.TrimSpace(lf.Query)); len(r) > 100 {
+		return out, bad("q", "at most 100 characters")
+	}
+	base := store.TicketFilter{Status: status, DepartmentID: lf.DepartmentID, Priority: lf.Priority, AssigneeID: lf.AssigneeID, Query: strings.TrimSpace(lf.Query)}
+	with := func(f func(*store.TicketFilter)) store.TicketFilter { x := base; f(&x); return x }
 	var ts []store.Ticket
 	var err error
 	switch p.Login.Role {
@@ -188,18 +232,18 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, status string, al
 		if all {
 			h = "*"
 		}
-		ts, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: h, Status: status})
+		ts, err = s.db.ListTickets(ctx, with(func(f *store.TicketFilter) { f.HandlerID = h }))
 	case store.RoleReseller:
 		var in, sent []store.Ticket
-		if in, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: p.Login.ID, Status: status}); err == nil {
-			sent, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: "*", OpenerID: p.Login.ID, Status: status})
+		if in, err = s.db.ListTickets(ctx, with(func(f *store.TicketFilter) { f.HandlerID = p.Login.ID })); err == nil {
+			sent, err = s.db.ListTickets(ctx, with(func(f *store.TicketFilter) { f.HandlerID, f.OpenerID = "*", p.Login.ID }))
 		}
 		ts = append(in, sent...)
 	case store.RoleUser:
 		if p.Login.AccountID == "" {
 			return out, nil
 		}
-		ts, err = s.db.ListTickets(ctx, store.TicketFilter{HandlerID: "*", AccountID: p.Login.AccountID, Status: status})
+		ts, err = s.db.ListTickets(ctx, with(func(f *store.TicketFilter) { f.HandlerID, f.AccountID = "*", p.Login.AccountID }))
 	default:
 		return out, apperr.ErrForbidden
 	}
@@ -212,7 +256,7 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, status string, al
 			continue
 		}
 		seen[ts[i].ID] = true
-		v := s.view(p, &ts[i])
+		v := s.view(ctx, p, &ts[i])
 		if v.Waiting {
 			out.Waiting++
 		}
@@ -231,8 +275,12 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal, id string) (*Threa
 	if err != nil {
 		return nil, err
 	}
+	files, err := s.filesOf(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
 	th := &Thread{
-		Ticket: s.view(p, t), Messages: []Message{}, CanNote: sd == sideHandler,
+		Ticket: s.view(ctx, p, t), Messages: []Message{}, CanNote: sd == sideHandler,
 		CanEscalate: sd == sideHandler && p.Login.Role == store.RoleReseller && t.HandlerID == p.Login.ID && t.OpenerRole == store.RoleUser,
 	}
 	th.Ticket.Messages = len(ms)
@@ -240,7 +288,11 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal, id string) (*Threa
 		if m.Note && sd != sideHandler {
 			continue
 		}
-		th.Messages = append(th.Messages, Message{ID: m.ID, Author: m.AuthorName, Role: m.AuthorRole, Mine: m.AuthorID == p.Login.ID, Note: m.Note, Body: m.Body, CreatedAt: m.CreatedAt})
+		fs := files[m.ID]
+		if fs == nil {
+			fs = []FileInfo{}
+		}
+		th.Messages = append(th.Messages, Message{ID: m.ID, Author: m.AuthorName, Role: m.AuthorRole, Mine: m.AuthorID == p.Login.ID, Note: m.Note, Via: m.Via, Body: m.Body, Files: fs, CreatedAt: m.CreatedAt})
 	}
 	return th, nil
 }
@@ -262,13 +314,20 @@ func cleanBody(field, b string, limit int) (string, error) {
 
 // CreateInput opens a ticket.
 type CreateInput struct {
-	Subject string `json:"subject"`
-	Body    string `json:"body"`
+	Subject      string `json:"subject"`
+	Body         string `json:"body"`
+	DepartmentID string `json:"department_id,omitempty"`
+	Priority     string `json:"priority,omitempty"`
+	Files        []File `json:"files,omitempty"`
 }
 
 // Create opens a ticket: a customer's goes to its reseller (or the admin), a reseller's to the admin.
 // The admin does not open tickets.
 func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, in CreateInput) (*Thread, error) {
+	return s.create(ctx, c, p, in, "panel")
+}
+
+func (s *Service) create(ctx context.Context, c auth.Client, p *auth.Principal, in CreateInput, via string) (*Thread, error) {
 	if p == nil {
 		return nil, apperr.ErrForbidden
 	}
@@ -297,7 +356,21 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: t.OpenerName, Body: body}
+	if in.Priority == "" {
+		in.Priority = "normal"
+	}
+	if !validPriority(in.Priority) {
+		return nil, bad("priority", "low, normal, high or urgent")
+	}
+	if err := s.departmentOf(ctx, t.HandlerID, in.DepartmentID); err != nil {
+		return nil, err
+	}
+	t.Priority, t.DepartmentID = in.Priority, in.DepartmentID
+	files, err := cleanFiles(in.Files)
+	if err != nil {
+		return nil, err
+	}
+	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: t.OpenerName, Body: body, Via: via}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		n, err := store.CountOpenTickets(ctx, tx, p.Login.ID)
 		if err != nil {
@@ -312,7 +385,10 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if err := store.InsertTicketMessage(ctx, tx, m, store.TicketOpen); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.create", t.ID, map[string]any{"subject": t.Subject, "handler": handlerName(t)}))
+		if err := insertFiles(ctx, tx, t.ID, m.ID, files); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.create", t.ID, map[string]any{"subject": t.Subject, "handler": handlerName(t), "via": via}))
 	})
 	if err != nil {
 		return nil, err
@@ -334,7 +410,11 @@ func (s *Service) announce(ctx context.Context, ticketID string, m *store.Ticket
 
 // Reply adds a message. The opener's reopens the ticket; the handling side's marks it answered; a
 // note (handling side only) changes nothing for the other side.
-func (s *Service) Reply(ctx context.Context, c auth.Client, p *auth.Principal, id, body string, note bool) (*Thread, error) {
+func (s *Service) Reply(ctx context.Context, c auth.Client, p *auth.Principal, id, body string, note bool, files []File) (*Thread, error) {
+	return s.reply(ctx, c, p, id, body, note, files, "panel")
+}
+
+func (s *Service) reply(ctx context.Context, c auth.Client, p *auth.Principal, id, body string, note bool, files []File, via string) (*Thread, error) {
 	t, sd, err := s.load(ctx, p, id)
 	if err != nil {
 		return nil, err
@@ -344,6 +424,9 @@ func (s *Service) Reply(ctx context.Context, c auth.Client, p *auth.Principal, i
 	}
 	text, err := cleanBody("body", body, MaxBody)
 	if err != nil {
+		return nil, err
+	}
+	if files, err = cleanFiles(files); err != nil {
 		return nil, err
 	}
 	n, err := s.db.CountTicketMessages(ctx, t.ID)
@@ -368,12 +451,15 @@ func (s *Service) Reply(ctx context.Context, c auth.Client, p *auth.Principal, i
 			name = p.Login.Username
 		}
 	}
-	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: name, Body: text, Note: note}
+	m := &store.TicketMessage{ID: ids.New(), TicketID: t.ID, AuthorID: p.Login.ID, AuthorRole: p.Login.Role, AuthorName: name, Body: text, Note: note, Via: via}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.InsertTicketMessage(ctx, tx, m, status); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.reply", t.ID, map[string]any{"note": note}))
+		if err := insertFiles(ctx, tx, t.ID, m.ID, files); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "ticket.reply", t.ID, map[string]any{"note": note, "via": via}))
 	})
 	if err != nil {
 		return nil, err
@@ -444,6 +530,6 @@ func (s *Service) Escalate(ctx context.Context, c auth.Client, p *auth.Principal
 	if err != nil {
 		return nil, err
 	}
-	v := s.view(p, cur)
+	v := s.view(ctx, p, cur)
 	return &v, nil
 }

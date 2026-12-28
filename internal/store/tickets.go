@@ -4,14 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
 // Ticket states.
 const (
-	TicketOpen     = "open"     // waits for the handler
-	TicketAnswered = "answered" // waits for the opener
-	TicketClosed   = "closed"
+	TicketOpen       = "open"     // waits for the handler
+	TicketAnswered   = "answered" // waits for the opener
+	TicketClosed     = "closed"
+	TicketOnHold     = "on_hold"     // the handler set it aside (ADR-0213)
+	TicketInProgress = "in_progress" // the handler is on it
 )
 
 // Ticket is a conversation. HandlerID is the reseller who answers it, or "" for the admin.
@@ -28,6 +31,10 @@ type Ticket struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	ClosedAt   *time.Time
+	// ADR-0213.
+	DepartmentID string
+	Priority     string
+	AssigneeID   string
 }
 
 // TicketMessage is one message of a ticket. A note is for the handling side only.
@@ -39,17 +46,18 @@ type TicketMessage struct {
 	AuthorName string
 	Body       string
 	Note       bool
+	Via        string // panel or email
 	CreatedAt  time.Time
 }
 
-const ticketColumns = `id, subject, status, opener_id, opener_role, opener_name, COALESCE(account_id, ''), handler_id, escalated, created_at, updated_at, closed_at`
+const ticketColumns = `id, subject, status, opener_id, opener_role, opener_name, COALESCE(account_id, ''), handler_id, escalated, created_at, updated_at, closed_at, department_id, priority, assignee_id`
 
 func scanTicket(s scanner) (*Ticket, error) {
 	var t Ticket
 	var esc int
 	var created, updated string
 	var closed sql.NullString
-	err := s.Scan(&t.ID, &t.Subject, &t.Status, &t.OpenerID, &t.OpenerRole, &t.OpenerName, &t.AccountID, &t.HandlerID, &esc, &created, &updated, &closed)
+	err := s.Scan(&t.ID, &t.Subject, &t.Status, &t.OpenerID, &t.OpenerRole, &t.OpenerName, &t.AccountID, &t.HandlerID, &esc, &created, &updated, &closed, &t.DepartmentID, &t.Priority, &t.AssigneeID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -76,6 +84,11 @@ type TicketFilter struct {
 	AccountID string
 	Status    string
 	Limit     int
+	// ADR-0213: a department, a priority, an assignee, and words in the subject, the opener's name or a message.
+	DepartmentID string
+	Priority     string
+	AssigneeID   string
+	Query        string
 }
 
 // ListTickets returns tickets, the most recently active first.
@@ -97,6 +110,17 @@ func (db *DB) ListTickets(ctx context.Context, f TicketFilter) ([]Ticket, error)
 	if f.Status != "" {
 		q += ` AND status = ?`
 		args = append(args, f.Status)
+	}
+	for _, c := range []struct{ col, v string }{{"department_id", f.DepartmentID}, {"priority", f.Priority}, {"assignee_id", f.AssigneeID}} {
+		if c.v != "" {
+			q += ` AND ` + c.col + ` = ?` //nolint:gosec // G202: fixed column names
+			args = append(args, c.v)
+		}
+	}
+	if f.Query != "" {
+		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(f.Query) + "%"
+		q += ` AND (id = ? OR subject LIKE ? ESCAPE '\' OR opener_name LIKE ? ESCAPE '\' OR id IN (SELECT ticket_id FROM ticket_messages WHERE body LIKE ? ESCAPE '\'))`
+		args = append(args, f.Query, like, like, like)
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 200
@@ -124,21 +148,27 @@ func InsertTicket(ctx context.Context, q querier, t *Ticket) error {
 	t.CreatedAt = time.Now().UTC()
 	t.UpdatedAt = t.CreatedAt
 	t.Status = TicketOpen
+	if t.Priority == "" {
+		t.Priority = "normal"
+	}
 	var acct any
 	if t.AccountID != "" {
 		acct = t.AccountID
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO tickets (id, subject, status, opener_id, opener_role, opener_name, account_id, handler_id, escalated, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-		t.ID, t.Subject, t.Status, t.OpenerID, t.OpenerRole, t.OpenerName, acct, t.HandlerID, FormatTime(t.CreatedAt), FormatTime(t.UpdatedAt))
+	_, err := q.ExecContext(ctx, `INSERT INTO tickets (id, subject, status, opener_id, opener_role, opener_name, account_id, handler_id, escalated, created_at, updated_at, department_id, priority)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+		t.ID, t.Subject, t.Status, t.OpenerID, t.OpenerRole, t.OpenerName, acct, t.HandlerID, FormatTime(t.CreatedAt), FormatTime(t.UpdatedAt), t.DepartmentID, t.Priority)
 	return err
 }
 
 // InsertTicketMessage stores a message and moves the ticket to status.
 func InsertTicketMessage(ctx context.Context, q querier, m *TicketMessage, status string) error {
 	m.CreatedAt = time.Now().UTC()
-	if _, err := q.ExecContext(ctx, `INSERT INTO ticket_messages (id, ticket_id, author_id, author_role, author_name, body, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.TicketID, m.AuthorID, m.AuthorRole, m.AuthorName, m.Body, b2i(m.Note), FormatTime(m.CreatedAt)); err != nil {
+	if m.Via == "" {
+		m.Via = "panel"
+	}
+	if _, err := q.ExecContext(ctx, `INSERT INTO ticket_messages (id, ticket_id, author_id, author_role, author_name, body, note, created_at, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.TicketID, m.AuthorID, m.AuthorRole, m.AuthorName, m.Body, b2i(m.Note), FormatTime(m.CreatedAt), m.Via); err != nil {
 		return err
 	}
 	_, err := q.ExecContext(ctx, `UPDATE tickets SET status = ?, updated_at = ?, closed_at = CASE WHEN ? = 'closed' THEN closed_at ELSE NULL END WHERE id = ?`,
@@ -161,7 +191,7 @@ func EscalateTicket(ctx context.Context, q querier, id string) error {
 
 // TicketMessages returns the messages of a ticket, oldest first.
 func (db *DB) TicketMessages(ctx context.Context, ticketID string) ([]TicketMessage, error) {
-	rows, err := db.R.QueryContext(ctx, `SELECT id, ticket_id, author_id, author_role, author_name, body, note, created_at FROM ticket_messages WHERE ticket_id = ? ORDER BY created_at, rowid`, ticketID)
+	rows, err := db.R.QueryContext(ctx, `SELECT id, ticket_id, author_id, author_role, author_name, body, note, created_at, via FROM ticket_messages WHERE ticket_id = ? ORDER BY created_at, rowid`, ticketID)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +201,7 @@ func (db *DB) TicketMessages(ctx context.Context, ticketID string) ([]TicketMess
 		var m TicketMessage
 		var note int
 		var created string
-		if err := rows.Scan(&m.ID, &m.TicketID, &m.AuthorID, &m.AuthorRole, &m.AuthorName, &m.Body, &note, &created); err != nil {
+		if err := rows.Scan(&m.ID, &m.TicketID, &m.AuthorID, &m.AuthorRole, &m.AuthorName, &m.Body, &note, &created, &m.Via); err != nil {
 			return nil, err
 		}
 		m.Note = note != 0

@@ -1792,7 +1792,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change a ticket's priority, department, assignee or status
+         * @description ADR-0213. The answering side may change all; the opener may only reopen a closed ticket (status open). A ticket the admin answers can be given to an admin or staff login, who is told by email.
+         */
+        patch: operations["updateTicket"];
         trace?: never;
     };
     "/tickets/{id}/messages": {
@@ -1809,6 +1813,126 @@ export interface paths {
          * @description The opener's message opens a closed or answered ticket again; the handling side's marks it answered and tells the opener by email. note: true (handling side only) leaves a note the opener never sees and sends no mail. 409 limit_reached at 200 messages.
          */
         post: operations["replyTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the caller can choose on its tickets
+         * @description ADR-0213. open: the departments for a new ticket (those of the side that will answer it). On the answering side: its departments, canned replies, and (admins) the admins and staff a ticket can be given to, and whether tickets by email are set up.
+         */
+        get: operations["ticketOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the caller's departments and canned replies
+         * @description ADR-0213. Replaces both lists; an item keeps its id when it has one. At most 20 departments and 100 canned replies. A department's email gets the mail for its new tickets.
+         */
+        put: operations["putTicketDesk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support report of the caller's desk
+         * @description ADR-0213. Tickets by status, open ones by priority and department, opened per day over 30 days, and the median minutes to the first answer.
+         */
+        get: operations["ticketReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/inbound-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new secret for tickets by email
+         * @description ADR-0213. Returned once; the old one stops working. Admins only.
+         */
+        post: operations["newTicketInboundSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A mail to the support desk
+         * @description ADR-0213. Sent by the mail system or a mail provider's inbound hook, signed in X-XCP-Signature (t=<unix>,v1=<hex HMAC-SHA256(secret, t.body)>) with the secret from /tickets/inbound-secret. The sender must be the one customer or reseller login with that address. A subject with [#<ticket id>] of a ticket the sender is on adds a reply; anything else opens a ticket. 401 for a bad signature, 409 unknown_sender.
+         */
+        post: operations["ticketInbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}/attachments/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file of a ticket
+         * @description ADR-0213. Always a download (application/octet-stream). The files of a note only for the answering side.
+         */
+        get: operations["ticketFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10054,7 +10178,17 @@ export interface components {
              * @description open waits for the handling side, answered for the opener
              * @enum {string}
              */
-            status: "open" | "answered" | "closed";
+            status: "open" | "answered" | "on_hold" | "in_progress" | "closed";
+            /** @enum {string} */
+            priority: "low" | "normal" | "high" | "urgent";
+            /** @description The department's name; empty for none */
+            department: string;
+            /** @description The answering side only */
+            department_id?: string;
+            /** @description The answering side only */
+            assignee_id?: string;
+            /** @description The answering side only */
+            assignee?: string;
             opener_name: string;
             /** @enum {string} */
             opener_role: "user" | "reseller";
@@ -10079,7 +10213,14 @@ export interface components {
             mine: boolean;
             /** @description Only the handling side sees it */
             note: boolean;
+            /** @enum {string} */
+            via: "panel" | "email";
             body: string;
+            files: {
+                id: string;
+                name: string;
+                size: number;
+            }[];
             /** Format: date-time */
             created_at: string;
         };
@@ -10088,6 +10229,54 @@ export interface components {
             messages: components["schemas"]["TicketMessage"][];
             can_escalate: boolean;
             can_note: boolean;
+        };
+        TicketFileUpload: {
+            name: string;
+            /**
+             * Format: byte
+             * @description Base64, at most 2 MiB decoded
+             */
+            data: string;
+        };
+        TicketDepartment: {
+            /** @description Empty for a new one */
+            id: string;
+            name: string;
+            email: string;
+        };
+        TicketCanned: {
+            /** @description Empty for a new one */
+            id: string;
+            title: string;
+            body: string;
+        };
+        TicketOptions: {
+            open: components["schemas"]["TicketDepartment"][];
+            departments: components["schemas"]["TicketDepartment"][];
+            canned: components["schemas"]["TicketCanned"][];
+            assignees: {
+                id: string;
+                name: string;
+            }[];
+            priorities: string[];
+            inbound: boolean;
+        };
+        TicketReport: {
+            by_status: {
+                [key: string]: number;
+            };
+            by_priority: {
+                [key: string]: number;
+            };
+            by_department: {
+                [key: string]: number;
+            };
+            opened: {
+                day: string;
+                count: number;
+            }[];
+            first_answer_minutes: number;
+            answered: number;
         };
         TicketList: {
             items: components["schemas"]["Ticket"][];
@@ -16671,9 +16860,16 @@ export interface operations {
     listTickets: {
         parameters: {
             query?: {
-                status?: "open" | "answered" | "closed";
+                status?: "open" | "answered" | "on_hold" | "in_progress" | "closed";
                 /** @description Admins only: every ticket, not just the ones they handle */
                 scope?: "all";
+                /** @description A department's id (ADR-0213) */
+                department?: string;
+                priority?: "low" | "normal" | "high" | "urgent";
+                /** @description A login's id, or me */
+                assignee?: string;
+                /** @description Words in the subject, the opener's name or a message, or a ticket's id */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -16706,6 +16902,10 @@ export interface operations {
                 "application/json": {
                     subject: string;
                     body: string;
+                    department_id?: string;
+                    /** @enum {string} */
+                    priority?: "low" | "normal" | "high" | "urgent";
+                    files?: components["schemas"]["TicketFileUpload"][];
                 };
             };
         };
@@ -16748,6 +16948,42 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    updateTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    priority?: "low" | "normal" | "high" | "urgent";
+                    department_id?: string;
+                    assignee_id?: string;
+                    /** @enum {string} */
+                    status?: "open" | "answered" | "on_hold" | "in_progress" | "closed";
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     replyTicket: {
         parameters: {
             query?: never;
@@ -16762,6 +16998,7 @@ export interface operations {
                 "application/json": {
                     body: string;
                     note?: boolean;
+                    files?: components["schemas"]["TicketFileUpload"][];
                 };
             };
         };
@@ -16779,6 +17016,158 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    ticketOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOptions"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putTicketDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    departments?: components["schemas"]["TicketDepartment"][];
+                    canned?: components["schemas"]["TicketCanned"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOptions"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    ticketReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketReport"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    newTicketInboundSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        secret: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    ticketInbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from: string;
+                    subject: string;
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ticket: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    ticketFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     closeTicket: {

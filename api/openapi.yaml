@@ -2029,8 +2029,12 @@ paths:
       operationId: listTickets
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [open, answered, closed] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, answered, on_hold, in_progress, closed] } }
         - { name: scope, in: query, required: false, schema: { type: string, enum: [all] }, description: "Admins only: every ticket, not just the ones they handle" }
+        - { name: department, in: query, required: false, schema: { type: string }, description: A department's id (ADR-0213) }
+        - { name: priority, in: query, required: false, schema: { type: string, enum: [low, normal, high, urgent] } }
+        - { name: assignee, in: query, required: false, schema: { type: string }, description: "A login's id, or me" }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, description: "Words in the subject, the opener's name or a message, or a ticket's id" }
       responses:
         "200": { description: The tickets., content: { application/json: { schema: { $ref: "#/components/schemas/TicketList" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -2043,7 +2047,7 @@ paths:
       security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [subject, body], properties: { subject: { type: string, minLength: 3, maxLength: 150 }, body: { type: string, maxLength: 8000 } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [subject, body], properties: { subject: { type: string, minLength: 3, maxLength: 150 }, body: { type: string, maxLength: 8000 }, department_id: { type: string }, priority: { type: string, enum: [low, normal, high, urgent] }, files: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/TicketFileUpload" } } } } } }
       responses:
         "201": { description: Opened., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -2062,6 +2066,22 @@ paths:
         "200": { description: The ticket., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [server]
+      summary: Change a ticket's priority, department, assignee or status
+      description: "ADR-0213. The answering side may change all; the opener may only reopen a closed ticket (status open). A ticket the admin answers can be given to an admin or staff login, who is told by email."
+      operationId: updateTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { priority: { type: string, enum: [low, normal, high, urgent] }, department_id: { type: string }, assignee_id: { type: string }, status: { type: string, enum: [open, answered, on_hold, in_progress, closed] } } } } }
+      responses:
+        "200": { description: Changed., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /tickets/{id}/messages:
     post:
       tags: [server]
@@ -2073,13 +2093,86 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [body], properties: { body: { type: string, maxLength: 8000 }, note: { type: boolean } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [body], properties: { body: { type: string, maxLength: 8000 }, note: { type: boolean }, files: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/TicketFileUpload" } } } } } }
       responses:
         "201": { description: Written., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /tickets/options:
+    get:
+      tags: [server]
+      summary: What the caller can choose on its tickets
+      description: "ADR-0213. open: the departments for a new ticket (those of the side that will answer it). On the answering side: its departments, canned replies, and (admins) the admins and staff a ticket can be given to, and whether tickets by email are set up."
+      operationId: ticketOptions
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The choices., content: { application/json: { schema: { $ref: "#/components/schemas/TicketOptions" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /tickets/desk:
+    put:
+      tags: [server]
+      summary: Save the caller's departments and canned replies
+      description: "ADR-0213. Replaces both lists; an item keeps its id when it has one. At most 20 departments and 100 canned replies. A department's email gets the mail for its new tickets."
+      operationId: putTicketDesk
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { departments: { type: array, items: { $ref: "#/components/schemas/TicketDepartment" } }, canned: { type: array, items: { $ref: "#/components/schemas/TicketCanned" } } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/TicketOptions" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /tickets/report:
+    get:
+      tags: [server]
+      summary: The support report of the caller's desk
+      description: "ADR-0213. Tickets by status, open ones by priority and department, opened per day over 30 days, and the median minutes to the first answer."
+      operationId: ticketReport
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The report., content: { application/json: { schema: { $ref: "#/components/schemas/TicketReport" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /tickets/inbound-secret:
+    post:
+      tags: [server]
+      summary: Make a new secret for tickets by email
+      description: "ADR-0213. Returned once; the old one stops working. Admins only."
+      operationId: newTicketInboundSecret
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The secret., content: { application/json: { schema: { type: object, required: [secret], properties: { secret: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /tickets/inbound:
+    post:
+      tags: [server]
+      summary: A mail to the support desk
+      description: "ADR-0213. Sent by the mail system or a mail provider's inbound hook, signed in X-XCP-Signature (t=<unix>,v1=<hex HMAC-SHA256(secret, t.body)>) with the secret from /tickets/inbound-secret. The sender must be the one customer or reseller login with that address. A subject with [#<ticket id>] of a ticket the sender is on adds a reply; anything else opens a ticket. 401 for a bad signature, 409 unknown_sender."
+      operationId: ticketInbound
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [from, subject, body], properties: { from: { type: string }, subject: { type: string }, body: { type: string } } } } }
+      responses:
+        "200": { description: Taken., content: { application/json: { schema: { type: object, required: [ticket], properties: { ticket: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/attachments/{file}:
+    get:
+      tags: [server]
+      summary: Download a file of a ticket
+      description: "ADR-0213. Always a download (application/octet-stream). The files of a note only for the answering side."
+      operationId: ticketFile
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: file, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /tickets/{id}/close:
     post:
       tags: [server]
@@ -11093,11 +11186,16 @@ components:
         job_id: { type: string }
     Ticket:
       type: object
-      required: [id, subject, status, opener_name, opener_role, handler, escalated, mine, waiting, created_at, updated_at]
+      required: [id, subject, status, opener_name, opener_role, handler, escalated, priority, department, mine, waiting, created_at, updated_at]
       properties:
         id: { type: string }
         subject: { type: string }
-        status: { type: string, enum: [open, answered, closed], description: "open waits for the handling side, answered for the opener" }
+        status: { type: string, enum: [open, answered, on_hold, in_progress, closed], description: "open waits for the handling side, answered for the opener" }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+        department: { type: string, description: "The department's name; empty for none" }
+        department_id: { type: string, description: The answering side only }
+        assignee_id: { type: string, description: The answering side only }
+        assignee: { type: string, description: The answering side only }
         opener_name: { type: string }
         opener_role: { type: string, enum: [user, reseller] }
         handler: { type: string, enum: [reseller, admin] }
@@ -11109,14 +11207,16 @@ components:
         updated_at: { type: string, format: date-time }
     TicketMessage:
       type: object
-      required: [id, author, role, mine, note, body, created_at]
+      required: [id, author, role, mine, note, via, body, files, created_at]
       properties:
         id: { type: string }
         author: { type: string }
         role: { type: string, enum: [user, reseller, admin] }
         mine: { type: boolean }
         note: { type: boolean, description: Only the handling side sees it }
+        via: { type: string, enum: [panel, email] }
         body: { type: string }
+        files: { type: array, items: { type: object, required: [id, name, size], properties: { id: { type: string }, name: { type: string }, size: { type: integer } } } }
         created_at: { type: string, format: date-time }
     TicketThread:
       type: object
@@ -11126,6 +11226,47 @@ components:
         messages: { type: array, items: { $ref: "#/components/schemas/TicketMessage" } }
         can_escalate: { type: boolean }
         can_note: { type: boolean }
+    TicketFileUpload:
+      type: object
+      additionalProperties: false
+      required: [name, data]
+      properties:
+        name: { type: string }
+        data: { type: string, format: byte, description: "Base64, at most 2 MiB decoded" }
+    TicketDepartment:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, description: Empty for a new one }
+        name: { type: string, maxLength: 60 }
+        email: { type: string }
+    TicketCanned:
+      type: object
+      required: [id, title, body]
+      properties:
+        id: { type: string, description: Empty for a new one }
+        title: { type: string, maxLength: 80 }
+        body: { type: string, maxLength: 8000 }
+    TicketOptions:
+      type: object
+      required: [open, departments, canned, assignees, priorities, inbound]
+      properties:
+        open: { type: array, items: { $ref: "#/components/schemas/TicketDepartment" } }
+        departments: { type: array, items: { $ref: "#/components/schemas/TicketDepartment" } }
+        canned: { type: array, items: { $ref: "#/components/schemas/TicketCanned" } }
+        assignees: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } } }
+        priorities: { type: array, items: { type: string } }
+        inbound: { type: boolean }
+    TicketReport:
+      type: object
+      required: [by_status, by_priority, by_department, opened, first_answer_minutes, answered]
+      properties:
+        by_status: { type: object, additionalProperties: { type: integer } }
+        by_priority: { type: object, additionalProperties: { type: integer } }
+        by_department: { type: object, additionalProperties: { type: integer } }
+        opened: { type: array, items: { type: object, required: [day, count], properties: { day: { type: string }, count: { type: integer } } } }
+        first_answer_minutes: { type: integer }
+        answered: { type: integer }
     TicketList:
       type: object
       required: [items, waiting]

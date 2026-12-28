@@ -931,7 +931,7 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 	if err != nil {
 		return err
 	}
-	if err := verifySignature(secret, body, header, s.now()); err != nil {
+	if err := VerifySignature(secret, body, header, s.now()); err != nil {
 		return err
 	}
 	var raw struct {

@@ -113,7 +113,7 @@ func TestWhoHandlesAndWhoSees(t *testing.T) {
 		"admin all": {e.admin, []string{"alice's ticket", "bob's ticket", "reseller to admin"}, true},
 	}
 	for name, c := range lists {
-		l, err := e.svc.List(ctx, c.p, "", c.all)
+		l, err := e.svc.List(ctx, c.p, tickets.ListFilter{Status: "", All: c.all})
 		got := ids(l)
 		if err != nil || len(got) != len(c.want) {
 			t.Errorf("%s sees %v (%v), want %v", name, got, err, c.want)
@@ -130,10 +130,10 @@ func TestWhoHandlesAndWhoSees(t *testing.T) {
 		}
 	}
 	// Waiting: the reseller has one to answer, the customer none.
-	if l, _ := e.svc.List(ctx, e.r1, "", false); l.Waiting != 1 {
+	if l, _ := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "", All: false}); l.Waiting != 1 {
 		t.Errorf("r1 waiting %d", l.Waiting)
 	}
-	if l, _ := e.svc.List(ctx, e.alice, "", false); l.Waiting != 0 || l.Items[0].Waiting {
+	if l, _ := e.svc.List(ctx, e.alice, tickets.ListFilter{Status: "", All: false}); l.Waiting != 0 || l.Items[0].Waiting {
 		t.Errorf("alice waiting %d", l.Waiting)
 	}
 	// Strangers get nothing, whatever they ask for.
@@ -141,7 +141,7 @@ func TestWhoHandlesAndWhoSees(t *testing.T) {
 		if _, err := e.svc.Get(ctx, p, ta.Ticket.ID); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("%s reads alice's ticket: %v", name, err)
 		}
-		if _, err := e.svc.Reply(ctx, client, p, ta.Ticket.ID, "hi", false); !errors.Is(err, store.ErrNotFound) {
+		if _, err := e.svc.Reply(ctx, client, p, ta.Ticket.ID, "hi", false, nil); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("%s writes in alice's ticket: %v", name, err)
 		}
 		if _, err := e.svc.Close(ctx, client, p, ta.Ticket.ID); !errors.Is(err, store.ErrNotFound) {
@@ -155,7 +155,7 @@ func TestWhoHandlesAndWhoSees(t *testing.T) {
 	if _, err := e.svc.Create(ctx, client, e.admin, tickets.CreateInput{Subject: "from the admin", Body: "x"}); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("the admin opens a ticket: %v", err)
 	}
-	if _, err := e.svc.List(ctx, nil, "", false); !errors.Is(err, apperr.ErrForbidden) {
+	if _, err := e.svc.List(ctx, nil, tickets.ListFilter{Status: "", All: false}); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("no caller: %v", err)
 	}
 }
@@ -166,28 +166,28 @@ func TestConversationAndStatus(t *testing.T) {
 	id := th.Ticket.ID
 	e.events = nil
 	// The reseller answers: answered, the customer waits for itself, and is told.
-	th, err := e.svc.Reply(ctx, client, e.r1, id, "Looking at it.", false)
+	th, err := e.svc.Reply(ctx, client, e.r1, id, "Looking at it.", false, nil)
 	if err != nil || th.Ticket.Status != "answered" || len(th.Messages) != 2 || th.Messages[1].Role != "reseller" || th.Messages[1].Author != "r1" || th.Messages[1].Mine != true {
 		t.Fatalf("reply: %+v %v", th, err)
 	}
 	if len(e.events) != 1 || e.events[0].ToHandle || e.events[0].Message.Body != "Looking at it." || e.events[0].Ticket.AccountID != "alice" {
 		t.Errorf("events: %+v", e.events)
 	}
-	if l, _ := e.svc.List(ctx, e.alice, "", false); l.Waiting != 1 || !l.Items[0].Waiting {
+	if l, _ := e.svc.List(ctx, e.alice, tickets.ListFilter{Status: "", All: false}); l.Waiting != 1 || !l.Items[0].Waiting {
 		t.Errorf("alice should have one waiting: %+v", l)
 	}
-	if l, _ := e.svc.List(ctx, e.r1, "", false); l.Waiting != 0 {
+	if l, _ := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "", All: false}); l.Waiting != 0 {
 		t.Errorf("r1 should not wait: %+v", l)
 	}
 	// The customer answers: open again, the reseller is told.
 	e.events = nil
-	th, _ = e.svc.Reply(ctx, client, e.alice, id, "Still slow.", false)
+	th, _ = e.svc.Reply(ctx, client, e.alice, id, "Still slow.", false, nil)
 	if th.Ticket.Status != "open" || th.Messages[2].Mine != true || len(e.events) != 1 || !e.events[0].ToHandle || e.events[0].New {
 		t.Errorf("customer reply: %+v %+v", th.Ticket, e.events)
 	}
 	// A note: hidden from the customer, no mail, no change of status.
 	e.events = nil
-	th, err = e.svc.Reply(ctx, client, e.r1, id, "check the PHP limits first", true)
+	th, err = e.svc.Reply(ctx, client, e.r1, id, "check the PHP limits first", true, nil)
 	if err != nil || th.Ticket.Status != "open" || len(th.Messages) != 4 || !th.Messages[3].Note || len(e.events) != 0 || !th.CanNote {
 		t.Fatalf("note: %+v %v %+v", th, err, e.events)
 	}
@@ -200,7 +200,7 @@ func TestConversationAndStatus(t *testing.T) {
 			t.Errorf("a note leaked: %+v", m)
 		}
 	}
-	if _, err := e.svc.Reply(ctx, client, e.alice, id, "my own note", true); err == nil {
+	if _, err := e.svc.Reply(ctx, client, e.alice, id, "my own note", true, nil); err == nil {
 		t.Error("a customer left a note")
 	}
 	// Closing, and the customer opening it again by writing.
@@ -208,16 +208,16 @@ func TestConversationAndStatus(t *testing.T) {
 	if err != nil || th.Ticket.Status != "closed" {
 		t.Fatalf("close: %+v %v", th, err)
 	}
-	if l, _ := e.svc.List(ctx, e.r1, "closed", false); len(l.Items) != 1 {
+	if l, _ := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "closed", All: false}); len(l.Items) != 1 {
 		t.Errorf("closed list: %v", ids(l))
 	}
-	if l, _ := e.svc.List(ctx, e.r1, "open", false); len(l.Items) != 0 {
+	if l, _ := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "open", All: false}); len(l.Items) != 0 {
 		t.Errorf("open list: %v", ids(l))
 	}
-	if _, err := e.svc.List(ctx, e.r1, "weird", false); err == nil {
+	if _, err := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "weird", All: false}); err == nil {
 		t.Error("a bad status")
 	}
-	th, _ = e.svc.Reply(ctx, client, e.alice, id, "It came back.", false)
+	th, _ = e.svc.Reply(ctx, client, e.alice, id, "It came back.", false, nil)
 	if th.Ticket.Status != "open" {
 		t.Errorf("not reopened: %+v", th.Ticket)
 	}
@@ -241,7 +241,7 @@ func TestEscalation(t *testing.T) {
 	if _, err := e.svc.Escalate(ctx, client, e.r2, id, ""); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("another reseller escalates: %v", err)
 	}
-	e.svc.Reply(ctx, client, e.r1, id, "I need the admin for this.", false)
+	e.svc.Reply(ctx, client, e.r1, id, "I need the admin for this.", false, nil)
 	e.events = nil
 	esc, err := e.svc.Escalate(ctx, client, e.r1, id, "The customer wants a refund; I cannot do that.")
 	if err != nil {
@@ -254,7 +254,7 @@ func TestEscalation(t *testing.T) {
 	if len(e.events) != 1 || !e.events[0].ToHandle || e.events[0].Ticket.HandlerID != "" {
 		t.Errorf("events: %+v", e.events)
 	}
-	if l, _ := e.svc.List(ctx, e.r1, "", false); len(l.Items) != 0 {
+	if l, _ := e.svc.List(ctx, e.r1, tickets.ListFilter{Status: "", All: false}); len(l.Items) != 0 {
 		t.Errorf("r1 still has it: %v", ids(l))
 	}
 	if _, err := e.svc.Get(ctx, e.r1, id); !errors.Is(err, store.ErrNotFound) {
@@ -264,7 +264,7 @@ func TestEscalation(t *testing.T) {
 	if err != nil || len(at.Messages) != 3 || !at.Messages[2].Note || !strings.Contains(at.Messages[2].Body, "refund") || at.CanEscalate {
 		t.Fatalf("the admin's view: %+v %v", at, err)
 	}
-	if l, _ := e.svc.List(ctx, e.admin, "", false); len(l.Items) != 1 || !l.Items[0].Waiting {
+	if l, _ := e.svc.List(ctx, e.admin, tickets.ListFilter{Status: "", All: false}); len(l.Items) != 1 || !l.Items[0].Waiting {
 		t.Errorf("admin inbox: %v", ids(l))
 	}
 	ct, _ := e.svc.Get(ctx, e.alice, id)
@@ -273,7 +273,7 @@ func TestEscalation(t *testing.T) {
 	}
 	// The admin answers; the customer is told.
 	e.events = nil
-	th, _ := e.svc.Reply(ctx, client, e.admin, id, "Refund is on its way.", false)
+	th, _ := e.svc.Reply(ctx, client, e.admin, id, "Refund is on its way.", false, nil)
 	if th.Ticket.Status != "answered" || len(e.events) != 1 || e.events[0].ToHandle || e.events[0].Message.AuthorRole != "admin" {
 		t.Errorf("admin reply: %+v %+v", th.Ticket, e.events)
 	}
@@ -309,7 +309,7 @@ func TestInputIsChecked(t *testing.T) {
 	if err != nil || th.Ticket.Subject != "many spaces here" || th.Messages[0].Body != "line one\nline two\tend" {
 		t.Fatalf("normalised: %+v %v", th, err)
 	}
-	if _, err := e.svc.Reply(ctx, client, e.alice, th.Ticket.ID, "", false); err == nil {
+	if _, err := e.svc.Reply(ctx, client, e.alice, th.Ticket.ID, "", false, nil); err == nil {
 		t.Error("an empty reply")
 	}
 	// Ten open tickets at most.
@@ -332,7 +332,7 @@ func TestInputIsChecked(t *testing.T) {
 	long := e.open(t, e.bob, "a long one")
 	var err3 error
 	for i := 0; i < tickets.MaxMessages && err3 == nil; i++ {
-		_, err3 = e.svc.Reply(ctx, client, e.bob, long.Ticket.ID, "more", false)
+		_, err3 = e.svc.Reply(ctx, client, e.bob, long.Ticket.ID, "more", false, nil)
 	}
 	if !errors.As(err3, &c) || c.Code != "limit_reached" {
 		t.Errorf("no message limit: %v", err3)
@@ -354,7 +354,7 @@ func TestTicketsOutliveTheirAccount(t *testing.T) {
 func TestAuditNamesTheActions(t *testing.T) {
 	e := newEnv(t)
 	id := e.open(t, e.alice, "audited").Ticket.ID
-	e.svc.Reply(ctx, client, e.r1, id, "secret reply text", false)
+	e.svc.Reply(ctx, client, e.r1, id, "secret reply text", false, nil)
 	e.svc.Close(ctx, client, e.alice, id)
 	var n, leaked int
 	if err := e.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action LIKE 'ticket.%'`).Scan(&n); err != nil || n != 3 {
