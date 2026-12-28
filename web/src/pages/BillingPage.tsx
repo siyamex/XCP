@@ -207,6 +207,7 @@ function OrdersCard() {
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
+        {o.transfer_code && <TransferCode id={o.id} />}
         {(o.kind === "domain" || o.kind === "domain_renewal") && (o.status === "paid" || o.status === "needs_attention") && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
         {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && o.status !== "cancelled" && o.amount_minor > 0 && <>
           {!!o.refunded_minor && <span className="text-xs text-slate-500">{t("billing2.partRefunded", { amount: money(o.refunded_minor, o.currency) })}</span>}
@@ -449,4 +450,12 @@ function PageFields({ value, onChange }: { value: PageText; onChange: (p: PageTe
       <div className="sm:col-span-2"><Field id="b-pintro" label={t("billing.pageIntro")}><Input id="b-pintro" maxLength={600} value={value.intro} onChange={(e) => set("intro", e.target.value)} /></Field></div>
     </>
   );
+}
+
+/** Shows the auth code of a domain transfer to make by hand; each look is audited (ADR-0211). */
+function TransferCode({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const show = useMutation({ mutationFn: () => unwrap(api.GET("/billing/orders/{id}/transfer-code", { params: { path: { id } } })) });
+  if (show.data) return <code className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-slate-800">{show.data.auth_code || "-"}</code>;
+  return <Button variant="ghost" disabled={show.isPending} onClick={() => show.mutate()}>{t("billing2.showTransferCode")}</Button>;
 }

@@ -130,7 +130,9 @@ func TestGitDeploy(t *testing.T) {
 	if out, err := s.Webhook(ctx, c, r.ID, h(map[string]string{"X-Hub-Signature-256": sign(r.Secret, body)}), body); err != nil || out != "deploy queued" {
 		t.Errorf("push: %q %v", out, err)
 	}
-	time.Sleep(200 * time.Millisecond)
+	for i := 0; i < 250 && !strings.Contains(strings.Join(fake.Calls(), "\n"), "GitRun alice site deploy"); i++ { // the job runs in the background
+		time.Sleep(20 * time.Millisecond)
+	}
 	if !strings.Contains(strings.Join(fake.Calls(), "\n"), "GitRun alice site deploy") {
 		t.Errorf("no deploy: %v", fake.Calls())
 	}

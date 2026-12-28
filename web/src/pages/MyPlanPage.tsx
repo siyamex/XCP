@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { MyDomainsCard } from "../components/Nameservers";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
@@ -62,6 +63,7 @@ export function MyPlanPage() {
       )}
       {s && !store && <AddonsCard />}
       {(s || receipts.length > 0) && <ProfileCard />}
+      {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">

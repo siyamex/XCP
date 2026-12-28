@@ -419,7 +419,7 @@ export function AccountDetailPage() {
 
       {(a.status === "active" || a.status === "suspended") && nodeList.data && nodeList.data.items.length > 0 && (
         <Card>
-          <CardTitle>{t("accounts.move")}</CardTitle>
+          <CardTitle>{t("accounts.moveServer")}</CardTitle>
           <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.moveHelp")}</p>
           <form
             onSubmit={(e) => {

@@ -2676,6 +2676,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/domain-registrations/{domain}/nameservers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A domain's name servers, from the registrar (admin only)
+         * @description ADR-0211. 404 for a domain not sold here. 409 by_hand when the domain is not at the registrar set now; registrar_failed with the registrar's message.
+         */
+        get: operations["getDomainNameservers"];
+        /**
+         * Point a domain at other name servers, at the registrar (admin only)
+         * @description ADR-0211. 2 to 12 host names. Same answers as the GET.
+         */
+        put: operations["setDomainNameservers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/domains/{domain}/nameservers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A domain's name servers, from the registrar (the owning customer)
+         * @description ADR-0211. 404 for a domain not sold here, or not the customer's (bought for their account, or with their confirmed email). 409 by_hand when the domain is not at the registrar set now; registrar_failed with the registrar's message.
+         */
+        get: operations["getMyDomainNameservers"];
+        /**
+         * Point a domain at other name servers, at the registrar (the owning customer)
+         * @description ADR-0211. 2 to 12 host names. Same answers as the GET.
+         */
+        put: operations["setMyDomainNameservers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The domains the signed-in customer owns
+         * @description ADR-0211. Domains sold here for the customer's account, or to their email address once they confirmed it.
+         */
+        get: operations["listMyDomains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/orders/{id}/transfer-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auth code of a domain transfer to make by hand (admin only)
+         * @description ADR-0211. Empty once it was sent to the registrar. Each look is audited.
+         */
+        get: operations["getTransferCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/orders/{id}/registered": {
         parameters: {
             query?: never;
@@ -10431,6 +10519,8 @@ export interface components {
             tld: string;
             available: boolean | null;
             orderable: boolean;
+            /** @description ADR-0211. Sold here and registered elsewhere: it can be transferred here. */
+            transferable?: boolean;
             /** Format: int64 */
             price_minor: number;
             currency: string;
@@ -10498,6 +10588,8 @@ export interface components {
             refunded_minor?: number;
             /** @description The customer disputed the payment with their bank (seen from Stripe's signed event). */
             disputed?: boolean;
+            /** @description ADR-0211. A domain transfer whose auth code is still kept: GET /billing/orders/{id}/transfer-code shows it. */
+            transfer_code?: boolean;
         };
         BillingSettings: {
             stripe_key_set: boolean;
@@ -10521,8 +10613,12 @@ export interface components {
             }[];
             affiliates?: components["schemas"]["AffiliateProgram"];
             registrar?: {
-                /** @description namecheap, or empty when domains are registered by hand */
+                /** @description namecheap, bridge, or empty when domains are registered by hand */
                 kind: string;
+                /** @description bridge: its address (ADR-0211) */
+                url: string;
+                /** @description Given to each new domain; empty: the registrar's own. */
+                nameservers: string[];
                 api_user: string;
                 username: string;
                 client_ip: string;
@@ -10612,7 +10708,10 @@ export interface components {
             affiliates?: components["schemas"]["AffiliateProgram"];
             /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
             registrar?: {
+                /** @description namecheap, bridge (ADR-0211: url, and the shared secret in api_key) or empty */
                 kind?: string;
+                url?: string;
+                nameservers?: string[];
                 api_user?: string;
                 username?: string;
                 client_ip?: string;
@@ -17506,6 +17605,10 @@ export interface operations {
                     years?: number;
                     buyer?: components["schemas"]["BillingProfile"];
                     ref?: string;
+                    /** @description ADR-0211. Move a domain registered elsewhere here, for one year at the domain's price; 409 domain_not_registered when it is not registered. */
+                    transfer?: boolean;
+                    /** @description With transfer: the auth (EPP) code from the current registrar. Kept sealed until sent to the registrar. */
+                    auth_code?: string;
                 };
             };
         };
@@ -18050,6 +18153,177 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getDomainNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nameservers: string[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setDomainNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nameservers: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nameservers: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMyDomainNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nameservers: string[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setMyDomainNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nameservers: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nameservers: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listMyDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DomainRegistration"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getTransferCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth_code: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     markDomainRegistered: {

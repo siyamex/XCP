@@ -165,32 +165,37 @@ func (s *Service) callGateway(ctx context.Context, id string, in map[string]any,
 	if err != nil {
 		return err
 	}
+	return s.postSigned(ctx, s.gatewayClient(ctx), g.Name, g.URL, secret, in, out)
+}
+
+// postSigned posts JSON signed with the secret to a bridge and reads its JSON answer; name is the bridge in error messages.
+func (s *Service) postSigned(ctx context.Context, hc *http.Client, name, addr, secret string, in map[string]any, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.URL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, addr, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "XCP-gateway/1")
+	req.Header.Set("User-Agent", "XCP-bridge/1")
 	req.Header.Set(sigHeader, signGateway(secret, body, s.now()))
-	resp, err := s.gatewayClient(ctx).Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("%s: %w", g.Name, err)
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("%s answered %d: %s", g.Name, resp.StatusCode, truncate(strings.TrimSpace(string(b)), 200))
+		return fmt.Errorf("%s answered %d: %s", name, resp.StatusCode, truncate(strings.TrimSpace(string(b)), 200))
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("%s answered with no JSON", g.Name)
+		return fmt.Errorf("%s answered with no JSON", name)
 	}
 	return nil
 }

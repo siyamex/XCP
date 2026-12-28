@@ -1070,7 +1070,7 @@ func newRDAP(t *testing.T) *rdap {
 		case req.URL.Path == "/dns.json":
 			fmt.Fprintf(w, `{"services":[[["com","uk"],["%s/rdap/"]]]}`, srv.URL)
 		case req.URL.Path == "/rdap/domain/taken.com":
-			fmt.Fprint(w, `{"ldhName":"taken.com"}`)
+			fmt.Fprint(w, `{"ldhName":"taken.com","events":[{"eventAction":"registration","eventDate":"2020-05-01T00:00:00Z"},{"eventAction":"expiration","eventDate":"2031-05-01T00:00:00Z"}]}`)
 		case req.URL.Path == "/rdap/domain/error.com":
 			http.Error(w, "busy", http.StatusServiceUnavailable)
 		case strings.HasPrefix(req.URL.Path, "/rdap/domain/"):

@@ -203,12 +203,14 @@ func (s *Service) DeleteDomainPrice(ctx context.Context, c auth.Client, p *auth.
 
 // DomainResult answers a search.
 type DomainResult struct {
-	Domain     string `json:"domain"`
-	TLD        string `json:"tld"`
-	Available  *bool  `json:"available"` // null: the registry could not be asked
-	Orderable  bool   `json:"orderable"` // sold here, and free
-	PriceMinor int64  `json:"price_minor"`
-	Currency   string `json:"currency"`
+	Domain    string `json:"domain"`
+	TLD       string `json:"tld"`
+	Available *bool  `json:"available"` // null: the registry could not be asked
+	Orderable bool   `json:"orderable"` // sold here, and free
+	// Transferable: sold here and registered elsewhere, so it can be moved here (ADR-0211).
+	Transferable bool   `json:"transferable"`
+	PriceMinor   int64  `json:"price_minor"`
+	Currency     string `json:"currency"`
 }
 
 // registrable checks that name is a domain someone can register (a name directly under a public suffix) and returns it and its suffix.
@@ -252,6 +254,7 @@ func (s *Service) SearchDomain(ctx context.Context, c auth.Client, name string) 
 	if ok {
 		out.PriceMinor, out.Currency = pr.PriceMinor, pr.Currency
 		out.Orderable = out.Available != nil && *out.Available
+		out.Transferable = out.Available != nil && !*out.Available
 	}
 	return out, nil
 }
@@ -263,7 +266,12 @@ type DomainOrderInput struct {
 	Years  int      `json:"years"`
 	Buyer  *Profile `json:"buyer"` // the domain holder; required, with an address and phone, when a registrar is set
 	Ref    string   `json:"ref,omitempty"`
+	// Transfer moves a domain registered elsewhere here, for a year at the domain's price; AuthCode is the code its registrar gives the holder.
+	Transfer bool   `json:"transfer,omitempty"`
+	AuthCode string `json:"auth_code,omitempty"`
 }
+
+const transferAD = "billing.transfer_code"
 
 // PlaceDomain records the order and opens the Stripe page. After the payment the registrar that is set registers the domain (ADR-0177); with
 // none, it is registered by hand (ADR-0141) and the order stays "paid" until the admin marks it registered.
@@ -280,6 +288,15 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	}
 	if in.Years < 1 || in.Years > 10 {
 		return OrderResult{}, bad("years", "1 to 10 years")
+	}
+	var sealedCode []byte
+	if in.Transfer {
+		in.Years = 1 // a transfer adds one year to the domain, at most registries
+		code := strings.TrimSpace(in.AuthCode)
+		if code == "" || len(code) > 64 || strings.ContainsFunc(code, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+			return OrderResult{}, bad("auth_code", "the transfer (EPP) code the domain's current registrar gives you")
+		}
+		sealedCode = s.box.Seal([]byte(code), []byte(transferAD))
 	}
 	var buyer Profile
 	if in.Buyer != nil {
@@ -307,7 +324,9 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	if !ok {
 		return OrderResult{}, bad("domain", "."+tld+" is not sold here")
 	}
-	if a := s.rdap.available(ctx, domain); a == nil || !*a {
+	if a := s.rdap.available(ctx, domain); in.Transfer && (a == nil || *a) {
+		return OrderResult{}, apperr.NewConflict("domain_not_registered", "this domain is not registered anywhere, or that could not be checked right now: buy it instead")
+	} else if !in.Transfer && (a == nil || !*a) {
 		return OrderResult{}, apperr.NewConflict("domain_unavailable", "this domain is taken, or its availability could not be checked right now")
 	}
 	key, _, site, err := s.secrets(ctx)
@@ -337,12 +356,15 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	amount := pr.PriceMinor * int64(in.Years)
 	id := ids.New()
 	name := "Domain " + domain
+	if in.Transfer {
+		name = "Domain transfer " + domain
+	}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer, affiliate)
-			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer), referrer(ctx, tx, in.Ref)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer, affiliate, transfer, transfer_code)
+			VALUES (?, '', ?, ?, '', ?, ?, ?, ?, ?, 'once', 'domain', ?, ?, ?, ?, ?)`, id, name, email, domain, amount, pr.Currency, AwaitingPayment, store.FormatTime(s.now()), in.Years, profileJSON(buyer), referrer(ctx, tx, in.Ref), in.Transfer, sealedCode); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, system, "store.domain_order", id, map[string]any{"domain": domain, "years": in.Years, "amount_minor": amount}))
+		return s.audit.RecordTx(ctx, tx, event(c, system, "store.domain_order", id, map[string]any{"domain": domain, "years": in.Years, "amount_minor": amount, "transfer": in.Transfer}))
 	})
 	if err != nil {
 		return OrderResult{}, err
@@ -385,6 +407,14 @@ func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email s
 	if err != nil {
 		return nil, err
 	}
+	var transfer bool
+	var code []byte
+	if err := s.db.R.QueryRowContext(ctx, `SELECT transfer, transfer_code FROM orders WHERE id = ?`, orderID).Scan(&transfer, &code); err != nil {
+		return nil, err
+	}
+	if transfer {
+		return s.transferPaid(ctx, reg, name, orderID, domain, email, code, r)
+	}
 	if reg == nil {
 		if kind == "domain" {
 			s.notify(ctx, email, "Payment received for "+domain, "We received your payment for the domain "+domain+" and are registering it. You will get another email when it is done.\n")
@@ -406,7 +436,8 @@ func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email s
 			}
 		}
 		r.Logf("registering %s for %d years at %s", domain, years, name)
-		err = reg.Register(ctx, domain, years, buyer, email)
+		st, _ := s.stored(ctx)
+		err = reg.Register(ctx, domain, years, buyer, email, st.Registrar.Nameservers)
 	} else {
 		r.Logf("renewing %s for %d years at %s", domain, years, name)
 		err = reg.Renew(ctx, domain, years)
@@ -422,13 +453,19 @@ func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email s
 func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Principal, id, registrar string) error {
 	var kind, domain, email, account, buyer string
 	var years int
-	err := s.db.R.QueryRowContext(ctx, `SELECT kind, domain, email, account_id, buyer, years FROM orders WHERE id = ? AND kind IN ('domain', 'domain_renewal')`, id).
-		Scan(&kind, &domain, &email, &account, &buyer, &years)
+	var transfer, sent bool
+	err := s.db.R.QueryRowContext(ctx, `SELECT kind, domain, email, account_id, buyer, years, transfer, transfer_code IS NULL FROM orders WHERE id = ? AND kind IN ('domain', 'domain_renewal')`, id).
+		Scan(&kind, &domain, &email, &account, &buyer, &years, &transfer, &sent)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	}
 	if err != nil {
 		return err
+	}
+	if transfer && sent && registrar == "" { // sent to the registrar, which finished it: the domain is there now
+		if _, registrar, err = s.registrar(ctx); err != nil {
+			return err
+		}
 	}
 	now := s.now()
 	var until time.Time
@@ -443,6 +480,11 @@ func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Princip
 		action := "store.domain_registered"
 		if kind == "domain" {
 			until = now.AddDate(years, 0, 0)
+			if transfer { // the domain keeps its time left and gains the year; the registry knows the new end
+				if end, ok := s.rdap.expiry(ctx, domain); ok && end.After(now) {
+					until = end
+				}
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO domain_registrations (domain, email, account_id, buyer, registrar, status, registered_at, expires_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
 				ON CONFLICT (domain) DO UPDATE SET email = excluded.email, account_id = excluded.account_id, buyer = excluded.buyer, registrar = excluded.registrar,
 				status = 'active', registered_at = excluded.registered_at, expires_at = excluded.expires_at`,
@@ -469,7 +511,9 @@ func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Princip
 	if err != nil {
 		return err
 	}
-	if kind == "domain" {
+	if transfer {
+		s.notify(ctx, email, "Your domain "+domain+" was transferred", "Your domain "+domain+" was transferred to us and is paid until "+until.Format("2 January 2006")+".\n")
+	} else if kind == "domain" {
 		s.notify(ctx, email, "Your domain "+domain+" is registered", "Your domain "+domain+" is registered until "+until.Format("2 January 2006")+".\n\nPoint its name servers where this host tells you, or ask us to set it up.\n")
 	} else {
 		s.notify(ctx, email, "Your domain "+domain+" is renewed", "Your domain "+domain+" is renewed until "+until.Format("2 January 2006")+".\n")

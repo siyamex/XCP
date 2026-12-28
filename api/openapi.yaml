@@ -2497,7 +2497,7 @@ paths:
       security: []
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 }, buyer: { $ref: "#/components/schemas/BillingProfile" }, ref: { type: string } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domain, email], properties: { domain: { type: string }, email: { type: string }, years: { type: integer, minimum: 1, maximum: 10 }, buyer: { $ref: "#/components/schemas/BillingProfile" }, ref: { type: string }, transfer: { type: boolean, description: "ADR-0211. Move a domain registered elsewhere here, for one year at the domain's price; 409 domain_not_registered when it is not registered." }, auth_code: { type: string, description: "With transfer: the auth (EPP) code from the current registrar. Kept sealed until sent to the registrar." } } } } }
       responses:
         "201": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -2743,6 +2743,82 @@ paths:
       responses:
         "200": { description: The domains., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DomainRegistration" } } } } } } }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/domain-registrations/{domain}/nameservers:
+    get:
+      tags: [server]
+      summary: A domain's name servers, from the registrar (admin only)
+      description: "ADR-0211. 404 for a domain not sold here. 409 by_hand when the domain is not at the registrar set now; registrar_failed with the registrar's message."
+      operationId: getDomainNameservers
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { type: object, required: [nameservers], properties: { nameservers: { type: array, items: { type: string } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Point a domain at other name servers, at the registrar (admin only)
+      description: "ADR-0211. 2 to 12 host names. Same answers as the GET."
+      operationId: setDomainNameservers
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [nameservers], properties: { nameservers: { type: array, items: { type: string }, minItems: 2, maxItems: 12 } } } } } }
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { type: object, required: [nameservers], properties: { nameservers: { type: array, items: { type: string } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/domains/{domain}/nameservers:
+    get:
+      tags: [server]
+      summary: A domain's name servers, from the registrar (the owning customer)
+      description: "ADR-0211. 404 for a domain not sold here, or not the customer's (bought for their account, or with their confirmed email). 409 by_hand when the domain is not at the registrar set now; registrar_failed with the registrar's message."
+      operationId: getMyDomainNameservers
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { type: object, required: [nameservers], properties: { nameservers: { type: array, items: { type: string } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Point a domain at other name servers, at the registrar (the owning customer)
+      description: "ADR-0211. 2 to 12 host names. Same answers as the GET."
+      operationId: setMyDomainNameservers
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: domain, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [nameservers], properties: { nameservers: { type: array, items: { type: string }, minItems: 2, maxItems: 12 } } } } } }
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { type: object, required: [nameservers], properties: { nameservers: { type: array, items: { type: string } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/domains:
+    get:
+      tags: [server]
+      summary: The domains the signed-in customer owns
+      description: "ADR-0211. Domains sold here for the customer's account, or to their email address once they confirmed it."
+      operationId: listMyDomains
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The domains., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/DomainRegistration" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/orders/{id}/transfer-code:
+    get:
+      tags: [server]
+      summary: The auth code of a domain transfer to make by hand (admin only)
+      description: "ADR-0211. Empty once it was sent to the registrar. Each look is audited."
+      operationId: getTransferCode
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The code., content: { application/json: { schema: { type: object, required: [auth_code], properties: { auth_code: { type: string } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /billing/orders/{id}/registered:
     post:
       tags: [server]
@@ -11414,6 +11490,7 @@ components:
         tld: { type: string }
         available: { type: boolean, nullable: true }
         orderable: { type: boolean }
+        transferable: { type: boolean, description: "ADR-0211. Sold here and registered elsewhere: it can be transferred here." }
         price_minor: { type: integer, format: int64 }
         currency: { type: string }
     BillingSummary:
@@ -11479,6 +11556,7 @@ components:
         refunded: { type: boolean, description: "All of it was refunded." }
         refunded_minor: { type: integer, format: int64, description: "What went back so far, whole or in parts." }
         disputed: { type: boolean, description: "The customer disputed the payment with their bank (seen from Stripe's signed event)." }
+        transfer_code: { type: boolean, description: "ADR-0211. A domain transfer whose auth code is still kept: GET /billing/orders/{id}/transfer-code shows it." }
     BillingSettings:
       type: object
       required: [stripe_key_set, stripe_webhook_set, site_url, seller, page]
@@ -11507,9 +11585,11 @@ components:
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
-          required: [kind, api_user, username, client_ip, key_set, sandbox]
+          required: [kind, url, nameservers, api_user, username, client_ip, key_set, sandbox]
           properties:
-            kind: { type: string, description: "namecheap, or empty when domains are registered by hand" }
+            kind: { type: string, description: "namecheap, bridge, or empty when domains are registered by hand" }
+            url: { type: string, description: "bridge: its address (ADR-0211)" }
+            nameservers: { type: array, items: { type: string }, description: "Given to each new domain; empty: the registrar's own." }
             api_user: { type: string }
             username: { type: string }
             client_ip: { type: string }
@@ -11609,7 +11689,9 @@ components:
           additionalProperties: false
           description: "ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user."
           properties:
-            kind: { type: string }
+            kind: { type: string, description: "namecheap, bridge (ADR-0211: url, and the shared secret in api_key) or empty" }
+            url: { type: string }
+            nameservers: { type: array, items: { type: string }, maxItems: 12 }
             api_user: { type: string }
             username: { type: string }
             client_ip: { type: string }

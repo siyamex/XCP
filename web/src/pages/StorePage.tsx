@@ -220,10 +220,11 @@ function DomainCard() {
   const [email, setEmail] = useState("");
   const [years, setYears] = useState(1);
   const [holder, setHolder] = useState<Profile>({});
+  const [code, setCode] = useState("");
   const h = (k: keyof Profile) => (e: { target: { value: string } }) => setHolder({ ...holder, [k]: e.target.value });
   const search = useMutation({ mutationFn: () => unwrap(api.GET("/store/domains/search", { params: { query: { name } } })) });
   const buy = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years, buyer: Object.values(holder).some(Boolean) ? holder : undefined, ref: storeRef() } })),
+    mutationFn: () => unwrap(api.POST("/store/domain-orders", { body: { domain: search.data?.domain ?? name, email, years, buyer: Object.values(holder).some(Boolean) ? holder : undefined, ref: storeRef(), ...(search.data?.transferable ? { transfer: true, auth_code: code } : {}) } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}`; },
   });
   const r = search.data;
@@ -239,15 +240,19 @@ function DomainCard() {
         <div className="space-y-2">
           {r.available === null ? <Alert kind="info">{t("store.domainUnknown", { domain: r.domain })}</Alert>
             : r.available ? (r.orderable ? <Alert kind="info">{t("store.domainFree", { domain: r.domain, price: money(r.price_minor, r.currency) })}</Alert> : <Alert kind="info">{t("store.domainFreeNotSold", { tld: r.tld })}</Alert>)
-              : <Alert kind="error">{t("store.domainTaken", { domain: r.domain })}</Alert>}
-          {r.orderable && (
+              : <Alert kind={r.transferable ? "info" : "error"}>{t(r.transferable ? "store.domainTransfer" : "store.domainTaken", { domain: r.domain, price: money(r.price_minor, r.currency) })}</Alert>}
+          {(r.orderable || r.transferable) && (
             <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); buy.mutate(); }}>
               <Field id="d-email" label={t("store.email")}><Input id="d-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-              <Field id="d-years" label={t("store.years")}>
-                <select id="d-years" className={selectClass} value={years} onChange={(e) => setYears(Number(e.target.value))}>
-                  {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </Field>
+              {r.transferable ? (
+                <Field id="d-code" label={t("store.authCode")}><Input id="d-code" required autoComplete="off" maxLength={64} value={code} onChange={(e) => setCode(e.target.value.trim())} /></Field>
+              ) : (
+                <Field id="d-years" label={t("store.years")}>
+                  <select id="d-years" className={selectClass} value={years} onChange={(e) => setYears(Number(e.target.value))}>
+                    {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </Field>
+              )}
               <fieldset className="grid gap-3 sm:col-span-3 sm:grid-cols-3">
                 <legend className="text-sm font-medium">{t("store.holder")}</legend>
                 <p className="text-xs text-slate-500 sm:col-span-3">{t("store.holderHelp")}</p>
@@ -260,7 +265,7 @@ function DomainCard() {
                 <Field id="d-hpostcode" label={t("profile.postcode")}><Input id="d-hpostcode" autoComplete="postal-code" value={holder.postcode ?? ""} onChange={h("postcode")} /></Field>
                 <Field id="d-hcountry" label={t("profile.country")}><Input id="d-hcountry" autoComplete="country" maxLength={2} placeholder="DE" value={holder.country ?? ""} onChange={(e) => setHolder({ ...holder, country: e.target.value.toUpperCase() })} /></Field>
               </fieldset>
-              <div className="flex items-end"><Button type="submit" disabled={buy.isPending}>{t("store.pay", { price: money(r.price_minor * years, r.currency) })}</Button></div>
+              <div className="flex items-end"><Button type="submit" disabled={buy.isPending}>{t("store.pay", { price: money(r.price_minor * (r.transferable ? 1 : years), r.currency) })}</Button></div>
               <div className="sm:col-span-3"><ErrorAlert error={buy.error} /></div>
             </form>
           )}

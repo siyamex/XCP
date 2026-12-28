@@ -342,6 +342,49 @@ func (s *Server) listDomainRegistrations(w http.ResponseWriter, r *http.Request)
 	return nil
 }
 
+// getDomainNameservers and putDomainNameservers serve both the admin's and the owning customer's routes; the service checks who may.
+func (s *Server) getDomainNameservers(w http.ResponseWriter, r *http.Request) error {
+	ns, err := s.Billing.DomainNameservers(r.Context(), principal(r), r.PathValue("domain"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"nameservers": ns})
+	return nil
+}
+
+func (s *Server) putDomainNameservers(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Nameservers []string `json:"nameservers"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	ns, err := s.Billing.SetDomainNameservers(r.Context(), client(r), principal(r), r.PathValue("domain"), in.Nameservers)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"nameservers": ns})
+	return nil
+}
+
+func (s *Server) getTransferCode(w http.ResponseWriter, r *http.Request) error {
+	code, err := s.Billing.TransferCode(r.Context(), client(r), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"auth_code": code})
+	return nil
+}
+
+func (s *Server) listMyDomains(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.MyDomains(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
 func (s *Server) listAffiliates(w http.ResponseWriter, r *http.Request) error {
 	l, err := s.Billing.Affiliates(r.Context(), principal(r))
 	if err != nil {

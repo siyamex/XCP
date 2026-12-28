@@ -560,14 +560,16 @@ type Order struct {
 	// RefundedMinor is what went back so far, whole or in parts (ADR-0203).
 	RefundedMinor int64 `json:"refunded_minor"`
 	Disputed      bool  `json:"disputed"` // the customer disputed the payment with their bank
+	// TransferCode: a domain transfer whose auth code is still kept, for an admin to read and transfer by hand (ADR-0211).
+	TransferCode bool `json:"transfer_code,omitempty"`
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, refunded_minor, disputed_at IS NOT NULL`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, refunded_minor, disputed_at IS NOT NULL, transfer_code IS NOT NULL`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
 	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.RefundedMinor, &o.Disputed); err != nil {
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.RefundedMinor, &o.Disputed, &o.TransferCode); err != nil {
 		return o, err
 	}
 	var err error

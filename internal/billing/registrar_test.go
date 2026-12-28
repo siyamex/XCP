@@ -44,6 +44,12 @@ func fakeNamecheap(t *testing.T) (*httptest.Server, func() []url.Values) {
 			fmt.Fprintf(w, `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse Type="namecheap.domains.create"><DomainCreateResult Domain=%q Registered="true" ChargedAmount="20.87"/></CommandResponse></ApiResponse>`, d)
 		case "namecheap.domains.renew":
 			fmt.Fprintf(w, `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse Type="namecheap.domains.renew"><DomainRenewResult DomainName=%q Renew="true"/></CommandResponse></ApiResponse>`, d)
+		case "namecheap.domains.transfer.create":
+			fmt.Fprintf(w, `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse Type="namecheap.domains.transfer.create"><DomainTransferCreateResult DomainName=%q Transfer="true" TransferID="15" StatusID="1"/></CommandResponse></ApiResponse>`, d)
+		case "namecheap.domains.dns.getList":
+			fmt.Fprint(w, `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse Type="namecheap.domains.dns.getList"><DomainDNSGetListResult Domain="x" IsUsingOurDNS="false"><Nameserver>ns1.old.example</Nameserver><Nameserver>ns2.old.example</Nameserver></DomainDNSGetListResult></CommandResponse></ApiResponse>`)
+		case "namecheap.domains.dns.setCustom":
+			fmt.Fprint(w, `<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse Type="namecheap.domains.dns.setCustom"><DomainDNSSetCustomResult Domain="x" Updated="true"/></CommandResponse></ApiResponse>`)
 		default:
 			fmt.Fprint(w, `<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="1">unknown command</Error></Errors></ApiResponse>`)
 		}

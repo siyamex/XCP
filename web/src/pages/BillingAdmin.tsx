@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { NameserversEditor } from "../components/Nameservers";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
@@ -28,7 +29,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
   const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
-  const [rg, setRG] = useState<{ kind: string; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
+  const [rg, setRG] = useState<{ kind: string; url: string; nameservers: string[]; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
@@ -44,7 +45,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const gws = gw ?? (s.gateways ?? []).map((x) => ({ id: x.id, name: x.name, url: x.url, secret: "" }));
   const setGate = (i: number, x: Partial<(typeof gws)[number]>) => setGW(gws.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
-  const g = rg ?? { kind: s.registrar?.kind ?? "", api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
+  const g = rg ?? { kind: s.registrar?.kind ?? "", url: s.registrar?.url ?? "", nameservers: s.registrar?.nameservers ?? [], api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
@@ -112,8 +113,14 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
             <select id="rg-kind" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={g.kind} onChange={(e) => setRG({ ...g, kind: e.target.value })}>
               <option value="">{t("registrar.byHand")}</option>
               <option value="namecheap">Namecheap</option>
+              <option value="bridge">{t("registrar.bridge")}</option>
             </select>
           </Field>
+          {g.kind !== "" && <Field id="rg-ns" label={t("registrar.nameservers")}><Input id="rg-ns" placeholder="ns1.example.com, ns2.example.com" value={g.nameservers.join(", ")} onChange={(e) => setRG({ ...g, nameservers: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></Field>}
+          {g.kind === "bridge" && <>
+            <Field id="rg-url" label={t("gateways.url")}><Input id="rg-url" autoComplete="off" placeholder="https://registrar-bridge.example.com/xcp" value={g.url} onChange={(e) => setRG({ ...g, url: e.target.value })} /></Field>
+            <Field id="rg-secret" label={t("gateways.secret")}><Input id="rg-secret" type="password" autoComplete="new-password" placeholder={s.registrar?.kind === "bridge" && s.registrar.key_set ? t("billing.keep") : ""} value={g.api_key} onChange={(e) => setRG({ ...g, api_key: e.target.value })} /></Field>
+          </>}
           {g.kind === "namecheap" && <>
             <Field id="rg-user" label={t("registrar.apiUser")}><Input id="rg-user" autoComplete="off" value={g.api_user} onChange={(e) => setRG({ ...g, api_user: e.target.value })} /></Field>
             <Field id="rg-name" label={t("registrar.username")}><Input id="rg-name" autoComplete="off" placeholder={g.api_user} value={g.username} onChange={(e) => setRG({ ...g, username: e.target.value })} /></Field>
@@ -415,6 +422,7 @@ export function ReportsCard() {
 /** The domains sold here and when each ends (ADR-0177). */
 export function DomainRegistrationsCard() {
   const { t } = useTranslation();
+  const [open, setOpen] = useState("");
   const q = useQuery({ queryKey: ["billing-domain-registrations"], queryFn: () => unwrap(api.GET("/billing/domain-registrations")), retry: false });
   return (
     <Card className="space-y-3">
@@ -422,17 +430,19 @@ export function DomainRegistrationsCard() {
       <p className="text-sm text-slate-500">{t("registrar.listHelp")}</p>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
-          <thead className="text-slate-500"><tr>{["colDomain", "colHolder", "colRegistrar", "colEnds"].map((k) => <th key={k} className="py-2 font-medium">{t(`registrar.${k}`)}</th>)}</tr></thead>
+          <thead className="text-slate-500"><tr>{["colDomain", "colHolder", "colRegistrar", "colEnds", ""].map((k) => <th key={k} className="py-2 font-medium">{k && t(`registrar.${k}`)}</th>)}</tr></thead>
           <tbody>
-            {q.data.items.map((d) => (
+            {q.data.items.flatMap((d) => [
               <tr key={d.domain} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="py-2 font-medium">{d.domain}{d.status === "expired" && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("registrar.expired")}</span>}</td>
                 <td className="py-2">{d.email}</td>
                 <td className="py-2">{d.registrar || t("registrar.byHand")}</td>
                 <td className="py-2">{fmtDate(d.expires_at)}</td>
-              </tr>
-            ))}
-            {q.data.items.length === 0 && <tr><td colSpan={4} className="py-3 text-slate-500">{t("registrar.none")}</td></tr>}
+                <td className="py-2 text-right">{d.registrar && <Button variant="ghost" aria-expanded={open === d.domain} onClick={() => setOpen(open === d.domain ? "" : d.domain)}>{t("nameservers.edit")}</Button>}</td>
+              </tr>,
+              open === d.domain && <tr key={`${d.domain}-ns`}><td colSpan={5} className="pb-3"><NameserversEditor domain={d.domain} mine={false} /></td></tr>,
+            ])}
+            {q.data.items.length === 0 && <tr><td colSpan={5} className="py-3 text-slate-500">{t("registrar.none")}</td></tr>}
           </tbody>
         </table>
       )}
