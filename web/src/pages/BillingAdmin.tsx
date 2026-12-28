@@ -9,7 +9,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 import { ProfileCard } from "./MyPlanPage";
-import { TimelineCard } from "./BillingCatalogue";
+import { InsightsCard, TimelineCard } from "./BillingCatalogue";
 
 type Coupon = components["schemas"]["StoreCoupon"];
 type Addon = components["schemas"]["StoreAddon"];
@@ -360,12 +360,14 @@ export function ReportsCard() {
   const th = "px-3 py-2 font-medium";
   const td = "px-3 py-2";
   return (
+    <>
     <Card className="space-y-3 overflow-x-auto">
       <CardTitle>{t("reports.title")}</CardTitle>
       <div className="flex flex-wrap items-end gap-3">
         <Field id="rp-from" label={t("reports.from")}><Input id="rp-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field id="rp-to" label={t("reports.to")}><Input id="rp-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <a href={`/api/v1/billing/invoices.csv?from=${from}&to=${to}`} download><Button type="button" variant="secondary">{t("reports.csv")}</Button></a>
+        <a href={`/api/v1/billing/report.pdf?from=${from}&to=${to}`} download><Button type="button" variant="secondary">{t("insights.pdf")}</Button></a>
       </div>
       <ErrorAlert error={q.error} />
       {r && (
@@ -424,6 +426,8 @@ export function ReportsCard() {
         </>
       )}
     </Card>
+    <InsightsCard from={from} to={to} />
+    </>
   );
 }
 

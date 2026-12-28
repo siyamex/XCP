@@ -848,6 +848,39 @@ func (s *Server) billingReport(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) billingInsights(w http.ResponseWriter, r *http.Request) error {
+	from, to, err := reportRange(r, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	v, err := s.Billing.Insights(r.Context(), principal(r), from, to)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) billingReportPDF(w http.ResponseWriter, r *http.Request) error {
+	from, to, err := reportRange(r, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	rep, err := s.Billing.Report(r.Context(), principal(r), from, to)
+	if err != nil {
+		return err
+	}
+	in, err := s.Billing.Insights(r.Context(), principal(r), from, to)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="report-`+from.Format(time.DateOnly)+`-`+to.AddDate(0, 0, -1).Format(time.DateOnly)+`.pdf"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, err = w.Write(billing.ReportPDF(rep, in)) //nolint:gosec // G705: a PDF sent as application/pdf with nosniff, not HTML
+	return err
+}
+
 func (s *Server) billingReconcile(w http.ResponseWriter, r *http.Request) error {
 	from, to, err := reportRange(r, time.Now().UTC())
 	if err != nil {

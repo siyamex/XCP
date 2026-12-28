@@ -103,6 +103,8 @@ var staffRoutes = map[string]string{
 	"GET /api/v1/billing/subscriptions":                             StaffBilling,
 	"GET /api/v1/billing/report":                                    StaffBilling,
 	"GET /api/v1/billing/invoices.csv":                              StaffBilling,
+	"GET /api/v1/billing/insights":                                  StaffBilling,
+	"GET /api/v1/billing/report.pdf":                                StaffBilling,
 	"GET /api/v1/billing/domain-registrations":                      StaffBilling,
 	"GET /api/v1/billing/domain-registrations/{domain}/nameservers": StaffBilling,
 	"PUT /api/v1/billing/domain-registrations/{domain}/nameservers": StaffBilling,

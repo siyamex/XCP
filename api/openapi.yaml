@@ -2751,6 +2751,30 @@ paths:
         "200": { description: Each invoice's result., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [id, ok], properties: { id: { type: string }, ok: { type: boolean }, error: { type: string } } } } } } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/insights:
+    get:
+      tags: [server]
+      summary: More of the store's figures over a time (admin only)
+      description: "ADR-0220. Paid invoices less refunds by day (up to 93 days) and by week, the 50 customers who paid most, money in and out by way of paying, new customers by month and how many still renew, domains and the admins' tickets."
+      operationId: billingInsights
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }]
+      responses:
+        "200": { description: The figures., content: { application/json: { schema: { $ref: "#/components/schemas/BillingInsights" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/report.pdf:
+    get:
+      tags: [server]
+      summary: The report and its figures as a PDF file (admin only)
+      description: "ADR-0220."
+      operationId: billingReportPdf
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }]
+      responses:
+        "200": { description: The PDF., content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /billing/invoices.csv:
     get:
       tags: [server]
@@ -11548,6 +11572,27 @@ components:
       required: [retention_years]
       properties:
         retention_years: { type: integer, minimum: 0, maximum: 30, description: "ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them." }
+    BillingInsights:
+      type: object
+      required: [from, to, days, weeks, customers, methods, cohorts, domains, tickets]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        days: { type: array, items: { $ref: "#/components/schemas/PeriodRow" } }
+        weeks: { type: array, items: { $ref: "#/components/schemas/PeriodRow" } }
+        customers: { type: array, items: { type: object, required: [customer, currency, invoices, total_minor], properties: { customer: { type: string }, account_id: { type: string }, currency: { type: string }, invoices: { type: integer }, total_minor: { type: integer, format: int64 } } } }
+        methods: { type: array, items: { type: object, required: [method, currency, payments, amount_minor, refunded_minor], properties: { method: { type: string }, currency: { type: string }, payments: { type: integer }, amount_minor: { type: integer, format: int64 }, refunded_minor: { type: integer, format: int64 } } } }
+        cohorts: { type: array, items: { type: object, required: [month, new, active], properties: { month: { type: string }, new: { type: integer }, active: { type: integer } } } }
+        domains: { type: object, required: [registered, transfers, renewed, expiring_30_days, active], properties: { registered: { type: integer }, transfers: { type: integer }, renewed: { type: integer }, expiring_30_days: { type: integer }, active: { type: integer } } }
+        tickets: { type: object, required: [opened, closed, open_now, by_priority], properties: { opened: { type: integer }, closed: { type: integer }, open_now: { type: integer }, by_priority: { type: object, additionalProperties: { type: integer } } } }
+    PeriodRow:
+      type: object
+      required: [period, currency, invoices, total_minor]
+      properties:
+        period: { type: string, description: "A day, or the Monday of a week." }
+        currency: { type: string }
+        invoices: { type: integer }
+        total_minor: { type: integer, format: int64 }
     Reconciliation:
       type: object
       required: [from, to, stripe, checked, issues, unrecorded]

@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
+import { money } from "./BillingPage";
 
 type Fraud = components["schemas"]["StoreFraud"];
 
@@ -230,6 +231,42 @@ export function ReconcileCard() {
             {r.issues.map((m, i) => <li key={i}><a className="font-mono text-xs hover:underline" href={`/store?invoice=${m.order_id}`} target="_blank" rel="noreferrer">{m.order_id}</a> {m.reference && <span className="text-xs text-slate-500">{m.reference}</span>} · {m.detail}</li>)}
           </ul>
         )}
+      </>}
+    </Card>
+  );
+}
+
+/** The figures the monthly report leaves out: by day and week, by customer and way of paying, retention, domains, tickets (ADR-0220). */
+export function InsightsCard({ from, to }: { from: string; to: string }) {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["billing-insights", from, to], retry: false, queryFn: () => unwrap(api.GET("/billing/insights", { params: { query: { from, to } } })) });
+  const r = q.data;
+  const th = "px-3 py-2 font-medium";
+  const td = "px-3 py-2";
+  const table = (head: string[], rows: (string | number)[][]) => (
+    <table className="w-full text-left text-sm">
+      <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800"><tr>{head.map((h) => <th key={h} className={th}>{t(h)}</th>)}</tr></thead>
+      <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-slate-100 dark:border-slate-800">{row.map((c, j) => <td key={j} className={td}>{c}</td>)}</tr>)}</tbody>
+    </table>
+  );
+  return (
+    <Card className="space-y-4 overflow-x-auto">
+      <CardTitle>{t("insights.title")}</CardTitle>
+      {q.isPending ? <Spinner /> : !r ? <ErrorAlert error={q.error} /> : <>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <p>{t("insights.domains", { active: r.domains.active, expiring: r.domains.expiring_30_days, registered: r.domains.registered, transfers: r.domains.transfers, renewed: r.domains.renewed })}</p>
+          <p>{t("insights.tickets", { opened: r.tickets.opened, closed: r.tickets.closed, open: r.tickets.open_now })}</p>
+        </div>
+        {r.days.length > 0 && <><h3 className="font-medium">{t("insights.byDay")}</h3>{table(["insights.period", "insights.invoices", "insights.total"], r.days.map((d) => [d.period, d.invoices, money(d.total_minor, d.currency)]))}</>}
+        <h3 className="font-medium">{t("insights.byWeek")}</h3>
+        {table(["insights.period", "insights.invoices", "insights.total"], r.weeks.map((d) => [d.period, d.invoices, money(d.total_minor, d.currency)]))}
+        <h3 className="font-medium">{t("insights.byMethod")}</h3>
+        {table(["insights.method", "insights.payments", "insights.in", "insights.out"], r.methods.map((m) => [m.method, m.payments, money(m.amount_minor, m.currency), money(m.refunded_minor, m.currency)]))}
+        <h3 className="font-medium">{t("insights.byCustomer")}</h3>
+        {table(["insights.customer", "insights.invoices", "insights.total"], r.customers.map((c) => [c.customer, c.invoices, money(c.total_minor, c.currency)]))}
+        <h3 className="font-medium">{t("insights.cohorts")}</h3>
+        <p className="text-xs text-slate-500">{t("insights.cohortsHelp")}</p>
+        {table(["insights.month", "insights.new", "insights.still"], r.cohorts.map((c) => [c.month, c.new, `${c.active} (${c.new ? Math.round((100 * c.active) / c.new) : 0}%)`]))}
       </>}
     </Card>
   );

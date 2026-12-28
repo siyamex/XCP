@@ -236,6 +236,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/store/domain-orders", access: public, h: s.orderDomain},
 		{method: "GET", path: "/api/v1/billing/domain-prices", access: authed, roles: adminOnly, h: s.listDomainPrices},
 		{method: "GET", path: "/api/v1/billing/report", access: authed, roles: adminOnly, h: s.billingReport},
+		{method: "GET", path: "/api/v1/billing/insights", access: authed, roles: adminOnly, h: s.billingInsights},
+		{method: "GET", path: "/api/v1/billing/report.pdf", access: authed, roles: adminOnly, h: s.billingReportPDF},
 		{method: "GET", path: "/api/v1/billing/invoices.csv", access: authed, roles: adminOnly, h: s.billingInvoicesCSV},
 		{method: "GET", path: "/api/v1/billing/coupons", access: authed, roles: adminOnly, h: s.listCoupons},
 		{method: "PUT", path: "/api/v1/billing/coupons/{code}", access: authed, roles: adminOnly, h: s.putCoupon},

@@ -2720,6 +2720,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * More of the store's figures over a time (admin only)
+         * @description ADR-0220. Paid invoices less refunds by day (up to 93 days) and by week, the 50 customers who paid most, money in and out by way of paying, new customers by month and how many still renew, domains and the admins' tickets.
+         */
+        get: operations["billingInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/report.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report and its figures as a PDF file (admin only)
+         * @description ADR-0220.
+         */
+        get: operations["billingReportPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/invoices.csv": {
         parameters: {
             query?: never;
@@ -10644,6 +10684,59 @@ export interface components {
         StorePrivacy: {
             /** @description ADR-0217. A gone customer's name and address are taken off their invoices this many years after payment (5 to 30); 0 keeps them. */
             retention_years: number;
+        };
+        BillingInsights: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            days: components["schemas"]["PeriodRow"][];
+            weeks: components["schemas"]["PeriodRow"][];
+            customers: {
+                customer: string;
+                account_id?: string;
+                currency: string;
+                invoices: number;
+                /** Format: int64 */
+                total_minor: number;
+            }[];
+            methods: {
+                method: string;
+                currency: string;
+                payments: number;
+                /** Format: int64 */
+                amount_minor: number;
+                /** Format: int64 */
+                refunded_minor: number;
+            }[];
+            cohorts: {
+                month: string;
+                new: number;
+                active: number;
+            }[];
+            domains: {
+                registered: number;
+                transfers: number;
+                renewed: number;
+                expiring_30_days: number;
+                active: number;
+            };
+            tickets: {
+                opened: number;
+                closed: number;
+                open_now: number;
+                by_priority: {
+                    [key: string]: number;
+                };
+            };
+        };
+        PeriodRow: {
+            /** @description A day, or the Monday of a week. */
+            period: string;
+            currency: string;
+            invoices: number;
+            /** Format: int64 */
+            total_minor: number;
         };
         Reconciliation: {
             /** Format: date-time */
@@ -18745,6 +18838,56 @@ export interface operations {
                             error?: string;
                         }[];
                     };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    billingInsights: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInsights"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    billingReportPdf: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             400: components["responses"]["Problem"];
