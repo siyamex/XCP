@@ -1136,8 +1136,9 @@ func (s *Service) attentionErr(ctx context.Context, id, why string) error {
 
 // setCharge records the parts of an order's amount.
 func setCharge(ctx context.Context, tx *sql.Tx, id string, c Charge) error {
-	_, err := tx.ExecContext(ctx, `UPDATE orders SET price_minor = ?, discount_minor = ?, net_minor = ?, tax_minor = ?, tax_name = ?, tax_bp = ?, reverse_charge = ?, amount_minor = ? WHERE id = ?`,
-		c.PriceMinor, c.DiscountMinor, c.NetMinor, c.TaxMinor, c.TaxName, c.TaxBP, c.ReverseCharge, c.TotalMinor, id)
+	_, err := tx.ExecContext(ctx, `UPDATE orders SET price_minor = ?, discount_minor = ?, net_minor = ?, tax_minor = ?, tax_name = ?, tax_bp = ?, reverse_charge = ?, amount_minor = ?,
+		tax2_name = ?, tax2_bp = ?, tax2_minor = ? WHERE id = ?`,
+		c.PriceMinor, c.DiscountMinor, c.NetMinor, c.TaxMinor, c.TaxName, c.TaxBP, c.ReverseCharge, c.TotalMinor, c.Tax2Name, c.Tax2BP, c.Tax2Minor, id)
 	return err
 }
 

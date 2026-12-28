@@ -687,7 +687,10 @@ type Receipt struct {
 	CreditMinor   int64     `json:"credit_minor"` // paid from the account's credit
 	TaxName       string    `json:"tax_name"`
 	TaxBP         int       `json:"tax_bp"`
-	ReverseCharge bool      `json:"reverse_charge"` // no tax: the buyer accounts for it (EU)
+	ReverseCharge bool      `json:"reverse_charge"`      // no tax: the buyer accounts for it (EU)
+	Tax2Name      string    `json:"tax2_name,omitempty"` // a second tax, part of tax_minor (ADR-0212)
+	Tax2BP        int       `json:"tax2_bp,omitempty"`
+	Tax2Minor     int64     `json:"tax2_minor,omitempty"`
 	Buyer         *Profile  `json:"buyer,omitempty"`
 	Refunded      bool      `json:"refunded"`
 	Method        string    `json:"method"`
@@ -699,9 +702,9 @@ func (s *Service) Receipt(ctx context.Context, id string) (Receipt, error) {
 	var paid, sj, buyer string
 	var price, net, tax sql.NullInt64
 	err := s.db.R.QueryRowContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, amount_minor, currency, seller, cycle, price_minor, net_minor, tax_minor,
-		discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, method FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
+		discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, method, tax2_name, tax2_bp, tax2_minor FROM orders WHERE id = ? AND invoice_no IS NOT NULL`, id).
 		Scan(&x.Number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj, &x.Cycle, &price, &net, &tax,
-			&x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.Method)
+			&x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.Method, &x.Tax2Name, &x.Tax2BP, &x.Tax2Minor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, store.ErrNotFound
 	}

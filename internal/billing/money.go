@@ -232,11 +232,16 @@ type Tax struct {
 	ReverseCharge bool      `json:"reverse_charge"` // EU: a business in another EU country with a tax ID pays no tax
 }
 
-// TaxRule is the tax of one country.
+// TaxRule is the tax of one country, or of one region of it (ADR-0212), with an optional second tax.
 type TaxRule struct {
-	Country string `json:"country"` // ISO code, or "*"
-	Name    string `json:"name"`    // VAT, GST, Sales tax
-	BP      int    `json:"bp"`      // basis points: 2000 = 20%
+	Country string `json:"country"`          // ISO code, or "*"
+	Region  string `json:"region,omitempty"` // a state or province as buyers write it (QC, Ontario); empty: the whole country
+	Name    string `json:"name"`             // VAT, GST, Sales tax
+	BP      int    `json:"bp"`               // basis points: 2000 = 20%
+	// A second tax (PST, QST, a county tax): on the net, or with Compound on the net plus the first tax.
+	Name2    string `json:"name2,omitempty"`
+	BP2      int    `json:"bp2,omitempty"`
+	Compound bool   `json:"compound,omitempty"`
 }
 
 func cleanTax(t Tax) (Tax, error) {
@@ -250,17 +255,27 @@ func cleanTax(t Tax) (Tax, error) {
 	seen := map[string]bool{}
 	for i, r := range t.Rules {
 		r.Country, r.Name = strings.ToUpper(strings.TrimSpace(r.Country)), strings.TrimSpace(r.Name)
+		r.Region, r.Name2 = strings.TrimSpace(r.Region), strings.TrimSpace(r.Name2)
+		key := r.Country + "/" + strings.ToUpper(r.Region)
 		switch {
 		case r.Country != "*" && len(r.Country) != 2:
 			return t, bad("tax", "a rule's country is a two-letter code or *")
-		case seen[r.Country]:
-			return t, bad("tax", "one rule per country")
+		case r.Region != "" && (r.Country == "*" || len(r.Region) > 40):
+			return t, bad("tax", "a region is part of one country, up to 40 characters")
+		case seen[key]:
+			return t, bad("tax", "one rule per country, or per region of a country")
+		case r.BP2 < 0 || r.BP2 > 10000:
+			return t, bad("tax", "a rate is 0 to 100 percent")
+		case r.BP2 > 0 && (r.Name2 == "" || len(r.Name2) > 20):
+			return t, bad("tax", "name the second tax (PST, QST, ...), up to 20 characters")
+		case r.BP2 == 0 && (r.Name2 != "" || r.Compound):
+			return t, bad("tax", "a second tax needs a rate")
 		case r.BP < 0 || r.BP > 10000:
 			return t, bad("tax", "a rate is 0 to 100 percent")
 		case r.Name == "" || len(r.Name) > 20:
 			return t, bad("tax", "name each rate (VAT, GST, ...), up to 20 characters")
 		}
-		seen[r.Country] = true
+		seen[key] = true
 		t.Rules[i] = r
 	}
 	if t.ReverseCharge && t.Country == "" {
@@ -286,6 +301,30 @@ type Charge struct {
 	TaxName       string `json:"tax_name"`
 	TaxBP         int    `json:"tax_bp"`
 	ReverseCharge bool   `json:"reverse_charge"`
+	// The second tax, part of TaxMinor (ADR-0212).
+	Tax2Name  string `json:"tax2_name,omitempty"`
+	Tax2BP    int    `json:"tax2_bp,omitempty"`
+	Tax2Minor int64  `json:"tax2_minor,omitempty"`
+}
+
+// ruleFor is the rule for a buyer: their region's, else their country's, else "*".
+func ruleFor(rules []TaxRule, buyer Profile) *TaxRule {
+	var country, other *TaxRule
+	for i := range rules {
+		r := &rules[i]
+		switch {
+		case buyer.Country != "" && r.Country == buyer.Country && r.Region != "" && strings.EqualFold(r.Region, strings.TrimSpace(buyer.Region)):
+			return r
+		case buyer.Country != "" && r.Country == buyer.Country && r.Region == "":
+			country = r
+		case r.Country == "*":
+			other = r
+		}
+	}
+	if country != nil {
+		return country
+	}
+	return other
 }
 
 // charge splits a list price (less a discount) for a customer, by the store's tax settings.
@@ -297,21 +336,14 @@ func charge(t Tax, sl Seller, price, discount int64, buyer Profile) Charge {
 	if len(rules) == 0 && sl.TaxBP > 0 { // the old single rate, included in prices
 		rules, exclusive = []TaxRule{{Country: "*", Name: sl.TaxName, BP: sl.TaxBP}}, false
 	}
-	var rule *TaxRule
-	for i := range rules {
-		if rules[i].Country == buyer.Country && buyer.Country != "" {
-			rule = &rules[i]
-			break
-		}
-		if rules[i].Country == "*" {
-			rule = &rules[i]
-		}
-	}
+	rule := ruleFor(rules, buyer)
 	if rule != nil && reverseChargeCase(t, buyer) && buyer.vatOK {
 		c.ReverseCharge, c.TaxName = true, rule.Name
 		rule = nil
 	}
 	switch {
+	case rule != nil && rule.BP2 > 0:
+		return twoTaxes(c, *rule, base, exclusive)
 	case rule == nil || rule.BP == 0:
 		c.NetMinor, c.TotalMinor = base, base
 		if c.ReverseCharge && !exclusive { // a price that included tax is charged without it
@@ -333,6 +365,33 @@ func charge(t Tax, sl Seller, price, discount int64, buyer Profile) Charge {
 		c.NetMinor = base - c.TaxMinor
 		c.TaxName, c.TaxBP = rule.Name, rule.BP
 	}
+	return c
+}
+
+// twoTaxes splits a price under a rule with a second tax. Exclusive: each tax is rounded on its own base. Inclusive: the net is taken out
+// of the price with the combined rate, the first tax is rounded on it, and the second is what is left, so the parts add up to the price.
+func twoTaxes(c Charge, r TaxRule, base int64, exclusive bool) Charge {
+	b1, b2 := int64(r.BP), int64(r.BP2)
+	c.TaxName, c.TaxBP, c.Tax2Name, c.Tax2BP = r.Name, r.BP, r.Name2, r.BP2
+	if exclusive {
+		t1 := (base*b1 + 5000) / 10000
+		on := base
+		if r.Compound {
+			on += t1
+		}
+		c.Tax2Minor = (on*b2 + 5000) / 10000
+		c.NetMinor, c.TaxMinor = base, t1+c.Tax2Minor
+		c.TotalMinor = base + c.TaxMinor
+		return c
+	}
+	den := 10000 * (10000 + b1 + b2) // per 10^8 of the net
+	if r.Compound {
+		den = (10000 + b1) * (10000 + b2)
+	}
+	c.NetMinor = (base*100_000_000 + den/2) / den
+	t1 := (c.NetMinor*b1 + 5000) / 10000
+	c.TaxMinor, c.TotalMinor = base-c.NetMinor, base
+	c.Tax2Minor = c.TaxMinor - t1
 	return c
 }
 

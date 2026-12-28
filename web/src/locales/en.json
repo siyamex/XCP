@@ -4031,11 +4031,15 @@
     "add": "Add add-on"
   },
   "billing2": {
+    "anyRegion": "any region",
+    "tax2Name": "2nd tax",
+    "tax2Rate": "2nd tax %",
+    "compound": "on top of the 1st",
     "showTransferCode": "Show transfer code",
     "moreTitle": "Tax, invoices, PayPal, registrar and affiliates",
     "moreTitleReseller": "Tax, invoices and PayPal",
     "tax": "Tax",
-    "taxHelp": "One rate per country (two letters), or * for everyone else. Prices include the tax unless you tick the box. With your own country set, a company from another EU country pays no VAT (reverse charge) when the EU's VIES service confirms its VAT number; if VIES cannot be reached, VAT is charged.",
+    "taxHelp": "One rate per country (two letters), or * for everyone else. A rule can be for one region (a state or province, as buyers write it), which beats its country's rule, and can add a second tax, charged on the net or on top of the first tax (compound). Prices include the tax unless you tick the box. With your own country set, a company from another EU country pays no VAT (reverse charge) when the EU's VIES service confirms its VAT number; if VIES cannot be reached, VAT is charged.",
     "exclusive": "Add tax on top of prices",
     "homeCountry": "Your country",
     "reverseCharge": "EU reverse charge",

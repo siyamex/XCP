@@ -11220,6 +11220,10 @@ components:
               country: { type: string, description: "Two letters, or * for every country without its own rule." }
               name: { type: string, maxLength: 20 }
               bp: { type: integer, minimum: 0, maximum: 10000, description: "Basis points: 2000 = 20%." }
+              region: { type: string, maxLength: 40, description: "ADR-0212. A state or province as buyers write it (matched ignoring case); empty: the whole country. A region's rule beats its country's." }
+              name2: { type: string, maxLength: 20, description: "A second tax (PST, QST, a county tax)." }
+              bp2: { type: integer, minimum: 0, maximum: 10000 }
+              compound: { type: boolean, description: "The second tax is on the net plus the first tax." }
     StoreOrderInput:
       type: object
       additionalProperties: false
@@ -11279,6 +11283,9 @@ components:
         tax_name: { type: string }
         tax_bp: { type: integer }
         reverse_charge: { type: boolean, description: "No tax charged: the buyer accounts for it (EU reverse charge)." }
+        tax2_name: { type: string, description: "A second tax, part of tax_minor (ADR-0212)." }
+        tax2_bp: { type: integer }
+        tax2_minor: { type: integer, format: int64 }
         buyer: { $ref: "#/components/schemas/BillingProfile" }
         refunded: { type: boolean }
         method: { type: string, description: "stripe, paypal, bank, credit, free; empty for orders from before ADR-0170." }
@@ -11361,6 +11368,9 @@ components:
         tax_name: { type: string }
         tax_bp: { type: integer }
         reverse_charge: { type: boolean }
+        tax2_name: { type: string, description: "A second tax, part of tax_minor (ADR-0212)." }
+        tax2_bp: { type: integer }
+        tax2_minor: { type: integer, format: int64 }
     StoreAddon:
       type: object
       required: [name, price_minor, currency, cycle, limits]

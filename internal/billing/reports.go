@@ -78,17 +78,20 @@ const paidIn = `FROM orders WHERE seller_id = '' AND invoice_no IS NOT NULL AND 
 // Takes from, to, from, to.
 const entries = `WITH e AS (
 	SELECT paid_at AS at, 1 AS n, amount_minor AS total, COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0)) AS net, COALESCE(tax_minor, 0) AS tax,
-		COALESCE(credit_minor, 0) AS credit, 0 AS refunded, package_name, kind, currency, buyer, tax_name, tax_bp, reverse_charge
+		COALESCE(credit_minor, 0) AS credit, 0 AS refunded, package_name, kind, currency, buyer, tax_name, tax_bp, reverse_charge, tax2_name, tax2_bp, tax2_minor AS tax2
 		FROM orders WHERE seller_id = '' AND invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?
 	UNION ALL
 	SELECT r.created_at, 0, -r.amount_minor, -(r.amount_minor - ` + refundTax + `), -` + refundTax + `,
-		0, r.amount_minor, o.package_name, o.kind, o.currency, o.buyer, o.tax_name, o.tax_bp, o.reverse_charge
+		0, r.amount_minor, o.package_name, o.kind, o.currency, o.buyer, o.tax_name, o.tax_bp, o.reverse_charge, o.tax2_name, o.tax2_bp, -` + refundTax2 + `
 		FROM payments r JOIN orders o ON o.id = r.order_id
 		WHERE r.seller_id = '' AND r.kind = 'refund' AND o.invoice_no IS NOT NULL AND r.created_at >= ? AND r.created_at < ?)
 `
 
 // refundTax is the tax in a refund row r of order o: the invoice's tax in proportion to the part refunded, rounded down.
 const refundTax = `(COALESCE(o.tax_minor, 0) * r.amount_minor / NULLIF(o.amount_minor, 0))`
+
+// refundTax2 is the second tax's part of it (ADR-0212).
+const refundTax2 = `(o.tax2_minor * r.amount_minor / NULLIF(o.amount_minor, 0))`
 
 const country = `CASE WHEN json_valid(buyer) THEN upper(COALESCE(json_extract(buyer, '$.country'), '')) ELSE '' END`
 
@@ -138,8 +141,11 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		out.Packages = append(out.Packages, r)
 	}
 	rows.Close()
-	rows, err = s.db.R.QueryContext(ctx, entries+`SELECT `+country+`, COALESCE(tax_name, ''), COALESCE(tax_bp, 0), COALESCE(reverse_charge, 0), currency, SUM(n),
-		SUM(net), SUM(tax) FROM e
+	// A second tax is a line of its own, on the same net (ADR-0212).
+	rows, err = s.db.R.QueryContext(ctx, entries+`, x AS (
+		SELECT buyer, COALESCE(tax_name, '') AS name, COALESCE(tax_bp, 0) AS bp, COALESCE(reverse_charge, 0) AS rc, currency, n, net, tax - tax2 AS tax FROM e
+		UNION ALL SELECT buyer, tax2_name, tax2_bp, 0, currency, n, net, tax2 FROM e WHERE tax2_name <> '')
+		SELECT `+country+`, name, bp, rc, currency, SUM(n), SUM(net), SUM(tax) FROM x
 		GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 3 DESC`, f, t, f, t)
 	if err != nil {
 		return out, err
@@ -244,10 +250,10 @@ func (s *Service) InvoicesCSV(ctx context.Context, p *auth.Principal, from, to t
 	f, t := store.FormatTime(from), store.FormatTime(to)
 	rows, err := s.db.R.QueryContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, buyer, `+country+`, currency, amount_minor,
 		COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0)), COALESCE(tax_name, ''), COALESCE(tax_bp, 0), COALESCE(tax_minor, 0), COALESCE(reverse_charge, 0),
-		COALESCE(credit_minor, 0), COALESCE(method, ''), '' `+paidIn+`
+		COALESCE(credit_minor, 0), COALESCE(method, ''), '', tax2_name, tax2_bp, tax2_minor `+paidIn+`
 		UNION ALL SELECT o.invoice_no, r.created_at, 'refund', o.package_name, o.domain, o.email, o.buyer, `+country+`, o.currency, -r.amount_minor,
 		-(r.amount_minor - `+refundTax+`), COALESCE(o.tax_name, ''), COALESCE(o.tax_bp, 0), -`+refundTax+`, COALESCE(o.reverse_charge, 0),
-		0, r.method, o.paid_at FROM payments r JOIN orders o ON o.id = r.order_id
+		0, r.method, o.paid_at, o.tax2_name, o.tax2_bp, -`+refundTax2+` FROM payments r JOIN orders o ON o.id = r.order_id
 		WHERE r.seller_id = '' AND r.kind = 'refund' AND o.invoice_no IS NOT NULL AND r.created_at >= ? AND r.created_at < ?
 		ORDER BY 2, 1`, f, t, f, t)
 	if err != nil {
@@ -255,20 +261,22 @@ func (s *Service) InvoicesCSV(ctx context.Context, p *auth.Principal, from, to t
 	}
 	defer rows.Close()
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"number", "paid", "kind", "item", "domain", "email", "buyer", "company", "country", "tax_id", "currency", "net", "tax_name", "tax_rate", "tax", "total", "reverse_charge", "credit_used", "method", "refunded"})
+	_ = cw.Write([]string{"number", "paid", "kind", "item", "domain", "email", "buyer", "company", "country", "tax_id", "currency", "net", "tax_name", "tax_rate", "tax", "total", "reverse_charge", "credit_used", "method", "refunded", "tax2_name", "tax2_rate", "tax2"})
 	for rows.Next() {
 		var no int64
 		var paid, kind, pkg, domain, email, buyer, ctry, cur, taxName, method, refunded string
-		var total, net, tax, credit int64
-		var bp int
+		var total, net, tax, credit, tax2 int64
+		var bp, bp2 int
+		var tax2Name string
 		var rc bool
-		if err := rows.Scan(&no, &paid, &kind, &pkg, &domain, &email, &buyer, &ctry, &cur, &total, &net, &taxName, &bp, &tax, &rc, &credit, &method, &refunded); err != nil {
+		if err := rows.Scan(&no, &paid, &kind, &pkg, &domain, &email, &buyer, &ctry, &cur, &total, &net, &taxName, &bp, &tax, &rc, &credit, &method, &refunded, &tax2Name, &bp2, &tax2); err != nil {
 			return err
 		}
 		b := buyerOf(buyer)
 		if err := cw.Write([]string{
 			strconv.FormatInt(no, 10), paid, kind, csvSafe(pkg), csvSafe(domain), csvSafe(email), csvSafe(b.Name), csvSafe(b.Company), ctry, csvSafe(b.TaxID),
 			cur, decimal(net), taxName, fmt.Sprintf("%d.%02d", bp/100, bp%100), decimal(tax), decimal(total), strconv.FormatBool(rc), decimal(credit), method, refunded,
+			tax2Name, fmt.Sprintf("%d.%02d", bp2/100, bp2%100), decimal(tax2),
 		}); err != nil {
 			return err
 		}

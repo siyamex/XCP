@@ -10193,6 +10193,13 @@ export interface components {
                 name: string;
                 /** @description Basis points: 2000 = 20%. */
                 bp: number;
+                /** @description ADR-0212. A state or province as buyers write it (matched ignoring case); empty: the whole country. A region's rule beats its country's. */
+                region?: string;
+                /** @description A second tax (PST, QST, a county tax). */
+                name2?: string;
+                bp2?: number;
+                /** @description The second tax is on the net plus the first tax. */
+                compound?: boolean;
             }[];
         };
         StoreOrderInput: {
@@ -10277,6 +10284,11 @@ export interface components {
             tax_bp?: number;
             /** @description No tax charged: the buyer accounts for it (EU reverse charge). */
             reverse_charge?: boolean;
+            /** @description A second tax, part of tax_minor (ADR-0212). */
+            tax2_name?: string;
+            tax2_bp?: number;
+            /** Format: int64 */
+            tax2_minor?: number;
             buyer?: components["schemas"]["BillingProfile"];
             refunded?: boolean;
             /** @description stripe, paypal, bank, credit, free; empty for orders from before ADR-0170. */
@@ -10372,6 +10384,11 @@ export interface components {
             tax_name: string;
             tax_bp: number;
             reverse_charge: boolean;
+            /** @description A second tax, part of tax_minor (ADR-0212). */
+            tax2_name?: string;
+            tax2_bp?: number;
+            /** Format: int64 */
+            tax2_minor?: number;
         };
         StoreAddon: {
             readonly id?: string;

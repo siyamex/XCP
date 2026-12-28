@@ -67,7 +67,8 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
         <tfoot className="text-slate-600 dark:text-slate-300">
           {!!v.discount_minor && <Sum label={t("invoice.discount")} value={`-${money(v.discount_minor, v.currency)}`} />}
           {(v.tax_minor > 0 || v.reverse_charge) && <Sum label={t("invoice.net")} value={money(v.net_minor, v.currency)} />}
-          {v.tax_minor > 0 && <Sum label={`${v.tax_name || v.seller.tax_name} ${(v.tax_bp ?? v.seller.tax_bp) / 100}%`} value={money(v.tax_minor, v.currency)} />}
+          {v.tax_minor > 0 && <Sum label={`${v.tax_name || v.seller.tax_name} ${(v.tax_bp ?? v.seller.tax_bp) / 100}%`} value={money(v.tax_minor - (v.tax2_minor ?? 0), v.currency)} />}
+          {!!v.tax2_name && <Sum label={`${v.tax2_name} ${(v.tax2_bp ?? 0) / 100}%`} value={money(v.tax2_minor ?? 0, v.currency)} />}
           <Sum label={t("invoice.total")} value={money(v.amount_minor, v.currency)} strong />
           {!!v.credit_minor && <Sum label={t("invoice.credit")} value={`-${money(v.credit_minor, v.currency)}`} />}
           {open && <Sum label={t("invoice.toPay")} value={money(v.due_minor, v.currency)} strong />}

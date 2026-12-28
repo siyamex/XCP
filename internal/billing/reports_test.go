@@ -120,3 +120,49 @@ func TestReportAndCSV(t *testing.T) {
 		t.Fatalf("refund line: %q", lines)
 	}
 }
+
+// ADR-0212: a second tax is its own line in the tax table and its own columns in the CSV.
+func TestReportSecondTax(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	tax := &Tax{Exclusive: true, Rules: []TaxRule{{Country: "CA", Region: "QC", Name: "GST", BP: 500, Name2: "QST", BP2: 998}}}
+	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Tax: tax}); err != nil {
+		t.Fatal(err)
+	}
+	acc, _ := r.monthlyCustomer("que")
+	if _, err := r.s.SetAccountProfile(ctx, c, r.admin, acc, Profile{Name: "Q", Country: "CA", Region: "QC"}); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := r.s.CreateInvoice(ctx, c, r.admin, ManualInvoiceInput{AccountID: acc, Currency: "usd", Lines: []Line{{Description: "Setup", AmountMinor: 10000}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inv.AmountMinor != 11498 || inv.Tax2Name != "QST" || inv.Tax2Minor != 998 {
+		t.Fatalf("%+v", inv.Receipt)
+	}
+	r.payByStripe(inv.ID, 11498)
+	now := time.Now().UTC()
+	rep, err := r.s.Report(ctx, r.admin, now.AddDate(0, 0, -1), now.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for _, x := range rep.Tax {
+		if x.Country == "CA" {
+			got[x.TaxName] = x.TaxMinor
+		}
+	}
+	if got["GST"] != 500 || got["QST"] != 998 {
+		t.Fatalf("%+v", rep.Tax)
+	}
+	var buf bytes.Buffer
+	if err := r.s.InvoicesCSV(ctx, r.admin, now.AddDate(0, 0, -1), now.AddDate(0, 0, 1), &buf); err != nil {
+		t.Fatal(err)
+	}
+	lines, _ := csv.NewReader(&buf).ReadAll()
+	last := lines[len(lines)-1]
+	if last[14] != "14.98" || last[20] != "QST" || last[21] != "9.98" || last[22] != "9.98" {
+		t.Fatalf("%q", last)
+	}
+}

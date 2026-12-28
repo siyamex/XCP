@@ -64,9 +64,13 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           {rules.map((r, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2">
               <Input aria-label={t("profile.country")} className="w-20" maxLength={2} placeholder="*" value={r.country} onChange={(e) => setRule(i, { country: e.target.value.toUpperCase() })} />
+              <Input aria-label={t("profile.region")} className="w-24" maxLength={40} placeholder={t("billing2.anyRegion")} value={r.region ?? ""} onChange={(e) => setRule(i, { region: e.target.value })} />
               <Input aria-label={t("billing.taxName")} className="w-28" maxLength={20} placeholder="VAT" value={r.name} onChange={(e) => setRule(i, { name: e.target.value })} />
               <Input aria-label={t("billing.taxRate")} className="w-20" inputMode="decimal" value={String(r.bp / 100)} onChange={(e) => setRule(i, { bp: Math.round((parseFloat(e.target.value) || 0) * 100) })} />
               <span className="text-sm">%</span>
+              <Input aria-label={t("billing2.tax2Name")} className="w-24" maxLength={20} placeholder={t("billing2.tax2Name")} value={r.name2 ?? ""} onChange={(e) => setRule(i, { name2: e.target.value })} />
+              <Input aria-label={t("billing2.tax2Rate")} className="w-20" inputMode="decimal" placeholder="0" value={r.bp2 ? String(r.bp2 / 100) : ""} onChange={(e) => setRule(i, { bp2: Math.round((parseFloat(e.target.value) || 0) * 100) })} />
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!r.compound} disabled={!r.bp2} onChange={(e) => setRule(i, { compound: e.target.checked })} />{t("billing2.compound")}</label>
               <Button type="button" variant="ghost" onClick={() => setTax({ ...tx, rules: rules.filter((_, j) => j !== i) })}>{t("billing.remove")}</Button>
             </div>
           ))}

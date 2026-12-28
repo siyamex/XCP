@@ -94,9 +94,9 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 	var number sql.NullInt64
 	var price, net, tax sql.NullInt64
 	err := s.db.R.QueryRowContext(ctx, `SELECT id, status, created_at, due_at, invoice_no, COALESCE(paid_at, ''), kind, package_name, domain, email, amount_minor, currency, seller, cycle,
-		price_minor, net_minor, tax_minor, discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, refunded_minor, method, lines FROM orders WHERE id = ?`, id).
+		price_minor, net_minor, tax_minor, discount_minor, credit_minor, tax_name, tax_bp, reverse_charge, buyer, refunded_at IS NOT NULL, refunded_minor, method, lines, tax2_name, tax2_bp, tax2_minor FROM orders WHERE id = ?`, id).
 		Scan(&x.ID, &x.Status, &created, &due, &number, &paid, &x.Kind, &x.Package, &x.Domain, &x.Email, &x.AmountMinor, &x.Currency, &sj, &x.Cycle,
-			&price, &net, &tax, &x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.RefundedMinor, &x.Method, &lines)
+			&price, &net, &tax, &x.DiscountMinor, &x.CreditMinor, &x.TaxName, &x.TaxBP, &x.ReverseCharge, &buyer, &x.Refunded, &x.RefundedMinor, &x.Method, &lines, &x.Tax2Name, &x.Tax2BP, &x.Tax2Minor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, store.ErrNotFound
 	}

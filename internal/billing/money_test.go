@@ -167,3 +167,56 @@ func TestCyclesAndProfileOnOrder(t *testing.T) {
 		t.Fatal("a customer used the admin's call")
 	}
 }
+
+// ADR-0212: a region's rule beats its country's, and a second tax is charged on the net or, compound, on the net and the first tax.
+func TestRegionalAndCompoundTax(t *testing.T) {
+	rules := []TaxRule{
+		{Country: "CA", Name: "GST", BP: 500},
+		{Country: "CA", Region: "QC", Name: "GST", BP: 500, Name2: "QST", BP2: 998},
+		{Country: "CA", Region: "PE", Name: "GST", BP: 500, Name2: "PST", BP2: 1000, Compound: true},
+	}
+	ex, in := Tax{Exclusive: true, Rules: rules}, Tax{Rules: rules}
+	for _, c := range []struct {
+		name string
+		tax  Tax
+		buy  Profile
+		want Charge
+	}{
+		{"country rule", ex, Profile{Country: "CA", Region: "ON"}, Charge{PriceMinor: 10000, NetMinor: 10000, TaxMinor: 500, TotalMinor: 10500, TaxName: "GST", TaxBP: 500}},
+		{
+			"region, two taxes on the net", ex,
+			Profile{Country: "CA", Region: "qc"},
+			Charge{PriceMinor: 10000, NetMinor: 10000, TaxMinor: 500 + 998, TotalMinor: 11498, TaxName: "GST", TaxBP: 500, Tax2Name: "QST", Tax2BP: 998, Tax2Minor: 998},
+		},
+		{
+			"compound: the second on net plus the first", ex,
+			Profile{Country: "CA", Region: "PE"},
+			Charge{PriceMinor: 10000, NetMinor: 10000, TaxMinor: 500 + 1050, TotalMinor: 11550, TaxName: "GST", TaxBP: 500, Tax2Name: "PST", Tax2BP: 1000, Tax2Minor: 1050},
+		},
+		{
+			"included, compound: the parts add up", in,
+			Profile{Country: "CA", Region: "PE"},
+			Charge{PriceMinor: 11550, NetMinor: 10000, TaxMinor: 1550, TotalMinor: 11550, TaxName: "GST", TaxBP: 500, Tax2Name: "PST", Tax2BP: 1000, Tax2Minor: 1050},
+		},
+	} {
+		price := int64(10000)
+		if !c.tax.Exclusive {
+			price = 11550
+		}
+		if got := charge(c.tax, Seller{}, price, 0, c.buy); got != c.want {
+			t.Errorf("%s:\n got %+v\nwant %+v", c.name, got, c.want)
+		}
+	}
+	for _, bad := range []TaxRule{
+		{Country: "*", Region: "QC", Name: "GST", BP: 500},
+		{Country: "CA", Name: "GST", BP: 500, BP2: 100},
+		{Country: "CA", Name: "GST", BP: 500, Compound: true},
+	} {
+		if _, err := cleanTax(Tax{Rules: []TaxRule{bad}}); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	if _, err := cleanTax(Tax{Rules: []TaxRule{{Country: "CA", Region: "QC", Name: "GST", BP: 500}, {Country: "CA", Region: "qc", Name: "GST", BP: 500}}}); err == nil {
+		t.Error("the same region twice")
+	}
+}
