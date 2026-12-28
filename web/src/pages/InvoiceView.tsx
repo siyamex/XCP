@@ -85,7 +85,8 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
             <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
               <div className="font-medium">{t("invoice.bank")}</div>
               <p className="whitespace-pre-line">{v.bank_instructions}</p>
-              <p className="text-slate-500">{t("invoice.bankReference", { ref: v.id })}</p>
+              <p className="mt-2">{t("invoice.bankReference")} <span className="select-all rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold dark:bg-slate-800">{v.id}</span></p>
+              <p className="text-slate-500">{t("invoice.bankReferenceNote")}</p>
             </div>
           )}
           {v.methods.length === 0 && <Alert kind="info">{t("invoice.noMethods")}</Alert>}

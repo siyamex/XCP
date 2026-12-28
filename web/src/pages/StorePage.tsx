@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { BrandFooter, BrandMark } from "../branding";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { PointingText, type Pointing } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
 import { money } from "./BillingPage";
@@ -97,14 +98,14 @@ function Shop({ terms }: { terms?: string }) {
           </Card>
         ))}
       </div>
-      {chosen && <OrderForm plan={chosen} terms={terms} />}
+      {chosen && <OrderForm plan={chosen} terms={terms} pointing={plans.data.pointing} />}
       {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
+function OrderForm({ plan, terms, pointing }: { plan: Plan; terms?: string; pointing: Pointing }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -148,6 +149,11 @@ function OrderForm({ plan, terms }: { plan: Plan; terms?: string }) {
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
         <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
+        <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2 dark:bg-slate-900">
+          <p className="text-sm font-medium">{t("pointing.title")}</p>
+          <p className="mb-1 text-xs text-slate-500">{t(pointing.nameservers.length || pointing.ipv4 || pointing.ipv6 ? "pointing.storeHelp" : "pointing.storeHelpNone")}</p>
+          <PointingText {...pointing} />
+        </div>
         <details className="sm:col-span-2">
           <summary className="cursor-pointer text-sm font-medium">{t("store.details")}</summary>
           <p className="mt-1 text-xs text-slate-500">{t("store.detailsHelp")}</p>

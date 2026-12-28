@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"google.golang.org/grpc/codes"
@@ -93,15 +95,27 @@ func (s *Service) version(ctx context.Context, a *store.Account, i *store.AppIns
 	if err != nil {
 		return ""
 	}
-	lines := strings.Fields(out)
-	if len(lines) == 0 {
-		return ""
+	return versionFrom(out)
+}
+
+// appVersionRe is what a version looks like: 24.0.4, 6.2.2-rc1, 2026-07-14d.
+var appVersionRe = regexp.MustCompile(`^v?[0-9]+[.-][0-9A-Za-z.+_-]{1,37}$`)
+
+// versionFrom is the last word of the command's output that looks like a version. The agent's log puts the command line ("$ php -r ...")
+// before the output, so a command that prints nothing must not yield the end of its own source as the version.
+func versionFrom(out string) string {
+	for _, line := range slices.Backward(strings.Split(out, "\n")) {
+		if strings.HasPrefix(line, "$ ") {
+			return "" // the log line of the command: it printed nothing after it
+		}
+		if f := strings.Fields(line); len(f) > 0 {
+			if v := f[len(f)-1]; appVersionRe.MatchString(v) {
+				return v
+			}
+			return ""
+		}
 	}
-	v := lines[len(lines)-1]
-	if len(v) > 40 {
-		return ""
-	}
-	return v
+	return ""
 }
 
 func (s *Service) finish(ctx context.Context, i *store.AppInstall, err error, version string) error {

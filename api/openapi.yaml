@@ -2220,7 +2220,7 @@ paths:
       security: []
       parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       responses:
-        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" } } } } } }
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page, pointing], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" }, pointing: { $ref: "#/components/schemas/DomainPointing" } } } } } }
   /store/orders:
     post:
       tags: [server]
@@ -11260,6 +11260,15 @@ components:
       properties:
         amount_minor: { type: integer, format: int64 }
         currency: { type: string }
+    DomainPointing:
+      type: object
+      description: "Where a domain should point to be hosted here, for the order form: the name servers every zone gets (empty when each zone names its own ns1 and ns2) and the server's addresses for an A or AAAA record instead."
+      additionalProperties: false
+      required: [nameservers]
+      properties:
+        nameservers: { type: array, items: { type: string } }
+        ipv4: { type: string }
+        ipv6: { type: string }
     StorePageText:
       type: object
       additionalProperties: false

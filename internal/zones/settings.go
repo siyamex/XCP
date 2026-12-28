@@ -108,6 +108,27 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	return set, err
 }
 
+// Pointing is what a buyer sets at their domain's registrar before the domain has a zone here (the store's order form): the name
+// servers of every zone, none when each zone names its own ns1 and ns2, and the server's addresses for an A or AAAA record instead.
+type Pointing struct {
+	Nameservers []string `json:"nameservers"`
+	IPv4        string   `json:"ipv4,omitempty"`
+	IPv6        string   `json:"ipv6,omitempty"`
+}
+
+// Pointing returns where a domain should point to be hosted here.
+func (s *Service) Pointing(ctx context.Context) (Pointing, error) {
+	set, err := s.Settings(ctx)
+	if err != nil {
+		return Pointing{}, err
+	}
+	p := Pointing{Nameservers: []string{}, IPv4: set.IPv4, IPv6: set.IPv6}
+	if len(set.Nameservers) > 0 {
+		p.Nameservers = set.nameservers("")
+	}
+	return p, nil
+}
+
 // nameservers are the zone's NS records: the settings, or ns1/ns2 of the zone.
 func (set Settings) nameservers(zone string) []string {
 	ns := slices.Clone(set.Nameservers)

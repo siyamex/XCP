@@ -78,6 +78,8 @@ const user: ToolGroup[] = [
     key: "domains", icon: Globe, color: "blue", tools: [
       { key: "domains", to: "/domains", hash: "domains", icon: Globe, color: "blue", keywords: "website site addon" },
       { key: "addDomain", to: "/domains", hash: "add-domain", icon: PlusCircle, color: "green", keywords: "subdomain alias parked addon" },
+      { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "website make build site install wordpress cms blog app installer one click softaculous" },
+      { key: "wordpress", to: "/wordpress", icon: Globe, color: "indigo", keywords: "wordpress wp plugins themes update maintenance debug password search replace staging" },
       { key: "redirects", to: "/domains", hash: "redirects", icon: Forward, color: "cyan", keywords: "301 302 redirect url" },
       { key: "webSettings", to: "/domains", hash: "web", icon: SlidersHorizontal, color: "violet", keywords: "https hsts error pages cache gzip hotlink ip block index" },
       { key: "maintenance", to: "/domains", hash: "maintenance", icon: Wrench, color: "amber", keywords: "maintenance mode offline closed back soon 503 under construction update site down" },
@@ -116,8 +118,6 @@ const user: ToolGroup[] = [
       { key: "terminal", to: "/ssh", hash: "terminal", icon: Terminal, color: "slate", keywords: "shell console command line" },
       { key: "devtools", to: "/devtools", icon: Code2, color: "green", keywords: "composer wp-cli wordpress php dependencies update" },
       { key: "git", to: "/git", icon: GitBranch, color: "orange", keywords: "git deploy github gitlab webhook repository push" },
-      { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "install wordpress cms blog app installer one click softaculous" },
-      { key: "wordpress", to: "/wordpress", icon: Globe, color: "indigo", keywords: "wordpress wp plugins themes update maintenance debug password search replace staging" },
       { key: "apps", to: "/apps", icon: Boxes, color: "green", keywords: "node nodejs npm express python django flask fastapi wsgi asgi gunicorn uvicorn app" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],

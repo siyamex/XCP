@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
@@ -15,6 +16,7 @@ import { WebSettingsCard } from "./WebSettingsCard";
 import { DomainPHPCard } from "./DomainPHPCard";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { PointingText, useAccountPointing } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 
@@ -71,17 +73,52 @@ export function DomainsPanel({ accountId, readOnly }: { accountId: string; readO
       <JobNotice jobId={jobId} onDone={refresh} />
       <DomainList domains={list} onStarted={started} readOnly={readOnly} />
       {!readOnly && <>
+      <PointCard accountId={accountId} domain={list.find((d) => d.kind === "primary")?.name} />
       <AddDomain accountId={accountId} domains={list} onStarted={started} />
-      <WebSettingsCard domains={list} onStarted={started} />
-      <MaintenanceCard domains={list} onStarted={started} />
-      <PreviewCard domains={list} />
-      <EnvCard domains={list} onStarted={started} />
-      <UserDirectivesCard domains={list} />
-      <DomainPHPCard domains={list} onStarted={started} />
-      <PHPExtensionsCard accountId={accountId} onStarted={started} />
-      <ProtectedDirsCard domains={list} onStarted={started} />
       {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}
+      <MoreSettings>
+        <WebSettingsCard domains={list} onStarted={started} />
+        <MaintenanceCard domains={list} onStarted={started} />
+        <PreviewCard domains={list} />
+        <EnvCard domains={list} onStarted={started} />
+        <UserDirectivesCard domains={list} />
+        <DomainPHPCard domains={list} onStarted={started} />
+        <PHPExtensionsCard accountId={accountId} onStarted={started} />
+        <ProtectedDirsCard domains={list} onStarted={started} />
+      </MoreSettings>
       </>}
+    </>
+  );
+}
+
+/** Where the domain must point to be served here, for an owner who has just bought hosting. */
+function PointCard({ accountId, domain }: { accountId: string; domain?: string }) {
+  const { t } = useTranslation();
+  const pointing = useAccountPointing(accountId, domain);
+  if (!pointing || (!pointing.nameservers.length && !pointing.ipv4 && !pointing.ipv6)) return null;
+  return (
+    <Card className="space-y-2">
+      <CardTitle id="point" className="scroll-mt-24">{t("pointing.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("pointing.help", { domain })}</p>
+      <PointingText {...pointing} />
+    </Card>
+  );
+}
+
+// The settings most owners never need are folded away; a link to one of them (a tile's #hash) opens the fold.
+const moreHashes = ["web", "maintenance", "preview", "env", "includes", "custom-directives", "overrides", "php", "php-extensions", "protected"];
+
+function MoreSettings({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const hash = useRouterState({ select: (st) => st.location.hash });
+  const [open, setOpen] = useState<boolean>(); // undefined: follow the link
+  useEffect(() => setOpen(undefined), [hash]);
+  const shown = open ?? moreHashes.includes(hash);
+  return (
+    <>
+      <Button type="button" variant="secondary" aria-expanded={shown} onClick={() => setOpen(!shown)}>{t(shown ? "domains.lessSettings" : "domains.moreSettings")}</Button>
+      {!shown && <p className="text-sm text-slate-500">{t("domains.moreSettingsHint")}</p>}
+      {shown && children}
     </>
   );
 }

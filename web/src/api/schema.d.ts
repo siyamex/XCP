@@ -10252,6 +10252,12 @@ export interface components {
             amount_minor: number;
             currency: string;
         };
+        /** @description Where a domain should point to be hosted here, for the order form: the name servers every zone gets (empty when each zone names its own ns1 and ns2) and the server's addresses for an A or AAAA record instead. */
+        DomainPointing: {
+            nameservers: string[];
+            ipv4?: string;
+            ipv6?: string;
+        };
         StorePageText: {
             /** @description Heading of the public store page; empty keeps the default. */
             title: string;
@@ -16714,6 +16720,7 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["StorePlan"][];
                         page: components["schemas"]["StorePageText"];
+                        pointing: components["schemas"]["DomainPointing"];
                     };
                 };
             };

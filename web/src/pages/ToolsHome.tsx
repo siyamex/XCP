@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
+import { PointingText, useAccountPointing } from "../components/PointDomain";
 import { ToolIcon } from "../components/ToolIcon";
 import { Alert, Card, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
@@ -100,6 +101,7 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
                 className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-12 text-sm shadow-xs focus:border-brand focus:outline-2 focus:outline-brand/30 dark:border-slate-700 dark:bg-slate-900" />
               <kbd className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 px-1.5 text-xs text-slate-500 dark:border-slate-700">/</kbd>
             </div>
+            {me?.role === "user" && me.account_id && !sub && q === "" && <GettingStarted accountId={me.account_id} features={me.features} />}
             {groups.length === 0 && <Card><p className="text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</p></Card>}
             {groups.map((g) => {
               const open = q !== "" || !closed.includes(g.key);
@@ -125,6 +127,40 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
         </div>
       )}
     </div>
+  );
+}
+
+/** The three things a new owner does first: point the domain here, put a website up, make an email address. Hidden for good once dismissed. */
+function GettingStarted({ accountId, features }: { accountId: string; features?: string[] }) {
+  const { t } = useTranslation();
+  const [hidden, setHidden] = useState(() => store.get("xcp.home.started") === "hidden");
+  const has = (f: string) => !features || features.includes(f);
+  const domains = useQuery({ queryKey: ["accounts", accountId, "domains"], queryFn: () => unwrap(api.GET("/accounts/{id}/domains", { params: { path: { id: accountId } } })), enabled: !hidden });
+  const primary = domains.data?.items.find((d) => d.kind === "primary")?.name;
+  const pointing = useAccountPointing(hidden ? undefined : accountId, primary);
+  const mail = useQuery({ queryKey: ["mail", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/mail", { params: { path: { id: accountId } } })), enabled: !hidden && has("email"), retry: false });
+  const apps = useQuery({ queryKey: ["app-installs", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/app-installs", { params: { path: { id: accountId } } })), enabled: !hidden && has("apps"), retry: false });
+  if (hidden) return null;
+  const link = "font-medium text-blue-700 hover:underline dark:text-blue-400";
+  const step = (n: number, title: string, done: boolean, body: ReactNode) => (
+    <li className="flex gap-3">
+      <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300" : "bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300")}>{done ? "✓" : n}</span>
+      <div className="space-y-1"><p className="font-medium">{title}</p><div className="text-sm text-slate-500">{body}</div></div>
+    </li>
+  );
+  const steps: ReactNode[] = [
+    step(1, t("start.point"), false, pointing ? <><p>{t("pointing.help", { domain: primary })}</p><div className="text-slate-700 dark:text-slate-200"><PointingText {...pointing} /></div></> : <p>{t("start.pointNoZone")}</p>),
+    step(2, t("start.site"), (apps.data?.items.length ?? 0) > 0, <p>{has("apps") && <Link to="/installer" className={link}>{t("start.siteApp")}</Link>}{has("apps") && has("file_manager") && " · "}{has("file_manager") && <Link to="/files" className={link}>{t("start.siteFiles")}</Link>}</p>),
+  ];
+  if (has("email")) steps.push(step(3, t("start.mail"), (mail.data?.mailboxes.length ?? 0) > 0, <p><Link to="/email" hash="mailboxes" className={link}>{t("start.mailMake")}</Link>{" · "}<Link to="/email" hash="clients" className={link}>{t("start.mailRead")}</Link></p>));
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="font-semibold">{t("start.title")}</h2>
+        <button type="button" className="text-sm text-slate-500 hover:underline" onClick={() => { setHidden(true); store.set("xcp.home.started", "hidden"); }}>{t("start.hide")}</button>
+      </div>
+      <ol className="space-y-3">{steps}</ol>
+    </Card>
   );
 }
 

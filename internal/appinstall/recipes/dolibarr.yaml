@@ -38,4 +38,4 @@ install:
   - argv: [php, -r, 'umask(022); $l = explode("\n", (string) stream_get_contents(STDIN)); $p = rtrim($l[0], "\r"); chdir("install") or exit(1); $_SERVER["argv"] = $argv = ["step5.php", "0", "0", "en_US", "set", "{{admin_user}}", $p, $p, "444"]; $_SERVER["argc"] = $argc = count($argv); ob_start(); register_shutdown_function(function () { $o = (string) ob_get_clean(); if (!is_file("../documents/install.lock")) { echo substr(strip_tags($o), -2000); exit(1); } }); require "step5.php";']
     stdin: "{{admin_password}}\n"
 version_check:
-  - argv: [php, -r, 'preg_match("/define\(.DOL_VERSION., .([0-9.]+)/", file_get_contents("filefunc.inc.php"), $m); echo $m[1] ?? "", "\n";']
+  - argv: [php, -r, 'include "version.inc.php"; echo defined("DOL_VERSION") ? DOL_VERSION : "", "\n";']

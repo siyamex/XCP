@@ -434,6 +434,9 @@
     "failed": "Failed: {{error}}"
   },
   "domains": {
+    "moreSettings": "More settings: web server, maintenance page, preview, PHP, protected folders",
+    "lessSettings": "Hide the other settings",
+    "moreSettingsHint": "Most websites never need these. They are here when you do.",
     "php": {
       "title": "PHP of a domain",
       "help": "Give a domain another PHP version than the rest of the account, or change some of its php.ini values. Leave a field empty for the default. The server's safety settings (the folders PHP may reach, the upload limit) stay as they are.",
@@ -2327,8 +2330,14 @@
     "cycles": { "once": "Once", "monthly": "Every month", "yearly": "Every year", "quarterly": "Every 3 months", "semiannually": "Every 6 months", "biennially": "Every 2 years", "triennially": "Every 3 years" },
     "renewal": "renewal",
     "title": "Store and billing",
-    "intro": "Sell hosting packages to visitors of the public store at {{path}}: a visitor picks a package, pays at Stripe and gets an account. Only packages you put on sale are shown. A package can be billed once, monthly or yearly: a renewing account is suspended three days after its paid time ends, until its owner pays the renewal on the store page. Receipts carry the seller and tax you set below. Domains can be sold too (set their prices below); they are registered by hand after the payment.",
-    "resellerHelp": "This is your own store: it sells your packages, takes payments into your own Stripe or PayPal account, numbers your invoices from 1 and makes the accounts as yours (they count against your limits). Coupons, add-ons, affiliates and domains are not part of it.",
+    "intro": "Your public store is at {{path}}. Only the packages you put on sale are shown there. A visitor picks a package and how often to pay (once, or every month up to every three years) and pays in one of the ways you set up: card through Stripe, PayPal or bank transfer. The account is made once the payment is in; you mark a bank transfer paid yourself. Renewals are invoiced when the paid time runs out, or as many days before as you set under Settings; an account that is not paid is suspended after the grace days you set under Settings, and can be ended later.",
+    "introDomains": "Domains can be sold too: a paid domain is registered at your registrar when one is set under Settings, otherwise you register it by hand and mark it done.",
+    "resellerHelp": "This is your own store: it sells your packages, takes the payments into your own Stripe or PayPal account or by bank transfer to you, numbers your invoices from 1 and makes the accounts as yours (they count against your limits). Coupons, add-ons, affiliates and domain sales are only in the server's own store.",
+    "tabs": { "orders": "Orders", "products": "Packages and prices", "customers": "Renewing accounts", "domains": "Domains", "reports": "Reports", "settings": "Settings" },
+    "findOrder": "Find an order: email, username, domain",
+    "prevPage": "Newer",
+    "nextPage": "Older",
+    "pageOf": "Page {{page}} of {{pages}}",
     "stripe": "Stripe",
     "stripeHelp": "Keys are kept encrypted and never shown again. In the Stripe dashboard add a webhook endpoint at {{url}} for the event checkout.session.completed, charge.refunded and charge.dispute.created and paste its signing secret here.",
     "saved": "Stripe is set up.",
@@ -2420,7 +2429,7 @@
     "domain": "Your domain",
     "username": "Username",
     "password": "Password",
-    "passwordHelp": "You sign in to the control panel with this username and password. The domain must already point its name servers here, or you can change that later.",
+    "passwordHelp": "You sign in to the control panel with this username and password.",
     "pay": "Pay {{price}}",
     "create": "Create my account",
     "ready": "Your hosting is ready",
@@ -3818,7 +3827,8 @@
     "payCard": "Pay {{price}} by card",
     "payPayPal": "Pay with PayPal",
     "bank": "Bank transfer",
-    "bankReference": "Put this as the payment reference: {{ref}}. The invoice is marked paid when the money arrives.",
+    "bankReference": "Payment reference, use exactly this:",
+    "bankReferenceNote": "The invoice is marked paid when the money arrives with this reference.",
     "noMethods": "Online payment is not set up. Please contact us to pay this invoice.",
     "kinds": {
       "new": "new",
@@ -3960,7 +3970,7 @@
     "terminateDays": "Remove suspended accounts after (days, 0 = never)",
     "invoicingHelp": "With 0 days before, invoices are made only when the customer renews. Reminders go out on the due date and 1, 3 and 7 days late. Removing deletes the account's files, mail and databases; it must be at least 7 days.",
     "bank": "Bank transfer instructions",
-    "bankPlaceholder": "Bank, account holder, IBAN, BIC. Leave empty to not offer bank transfer.",
+    "bankPlaceholder": "Bank, account holder, IBAN, BIC. No payment reference: every invoice shows its own. Leave empty to not offer bank transfer.",
     "paypalHelp": "From the PayPal developer dashboard (REST app). Customers pay on PayPal's page and come back here; nothing else to set up.",
     "paypalSet": "PayPal is set up.",
     "paypalClient": "Client ID",
@@ -4031,5 +4041,27 @@
     "noTax": "No tax",
     "nInvoices_one": "{{count}} invoice",
     "nInvoices_other": "{{count}} invoices"
+  }
+,
+  "pointing": {
+    "title": "Point your domain here",
+    "help": "At the company where you registered {{domain}}, set its name servers to these. It can take a few hours before the whole internet sees the change.",
+    "nameservers": "Name servers:",
+    "orAddress": "Or, to keep your DNS where it is, point an A record of the domain (and www) to:",
+    "address": "Point an A record of the domain (and www) to:",
+    "storeHelp": "After you order, set this at the company where you registered the domain:",
+    "storeHelpNone": "After you order, your control panel shows what to set at the company where you registered the domain."
+  },
+  "start": {
+    "title": "Getting started",
+    "hide": "Hide",
+    "point": "Point your domain here",
+    "pointNoZone": "Ask your hosting provider which name servers or address your domain should point to.",
+    "site": "Put your website up",
+    "siteApp": "Install WordPress or another app",
+    "siteFiles": "Upload your own files",
+    "mail": "Make your email address",
+    "mailMake": "Make a mailbox",
+    "mailRead": "Read it in webmail or on your phone"
   }
 }

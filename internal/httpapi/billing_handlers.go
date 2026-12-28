@@ -31,7 +31,11 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg})
+	pt, err := s.Zones.Pointing(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt})
 	return nil
 }
 

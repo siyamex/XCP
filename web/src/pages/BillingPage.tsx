@@ -26,23 +26,34 @@ export function BillingPage() {
   const { t } = useTranslation();
   const sq = useStoreQuery();
   const admin = !sq;
+  const tabs = admin ? TABS : TABS.filter((k) => k !== "domains" && k !== "reports");
+  const [tab, setTab] = useState<Tab>(() => tabs.find((k) => window.location.hash === `#${k}`) ?? "orders");
+  const choose = (k: Tab) => { setTab(k); window.history.replaceState(null, "", `#${k}`); };
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("billing.title")}</h1>
-      <p className="text-sm text-slate-500">{t("billing.intro", { path: sq ? `/store?${sq}` : "/store" })}</p>
+      <p className="text-sm text-slate-500">{t("billing.intro", { path: sq ? `/store?${sq}` : "/store" })}{admin && ` ${t("billing.introDomains")}`}</p>
       {!admin && <p className="text-sm text-slate-500">{t("billing.resellerHelp")}</p>}
-      <SummaryCard />
-      {admin && <ReportsCard />}
-      <SettingsCard />
-      <MoreSettingsCard admin={admin} />
-      <PricesCard />
-      {admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}
-      <SubscriptionsCard />
-      {admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
-      <OrdersCard />
+      <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
+        {tabs.map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => choose(k)}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", tab === k ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200")}>
+            {t(`billing.tabs.${k}`)}
+          </button>
+        ))}
+      </div>
+      {tab === "orders" && <><SummaryCard /><OrdersCard /></>}
+      {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}</>}
+      {tab === "customers" && <SubscriptionsCard />}
+      {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
+      {tab === "reports" && admin && <ReportsCard />}
+      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /></>}
     </div>
   );
 }
+
+const TABS = ["orders", "products", "customers", "domains", "reports", "settings"] as const;
+type Tab = (typeof TABS)[number];
 
 function SettingsCard() {
   const { t } = useTranslation();
@@ -162,6 +173,8 @@ function PricesCard() {
   );
 }
 
+const ORDERS_PER_PAGE = 25;
+
 function OrdersCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -174,6 +187,14 @@ function OrdersCard() {
   const registered = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/registered", { params: { path: { id } } })), onSuccess: done });
   const refund = useMutation({ mutationFn: (v: { id: string; toCredit: boolean }) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id: v.id } }, body: { to_credit: v.toCredit } })), onSuccess: done });
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/cancel", { params: { path: { id } } })), onSuccess: done });
+  const [find, setFind] = useState("");
+  const [page, setPage] = useState(0);
+  // shortcut: searched and paged in the browser over the newest 500 orders the API returns; move both to the API when stores outgrow that.
+  const needle = find.trim().toLowerCase();
+  const found = (q.data?.items ?? []).filter((o) => !needle || [o.email, o.username, o.domain, o.package, o.id].some((x) => x?.toLowerCase().includes(needle)));
+  const pages = Math.max(1, Math.ceil(found.length / ORDERS_PER_PAGE));
+  const cur = Math.min(page, pages - 1);
+  const shown = found.slice(cur * ORDERS_PER_PAGE, (cur + 1) * ORDERS_PER_PAGE);
   const row = (o: Order) => (
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
@@ -195,7 +216,10 @@ function OrdersCard() {
   );
   return (
     <Card className="overflow-x-auto p-0">
-      <div className="px-4 pt-4"><CardTitle>{t("billing.orders")}</CardTitle></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+        <CardTitle>{t("billing.orders")}</CardTitle>
+        <Input aria-label={t("billing.findOrder")} placeholder={t("billing.findOrder")} className="max-w-xs" type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(0); }} />
+      </div>
       <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error ?? registered.error ?? clear.error ?? cancel.error} /></div>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
@@ -203,10 +227,17 @@ function OrdersCard() {
             <tr>{["billing.when", "billing.package", "billing.customer", "billing.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
-            {q.data.items.map(row)}
-            {q.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
+            {shown.map(row)}
+            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("billing.noOrders")}</td></tr>}
           </tbody>
         </table>
+      )}
+      {pages > 1 && (
+        <div className="flex items-center justify-end gap-2 px-4 py-3 text-sm">
+          <Button variant="ghost" disabled={cur === 0} onClick={() => setPage(cur - 1)}>{t("billing.prevPage")}</Button>
+          <span className="text-slate-500">{t("billing.pageOf", { page: cur + 1, pages })}</span>
+          <Button variant="ghost" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>{t("billing.nextPage")}</Button>
+        </div>
       )}
     </Card>
   );
