@@ -9,34 +9,34 @@ Broken behaviour is described in detail in BROKEN_FUNCTIONALITY.md; how to build
 
 | Module | Feature | Status | What is missing |
 |---|---|---|---|
-| M1 Customer and CRM | Email verification | NOT IMPLEMENTED | Store orders accept any email address; nothing confirms it. |
-| M1 Customer and CRM | Password reset (self-service) | NOT IMPLEMENTED | A customer who forgets the password needs an admin or reseller (PUT /accounts/{id}/password). No reset email or token. |
+| M1 Customer and CRM | Email verification | DONE | ADR-0206: confirmation link; change of address needs the password. Store orders do not send a link yet. |
+| M1 Customer and CRM | Password reset (self-service) | DONE | ADR-0205: mailed link, one hour, once; all sessions end. |
 | M1 Customer and CRM | Customer registration | PARTIALLY IMPLEMENTED | Only by buying a hosting package: the order creates the hosting account and its login. No sign-up without a purchase. |
 | M1 Customer and CRM | Customer profile | PARTIALLY IMPLEMENTED | One JSON profile per hosting account: name, company, address, country, tax ID, phone. |
-| M1 Customer and CRM | Customer payment history | PARTIALLY IMPLEMENTED | Payments are fields on the invoice row; no transactions table, one payment per invoice. |
-| M1 Customer and CRM | Tax identification | PARTIALLY IMPLEMENTED | Stored and printed, never validated (no VIES); any value triggers the EU reverse charge. |
-| M1 Customer and CRM | Self-service account management | PARTIALLY IMPLEMENTED | Profile, password, 2FA, plan, invoices yes; email change, password reset, contacts no. |
-| M10 Admin and Staff | Role-based permissions | PARTIALLY IMPLEMENTED | Areas per staff login; no permission groups and no per-action permissions in billing. |
-| M12 Email and Notifications | Password reset emails | NOT IMPLEMENTED | See M1. |
-| M13 Security | Secure password reset | NOT IMPLEMENTED | See M1. |
-| M13 Security | Account lockout | PARTIALLY IMPLEMENTED | Counters are in memory and reset when xcp-api restarts. |
-| M14 Reports | Reports reconcile with invoices and payments | PARTIALLY IMPLEMENTED | Credit-paid amounts counted as revenue; refunds rewrite past months. |
-| M15 Developer Framework | Payment gateway modules | NOT IMPLEMENTED | See M5. |
+| M1 Customer and CRM | Customer payment history | DONE | ADR-0203: payments table, each payment and refund with method and reference. |
+| M1 Customer and CRM | Tax identification | DONE | ADR-0203 B5: VIES check before the reverse charge. |
+| M1 Customer and CRM | Self-service account management | PARTIALLY IMPLEMENTED | Email change and password reset done (ADR-0205/0206); billing contacts no (sub-users, ADR-0069, cannot use billing). |
+| M10 Admin and Staff | Role-based permissions | DONE | ADR-0208: billing desk, refunds and credit, store settings as separate staff areas. No named permission groups. |
+| M12 Email and Notifications | Password reset emails | DONE | ADR-0205. |
+| M13 Security | Secure password reset | DONE | ADR-0205: hashed single-use token, rate limited, no account probing. |
+| M13 Security | Account lockout | DONE | ADR-0204 B9: locks kept in the database across restarts. |
+| M14 Reports | Reports reconcile with invoices and payments | DONE | ADR-0203: revenue from payments, credit excluded; refunds dated when made. |
+| M15 Developer Framework | Payment gateway modules | DONE | ADR-0210: signed gateway bridge, any language. |
 | M15 Developer Framework | Hosting server modules | NOT IMPLEMENTED | See M6. |
-| M3 Orders and Checkout | Existing customer checkout | PARTIALLY IMPLEMENTED | A second hosting service creates a second account and a second login. |
-| M4 Billing and Invoicing | VAT | PARTIALLY IMPLEMENTED | Reverse charge without VAT number validation; no regional or compound taxes. |
-| M4 Billing and Invoicing | Refund management | PARTIALLY IMPLEMENTED | Full refunds only (card, PayPal or credit). A partial refund made at Stripe is only noted. |
-| M4 Billing and Invoicing | Transaction management | PARTIALLY IMPLEMENTED | No transactions table: one payment per invoice, no history of attempts. |
-| M4 Billing and Invoicing | No duplicate invoices for one period | PARTIALLY IMPLEMENTED | The open-invoice check runs outside the insert transaction and no unique index backs it; invoices do not record the period they cover. |
-| M4 Billing and Invoicing | Immutable financial audit trail | PARTIALLY IMPLEMENTED | Events are chained, but invoice rows themselves are updated in place. |
-| M5 Payment Gateways | Pluggable gateway architecture | NOT IMPLEMENTED | Adding a gateway means changing the billing package. |
+| M3 Orders and Checkout | Existing customer checkout | DONE | ADR-0207: a signed-in order links the new account to the login; switch between accounts. |
+| M4 Billing and Invoicing | VAT | DONE | VIES (ADR-0203), regional and compound taxes (ADR-0212). |
+| M4 Billing and Invoicing | Refund management | DONE | ADR-0203: part refunds, back the way it came, rest to credit. |
+| M4 Billing and Invoicing | Transaction management | DONE | ADR-0203: payments table. |
+| M4 Billing and Invoicing | No duplicate invoices for one period | PARTIALLY IMPLEMENTED | ADR-0203 B4: checked inside the write transaction; no unique index, no period column. |
+| M4 Billing and Invoicing | Immutable financial audit trail | DONE | ADR-0209: triggers freeze numbered invoices; payments append-only. |
+| M5 Payment Gateways | Pluggable gateway architecture | DONE | ADR-0210. |
 | M6 Hosting and Servers | cPanel/WHM provisioning | NOT IMPLEMENTED | XCP is the control panel itself; it does not drive other panels. |
 | M6 Hosting and Servers | DirectAdmin provisioning | NOT IMPLEMENTED | - |
 | M6 Hosting and Servers | Plesk provisioning | NOT IMPLEMENTED | No Plesk importer either. |
-| M6 Hosting and Servers | Adapter architecture for other platforms | NOT IMPLEMENTED | No server-module interface for VPS, cloud or other panels. |
-| M7 Domains | Domain transfers | NOT IMPLEMENTED | - |
-| M7 Domains | Nameserver management | NOT IMPLEMENTED | At the registrar. |
-| M7 Domains | Domain registration | PARTIALLY IMPLEMENTED | One registrar, tested against a fake only; manual registration otherwise. |
+| M6 Hosting and Servers | Adapter architecture for other platforms | NOT IMPLEMENTED | Still open; the ADR-0210 bridge protocol is the intended pattern. |
+| M7 Domains | Domain transfers | DONE | ADR-0211; completion marked by hand. |
+| M7 Domains | Nameserver management | DONE | ADR-0211: admin and owning customer, at the registrar. |
+| M7 Domains | Domain registration | PARTIALLY IMPLEMENTED | Namecheap and any registrar through a bridge (ADR-0211); still tested against fakes only. |
 | M7 Domains | Domain renewals | PARTIALLY IMPLEMENTED | Invoices and registrar renewal; not tried against a live registrar. |
 
 ## P1 (64)
