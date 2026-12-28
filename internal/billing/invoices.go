@@ -66,16 +66,17 @@ func (s *Service) invoicing(ctx context.Context) Invoicing {
 // Invoice is an order as its customer sees it, paid or not: a receipt once paid.
 type Invoice struct {
 	Receipt
-	ID               string     `json:"id"`
-	Status           string     `json:"status"` // awaiting_payment, paid, active, needs_attention, cancelled
-	Created          time.Time  `json:"created_at"`
-	DueAt            *time.Time `json:"due_at,omitempty"`
-	DueMinor         int64      `json:"due_minor"` // still to pay: the total less credit
-	Lines            []Line     `json:"lines"`
-	Methods          []string   `json:"methods"` // how it can be paid now: stripe, paypal, bank
-	BankInstructions string     `json:"bank_instructions,omitempty"`
-	RefundedMinor    int64      `json:"refunded_minor"`
-	Payments         []Payment  `json:"payments"` // how it was paid, and each refund (ADR-0203)
+	ID               string          `json:"id"`
+	Status           string          `json:"status"` // awaiting_payment, paid, active, needs_attention, cancelled
+	Created          time.Time       `json:"created_at"`
+	DueAt            *time.Time      `json:"due_at,omitempty"`
+	DueMinor         int64           `json:"due_minor"` // still to pay: the total less credit
+	Lines            []Line          `json:"lines"`
+	Methods          []string        `json:"methods"` // how it can be paid now: stripe, paypal, bank
+	BankInstructions string          `json:"bank_instructions,omitempty"`
+	Gateways         []GatewayOption `json:"gateways,omitempty"` // the store's own gateways among the methods, with their names
+	RefundedMinor    int64           `json:"refunded_minor"`
+	Payments         []Payment       `json:"payments"` // how it was paid, and each refund (ADR-0203)
 }
 
 // Line is one line of an invoice.
@@ -159,6 +160,12 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 		if s.paypalReady(ctx) && paypalPayable(x.DueMinor, x.Currency) {
 			x.Methods = append(x.Methods, "paypal")
 		}
+		if st, err := s.stored(ctx); err == nil && site != "" {
+			for _, g := range st.Gateways {
+				x.Methods = append(x.Methods, g.ID)
+				x.Gateways = append(x.Gateways, GatewayOption{ID: g.ID, Name: g.Name})
+			}
+		}
 		if b := s.invoicing(ctx).Bank; b != "" {
 			x.Methods = append(x.Methods, "bank")
 			x.BankInstructions = b
@@ -167,9 +174,13 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 	return x, nil
 }
 
-// otherWays reports whether an amount can be paid without Stripe: by PayPal or by a bank transfer.
+// otherWays reports whether an amount can be paid without Stripe: by PayPal, the store's own gateways or a bank transfer.
 func (s *Service) otherWays(ctx context.Context, minor int64, cur string) bool {
-	return (s.paypalReady(ctx) && paypalPayable(minor, cur)) || s.invoicing(ctx).Bank != ""
+	if (s.paypalReady(ctx) && paypalPayable(minor, cur)) || s.invoicing(ctx).Bank != "" {
+		return true
+	}
+	st, _ := s.stored(ctx)
+	return len(st.Gateways) > 0 && st.SiteURL != ""
 }
 
 // describe is the line of an order that has no lines of its own.
@@ -195,7 +206,7 @@ func describe(kind, pkg, domain, cycle string) string {
 
 // PayInput chooses how to pay an invoice.
 type PayInput struct {
-	Method string `json:"method"` // stripe or paypal
+	Method string `json:"method"` // stripe, paypal or one of the store's gateways
 }
 
 // Pay opens a payment page for an unpaid invoice; the id is the secret. A bank transfer needs no call: the invoice shows the instructions.
@@ -215,6 +226,13 @@ func (s *Service) Pay(ctx context.Context, c auth.Client, id string, in PayInput
 		return OrderResult{}, bad("method", "pay by "+strings.Join(inv.Methods, " or "))
 	}
 	name := inv.Lines[0].Description
+	if slices.ContainsFunc(inv.Gateways, func(g GatewayOption) bool { return g.ID == in.Method }) {
+		addr, err := s.openGateway(ctx, in.Method, id, inv.Email, name, inv.Currency, inv.DueMinor)
+		if err != nil {
+			return OrderResult{}, err
+		}
+		return OrderResult{ID: id, Status: AwaitingPayment, CheckoutURL: addr}, nil
+	}
 	if in.Method == "paypal" {
 		addr, err := s.openPayPal(ctx, id, name, inv.Currency, inv.DueMinor)
 		if err != nil {

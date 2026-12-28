@@ -31,7 +31,7 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
     if (returned === "paypal" && !once.current) { once.current = true; capture.mutate(); }
   }, [returned, capture]);
   const pay = useMutation({
-    mutationFn: (method: "stripe" | "paypal") => unwrap(api.POST("/store/orders/{id}/pay", { params: { path: { id } }, body: { method } })),
+    mutationFn: (method: string) => unwrap(api.POST("/store/orders/{id}/pay", { params: { path: { id } }, body: { method } })),
     onSuccess: (r) => { if (r.checkout_url) window.location.href = r.checkout_url; },
   });
   if (q.isPending || capture.isPending) return <Spinner />;
@@ -88,6 +88,7 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
           <div className="flex flex-wrap gap-2">
             {v.methods.includes("stripe") && <Button disabled={pay.isPending} onClick={() => pay.mutate("stripe")}>{t("invoice.payCard", { price: money(v.due_minor, v.currency) })}</Button>}
             {v.methods.includes("paypal") && <Button variant="secondary" disabled={pay.isPending} onClick={() => pay.mutate("paypal")}>{t("invoice.payPayPal")}</Button>}
+            {v.gateways?.map((g) => <Button key={g.id} variant="secondary" disabled={pay.isPending} onClick={() => pay.mutate(g.id)}>{t("invoice.payWith", { name: g.name })}</Button>)}
           </div>
           {v.methods.includes("bank") && v.bank_instructions && (
             <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">

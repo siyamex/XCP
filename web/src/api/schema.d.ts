@@ -2256,7 +2256,7 @@ export interface paths {
         put?: never;
         /**
          * Open the payment page of an unpaid invoice (public)
-         * @description ADR-0171. method is stripe or paypal (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed.
+         * @description ADR-0171, ADR-0210. method is stripe, paypal or one of the store's gateways (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed.
          */
         post: operations["storePay"];
         delete?: never;
@@ -2730,6 +2730,26 @@ export interface paths {
          * @description ADR-0127. The body is checked against the Stripe-Signature header with the saved signing secret (HMAC-SHA256 over the raw body, five minutes of tolerance). A paid checkout.session.completed marks its order paid once; replays change nothing.
          */
         post: operations["storeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/gateways/{gateway}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A payment gateway's event (called by the gateway)
+         * @description ADR-0210. The body is checked against the X-XCP-Signature header (t=<unix time>,v1=<hex HMAC-SHA256 of t.body>, five minutes of tolerance) with the gateway's secret; the invoice in the body picks the store. A paid event marks the invoice paid once, if the amount and currency are what is due; other statuses change nothing.
+         */
+        post: operations["storeGatewayCallback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10316,9 +10336,14 @@ export interface components {
                 /** Format: int64 */
                 amount_minor: number;
             }[];
-            /** @description How it can be paid now; empty unless awaiting payment. */
-            methods: ("stripe" | "paypal" | "bank")[];
+            /** @description How it can be paid now: stripe, paypal, bank or a gateway's id; empty unless awaiting payment. */
+            methods: string[];
             bank_instructions?: string;
+            /** @description The store's own gateways among the methods, with the names to show (ADR-0210). */
+            gateways?: {
+                id: string;
+                name: string;
+            }[];
             /** Format: int64 */
             refunded_minor?: number;
             /** @description How it was paid, and each refund, the oldest first. */
@@ -10487,6 +10512,13 @@ export interface components {
                 secret_set: boolean;
                 sandbox: boolean;
             };
+            /** @description ADR-0210. The store's own payment gateways. */
+            gateways?: {
+                id: string;
+                name: string;
+                url: string;
+                secret_set: boolean;
+            }[];
             affiliates?: components["schemas"]["AffiliateProgram"];
             registrar?: {
                 /** @description namecheap, or empty when domains are registered by hand */
@@ -10570,6 +10602,13 @@ export interface components {
                 secret?: string;
                 sandbox?: boolean;
             };
+            /** @description ADR-0210. Replaces the store's gateways; left out keeps them. An empty secret keeps the saved one of the same id. */
+            gateways?: {
+                id: string;
+                name: string;
+                url: string;
+                secret?: string;
+            }[];
             affiliates?: components["schemas"]["AffiliateProgram"];
             /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
             registrar?: {
@@ -17277,8 +17316,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    method: "stripe" | "paypal";
+                    method: string;
                 };
             };
         };
@@ -18078,6 +18116,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Handled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+        };
+    };
+    storeGatewayCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gateway: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Unique per event; the same event twice counts once. */
+                    event_id?: string;
+                    invoice: string;
+                    /** @description paid; anything else is ignored. */
+                    status: string;
+                    /** Format: int64 */
+                    amount_minor?: number;
+                    currency?: string;
+                    /** @description The gateway's payment id; sent back with a refund. */
+                    reference?: string;
+                };
             };
         };
         responses: {

@@ -360,6 +360,7 @@ type stored struct {
 	Tax           Tax            `json:"tax"`
 	Invoicing     *Invoicing     `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
 	PayPal        *PayPal        `json:"paypal,omitempty"`
+	Gateways      []Gateway      `json:"gateways,omitempty"`
 	Registrar     *RegistrarConf `json:"registrar,omitempty"`
 	Affiliates    *AffiliateConf `json:"affiliates,omitempty"`
 }
@@ -378,6 +379,7 @@ type Settings struct {
 		SecretSet bool   `json:"secret_set"`
 		Sandbox   bool   `json:"sandbox"`
 	} `json:"paypal"`
+	Gateways   []GatewayView `json:"gateways"`
 	Registrar  RegistrarView `json:"registrar"`
 	Affiliates AffiliateConf `json:"affiliates"`
 }
@@ -393,6 +395,7 @@ type SettingsInput struct {
 	Tax           *Tax            `json:"tax"`        // nil keeps the saved one
 	Invoicing     *Invoicing      `json:"invoicing"`  // nil keeps the saved one
 	PayPal        *PayPalInput    `json:"paypal"`     // nil keeps the saved one
+	Gateways      *[]GatewayInput `json:"gateways"`   // nil keeps the saved ones; the list replaces them
 	Registrar     *RegistrarInput `json:"registrar"`  // nil keeps the saved one
 	Affiliates    *AffiliateConf  `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
 }
@@ -413,7 +416,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar)}
+	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), Gateways: gatewayViews(st.Gateways)}
 	if st.Affiliates != nil {
 		out.Affiliates = *st.Affiliates
 	}
@@ -471,6 +474,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.PayPal != nil {
 		if err := s.setPayPal(&st, *in.PayPal); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Gateways != nil {
+		if err := s.setGateways(&st, *in.Gateways); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -808,10 +816,14 @@ func (s *Service) markPaidWith(ctx context.Context, c auth.Client, p *auth.Princ
 		if o.Status != AwaitingPayment {
 			return nil
 		}
-		if eventID != "" && (sess != session || amount != o.AmountMinor || !strings.EqualFold(currency, o.Currency)) {
+		if eventID != "" && ((method == "stripe" && sess != session) || amount != o.AmountMinor || !strings.EqualFold(currency, o.Currency)) {
 			// Paid, but not what was asked for: a person must look.
+			who, on := "Stripe", "session "+session
+			if method != "stripe" {
+				who, on = "Gateway "+method, "payment "+pay.Reference
+			}
 			_, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = ? WHERE id = ?`, NeedsAttention,
-				fmt.Sprintf("Stripe reported %d %s on session %s; the order is %d %s", amount, currency, session, o.AmountMinor, o.Currency), orderID)
+				fmt.Sprintf("%s reported %d %s on %s; the order is %d %s", who, amount, currency, on, o.AmountMinor, o.Currency), orderID)
 			return err
 		}
 		now := store.FormatTime(s.now())

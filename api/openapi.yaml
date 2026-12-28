@@ -2395,11 +2395,11 @@ paths:
     post:
       tags: [server]
       summary: Open the payment page of an unpaid invoice (public)
-      description: "ADR-0171. method is stripe or paypal (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed."
+      description: "ADR-0171, ADR-0210. method is stripe, paypal or one of the store's gateways (one of the invoice's methods); the answer's checkout_url is where to send the customer. 409 not_awaiting_payment, payments_failed."
       operationId: storePay
       security: []
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [method], properties: { method: { type: string, enum: [stripe, paypal] } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [method], properties: { method: { type: string } } } } } }
       responses:
         "201": { description: The payment page., content: { application/json: { schema: { $ref: "#/components/schemas/StoreOrderResult" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -2780,6 +2780,31 @@ paths:
       requestBody:
         required: true
         content: { application/json: { schema: { type: object } } }
+      responses:
+        "204": { description: Handled. }
+        "400": { $ref: "#/components/responses/Problem" }
+  /store/gateways/{gateway}/callback:
+    post:
+      tags: [server]
+      summary: A payment gateway's event (called by the gateway)
+      description: "ADR-0210. The body is checked against the X-XCP-Signature header (t=<unix time>,v1=<hex HMAC-SHA256 of t.body>, five minutes of tolerance) with the gateway's secret; the invoice in the body picks the store. A paid event marks the invoice paid once, if the amount and currency are what is due; other statuses change nothing."
+      operationId: storeGatewayCallback
+      security: []
+      parameters: [{ name: gateway, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice, status]
+              properties:
+                event_id: { type: string, description: "Unique per event; the same event twice counts once." }
+                invoice: { type: string }
+                status: { type: string, description: "paid; anything else is ignored." }
+                amount_minor: { type: integer, format: int64 }
+                currency: { type: string }
+                reference: { type: string, description: "The gateway's payment id; sent back with a refund." }
       responses:
         "204": { description: Handled. }
         "400": { $ref: "#/components/responses/Problem" }
@@ -11298,8 +11323,9 @@ components:
             due_at: { type: string, format: date-time }
             due_minor: { type: integer, format: int64, description: "Still to pay: the total less credit; 0 once paid." }
             lines: { type: array, items: { type: object, required: [description, amount_minor], properties: { description: { type: string }, amount_minor: { type: integer, format: int64 } } } }
-            methods: { type: array, items: { type: string, enum: [stripe, paypal, bank] }, description: "How it can be paid now; empty unless awaiting payment." }
+            methods: { type: array, items: { type: string }, description: "How it can be paid now: stripe, paypal, bank or a gateway's id; empty unless awaiting payment." }
             bank_instructions: { type: string }
+            gateways: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }, description: "The store's own gateways among the methods, with the names to show (ADR-0210)." }
             refunded_minor: { type: integer, format: int64 }
             payments: { type: array, items: { $ref: "#/components/schemas/StorePayment" }, description: "How it was paid, and each refund, the oldest first." }
     StorePayment:
@@ -11471,6 +11497,13 @@ components:
             client_id: { type: string }
             secret_set: { type: boolean }
             sandbox: { type: boolean }
+        gateways:
+          type: array
+          description: "ADR-0210. The store's own payment gateways."
+          items:
+            type: object
+            required: [id, name, url, secret_set]
+            properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret_set: { type: boolean } }
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object
@@ -11561,6 +11594,15 @@ components:
             client_id: { type: string }
             secret: { type: string }
             sandbox: { type: boolean }
+        gateways:
+          type: array
+          maxItems: 10
+          description: "ADR-0210. Replaces the store's gateways; left out keeps them. An empty secret keeps the saved one of the same id."
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, url]
+            properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret: { type: string } }
         affiliates: { $ref: "#/components/schemas/AffiliateProgram" }
         registrar:
           type: object

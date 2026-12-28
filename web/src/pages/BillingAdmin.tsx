@@ -27,19 +27,22 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [inv, setInv] = useState<Invoicing>();
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
+  const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
   const [rg, setRG] = useState<{ kind: string; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, registrar: rg, affiliates: af } }));
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, affiliates: af } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setRG(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
   const tx: Tax = tax ?? s.tax ?? { exclusive: false, country: "", reverse_charge: false, rules: [] };
   const iv: Invoicing = inv ?? s.invoicing ?? { days_before: 0, grace_days: 3, terminate_days: 0, bank: "" };
   const p = pp ?? { client_id: s.paypal?.client_id ?? "", secret: "", sandbox: s.paypal?.sandbox ?? false };
+  const gws = gw ?? (s.gateways ?? []).map((x) => ({ id: x.id, name: x.name, url: x.url, secret: "" }));
+  const setGate = (i: number, x: Partial<(typeof gws)[number]>) => setGW(gws.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
   const g = rg ?? { kind: s.registrar?.kind ?? "", api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const rules = tx.rules ?? [];
@@ -88,6 +91,20 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <Field id="pp-secret" label={t("billing2.paypalSecret")}><Input id="pp-secret" type="password" autoComplete="new-password" placeholder={s.paypal?.secret_set ? t("billing.keep") : ""} value={p.secret} onChange={(e) => setPP({ ...p, secret: e.target.value })} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.sandbox} onChange={(e) => setPP({ ...p, sandbox: e.target.checked })} />{t("billing2.sandbox")}</label>
         </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 font-medium">{t("gateways.title")}</legend>
+          <p className="text-sm text-slate-500">{t("gateways.help", { callback: `${s.site_url || "https://panel.example.com"}/api/v1/store/gateways/ID/callback` })}</p>
+          {gws.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Input aria-label={t("gateways.id")} className="w-28" maxLength={20} placeholder="razorpay" value={x.id} onChange={(e) => setGate(i, { id: e.target.value.toLowerCase() })} />
+              <Input aria-label={t("gateways.name")} className="w-40" maxLength={40} placeholder={t("gateways.name")} value={x.name} onChange={(e) => setGate(i, { name: e.target.value })} />
+              <Input aria-label={t("gateways.url")} className="min-w-64 flex-1" placeholder="https://pay-bridge.example.com/xcp" value={x.url} onChange={(e) => setGate(i, { url: e.target.value })} />
+              <Input aria-label={t("gateways.secret")} className="w-48" type="password" autoComplete="new-password" placeholder={s.gateways?.some((y) => y.id === x.id && y.secret_set) ? t("billing.keep") : t("gateways.secret")} value={x.secret} onChange={(e) => setGate(i, { secret: e.target.value })} />
+              <Button type="button" variant="ghost" onClick={() => setGW(gws.filter((_, j) => j !== i))}>{t("billing.remove")}</Button>
+            </div>
+          ))}
+          <Button type="button" variant="secondary" onClick={() => setGW([...gws, { id: "", name: "", url: "", secret: "" }])}>{t("gateways.add")}</Button>
+        </fieldset>
         {admin && <><fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-1 font-medium">{t("registrar.title")}</legend>
           <p className="text-sm text-slate-500 sm:col-span-2">{t("registrar.help")}</p>
@@ -112,7 +129,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fa.recurring} onChange={(e) => setAF({ ...fa, recurring: e.target.checked })} />{t("affiliate.recurring")}</label>
         </fieldset></>}
         <ErrorAlert error={save.error} />
-        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !rg && !af)}>{t("billing.save")}</Button>
+        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !gw && !rg && !af)}>{t("billing.save")}</Button>
       </form>
     </Card>
   );

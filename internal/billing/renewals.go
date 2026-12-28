@@ -833,7 +833,7 @@ func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, 
 		toOut = 0
 	}
 	if toOut > 0 && pi == "" {
-		return apperr.NewConflict("not_refundable", "no Stripe or PayPal payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed): refund it to credit")
+		return apperr.NewConflict("not_refundable", "no Stripe, PayPal or gateway payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed): refund it to credit")
 	}
 	n := 0 // the refunds of this order so far, for a key that differs per refund and stays the same when this one is retried
 	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM payments WHERE order_id = ? AND kind = 'refund'`, id).Scan(&n); err != nil {
@@ -842,7 +842,13 @@ func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, 
 	idem := fmt.Sprintf("refund-%s-%d", id, n+1)
 	outMethod, ref := "", ""
 	if toOut > 0 {
-		if capture, ok := strings.CutPrefix(pi, "paypal:"); ok {
+		if rest, ok := strings.CutPrefix(pi, "gw:"); ok {
+			gw, gref, _ := strings.Cut(rest, ":")
+			outMethod = gw
+			if ref, err = s.refundGateway(ctx, gw, id, gref, toOut, cur, idem); err != nil {
+				return apperr.NewConflict("refund_failed", err.Error())
+			}
+		} else if capture, ok := strings.CutPrefix(pi, "paypal:"); ok {
 			outMethod = "paypal"
 			if ref, err = s.refundPayPal(ctx, capture, toOut, cur, idem); err != nil {
 				return apperr.NewConflict("refund_failed", err.Error())

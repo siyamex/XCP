@@ -3879,6 +3879,7 @@
     "paymentKinds": { "payment": "Paid", "refund": "Refunded" },
     "partRefunded": "{{amount}} refunded so far.",
     "payCard": "Pay {{price}} by card",
+    "payWith": "Pay with {{name}}",
     "payPayPal": "Pay with PayPal",
     "bank": "Bank transfer",
     "bankReference": "Payment reference, use exactly this:",
@@ -3928,6 +3929,15 @@
     "colPaid": "Paid out",
     "markPaid": "Mark paid out",
     "confirmPaid": "Have you paid {{who}} {{amount}}? It will be marked paid."
+  },
+  "gateways": {
+    "title": "Other payment gateways",
+    "help": "Connect any payment provider through a small bridge service that speaks XCP's gateway protocol (docs/adr/0210). XCP signs each pay or refund request with the shared secret; the bridge posts the payment back to {{callback}}, with ID replaced by the gateway's ID.",
+    "id": "ID",
+    "name": "Name buyers see",
+    "url": "Bridge address",
+    "secret": "Shared secret",
+    "add": "Add a gateway"
   },
   "registrar": {
     "title": "Domain registrar",

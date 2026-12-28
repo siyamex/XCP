@@ -268,6 +268,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/billing/accounts/{id}/credit", access: authed, roles: adminOnly, h: s.addAccountCredit},
 		{method: "POST", path: "/api/v1/me/billing/invoices/{id}/credit", access: authed, roles: []string{store.RoleUser}, h: s.useMyCredit},
 		{method: "POST", path: "/api/v1/store/stripe-webhook", access: public, h: s.storeWebhook},
+		{method: "POST", path: "/api/v1/store/gateways/{gateway}/callback", access: public, h: s.storeGatewayCallback},
 		{method: "GET", path: "/api/v1/archives/{address}", access: public, h: s.publicArchive},
 		{method: "GET", path: "/api/v1/archives/{address}/{key}", access: public, h: s.publicArchivePost},
 		{method: "GET", path: "/api/v1/me/billing", access: authed, roles: []string{store.RoleUser}, h: s.myBilling},

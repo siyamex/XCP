@@ -99,6 +99,19 @@ func (s *Server) storeWebhook(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// storeGatewayCallback is a payment gateway's signed event (ADR-0210); the invoice in it picks the store.
+func (s *Server) storeGatewayCallback(w http.ResponseWriter, r *http.Request) error {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil {
+		return err
+	}
+	if err := s.Billing.GatewayCallback(r.Context(), client(r), r.PathValue("gateway"), body, r.Header.Get("X-XCP-Signature")); err != nil {
+		return newAPIError(http.StatusBadRequest, "bad_callback", err.Error())
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) getBillingSettings(w http.ResponseWriter, r *http.Request) error {
 	v, err := s.Billing.GetSettings(r.Context(), principal(r))
 	if err != nil {
