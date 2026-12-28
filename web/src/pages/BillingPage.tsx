@@ -8,6 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
+import { FraudCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
@@ -50,7 +51,7 @@ export function BillingPage() {
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
       {tab === "logs" && <><EmailLogCard /><GatewayLogCard /></>}
-      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><EmailTextsCard /></>}
+      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard /><EmailTextsCard /></>}
     </div>
   );
 }
@@ -117,13 +118,27 @@ function PriceRow({ plan }: { plan: Plan }) {
   const [cycle, setCycle] = useState(plan.cycle);
   const [blurb, setBlurb] = useState(plan.blurb);
   const [more, setMore] = useState(false);
+  const [opts, setOpts] = useState(false);
+  const [category, setCategory] = useState(plan.category);
+  const [setup, setSetup] = useState(plan.setup_minor ? (plan.setup_minor / 100).toFixed(2) : "");
+  const [hidden, setHidden] = useState(plan.hidden);
+  const [trial, setTrial] = useState(plan.trial_days ? String(plan.trial_days) : "");
+  const [stock, setStock] = useState(plan.stock < 0 ? "" : String(plan.stock));
+  const [once, setOnce] = useState(plan.once_per_customer);
+  const [approval, setApproval] = useState(plan.approval);
+  // One question a line; a trailing * makes it required.
+  const [questions, setQuestions] = useState(plan.fields.map((f) => f.label + (f.required ? " *" : "")).join("\n"));
   // The other cycles the package is sold on: empty means not sold on it.
   const [others, setOthers] = useState<Record<string, string>>(() => Object.fromEntries((plan.cycles ?? []).filter((c) => c.cycle !== plan.cycle).map((c) => [c.cycle, (c.price_minor / 100).toFixed(2)])));
   const extra = cycle === "once" ? [] : RECURRING.filter((c) => c !== cycle && others[c]).map((c) => ({ cycle: c, price_minor: Math.round(parseFloat(others[c] ?? "0") * 100) }));
   const save = useMutation({
     mutationFn: () => {
       const main = Math.round(parseFloat(price || "0") * 100);
-      return unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: { price_minor: main, currency: cur, for_sale: sale, blurb, cycle, cycles: [{ cycle, price_minor: main }, ...extra] } }));
+      return unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: {
+        price_minor: main, currency: cur, for_sale: sale, blurb, cycle, cycles: [{ cycle, price_minor: main }, ...extra],
+        category, setup_minor: Math.round(parseFloat(setup || "0") * 100), hidden, trial_days: cycle === "once" ? 0 : parseInt(trial || "0", 10), stock: stock === "" ? -1 : parseInt(stock, 10), once_per_customer: once, approval,
+        fields: questions.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ id: "", label: l.replace(/\s*\*$/, ""), required: l.endsWith("*") })),
+      } }));
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-prices"] }),
   });
@@ -136,11 +151,32 @@ function PriceRow({ plan }: { plan: Plan }) {
         <td className="px-4 py-3">
           <select aria-label={t("billing.cycle")} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>{["once", ...RECURRING].map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}</select>
           {cycle !== "once" && <button type="button" className="mt-1 block text-xs text-blue-700 hover:underline dark:text-blue-400" onClick={() => setMore(!more)}>{t("billing2.otherCycles")}</button>}
+          <button type="button" className="mt-1 block text-xs text-blue-700 hover:underline dark:text-blue-400" onClick={() => setOpts(!opts)}>{t("catalogue.options")}</button>
         </td>
         <td className="px-4 py-3"><Input aria-label={t("billing.blurb")} value={blurb} maxLength={300} onChange={(e) => setBlurb(e.target.value)} /></td>
         <td className="px-4 py-3"><label className="flex items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.target.checked)} />{t("billing.forSale")}</label></td>
         <td className="px-4 py-3"><Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate()}>{t("billing.save")}</Button><ErrorAlert error={save.error} /></td>
       </tr>
+      {opts && (
+        <tr><td colSpan={7} className="px-4 pb-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="text-xs">{t("catalogue.category")}<Input className="mt-1" maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} /></label>
+            <label className="text-xs">{t("catalogue.setup")}<Input className="mt-1" inputMode="decimal" placeholder="0.00" value={setup} onChange={(e) => setSetup(e.target.value)} /></label>
+            {cycle !== "once" && <label className="text-xs">{t("catalogue.trial")}<Input className="mt-1" inputMode="numeric" placeholder="0" value={trial} onChange={(e) => setTrial(e.target.value)} /></label>}
+            <label className="text-xs">{t("catalogue.stock")}<Input className="mt-1" inputMode="numeric" placeholder={t("catalogue.noLimit")} value={stock} onChange={(e) => setStock(e.target.value)} /></label>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{t("catalogue.hidden")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />{t("catalogue.once")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />{t("catalogue.approval")}</label>
+          </div>
+          {plan.hidden && <p className="mt-2 text-xs text-slate-500">{t("catalogue.link")} <code>{`${location.origin}/store?package=${encodeURIComponent(plan.package_id)}`}</code></p>}
+          <label className="mt-3 block text-xs">{t("catalogue.questions")}
+            <textarea className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" rows={3} value={questions} onChange={(e) => setQuestions(e.target.value)} />
+          </label>
+          <p className="mt-1 text-xs text-slate-500">{t("catalogue.questionsHelp")}</p>
+        </td></tr>
+      )}
       {more && cycle !== "once" && (
         <tr><td colSpan={7} className="px-4 pb-3">
           <p className="mb-2 text-xs text-slate-500">{t("billing2.otherCyclesHelp")}</p>
@@ -167,7 +203,7 @@ function PricesCard() {
             <tr>{["billing.package", "billing.price", "billing.currency", "billing.cycle", "billing.blurb", "billing.forSale", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
           </thead>
           <tbody>
-            {q.data.items.map((p) => <PriceRow key={p.package_id + p.price_minor + p.for_sale + p.cycle + (p.cycles?.length ?? 0)} plan={p} />)}
+            {q.data.items.map((p) => <PriceRow key={JSON.stringify(p)} plan={p} />)}
             {q.data.items.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-500">{t("billing.noPackages")}</td></tr>}
           </tbody>
         </table>
@@ -203,11 +239,11 @@ function OrdersCard() {
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}${sq && `&${sq}`}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
-      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
+      <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}{o.review && <p className="max-w-md text-xs text-amber-700 dark:text-amber-300">{t("catalogue.held", { why: o.review })}</p>}{!!o.trial_days && <p className="text-xs text-slate-500">{t("catalogue.trialN", { n: o.trial_days })}</p>}{o.answers?.map((a) => <p key={a.label} className="max-w-md text-xs text-slate-500">{a.label}: {a.answer}</p>)}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
         {o.status === "awaiting_payment" && <Button variant="ghost" aria-expanded={open?.id === o.id && open.what === "pay"} onClick={() => toggle(o.id, "pay")}>{t("billing.markPaid")}</Button>}
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
-        {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
+        {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{o.review ? t("catalogue.approve") : t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
         {o.transfer_code && <TransferCode id={o.id} />}
         {(o.kind === "domain" || o.kind === "domain_renewal") && (o.status === "paid" || o.status === "needs_attention") && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}

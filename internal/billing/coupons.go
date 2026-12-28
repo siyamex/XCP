@@ -230,6 +230,7 @@ type QuoteInput struct {
 	Cycle     string   `json:"cycle"`
 	Coupon    string   `json:"coupon"`
 	Profile   *Profile `json:"profile"`
+	Addons    []string `json:"addons,omitempty"` // add-ons chosen with the package (ADR-0215)
 }
 
 // Quote is the price the order form shows before ordering: list price, discount, tax and total.
@@ -259,9 +260,6 @@ func (s *Service) Quote(ctx context.Context, c auth.Client, in QuoteInput) (Char
 			return Charge{}, err
 		}
 	}
-	discount, err := s.discountFor(ctx, in.Coupon, pl[0].PackageID, in.Cycle, pl[0].Currency, price, true)
-	if err != nil {
-		return Charge{}, err
-	}
-	return s.chargeFor(ctx, price, discount, buyer)
+	pr, err := s.pricing(ctx, pl[0], price, in.Cycle, "", in.Coupon, in.Addons, buyer)
+	return pr.Charge, err
 }

@@ -29,6 +29,12 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// A package sold only by its link is in the list when the link names it (ADR-0215).
+	if id := r.URL.Query().Get("package"); id != "" {
+		if p, err := s.Billing.CataloguePlan(ctx, id); err == nil && p.Hidden {
+			pl = append(pl, p)
+		}
+	}
 	pg, err := s.Billing.StorePage(ctx)
 	if err != nil {
 		return err
@@ -37,7 +43,11 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt})
+	ad, err := s.Billing.StoreAddons(ctx)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt, "addons": ad})
 	return nil
 }
 

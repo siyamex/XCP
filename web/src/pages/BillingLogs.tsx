@@ -21,7 +21,7 @@ export function EmailTextsCard() {
   const [kind, setKind] = useState("hosting_ready");
   const [edits, setEdits] = useState<Record<string, Template>>();
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { site_url: q.data?.site_url ?? "", templates: edits ?? {} } })),
+    mutationFn: () => unwrap(api.PUT("/billing/settings", { body: { site_url: q.data?.site_url ?? "", templates: edits ?? q.data?.templates ?? {} } })),
     onSuccess: (s) => { qc.setQueryData(["billing-settings"], s); setEdits(s.templates); },
   });
   if (q.isPending) return <Spinner />;

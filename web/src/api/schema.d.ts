@@ -10425,6 +10425,28 @@ export interface components {
             };
             /** @description ADR-0170. Every cycle the package is sold on, shortest first. */
             cycles?: components["schemas"]["StoreCyclePrice"][];
+            /** @description ADR-0215. The store groups packages by it. */
+            category: string;
+            /**
+             * Format: int64
+             * @description ADR-0215. Charged once, with the first invoice.
+             */
+            setup_minor: number;
+            /** @description ADR-0215. On sale but not listed: ordered by /store?package=<id>. */
+            hidden: boolean;
+            /** @description ADR-0215. Free days before the first invoice (renewing cycles only). */
+            trial_days: number;
+            /** @description ADR-0215. How many more can be sold; -1 has no limit. */
+            stock: number;
+            once_per_customer: boolean;
+            /** @description ADR-0215. A person approves each paid order before it is set up. */
+            approval: boolean;
+            fields: components["schemas"]["StoreField"][];
+        };
+        StoreField: {
+            id: string;
+            label: string;
+            required: boolean;
         };
         StoreCyclePrice: {
             /** @enum {string} */
@@ -10485,6 +10507,14 @@ export interface components {
             coupon?: string;
             /** @description An affiliate's code from their link (ADR-0178); an unknown one is ignored. */
             ref?: string;
+            /** @description ADR-0215. Add-on ids bought with the package (the admins' store). */
+            addons?: string[];
+            /** @description ADR-0215. Answers to the package's questions, by question id. */
+            answers?: {
+                [key: string]: string;
+            };
+            /** @description ADR-0215. Required when the store has terms; the order records them. */
+            accept_terms?: boolean;
         };
         StoreOrderResult: {
             id: string;
@@ -10874,6 +10904,13 @@ export interface components {
             disputed?: boolean;
             /** @description ADR-0211. A domain transfer whose auth code is still kept: GET /billing/orders/{id}/transfer-code shows it. */
             transfer_code?: boolean;
+            /** @description ADR-0215. Why it waits for approval; Try again approves it. */
+            review?: string;
+            answers?: {
+                label: string;
+                answer: string;
+            }[];
+            trial_days?: number;
         };
         BillingSettings: {
             stripe_key_set: boolean;
@@ -10899,6 +10936,7 @@ export interface components {
             templates: {
                 [key: string]: components["schemas"]["MailTemplate"];
             };
+            fraud: components["schemas"]["StoreFraud"];
             mail_kinds: {
                 kind: string;
                 vars: string[] | null;
@@ -10918,6 +10956,14 @@ export interface components {
                 key_set: boolean;
                 sandbox: boolean;
             };
+        };
+        /** @description ADR-0215. Orders from blocked emails, @domains, IP addresses or networks are refused; the others listed wait for a person to approve them once paid. */
+        StoreFraud: {
+            review_all: boolean;
+            max_per_ip_day: number;
+            review_countries: string[];
+            block: string[];
+            review_disposable: boolean;
         };
         /** @description ADR-0214. {{name}} is replaced by the kind's variables, and by subject, body (the built-in text), store_url and email. */
         MailTemplate: {
@@ -11032,6 +11078,7 @@ export interface components {
                 url: string;
                 secret?: string;
             }[];
+            fraud?: components["schemas"]["StoreFraud"];
             /** @description ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again. */
             templates?: {
                 [key: string]: components["schemas"]["MailTemplate"];
@@ -11063,6 +11110,23 @@ export interface components {
             cycle?: "once" | "monthly" | "quarterly" | "semiannually" | "yearly" | "biennially" | "triennially";
             /** @description ADR-0170. Every cycle the package is sold on; the first is the default and replaces price_minor and cycle. once cannot be mixed with others. */
             cycles?: components["schemas"]["StoreCyclePrice"][];
+            /** @description ADR-0215. Left out: the saved value, as for every field below. */
+            category?: string;
+            /**
+             * Format: int64
+             * @description ADR-0215. Charged once, with the first invoice.
+             */
+            setup_minor?: number;
+            /** @description ADR-0215. On sale but not listed: ordered by /store?package=<id>. */
+            hidden?: boolean;
+            /** @description ADR-0215. Free days before the first invoice (renewing cycles only). */
+            trial_days?: number;
+            /** @description ADR-0215. How many more can be sold; -1 has no limit. */
+            stock?: number;
+            once_per_customer?: boolean;
+            /** @description ADR-0215. A person approves each paid order before it is set up. */
+            approval?: boolean;
+            fields?: components["schemas"]["StoreField"][];
         };
         MofhConnection: {
             configured: boolean;
@@ -17863,6 +17927,8 @@ export interface operations {
             query?: {
                 /** @description A reseller's username: that reseller's store (ADR-0182). None: the admins' store. */
                 seller?: string;
+                /** @description ADR-0215. A package sold only by its link: it is added to items. */
+                package?: string;
             };
             header?: never;
             path?: never;
@@ -17880,6 +17946,7 @@ export interface operations {
                         items: components["schemas"]["StorePlan"][];
                         page: components["schemas"]["StorePageText"];
                         pointing: components["schemas"]["DomainPointing"];
+                        addons: components["schemas"]["StoreAddon"][];
                     };
                 };
             };
@@ -18513,6 +18580,7 @@ export interface operations {
                     cycle?: string;
                     coupon?: string;
                     profile?: components["schemas"]["BillingProfile"];
+                    addons?: string[];
                 };
             };
         };

@@ -15,6 +15,7 @@ import { InvoiceView } from "./InvoiceView";
 
 type Plan = components["schemas"]["StorePlan"];
 type Profile = components["schemas"]["BillingProfile"];
+type Addon = components["schemas"]["StoreAddon"];
 
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
 const refKey = "xcp-store-ref";
@@ -38,9 +39,14 @@ function storeSeller(): string | undefined {
 
 const sellerQuery = () => ({ params: { query: { seller: storeSeller() } } });
 
+/** A package sold only by its link (?package=, ADR-0215). */
+const linkedPackage = () => new URLSearchParams(window.location.search).get("package") || undefined;
+
+const plansQuery = () => ({ params: { query: { seller: storeSeller(), package: linkedPackage() } } });
+
 export function StorePage() {
   const { t } = useTranslation();
-  const words = useQuery({ queryKey: ["store-plans", storeSeller()], queryFn: () => unwrap(api.GET("/store/plans", sellerQuery())), retry: false });
+  const words = useQuery({ queryKey: ["store-plans", storeSeller(), linkedPackage()], queryFn: () => unwrap(api.GET("/store/plans", plansQuery())), retry: false });
   const page = words.data?.page;
   const params = new URLSearchParams(window.location.search);
   useState(storeRef); // saves a ?ref= from the link once, on the first render
@@ -80,19 +86,25 @@ function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "c
 
 function Shop({ terms }: { terms?: string }) {
   const { t } = useTranslation();
-  const plans = useQuery({ queryKey: ["store-plans", storeSeller()], queryFn: () => unwrap(api.GET("/store/plans", sellerQuery())), retry: false });
-  const [chosen, setChosen] = useState<Plan>();
+  const plans = useQuery({ queryKey: ["store-plans", storeSeller(), linkedPackage()], queryFn: () => unwrap(api.GET("/store/plans", plansQuery())), retry: false });
+  const [picked, setChosen] = useState<Plan>();
   if (plans.isPending) return <Spinner />;
   if (!plans.data) return <ErrorAlert error={plans.error} />;
+  const chosen = picked ?? plans.data.items.find((p) => p.package_id === linkedPackage());
+  const groups = [...new Set(plans.data.items.map((p) => p.category))];
   return (
     <>
       {plans.data.items.length === 0 && <Alert kind="info">{t("store.none")}</Alert>}
+      {groups.map((g) => <section key={g} className="space-y-3">
+      {groups.length > 1 && <h2 className="text-xl font-semibold">{g || t("catalogue.otherPlans")}</h2>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {plans.data.items.map((p) => (
+        {plans.data.items.filter((p) => p.category === g).map((p) => (
           <Card key={p.package_id} className="space-y-2">
             <CardTitle>{p.name}</CardTitle>
             <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}{p.cycle !== "once" && <span className="text-sm font-normal text-slate-500"> {t(`store.per.${p.cycle}`)}</span>}</p>
             {(p.cycles ?? []).filter((c) => c.cycle !== p.cycle).map((c) => <p key={c.cycle} className="text-sm text-slate-500">{t("store.orCycle", { price: money(c.price_minor, p.currency), per: t(`store.per.${c.cycle}`) })}</p>)}
+            {p.setup_minor > 0 && <p className="text-sm text-slate-500">{t("catalogue.setupFee", { price: money(p.setup_minor, p.currency) })}</p>}
+            {p.trial_days > 0 && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{t("catalogue.freeTrial", { n: p.trial_days })}</p>}
             <p className="text-sm text-slate-500">{p.blurb}</p>
             <ul className="space-y-0.5 text-sm">
               {LIMIT_ORDER.filter((k) => k in p.limits).map((k) => [k, p.limits[k]] as const).map(([k, v]) => <li key={k}>{t(`store.limit.${k}`, { value: v == null ? t("store.unlimited") : k.endsWith("_mb") ? fmtMB(v) : v })}</li>)}
@@ -101,14 +113,15 @@ function Shop({ terms }: { terms?: string }) {
           </Card>
         ))}
       </div>
-      {chosen && <OrderForm plan={chosen} terms={terms} pointing={plans.data.pointing} />}
+      </section>)}
+      {chosen && <OrderForm key={chosen.package_id} plan={chosen} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} />}
       {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan, terms, pointing }: { plan: Plan; terms?: string; pointing: Pointing }) {
+function OrderForm({ plan, terms, pointing, addons }: { plan: Plan; terms?: string; pointing: Pointing; addons: Addon[] }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -118,13 +131,17 @@ function OrderForm({ plan, terms, pointing }: { plan: Plan; terms?: string; poin
   const [coupon, setCoupon] = useState(""); // the code last applied
   const [profile, setProfile] = useState<Profile>({});
   const buyer = Object.values(profile).some(Boolean) ? profile : undefined;
+  const [extras, setExtras] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [agreed, setAgreed] = useState(false);
+  const offered = plan.trial_days > 0 ? [] : addons.filter((a) => a.id && a.currency === plan.currency);
   // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
   const quote = useQuery({
-    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? ""], retry: false,
-    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer } })),
+    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras], retry: false,
+    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef() } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   const q = quote.data;
@@ -152,6 +169,11 @@ function OrderForm({ plan, terms, pointing }: { plan: Plan; terms?: string; poin
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
         <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>
+        {plan.fields.map((q) => <Field key={q.id} id={`o-q-${q.id}`} label={q.label + (q.required ? "" : ` ${t("catalogue.optional")}`)}><Input id={`o-q-${q.id}`} required={q.required} maxLength={500} value={answers[q.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} /></Field>)}
+        {offered.length > 0 && <fieldset className="space-y-1 sm:col-span-2">
+          <legend className="text-sm font-medium">{t("catalogue.addons")}</legend>
+          {offered.map((a) => <label key={a.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={extras.includes(a.id!)} onChange={(e) => setExtras(e.target.checked ? [...extras, a.id!] : extras.filter((x) => x !== a.id))} />{a.name} · {money(a.price_minor, a.currency)} {t(`store.per.${a.cycle}`)}</label>)}
+        </fieldset>}
         <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2 dark:bg-slate-900">
           <p className="text-sm font-medium">{t("pointing.title")}</p>
           <p className="mb-1 text-xs text-slate-500">{t(pointing.nameservers.length || pointing.ipv4 || pointing.ipv6 ? "pointing.storeHelp" : "pointing.storeHelpNone")}</p>
@@ -177,7 +199,8 @@ function OrderForm({ plan, terms, pointing }: { plan: Plan; terms?: string; poin
             {q.reverse_charge && <div className="text-slate-500">{t("invoice.reverseCharge")}</div>}
           </div>
         )}
-        {terms && <p className="text-xs text-slate-500 sm:col-span-2">{t("store.acceptTerms")} <a className="underline" href={terms} target="_blank" rel="noreferrer">{t("store.terms")}</a></p>}
+        {terms && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{t("catalogue.agree")} <a className="underline" href={terms} target="_blank" rel="noreferrer">{t("store.terms")}</a></label>}
+        {plan.trial_days > 0 && <p className="text-sm text-emerald-700 sm:col-span-2 dark:text-emerald-300">{t("catalogue.trialOrder", { n: plan.trial_days })}</p>}
         <div className="sm:col-span-2"><ErrorAlert error={order.error ?? (coupon ? quote.error : null)} /></div>
         <div><Button type="submit" disabled={order.isPending}>{total ? t("store.pay", { price: money(total, plan.currency) }) : t("store.create")}</Button></div>
       </form>

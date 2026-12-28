@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/siyamex/XCP/internal/accounts"
 	"github.com/siyamex/XCP/internal/apperr"
@@ -206,10 +207,20 @@ type Plan struct {
 	Limits     map[string]*int64 `json:"limits"` // what the package gives: a number, or null for unlimited
 	Blurb      string            `json:"blurb"`
 	Cycles     []CyclePrice      `json:"cycles"` // every cycle it is sold on (ADR-0170)
+	// ADR-0215.
+	Category        string  `json:"category"`
+	SetupMinor      int64   `json:"setup_minor"`       // charged once, with the first invoice
+	Hidden          bool    `json:"hidden"`            // on sale but not listed: ordered by its link
+	TrialDays       int     `json:"trial_days"`        // the first days are free; the first invoice comes when they end
+	Stock           int     `json:"stock"`             // -1: no limit
+	OncePerCustomer bool    `json:"once_per_customer"` // one order per email address
+	Approval        bool    `json:"approval"`          // a person approves each paid order before it is set up
+	Fields          []Field `json:"fields"`            // questions asked with the order
 }
 
 func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
-	q := `SELECT p.id, p.name, p.limits, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once')
+	q := `SELECT p.id, p.name, p.limits, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once'),
+		COALESCE(s.category, ''), COALESCE(s.setup_minor, 0), COALESCE(s.hidden, 0), COALESCE(s.trial_days, 0), COALESCE(s.stock, -1), COALESCE(s.once_per_customer, 0), COALESCE(s.approval, 0), COALESCE(s.fields, '[]')
 		FROM packages p LEFT JOIN store_prices s ON s.package_id = p.id
 		WHERE COALESCE(p.owner_id, '') = ? AND (? = '' OR p.id = ?) AND (? = 0 OR s.for_sale = 1) ORDER BY p.name`
 	sale := 0
@@ -224,10 +235,13 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 	out := []Plan{}
 	for rows.Next() {
 		var p Plan
-		var lim string
-		if err := rows.Scan(&p.PackageID, &p.Name, &lim, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle); err != nil {
+		var lim, fields string
+		if err := rows.Scan(&p.PackageID, &p.Name, &lim, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle,
+			&p.Category, &p.SetupMinor, &p.Hidden, &p.TrialDays, &p.Stock, &p.OncePerCustomer, &p.Approval, &fields); err != nil {
 			return nil, err
 		}
+		p.Fields = []Field{}
+		_ = json.Unmarshal([]byte(fields), &p.Fields)
 		p.Limits = showLimits(lim)
 		out = append(out, p)
 	}
@@ -248,8 +262,23 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 	return out, nil
 }
 
-// Catalogue is what a visitor may buy.
-func (s *Service) Catalogue(ctx context.Context) ([]Plan, error) { return s.plans(ctx, true, "") }
+// Catalogue is what a visitor may buy: the hidden packages are left out, and are ordered by their link (ADR-0215).
+func (s *Service) Catalogue(ctx context.Context) ([]Plan, error) {
+	pl, err := s.plans(ctx, true, "")
+	return slices.DeleteFunc(pl, func(p Plan) bool { return p.Hidden }), err
+}
+
+// CataloguePlan is one package for sale, hidden or not, for its own order link.
+func (s *Service) CataloguePlan(ctx context.Context, id string) (Plan, error) {
+	pl, err := s.plans(ctx, true, id)
+	if err == nil && len(pl) == 0 {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		return Plan{}, err
+	}
+	return pl[0], nil
+}
 
 // Prices lists every package of the admin's or reseller's store with its price.
 func (s *Service) Prices(ctx context.Context, p *auth.Principal) ([]Plan, error) {
@@ -269,6 +298,15 @@ type PriceInput struct {
 	Cycle      string `json:"cycle"` // once (default), monthly or yearly
 	// Cycles, when given, are every cycle the package is sold on with their prices; the first is the default and replaces PriceMinor and Cycle.
 	Cycles []CyclePrice `json:"cycles,omitempty"`
+	// ADR-0215; nil keeps what is saved.
+	Category        *string  `json:"category,omitempty"`
+	SetupMinor      *int64   `json:"setup_minor,omitempty"`
+	Hidden          *bool    `json:"hidden,omitempty"`
+	TrialDays       *int     `json:"trial_days,omitempty"`
+	Stock           *int     `json:"stock,omitempty"`
+	OncePerCustomer *bool    `json:"once_per_customer,omitempty"`
+	Approval        *bool    `json:"approval,omitempty"`
+	Fields          *[]Field `json:"fields,omitempty"`
 }
 
 // SetPrice puts one of the store's own packages on sale, or takes it off.
@@ -299,15 +337,59 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 	case len(in.Blurb) > 300:
 		return Plan{}, bad("blurb", "at most 300 characters")
 	}
-	if pl, err := s.plans(ctx, false, packageID); err != nil {
+	pl, err := s.plans(ctx, false, packageID)
+	if err != nil {
 		return Plan{}, err
 	} else if len(pl) == 0 {
 		return Plan{}, store.ErrNotFound
 	}
+	cur0 := pl[0]
+	if in.Category != nil {
+		cur0.Category = strings.Join(strings.Fields(*in.Category), " ")
+		if utf8.RuneCountInString(cur0.Category) > MaxCategoryName || strings.ContainsAny(cur0.Category, "<>") {
+			return Plan{}, bad("category", "at most 60 characters, without < or >")
+		}
+	}
+	if in.SetupMinor != nil {
+		if cur0.SetupMinor = *in.SetupMinor; cur0.SetupMinor < 0 || cur0.SetupMinor > 100_000_000 {
+			return Plan{}, bad("setup_minor", "a setup fee between 0 and 1000000.00")
+		}
+	}
+	if in.TrialDays != nil {
+		if cur0.TrialDays = *in.TrialDays; cur0.TrialDays < 0 || cur0.TrialDays > MaxTrialDays {
+			return Plan{}, bad("trial_days", "0 to 90 days")
+		}
+	}
+	if cur0.TrialDays > 0 && in.Cycle == "once" {
+		return Plan{}, bad("trial_days", "a trial needs a renewing cycle")
+	}
+	if in.Stock != nil {
+		if cur0.Stock = *in.Stock; cur0.Stock < -1 || cur0.Stock > 1_000_000 {
+			return Plan{}, bad("stock", "-1 (no limit) to 1000000")
+		}
+	}
+	if in.Fields != nil {
+		if cur0.Fields, err = cleanFields(*in.Fields); err != nil {
+			return Plan{}, err
+		}
+	}
+	for _, b := range []struct {
+		in  *bool
+		out *bool
+	}{{in.Hidden, &cur0.Hidden}, {in.OncePerCustomer, &cur0.OncePerCustomer}, {in.Approval, &cur0.Approval}} {
+		if b.in != nil {
+			*b.out = *b.in
+		}
+	}
+	fieldsJSON, _ := json.Marshal(cur0.Fields)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO store_prices (package_id, price_minor, currency, for_sale, blurb, cycle) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT(package_id) DO UPDATE SET price_minor = excluded.price_minor, currency = excluded.currency, for_sale = excluded.for_sale, blurb = excluded.blurb, cycle = excluded.cycle`,
 			packageID, in.PriceMinor, cur, in.ForSale, strings.TrimSpace(in.Blurb), in.Cycle); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE store_prices SET category = ?, setup_minor = ?, hidden = ?, trial_days = ?, stock = ?, once_per_customer = ?, approval = ?, fields = ? WHERE package_id = ?`,
+			cur0.Category, cur0.SetupMinor, cur0.Hidden, cur0.TrialDays, cur0.Stock, cur0.OncePerCustomer, cur0.Approval, string(fieldsJSON), packageID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM store_cycles WHERE package_id = ?`, packageID); err != nil {
@@ -325,7 +407,7 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 	if err != nil {
 		return Plan{}, err
 	}
-	pl, err := s.plans(ctx, false, packageID)
+	pl, err = s.plans(ctx, false, packageID)
 	return pl[0], err
 }
 
@@ -344,6 +426,7 @@ type stored struct {
 	Registrar     *RegistrarConf      `json:"registrar,omitempty"`
 	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
 	Templates     map[string]Template `json:"templates,omitempty"` // the store's own text per email kind (ADR-0214)
+	Fraud         *FraudConf          `json:"fraud,omitempty"`     // checks on new orders (ADR-0215)
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -365,6 +448,7 @@ type Settings struct {
 	Affiliates AffiliateConf       `json:"affiliates"`
 	Templates  map[string]Template `json:"templates"`
 	MailKinds  []MailKind          `json:"mail_kinds"`
+	Fraud      FraudConf           `json:"fraud"`
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -382,6 +466,7 @@ type SettingsInput struct {
 	Registrar     *RegistrarInput      `json:"registrar"`  // nil keeps the saved one
 	Affiliates    *AffiliateConf       `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
 	Templates     *map[string]Template `json:"templates"`  // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
+	Fraud         *FraudConf           `json:"fraud"`      // nil keeps the saved checks
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -403,6 +488,10 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), Gateways: gatewayViews(st.Gateways), Templates: st.Templates, MailKinds: MailKinds}
 	if out.Templates == nil {
 		out.Templates = map[string]Template{}
+	}
+	out.Fraud = FraudConf{ReviewCountries: []string{}, Block: []string{}}
+	if st.Fraud != nil {
+		out.Fraud = *st.Fraud
 	}
 	if st.Affiliates != nil {
 		out.Affiliates = *st.Affiliates
@@ -484,6 +573,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 			return Settings{}, err
 		}
 	}
+	if in.Fraud != nil {
+		if st.Fraud, err = cleanFraud(*in.Fraud); err != nil {
+			return Settings{}, err
+		}
+	}
 	if in.Tax != nil {
 		t, err := cleanTax(*in.Tax)
 		if err != nil {
@@ -554,15 +648,23 @@ type Order struct {
 	Disputed      bool  `json:"disputed"` // the customer disputed the payment with their bank
 	// TransferCode: a domain transfer whose auth code is still kept, for an admin to read and transfer by hand (ADR-0211).
 	TransferCode bool `json:"transfer_code,omitempty"`
+	// ADR-0215: why it waits for approval, the buyer's answers, and the free days of a trial.
+	Review    string   `json:"review,omitempty"`
+	Answers   []Answer `json:"answers,omitempty"`
+	TrialDays int      `json:"trial_days,omitempty"`
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, refunded_minor, disputed_at IS NOT NULL, transfer_code IS NOT NULL`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, refunded_minor, disputed_at IS NOT NULL, transfer_code IS NOT NULL, review, answers, trial_days`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
-	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.RefundedMinor, &o.Disputed, &o.TransferCode); err != nil {
+	var created, paid, answers string
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.RefundedMinor, &o.Disputed, &o.TransferCode,
+		&o.Review, &answers, &o.TrialDays); err != nil {
 		return o, err
+	}
+	if answers != "" {
+		_ = json.Unmarshal([]byte(answers), &o.Answers)
 	}
 	var err error
 	if o.CreatedAt, err = store.ParseTime(created); err != nil {
@@ -613,6 +715,10 @@ type OrderInput struct {
 	Ref       string   `json:"ref,omitempty"` // an affiliate's code, from their link
 	// LinkLogin is the signed-in customer who ordered: the new account is linked to their login (ADR-0207). Set by the server only.
 	LinkLogin string `json:"-"`
+	// ADR-0215.
+	Addons      []string          `json:"addons,omitempty"`  // add-ons bought with the package
+	Answers     map[string]string `json:"answers,omitempty"` // by question id
+	AcceptTerms bool              `json:"accept_terms,omitempty"`
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -663,14 +769,30 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 			return OrderResult{}, err
 		}
 	}
-	discount, err := s.discountFor(ctx, in.Coupon, plan.PackageID, in.Cycle, plan.Currency, price, true)
+	// ADR-0215: limits, questions, terms, add-ons, a trial, and the store's checks.
+	if err := s.checkLimits(ctx, plan, email); err != nil {
+		return OrderResult{}, err
+	}
+	answers, err := cleanAnswers(plan.Fields, in.Answers)
 	if err != nil {
 		return OrderResult{}, err
 	}
-	ch, err := s.chargeFor(ctx, price, discount, buyer)
+	pg, err := s.StorePage(ctx)
 	if err != nil {
 		return OrderResult{}, err
 	}
+	if pg.TermsURL != "" && !in.AcceptTerms {
+		return OrderResult{}, bad("accept_terms", "please read and accept the terms")
+	}
+	pr, err := s.pricing(ctx, plan, price, in.Cycle, domain, in.Coupon, in.Addons, buyer)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	review, err := s.screen(ctx, email, c.IP, buyer.Country, plan)
+	if err != nil {
+		return OrderResult{}, err
+	}
+	lines, trial, addons, ch := pr.Lines, pr.Trial, pr.Addons, pr.Charge
 	if sellerOf(ctx) != "" {
 		in.Ref = "" // affiliates earn on the admins' store only
 	}
@@ -702,16 +824,41 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	}
 	o := Order{ID: ids.New(), PackageName: plan.Name, Email: email, Username: username, Domain: domain, AmountMinor: ch.TotalMinor, Currency: plan.Currency, Status: AwaitingPayment}
 	now := store.FormatTime(s.now())
+	linesJSON, addonsJSON, answersJSON := "", "", ""
+	if len(lines) > 1 || trial > 0 {
+		b, _ := json.Marshal(lines)
+		linesJSON = string(b)
+	}
+	if len(addons) > 0 {
+		var idl []string
+		for _, a := range addons {
+			idl = append(idl, a.ID)
+		}
+		b, _ := json.Marshal(idl)
+		addonsJSON = string(b)
+	}
+	if len(answers) > 0 {
+		b, _ := json.Marshal(answers)
+		answersJSON = string(b)
+	}
+	var termsAt any
+	if pg.TermsURL != "" {
+		termsAt = now
+	}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, password_sealed, amount_minor, currency, status, created_at, cycle, buyer, coupon, affiliate, seller_id, link_login)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, o.ID, plan.PackageID, plan.Name, email, username, domain,
 			s.box.Seal([]byte(in.Password), []byte(orderAD+o.ID)), o.AmountMinor, o.Currency, AwaitingPayment, now, in.Cycle, profileJSON(buyer), couponCode(in.Coupon), referrer(ctx, tx, in.Ref), sellerOf(ctx), in.LinkLogin); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET recurring_minor = ?, trial_days = ?, addons = ?, answers = ?, review = ?, ip = ?, terms_at = ?, terms_url = ?, lines = ? WHERE id = ?`,
+			price, trial, addonsJSON, answersJSON, strings.Join(review, "; "), c.IP, termsAt, pg.TermsURL, linesJSON, o.ID); err != nil {
+			return err
+		}
 		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email}))
+		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email, "review": review}))
 	})
 	if err != nil {
 		return OrderResult{}, err
@@ -835,6 +982,9 @@ func (s *Service) markPaidWith(ctx context.Context, c auth.Client, p *auth.Princ
 		if _, err := tx.ExecContext(ctx, `UPDATE coupons SET uses = uses + 1 WHERE code = (SELECT coupon FROM orders WHERE id = ? AND kind = 'new')`, orderID); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE store_prices SET stock = stock - 1 WHERE stock > 0 AND package_id = (SELECT package_id FROM orders WHERE id = ? AND kind = 'new')`, orderID); err != nil {
+			return err
+		}
 		if err := s.commission(ctx, tx, orderID); err != nil {
 			return err
 		}
@@ -901,7 +1051,7 @@ func (s *Service) Retry(ctx context.Context, c auth.Client, p *auth.Principal, i
 	}
 	sid := sellerOf(ctx)
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '', paid_at = COALESCE(paid_at, ?), invoice_no = COALESCE(invoice_no, (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders WHERE seller_id = ?)), seller = CASE WHEN seller = '' THEN ? ELSE seller END WHERE id = ? AND status = ? AND seller_id = ?`, Paid, store.FormatTime(s.now()), sid, s.sellerJSON(ctx), id, NeedsAttention, sid)
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, detail = '', approved = 1, paid_at = COALESCE(paid_at, ?), invoice_no = COALESCE(invoice_no, (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders WHERE seller_id = ?)), seller = CASE WHEN seller = '' THEN ? ELSE seller END WHERE id = ? AND status = ? AND seller_id = ?`, Paid, store.FormatTime(s.now()), sid, s.sellerJSON(ctx), id, NeedsAttention, sid)
 		if err != nil {
 			return err
 		}
@@ -1041,18 +1191,24 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		return nil, jobs.Permanent(fmt.Errorf("bad job payload: %s", j.Payload))
 	}
 	var o struct {
-		PackageID, PackageName, Email, Username, Domain, Status, Kind, Cycle, AccountID, Currency, Buyer, Coupon, Seller string
-		Amount                                                                                                           int64
-		Sealed                                                                                                           []byte
+		PackageID, PackageName, Email, Username, Domain, Status, Kind, Cycle, AccountID, Currency, Buyer, Coupon, Seller, Review, Addons string
+		Amount                                                                                                                           int64
+		Trial                                                                                                                            int
+		Approved                                                                                                                         bool
+		Sealed                                                                                                                           []byte
 	}
-	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, email, username, domain, status, kind, cycle, account_id, currency, COALESCE(price_minor, amount_minor), COALESCE(password_sealed, x''), buyer, coupon, seller_id
-		FROM orders WHERE id = ?`, in.OrderID).
-		Scan(&o.PackageID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Kind, &o.Cycle, &o.AccountID, &o.Currency, &o.Amount, &o.Sealed, &o.Buyer, &o.Coupon, &o.Seller); err != nil {
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, package_name, email, username, domain, status, kind, cycle, account_id, currency, COALESCE(recurring_minor, price_minor, amount_minor), COALESCE(password_sealed, x''), buyer, coupon, seller_id,
+		review, approved, trial_days, addons FROM orders WHERE id = ?`, in.OrderID).
+		Scan(&o.PackageID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.Status, &o.Kind, &o.Cycle, &o.AccountID, &o.Currency, &o.Amount, &o.Sealed, &o.Buyer, &o.Coupon, &o.Seller,
+			&o.Review, &o.Approved, &o.Trial, &o.Addons); err != nil {
 		return nil, jobs.Permanent(err)
 	}
 	ctx = withSeller(ctx, o.Seller)
 	if o.Status != Paid {
 		return "nothing to do", nil
+	}
+	if o.Kind == "new" && o.Review != "" && !o.Approved { // ADR-0215: a person approves it with Try again
+		return "waits for approval", s.attention(ctx, in.OrderID, "Waits for your approval: "+o.Review+". Approve it with Try again, or cancel and refund it.")
 	}
 	if o.Kind == "domain" || o.Kind == "domain_renewal" {
 		return s.domainPaid(ctx, in.OrderID, o.Kind, o.Domain, o.Email, r)
@@ -1107,16 +1263,26 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 				return err
 			}
 		}
+		if err := s.orderExtras(ctx, tx, in.OrderID, a.ID, o.Addons); err != nil {
+			return err
+		}
 		if o.Cycle == "once" {
 			return nil
+		}
+		until := addCycle(s.now(), o.Cycle)
+		if o.Trial > 0 {
+			until = s.now().AddDate(0, 0, o.Trial)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM subscriptions WHERE username = ? AND account_id <> ?`, o.Username, a.ID); err != nil { // left by an account of that name that was removed
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO subscriptions (account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, package_id, coupon, seller_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(addCycle(s.now(), o.Cycle)), o.PackageID, o.Coupon, o.Seller)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`, a.ID, o.Username, strings.ToLower(o.Email), o.PackageName, o.Amount, o.Currency, o.Cycle, store.FormatTime(until), o.PackageID, o.Coupon, o.Seller)
 		return err
 	})
+	if err == nil && o.Addons != "" {
+		err = s.accts.ApplyNow(ctx, a.ID)
+	}
 	if err == nil {
 		s.notify(ctx, o.Email, "hosting_ready", kv("package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
 	}
