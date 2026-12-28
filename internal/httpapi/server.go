@@ -198,11 +198,16 @@ type Server struct {
 	mux        *http.ServeMux
 	routes     []route
 	cookieName string
+	loginRate  *rateLimiter // ADR-0221
+	publicRate *rateLimiter
 }
 
 // New builds the handler with all routes.
 func New(d Deps) *Server {
-	s := &Server{Deps: d, mux: http.NewServeMux(), cookieName: "xcp_session"}
+	s := &Server{
+		Deps: d, mux: http.NewServeMux(), cookieName: "xcp_session",
+		loginRate: newRateLimiter(loginLimit.burst, loginLimit.rate), publicRate: newRateLimiter(publicLimit.burst, publicLimit.rate),
+	}
 	if d.SecureCookies {
 		// __Host- cookies must be Secure, path /, and have no Domain: they
 		// cannot be set or overwritten by a sibling subdomain.
@@ -952,6 +957,9 @@ func isSafeMethod(m string) bool {
 func (s *Server) wrap(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r, err := s.guard(r, rt)
+		if err == nil {
+			err = s.throttle(r)
+		}
 		if err == nil {
 			err = rt.h(w, r)
 		}
