@@ -59,19 +59,20 @@ type Provisioner interface {
 
 // Service is the storefront.
 type Service struct {
-	db    *store.DB
-	audit *audit.Recorder
-	jobs  *jobs.Queue
-	box   *secretbox.Box
-	accts Provisioner
-	log   *slog.Logger
-	hc    *http.Client
-	api   string
-	mail  func(ctx context.Context, to, subject, body string) error // nil: no emails
-	lim   *auth.Limiter                                             // per client address: every order or renewal request counts
-	rdap  *rdap
-	now   func() time.Time
-	event func(ctx context.Context, sellerID, ev string, data map[string]any) // nil: no webhooks (ADR-0190)
+	db        *store.DB
+	audit     *audit.Recorder
+	jobs      *jobs.Queue
+	box       *secretbox.Box
+	accts     Provisioner
+	log       *slog.Logger
+	hc        *http.Client
+	api       string
+	mail      func(ctx context.Context, to, subject, body string) error                   // nil: no emails
+	mailFiles func(ctx context.Context, to, subject, body string, files []MailFile) error // emails with the invoice PDF (ADR-0219)
+	lim       *auth.Limiter                                                               // per client address: every order or renewal request counts
+	rdap      *rdap
+	now       func() time.Time
+	event     func(ctx context.Context, sellerID, ev string, data map[string]any) // nil: no webhooks (ADR-0190)
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
 	registrarAPI string
@@ -112,6 +113,17 @@ func (s *Service) emit(ctx context.Context, ev string, data map[string]any) {
 // UseMail sets how customers are written to: welcome, reminder before the end, suspension, thanks for a renewal.
 func (s *Service) UseMail(f func(ctx context.Context, to, subject, body string) error) { s.mail = f }
 
+// MailFile is a file attached to a store email.
+type MailFile struct {
+	Name, Type string
+	Data       []byte
+}
+
+// UseMailFiles sets how an email about an invoice is sent with the invoice's PDF attached (ADR-0219); without it, it is sent plain.
+func (s *Service) UseMailFiles(f func(ctx context.Context, to, subject, body string, files []MailFile) error) {
+	s.mailFiles = f
+}
+
 // JobMail sends one of the store's emails; the queue retries it while the mail server is down (B8).
 const JobMail = "billing.mail"
 
@@ -121,14 +133,27 @@ func (s *Service) mailJob(ctx context.Context, j *jobs.Job, _ jobs.Reporter) (an
 	if err := json.Unmarshal(j.Payload, &in); err != nil {
 		return nil, err
 	}
-	var to, subject, body, status string
-	if err := s.db.R.QueryRowContext(ctx, `SELECT to_addr, subject, body, status FROM billing_emails WHERE id = ?`, in.ID).Scan(&to, &subject, &body, &status); err != nil {
+	var to, subject, body, status, orderID, seller string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT to_addr, subject, body, status, order_id, seller_id FROM billing_emails WHERE id = ?`, in.ID).Scan(&to, &subject, &body, &status, &orderID, &seller); err != nil {
 		return nil, err
 	}
 	if status == "sent" || s.mail == nil {
 		return nil, nil
 	}
-	if err := s.mail(ctx, to, subject, body); err != nil {
+	send := s.mail
+	if orderID != "" && s.mailFiles != nil {
+		if inv, err := s.Invoice(withSeller(ctx, seller), orderID); err == nil {
+			name := "invoice-" + inv.ID + ".pdf"
+			if inv.Number > 0 {
+				name = "invoice-" + strconv.FormatInt(inv.Number, 10) + ".pdf"
+			}
+			files := []MailFile{{Name: name, Type: "application/pdf", Data: InvoicePDF(inv)}}
+			send = func(ctx context.Context, to, subject, body string) error {
+				return s.mailFiles(ctx, to, subject, body, files)
+			}
+		}
+	}
+	if err := send(ctx, to, subject, body); err != nil {
 		st := "queued"
 		if j.Attempts >= j.MaxAttempts {
 			st = "failed"
@@ -1298,7 +1323,7 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		err = s.accts.ApplyNow(ctx, a.ID)
 	}
 	if err == nil {
-		s.notify(ctx, o.Email, "hosting_ready", kv("package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
+		s.notify(ctx, o.Email, "hosting_ready", kv("invoice_id", in.OrderID, "package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
 	}
 	return map[string]string{"account_id": a.ID}, err
 }

@@ -338,6 +338,13 @@ func serve(args []string) error {
 	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
 		return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
 	})
+	storefront.UseMailFiles(func(ctx context.Context, to, subject, body string, files []billing.MailFile) error {
+		att := make([]messages.File, len(files))
+		for i, f := range files {
+			att[i] = messages.File{Name: f.Name, Type: f.Type, Data: f.Data}
+		}
+		return messages.SMTP{}.SendFiles(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body, att)
+	})
 	a.Auth.UseResetMail(auth.ResetMail{ // self-service password reset (ADR-0205)
 		Send: func(ctx context.Context, to, subject, body string) error {
 			return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)

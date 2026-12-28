@@ -108,7 +108,7 @@ func (s *Service) RemindNow(ctx context.Context, p *auth.Principal, id string) e
 	if when != "" {
 		body = fmt.Sprintf("A reminder: your invoice of %s, due on %s, is not paid yet.", money(due, cur), when)
 	}
-	s.notify(ctx, email, "invoice_reminder", kv("amount", money(due, cur), "due", when, "pay_url", s.payURL(ctx, id), "stage", "manual"), "Invoice reminder", body+"\n\nPay it at "+s.payURL(ctx, id)+"\n")
+	s.notify(ctx, email, "invoice_reminder", kv("invoice_id", id, "amount", money(due, cur), "due", when, "pay_url", s.payURL(ctx, id), "stage", "manual"), "Invoice reminder", body+"\n\nPay it at "+s.payURL(ctx, id)+"\n")
 	return nil
 }
 

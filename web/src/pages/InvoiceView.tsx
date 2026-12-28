@@ -102,7 +102,10 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
           {v.methods.length === 0 && <Alert kind="info">{t("invoice.noMethods")}</Alert>}
         </div>
       )}
-      <Button className="print:hidden" variant="ghost" onClick={() => window.print()}>{t("store.print")}</Button>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <Button variant="ghost" onClick={() => window.print()}>{t("store.print")}</Button>
+        <a className="inline-flex items-center rounded-xl px-3 py-2 text-sm font-medium text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/store/orders/${encodeURIComponent(id)}/invoice.pdf`}>{t("store.pdf")}</a>
+      </div>
     </Card>
   );
 }

@@ -2647,6 +2647,7 @@
     "taxIncluded": "Includes {{name}} {{rate}}%: {{tax}} (net {{net}})",
     "receipt": "Receipt no. {{n}}",
     "print": "Print",
+    "pdf": "Download PDF",
     "per": { "monthly": "per month", "yearly": "per year", "quarterly": "per 3 months", "semiannually": "per 6 months", "biennially": "per 2 years", "triennially": "per 3 years" },
     "renewTitle": "Renew your hosting",
     "renewHelp": "Enter your username and the email you ordered with. This also works when your account is suspended for a missing payment; paying lifts the suspension.",

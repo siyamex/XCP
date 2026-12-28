@@ -142,8 +142,8 @@ func (s *Service) notify(ctx context.Context, to, kind string, vars map[string]s
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		for _, addr := range append([]string{to}, s.copiesFor(ctx, to)...) { // the customer's billing contacts get a copy (ADR-0217)
 			id := ids.New()
-			if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				id, sellerOf(ctx), addr, subject, body, store.FormatTime(s.now()), kind); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO billing_emails (id, seller_id, to_addr, subject, body, created_at, kind, order_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				id, sellerOf(ctx), addr, subject, body, store.FormatTime(s.now()), kind, vars["invoice_id"]); err != nil {
 				return err
 			}
 			if err := s.queueMail(ctx, tx, id, addr); err != nil {

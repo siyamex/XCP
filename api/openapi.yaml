@@ -2557,6 +2557,17 @@ paths:
       responses:
         "200": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
         "404": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/invoice.pdf:
+    get:
+      tags: [server]
+      summary: An order's invoice as a PDF file (public)
+      description: "ADR-0219. The order id is the secret. A numbered invoice once paid, a proforma before. Emails about an invoice carry the same file."
+      operationId: storeInvoicePdf
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The PDF., content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Problem" }
   /store/orders/{id}/pay:
     post:
       tags: [server]

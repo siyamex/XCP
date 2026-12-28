@@ -2476,6 +2476,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/orders/{id}/invoice.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An order's invoice as a PDF file (public)
+         * @description ADR-0219. The order id is the secret. A numbered invoice once paid, a proforma before. Emails about an invoice carry the same file.
+         */
+        get: operations["storeInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/orders/{id}/pay": {
         parameters: {
             query?: never;
@@ -18349,6 +18369,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    storeInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             404: components["responses"]["Problem"];

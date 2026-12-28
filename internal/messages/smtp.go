@@ -22,8 +22,19 @@ type SMTP struct {
 	Addr string // 127.0.0.1:25
 }
 
+// File is an email attachment.
+type File struct {
+	Name, Type string
+	Data       []byte
+}
+
 // Send implements Mailer.
 func (m SMTP) Send(ctx context.Context, from, to, subject, body string) error {
+	return m.SendFiles(ctx, from, to, subject, body, nil)
+}
+
+// SendFiles sends a text email with files attached (ADR-0219); without files it is a plain text email.
+func (m SMTP) SendFiles(ctx context.Context, from, to, subject, body string, files []File) error {
 	f, err := validate.Email(from)
 	if err != nil {
 		return fmt.Errorf("sender address: %w", err)
@@ -45,16 +56,44 @@ func (m SMTP) Send(ctx context.Context, from, to, subject, body string) error {
 	h("Date", time.Now().UTC().Format(time.RFC1123Z))
 	h("Message-ID", "<"+hex.EncodeToString(id)+"@"+domain+">")
 	h("MIME-Version", "1.0")
-	h("Content-Type", "text/plain; charset=utf-8")
-	h("Content-Transfer-Encoding", "base64")
 	h("Auto-Submitted", "auto-generated")
-	b.WriteString("\r\n")
-	enc := base64.StdEncoding.EncodeToString([]byte(body))
-	for len(enc) > 76 {
-		b.WriteString(enc[:76] + "\r\n")
-		enc = enc[76:]
+	b64 := func(data []byte) {
+		enc := base64.StdEncoding.EncodeToString(data)
+		for len(enc) > 76 {
+			b.WriteString(enc[:76] + "\r\n")
+			enc = enc[76:]
+		}
+		b.WriteString(enc + "\r\n")
 	}
-	b.WriteString(enc + "\r\n")
+	if len(files) == 0 {
+		h("Content-Type", "text/plain; charset=utf-8")
+		h("Content-Transfer-Encoding", "base64")
+		b.WriteString("\r\n")
+		b64([]byte(body))
+	} else {
+		boundary := "xcp-" + hex.EncodeToString(id)
+		h("Content-Type", `multipart/mixed; boundary="`+boundary+`"`)
+		b.WriteString("\r\n--" + boundary + "\r\n")
+		h("Content-Type", "text/plain; charset=utf-8")
+		h("Content-Transfer-Encoding", "base64")
+		b.WriteString("\r\n")
+		b64([]byte(body))
+		for _, f := range files {
+			name := strings.Map(func(r rune) rune {
+				if r < 32 || r == '"' || r == '\\' || r == '/' {
+					return '_'
+				}
+				return r
+			}, f.Name)
+			b.WriteString("--" + boundary + "\r\n")
+			h("Content-Type", f.Type+`; name="`+name+`"`)
+			h("Content-Disposition", `attachment; filename="`+name+`"`)
+			h("Content-Transfer-Encoding", "base64")
+			b.WriteString("\r\n")
+			b64(f.Data)
+		}
+		b.WriteString("--" + boundary + "--\r\n")
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

@@ -603,7 +603,7 @@ func (s *Service) domainRenewals(ctx context.Context, r jobs.Reporter) (int, err
 			continue
 		}
 		until, _ := store.ParseTime(d.expires)
-		s.notify(ctx, d.email, "domain_invoice", kv("domain", d.domain, "until", until.Format("2 January 2006"), "amount", money(left, pr.Currency), "pay_url", s.payURL(ctx, id)), "New invoice: renewal of "+d.domain, "Your domain "+d.domain+" ends on "+until.Format("2 January 2006")+". Renewing it for a year costs "+money(left, pr.Currency)+
+		s.notify(ctx, d.email, "domain_invoice", kv("invoice_id", id, "domain", d.domain, "until", until.Format("2 January 2006"), "amount", money(left, pr.Currency), "pay_url", s.payURL(ctx, id)), "New invoice: renewal of "+d.domain, "Your domain "+d.domain+" ends on "+until.Format("2 January 2006")+". Renewing it for a year costs "+money(left, pr.Currency)+
 			".\n\nView and pay the invoice at "+s.payURL(ctx, id)+"\n\nIf it is not paid by then, the domain may be lost.\n")
 	}
 	return n, nil

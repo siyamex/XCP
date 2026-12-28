@@ -79,6 +79,6 @@ func (s *Service) paymentFailed(ctx context.Context, gateway, orderID, eventID, 
 	if reason != "" {
 		why = "\n\nThe reason given: " + reason
 	}
-	s.notify(ctx, email, "payment_failed", kv("amount", money(amount, cur), "pay_url", s.payURL(ctx, orderID), "reason", reason),
+	s.notify(ctx, email, "payment_failed", kv("invoice_id", orderID, "amount", money(amount, cur), "pay_url", s.payURL(ctx, orderID), "reason", reason),
 		"Your payment did not go through", "Your payment of "+money(amount, cur)+" did not go through, and the invoice is still open."+why+"\n\nTry again, or pay another way, at "+s.payURL(ctx, orderID)+"\n")
 }

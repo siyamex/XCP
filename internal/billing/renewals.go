@@ -205,7 +205,7 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	}
 	if issued {
 		d, _ := store.ParseTime(due)
-		s.notify(ctx, sub.Email, "renewal_invoice", kv("package", sub.Name, "username", sub.Username, "amount", money(left, sub.Currency), "due", d.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice: "+sub.Name+" hosting", "Your invoice for the next period of your "+sub.Name+" hosting ("+sub.Username+") is ready: "+
+		s.notify(ctx, sub.Email, "renewal_invoice", kv("invoice_id", id, "package", sub.Name, "username", sub.Username, "amount", money(left, sub.Currency), "due", d.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice: "+sub.Name+" hosting", "Your invoice for the next period of your "+sub.Name+" hosting ("+sub.Username+") is ready: "+
 			money(left, sub.Currency)+", due on "+d.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
 	return id, nil
@@ -353,7 +353,7 @@ func (s *Service) renewed(ctx context.Context, owner *auth.Principal, orderID, a
 			_, _ = s.db.W.ExecContext(ctx, `UPDATE orders SET detail = ? WHERE id = ?`, "Paid and renewed, but the account could not be moved to the new package: "+why, orderID)
 		}
 	}
-	s.notify(ctx, to, "renewal_received", kv("until", addCycle(from, cycle).Format("2 January 2006")), "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
+	s.notify(ctx, to, "renewal_received", kv("invoice_id", orderID, "until", addCycle(from, cycle).Format("2 January 2006")), "Renewal received", "Thank you: your hosting is paid until "+addCycle(from, cycle).Format("2 January 2006")+".\n")
 	return nil
 }
 

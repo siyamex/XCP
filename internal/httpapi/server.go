@@ -267,6 +267,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/me/billing/affiliate", access: authed, roles: []string{store.RoleUser}, h: s.joinAffiliates},
 		{method: "GET", path: "/api/v1/store/orders/{id}/receipt", access: public, h: s.storeReceipt},
 		{method: "GET", path: "/api/v1/store/orders/{id}/invoice", access: public, h: s.storeInvoice},
+		{method: "GET", path: "/api/v1/store/orders/{id}/invoice.pdf", access: public, h: s.storeInvoicePDF},
 		{method: "POST", path: "/api/v1/store/orders/{id}/pay", access: public, h: s.storePay},
 		{method: "POST", path: "/api/v1/store/orders/{id}/paypal-capture", access: public, h: s.storePayPalCapture},
 		{method: "POST", path: "/api/v1/billing/orders/{id}/cancel", access: authed, roles: adminOrReseller, h: s.cancelInvoice},

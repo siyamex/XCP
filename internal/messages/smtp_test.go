@@ -90,3 +90,17 @@ func TestSMTPRefusesBadAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestSMTPSendFiles(t *testing.T) {
+	addr, got := tinySMTP(t)
+	pdf := []byte("%PDF-1.4 fake")
+	if err := (SMTP{Addr: addr}).SendFiles(ctx, "hosting@host.example", "alice@customer.example", "Invoice", "See attached.\n", []File{{Name: "invoice \"7\".pdf", Type: "application/pdf", Data: pdf}}); err != nil {
+		t.Fatal(err)
+	}
+	msg := strings.ReplaceAll(got(), "\r\n", "\n")
+	for _, want := range []string{`Content-Type: multipart/mixed; boundary="xcp-`, `Content-Disposition: attachment; filename="invoice _7_.pdf"`, "Content-Type: application/pdf", base64.StdEncoding.EncodeToString(pdf), base64.StdEncoding.EncodeToString([]byte("See attached.\n"))} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("message lacks %q:\n%s", want, msg)
+		}
+	}
+}

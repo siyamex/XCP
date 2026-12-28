@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/siyamex/XCP/internal/auth"
@@ -575,6 +576,22 @@ func (s *Server) storeInvoice(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, v)
 	return nil
+}
+
+func (s *Server) storeInvoicePDF(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Invoice(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	name := "invoice-" + v.ID + ".pdf"
+	if v.Number > 0 {
+		name = "invoice-" + strconv.FormatInt(v.Number, 10) + ".pdf"
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, err = w.Write(billing.InvoicePDF(v)) //nolint:gosec // G705: a PDF sent as application/pdf with nosniff, not HTML
+	return err
 }
 
 func (s *Server) storePay(w http.ResponseWriter, r *http.Request) error {
