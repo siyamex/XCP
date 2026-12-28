@@ -181,46 +181,49 @@ function OrdersCard() {
   const sq = useStoreQuery();
   const q = useQuery({ queryKey: ["billing-orders"], queryFn: () => unwrap(api.GET("/billing/orders")), retry: false, refetchInterval: 5000 });
   const done = () => void qc.invalidateQueries({ queryKey: ["billing-orders"] });
-  const paid = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id } } })), onSuccess: done });
   const clear = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/dispute-cleared", { params: { path: { id } } })), onSuccess: done });
   const retry = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/retry", { params: { path: { id } } })), onSuccess: done });
   const registered = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/registered", { params: { path: { id } } })), onSuccess: done });
-  const refund = useMutation({ mutationFn: (v: { id: string; toCredit: boolean }) => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id: v.id } }, body: { to_credit: v.toCredit } })), onSuccess: done });
   const cancel = useMutation({ mutationFn: (id: string) => unwrap(api.POST("/billing/orders/{id}/cancel", { params: { path: { id } } })), onSuccess: done });
   const [find, setFind] = useState("");
   const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<{ id: string; what: "pay" | "refund" } | null>(null);
+  const toggle = (id: string, what: "pay" | "refund") => setOpen(open?.id === id && open.what === what ? null : { id, what });
   // shortcut: searched and paged in the browser over the newest 500 orders the API returns; move both to the API when stores outgrow that.
   const needle = find.trim().toLowerCase();
   const found = (q.data?.items ?? []).filter((o) => !needle || [o.email, o.username, o.domain, o.package, o.id].some((x) => x?.toLowerCase().includes(needle)));
   const pages = Math.max(1, Math.ceil(found.length / ORDERS_PER_PAGE));
   const cur = Math.min(page, pages - 1);
   const shown = found.slice(cur * ORDERS_PER_PAGE, (cur + 1) * ORDERS_PER_PAGE);
-  const row = (o: Order) => (
+  const row = (o: Order) => [
     <tr key={o.id} className="border-t border-slate-100 align-top dark:border-slate-800">
       <td className="px-4 py-3">{fmtDateTime(o.created_at)}</td>
       <td className="px-4 py-3"><a className="hover:underline" href={`/store?invoice=${o.id}${sq && `&${sq}`}`} target="_blank" rel="noreferrer">{o.package}</a>{o.kind && o.kind !== "new" && <span className="text-xs text-slate-500"> ({t(`invoice.kinds.${o.kind}`)})</span>}<div className="text-xs text-slate-500">{money(o.amount_minor, o.currency)}</div></td>
       <td className="px-4 py-3">{o.username}<div className="text-xs text-slate-500">{o.domain} · {o.email}</div></td>
       <td className="px-4 py-3">{o.kind === "domain" && o.status === "active" ? t("billing.registered") : t(`invoice.status.${o.status}`)}{o.disputed && <span className="ml-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-200">{t("billing.disputed")}</span>}{o.detail && <p className="max-w-md text-xs text-red-700 dark:text-red-400">{o.detail}</p>}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
-        {o.status === "awaiting_payment" && <Button variant="ghost" disabled={paid.isPending} onClick={() => window.confirm(t("billing.confirmPaid", { email: o.email })) && paid.mutate(o.id)}>{t("billing.markPaid")}</Button>}
+        {o.status === "awaiting_payment" && <Button variant="ghost" aria-expanded={open?.id === o.id && open.what === "pay"} onClick={() => toggle(o.id, "pay")}>{t("billing.markPaid")}</Button>}
         {o.status === "awaiting_payment" && <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing2.confirmCancelInvoice", { email: o.email })) && cancel.mutate(o.id)}>{t("billing2.cancelInvoice")}</Button>}
         {o.status === "needs_attention" && <Button variant="ghost" disabled={retry.isPending} onClick={() => window.confirm(t("billing.confirmRetry")) && retry.mutate(o.id)}>{t("billing.retry")}</Button>}
         {o.disputed && <Button variant="ghost" disabled={clear.isPending} onClick={() => window.confirm(t("billing.confirmClear")) && clear.mutate(o.id)}>{t("billing.clearDispute")}</Button>}
         {(o.kind === "domain" || o.kind === "domain_renewal") && (o.status === "paid" || o.status === "needs_attention") && <Button variant="ghost" disabled={registered.isPending} onClick={() => window.confirm(t("billing.confirmRegistered", { domain: o.domain })) && registered.mutate(o.id)}>{t("billing.markRegistered")}</Button>}
-        {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && o.status !== "cancelled" && <>
-          <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing.confirmRefund", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: false })}>{t("billing.refund")}</Button>
-          {o.account_id && <Button variant="ghost" disabled={refund.isPending} onClick={() => window.confirm(t("billing2.confirmRefundCredit", { email: o.email, amount: money(o.amount_minor, o.currency) })) && refund.mutate({ id: o.id, toCredit: true })}>{t("billing2.refundCredit")}</Button>}
+        {o.refunded ? <span className="text-xs text-slate-500">{t("billing.refunded")}</span> : o.status !== "awaiting_payment" && o.status !== "cancelled" && o.amount_minor > 0 && <>
+          {!!o.refunded_minor && <span className="text-xs text-slate-500">{t("billing2.partRefunded", { amount: money(o.refunded_minor, o.currency) })}</span>}
+          <Button variant="ghost" aria-expanded={open?.id === o.id && open.what === "refund"} onClick={() => toggle(o.id, "refund")}>{t("billing.refund")}</Button>
         </>}
       </td>
-    </tr>
-  );
+    </tr>,
+    open?.id === o.id && <tr key={o.id + "-m"}><td colSpan={5} className="bg-slate-50 p-4 dark:bg-slate-900/40">
+      {open.what === "pay" ? <MarkPaidForm order={o} onDone={() => { setOpen(null); done(); }} /> : <RefundForm order={o} onDone={() => { setOpen(null); done(); }} />}
+    </td></tr>,
+  ];
   return (
     <Card className="overflow-x-auto p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
         <CardTitle>{t("billing.orders")}</CardTitle>
         <Input aria-label={t("billing.findOrder")} placeholder={t("billing.findOrder")} className="max-w-xs" type="search" value={find} onChange={(e) => { setFind(e.target.value); setPage(0); }} />
       </div>
-      <div className="px-4"><ErrorAlert error={paid.error ?? retry.error ?? refund.error ?? registered.error ?? clear.error ?? cancel.error} /></div>
+      <div className="px-4"><ErrorAlert error={retry.error ?? registered.error ?? clear.error ?? cancel.error} /></div>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
@@ -240,6 +243,51 @@ function OrdersCard() {
         </div>
       )}
     </Card>
+  );
+}
+
+const PAY_METHODS = ["bank", "cash", "cheque", "card", "stripe", "paypal", "other"] as const;
+const SELECT = "rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+
+/** Records how the money of an invoice arrived (B6, ADR-0203): always the whole amount due. */
+function MarkPaidForm({ order: o, onDone }: { order: Order; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ method: "bank" as (typeof PAY_METHODS)[number], reference: "", note: "" });
+  const pay = useMutation({ mutationFn: () => unwrap(api.POST("/billing/orders/{id}/paid", { params: { path: { id: o.id } }, body: f })), onSuccess: onDone });
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
+      <p className="text-sm text-slate-500">{t("billing2.payHelp")}</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field id={`mp-m-${o.id}`} label={t("billing2.paidHow")}>
+          <select id={`mp-m-${o.id}`} className={SELECT} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as typeof f.method })}>{PAY_METHODS.map((m) => <option key={m} value={m}>{t(`invoice.methods.${m}`)}</option>)}</select>
+        </Field>
+        <Field id={`mp-r-${o.id}`} label={t("billing2.reference")}><Input id={`mp-r-${o.id}`} maxLength={100} placeholder={t("billing2.referenceHelp")} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
+        <Field id={`mp-n-${o.id}`} label={t("billing2.note")}><Input id={`mp-n-${o.id}`} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+      </div>
+      <ErrorAlert error={pay.error} />
+      <Button type="submit" disabled={pay.isPending}>{t("billing2.recordPayment", { amount: money(o.amount_minor, o.currency) })}</Button>
+    </form>
+  );
+}
+
+/** Gives back all or part of what was paid; the server sends it the way it came first, the rest to credit. */
+function RefundForm({ order: o, onDone }: { order: Order; onDone: () => void }) {
+  const { t } = useTranslation();
+  const left = o.amount_minor - (o.refunded_minor ?? 0);
+  const [f, setF] = useState({ amount: (left / 100).toFixed(2), toCredit: false, note: "" });
+  const minor = Math.round(parseFloat(f.amount || "0") * 100);
+  const refund = useMutation({ mutationFn: () => unwrap(api.POST("/billing/orders/{id}/refund", { params: { path: { id: o.id } }, body: { amount_minor: minor, to_credit: f.toCredit, note: f.note } })), onSuccess: onDone });
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (window.confirm(t(f.toCredit ? "billing2.confirmRefundCredit" : "billing.confirmRefund", { email: o.email, amount: money(minor, o.currency) }))) refund.mutate(); }}>
+      <p className="text-sm text-slate-500">{t("billing2.refundHelp", { left: money(left, o.currency) })}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field id={`rf-a-${o.id}`} label={t("billing2.refundAmount")}><Input id={`rf-a-${o.id}`} inputMode="decimal" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+        <Field id={`rf-n-${o.id}`} label={t("billing2.note")}><Input id={`rf-n-${o.id}`} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+      </div>
+      {o.account_id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.toCredit} onChange={(e) => setF({ ...f, toCredit: e.target.checked })} />{t("billing2.refundToCredit")}</label>}
+      <ErrorAlert error={refund.error} />
+      <Button type="submit" disabled={refund.isPending || minor <= 0 || minor > left}>{t("billing2.doRefund", { amount: money(minor, o.currency) })}</Button>
+    </form>
   );
 }
 

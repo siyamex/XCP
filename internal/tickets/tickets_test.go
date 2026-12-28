@@ -339,14 +339,15 @@ func TestInputIsChecked(t *testing.T) {
 	}
 }
 
-func TestAccountRemovalTakesItsTicketsAway(t *testing.T) {
+// B1: a removed account's tickets stay, for the support history; they just no longer point at an account.
+func TestTicketsOutliveTheirAccount(t *testing.T) {
 	e := newEnv(t)
 	id := e.open(t, e.alice, "going away").Ticket.ID
 	if err := e.db.Tx(ctx, func(tx *sql.Tx) error { return store.DeleteAccount(ctx, tx, "alice") }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Get(ctx, e.admin, id); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("the ticket of a removed account is still there: %v", err)
+	if v, err := e.svc.Get(ctx, e.admin, id); err != nil || len(v.Messages) == 0 {
+		t.Errorf("the ticket of a removed account went with it: %v", err)
 	}
 }
 

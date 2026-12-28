@@ -374,3 +374,36 @@ func TestPayPalValues(t *testing.T) {
 		}
 	}
 }
+
+// B4: the daily run and the customer's "Renew now" at the same moment make one renewal invoice, not two.
+func TestOneRenewalInvoiceAtATime(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	acc, _ := r.monthlyCustomer("tom")
+	ctx := context.Background()
+	sub, err := r.s.subscriptionWhere(ctx, `account_id = ?`, acc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 8)
+	var wg sync.WaitGroup
+	for i := range ids {
+		wg.Go(func() {
+			id, err := r.s.raiseRenewal(ctx, auth.Client{}, sub, i%2 == 0)
+			if err != nil {
+				t.Error(err)
+			}
+			ids[i] = id
+		})
+	}
+	wg.Wait()
+	var n int
+	if err := r.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE account_id = ? AND kind = 'renewal'`, acc).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("renewal invoices: %d %v", n, err)
+	}
+	for _, id := range ids {
+		if id != ids[0] {
+			t.Fatalf("different invoices: %v", ids)
+		}
+	}
+}

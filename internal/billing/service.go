@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,6 +74,8 @@ type Service struct {
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
 	registrarAPI string
+	viesAPI      string // VIES's address (tests)
+	vies         viesCache
 }
 
 // UseRegistrarAPI points registrar calls at another address ("" for the registrar's own).
@@ -505,15 +509,17 @@ type Order struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	PaidAt      *time.Time `json:"paid_at,omitempty"`
 	Refunded    bool       `json:"refunded"`
-	Disputed    bool       `json:"disputed"` // the customer disputed the payment with their bank
+	// RefundedMinor is what went back so far, whole or in parts (ADR-0203).
+	RefundedMinor int64 `json:"refunded_minor"`
+	Disputed      bool  `json:"disputed"` // the customer disputed the payment with their bank
 }
 
-const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, disputed_at IS NOT NULL`
+const orderColumns = `id, package_name, email, username, domain, amount_minor, currency, status, detail, account_id, created_at, COALESCE(paid_at, ''), kind, refunded_at IS NOT NULL, refunded_minor, disputed_at IS NOT NULL`
 
 func scanOrder(sc interface{ Scan(...any) error }) (Order, error) {
 	var o Order
 	var created, paid string
-	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.Disputed); err != nil {
+	if err := sc.Scan(&o.ID, &o.PackageName, &o.Email, &o.Username, &o.Domain, &o.AmountMinor, &o.Currency, &o.Status, &o.Detail, &o.AccountID, &created, &paid, &o.Kind, &o.Refunded, &o.RefundedMinor, &o.Disputed); err != nil {
 		return o, err
 	}
 	var err error
@@ -719,6 +725,14 @@ func (s *Service) PublicStatus(ctx context.Context, id string) (string, error) {
 // markPaid moves an order from awaiting_payment to paid and queues its account, once: a replayed event or a second click changes nothing.
 // A Stripe event is remembered by id in the same transaction, and counts only for an order of the store whose webhook secret signed it.
 func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal, orderID, eventID, session string, amount int64, currency, method string) error {
+	return s.markPaidWith(ctx, c, p, orderID, eventID, session, amount, currency, payInfo{Method: method})
+}
+
+// payInfo is how an invoice was paid, for its payment record.
+type payInfo struct{ Method, Reference, Note string }
+
+func (s *Service) markPaidWith(ctx context.Context, c auth.Client, p *auth.Principal, orderID, eventID, session string, amount int64, currency string, pay payInfo) error {
+	method := pay.Method
 	var sid string
 	if err := s.db.R.QueryRowContext(ctx, `SELECT seller_id FROM orders WHERE id = ?`, orderID).Scan(&sid); errors.Is(err, sql.ErrNoRows) {
 		return nil // not ours
@@ -743,8 +757,8 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 			}
 		}
 		var o Order
-		var sess string
-		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session, kind, account_id, email FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess, &o.Kind, &o.AccountID, &o.Email); errors.Is(err, sql.ErrNoRows) {
+		var sess, pi string
+		if err := tx.QueryRowContext(ctx, `SELECT amount_minor - credit_minor, currency, status, stripe_session, kind, account_id, email, payment_intent FROM orders WHERE id = ?`, orderID).Scan(&o.AmountMinor, &o.Currency, &o.Status, &sess, &o.Kind, &o.AccountID, &o.Email, &pi); errors.Is(err, sql.ErrNoRows) {
 			return nil // not ours
 		} else if err != nil {
 			return err
@@ -758,7 +772,16 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 				fmt.Sprintf("Stripe reported %d %s on session %s; the order is %d %s", amount, currency, session, o.AmountMinor, o.Currency), orderID)
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders WHERE seller_id = ?), seller = ?, method = ? WHERE id = ?`, Paid, store.FormatTime(s.now()), sid, s.sellerJSON(ctx), method, orderID); err != nil {
+		now := store.FormatTime(s.now())
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, invoice_no = (SELECT COALESCE(MAX(invoice_no), 0) + 1 FROM orders WHERE seller_id = ?), seller = ?, method = ? WHERE id = ?`, Paid, now, sid, s.sellerJSON(ctx), method, orderID); err != nil {
+			return err
+		}
+		by := ""
+		if p != nil && p != system {
+			by = p.Login.ID
+		}
+		// The part not paid from credit came from outside the store (credit and free invoices have none).
+		if err := recordPayment(ctx, tx, orderID, sid, payIn, method, o.AmountMinor, o.Currency, firstNonEmpty(pay.Reference, strings.TrimPrefix(pi, "paypal:"), session), pay.Note, by, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE coupons SET uses = uses + 1 WHERE code = (SELECT coupon FROM orders WHERE id = ? AND kind = 'new')`, orderID); err != nil {
@@ -781,13 +804,26 @@ func (s *Service) markPaid(ctx context.Context, c auth.Client, p *auth.Principal
 }
 
 // MarkPaid is the admin saying the money arrived (bank transfer, or Stripe's event never came).
-func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
+func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal, id string, in MarkPaidInput) error {
 	ctx, err := scope(ctx, p)
 	if err != nil {
 		return err
 	}
+	in.Method, in.Reference, in.Note = strings.TrimSpace(in.Method), strings.TrimSpace(in.Reference), strings.TrimSpace(in.Note)
+	if in.Method == "" {
+		in.Method = "bank"
+	}
+	switch {
+	case !slices.Contains(ManualMethods, in.Method):
+		return bad("method", "one of "+strings.Join(ManualMethods, ", "))
+	case len(in.Reference) > 100:
+		return bad("reference", "at most 100 characters")
+	case len(in.Note) > 500:
+		return bad("note", "at most 500 characters")
+	}
 	var st string
-	if err := s.db.R.QueryRowContext(ctx, `SELECT status FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).Scan(&st); errors.Is(err, sql.ErrNoRows) {
+	var due int64
+	if err := s.db.R.QueryRowContext(ctx, `SELECT status, amount_minor - credit_minor FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).Scan(&st, &due); errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	} else if err != nil {
 		return err
@@ -795,7 +831,18 @@ func (s *Service) MarkPaid(ctx context.Context, c auth.Client, p *auth.Principal
 	if st != AwaitingPayment {
 		return apperr.NewConflict("not_awaiting_payment", "this order is not waiting for payment")
 	}
-	return s.markPaid(ctx, c, p, id, "", "", 0, "", "bank")
+	if in.AmountMinor != 0 && in.AmountMinor != due {
+		return bad("amount_minor", "the invoice is paid only in full: "+strconv.FormatInt(due, 10)+" is due; put a part payment on the account's credit instead")
+	}
+	return s.markPaidWith(ctx, c, p, id, "", "", 0, "", payInfo{Method: in.Method, Reference: in.Reference, Note: in.Note})
+}
+
+// MarkPaidInput is how the money of an invoice arrived, when the admin records it (B6).
+type MarkPaidInput struct {
+	Method      string `json:"method"` // bank (the default), cash, cheque, card, stripe, paypal, other
+	Reference   string `json:"reference"`
+	Note        string `json:"note"`
+	AmountMinor int64  `json:"amount_minor"` // what arrived, as a check: it must be what is due; 0 skips the check
 }
 
 // Retry queues a needs_attention order again, after the admin fixed what was wrong (a taken name, say).
@@ -855,7 +902,7 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 	switch raw.Type {
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		if o.PaymentStatus == "paid" && o.ClientReferenceID != "" {
-			if err := s.markPaid(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency, "stripe"); err != nil {
+			if err := s.markPaidWith(ctx, c, system, o.ClientReferenceID, raw.ID, o.ID, o.AmountTotal, o.Currency, payInfo{Method: "stripe", Reference: o.PaymentIntent}); err != nil {
 				return err
 			}
 			if o.PaymentIntent != "" { // kept so the admin can refund; only an order's own session may set it
@@ -866,11 +913,30 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 		}
 	case "charge.refunded": // a refund made here or in the Stripe dashboard
 		return s.onPayment(ctx, c, raw.ID, o.PaymentIntent, "store.refund_seen", func(tx *sql.Tx, id string) error {
+			// amount_refunded is the total so far: record only what our own refunds (and earlier events) did not record yet.
+			done, err := refundedOut(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if delta := o.AmountRefunded - done; delta > 0 {
+				now := store.FormatTime(s.now())
+				var cur, sid string
+				if err := tx.QueryRowContext(ctx, `SELECT currency, seller_id FROM orders WHERE id = ?`, id).Scan(&cur, &sid); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_minor = MIN(amount_minor, refunded_minor + ?) WHERE id = ?`, delta, id); err != nil {
+					return err
+				}
+				if err := recordPayment(ctx, tx, id, sid, payOut, "stripe", delta, cur, o.ID, "refunded in the Stripe dashboard", "", now); err != nil {
+					return err
+				}
+			}
 			if o.Refunded {
 				_, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = COALESCE(refunded_at, ?) WHERE id = ?`, store.FormatTime(s.now()), id)
 				return err
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE orders SET detail = ? WHERE id = ?`, fmt.Sprintf("Partly refunded at Stripe: %d of %d", o.AmountRefunded, o.Amount), id)
+			_, err = tx.ExecContext(ctx, `UPDATE orders SET detail = ?, refunded_at = CASE WHEN refunded_minor >= amount_minor THEN COALESCE(refunded_at, ?) END WHERE id = ?`,
+				fmt.Sprintf("Partly refunded at Stripe: %d of %d", o.AmountRefunded, o.Amount), store.FormatTime(s.now()), id)
 			return err
 		})
 	case "charge.dispute.created": // the customer disputed the payment with their bank

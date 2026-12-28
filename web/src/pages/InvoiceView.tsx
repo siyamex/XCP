@@ -74,7 +74,15 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
         </tfoot>
       </table>
       {v.reverse_charge && <p className="text-xs text-slate-500">{t("invoice.reverseCharge")}</p>}
-      {!open && v.method && <p className="text-sm text-slate-500">{t("invoice.paidBy", { method: t(`invoice.methods.${v.method}`, { defaultValue: v.method }) })}</p>}
+      {!open && v.method && !v.payments?.length && <p className="text-sm text-slate-500">{t("invoice.paidBy", { method: t(`invoice.methods.${v.method}`, { defaultValue: v.method }) })}</p>}
+      {!!v.payments?.length && (
+        <div className="text-sm">
+          <h2 className="font-medium">{t("invoice.payments")}</h2>
+          <ul className="text-slate-600 dark:text-slate-400">
+            {v.payments.map((p) => <li key={p.id}>{fmtDate(p.created_at)} · {t(`invoice.paymentKinds.${p.kind}`)} {p.kind === "refund" ? "-" : ""}{money(p.amount_minor, p.currency)} · {t(`invoice.methods.${p.method}`, { defaultValue: p.method })}{p.reference && ` · ${p.reference}`}</li>)}
+          </ul>
+        </div>
+      )}
       {open && (
         <div className="space-y-3 print:hidden">
           <div className="flex flex-wrap gap-2">

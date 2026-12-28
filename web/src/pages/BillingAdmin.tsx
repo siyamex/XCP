@@ -355,6 +355,7 @@ export function ReportsCard() {
               {r.months.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-slate-500">{t("reports.none")}</td></tr>}
             </tbody>
           </table>
+          <p className="text-xs text-slate-500">{t("reports.refundsNote")}</p>
           {r.services.length > 0 && (
             <>
               <div className="font-medium">{t("reports.servicesTitle")}</div>

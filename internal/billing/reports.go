@@ -28,7 +28,8 @@ type Report struct {
 	Services    []ServiceRow `json:"services"`    // new and cancelled services by month
 }
 
-// ServiceRow counts one month's new services (first orders paid, not refunded) and cancellations (customers who stopped the renewing).
+// ServiceRow counts one month's new services (first orders paid, refunded later or not, so past months stay as they were) and
+// cancellations (customers who stopped the renewing).
 type ServiceRow struct {
 	Month     string `json:"month"`
 	New       int    `json:"new"`
@@ -44,7 +45,7 @@ type MonthRow struct {
 	NetMinor      int64  `json:"net_minor"`
 	TaxMinor      int64  `json:"tax_minor"`
 	CreditMinor   int64  `json:"credit_minor"`   // paid from credit, not new money
-	RefundedMinor int64  `json:"refunded_minor"` // of these, later refunded
+	RefundedMinor int64  `json:"refunded_minor"` // refunded in this month, of invoices paid in it or earlier; already taken off the totals
 }
 
 // PackageRow is what a package (or add-on, or manual invoice) brought in.
@@ -68,10 +69,26 @@ type TaxRow struct {
 	TaxMinor      int64  `json:"tax_minor"`
 }
 
-// paidIn is the invoices paid in [from, to) and not refunded before they count: every figure but RefundedMinor leaves refunds in, so the
-// months add up to what was invoiced.
+// paidIn is the invoices paid in [from, to).
 // The reports cover the admins' store only (an empty seller_id); a reseller's sales are their own business (ADR-0182).
 const paidIn = `FROM orders WHERE seller_id = '' AND invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?`
+
+// entries are the report's money movements in [from, to): each invoice paid, at its payment, and each refund (a payments row, whole or
+// part, to the card or to credit), taken off at the refund's time with the tax in proportion (B3, ADR-0203). A month once over never changes, so a report exported in April matches one exported in June.
+// Takes from, to, from, to.
+const entries = `WITH e AS (
+	SELECT paid_at AS at, 1 AS n, amount_minor AS total, COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0)) AS net, COALESCE(tax_minor, 0) AS tax,
+		COALESCE(credit_minor, 0) AS credit, 0 AS refunded, package_name, kind, currency, buyer, tax_name, tax_bp, reverse_charge
+		FROM orders WHERE seller_id = '' AND invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?
+	UNION ALL
+	SELECT r.created_at, 0, -r.amount_minor, -(r.amount_minor - ` + refundTax + `), -` + refundTax + `,
+		0, r.amount_minor, o.package_name, o.kind, o.currency, o.buyer, o.tax_name, o.tax_bp, o.reverse_charge
+		FROM payments r JOIN orders o ON o.id = r.order_id
+		WHERE r.seller_id = '' AND r.kind = 'refund' AND o.invoice_no IS NOT NULL AND r.created_at >= ? AND r.created_at < ?)
+`
+
+// refundTax is the tax in a refund row r of order o: the invoice's tax in proportion to the part refunded, rounded down.
+const refundTax = `(COALESCE(o.tax_minor, 0) * r.amount_minor / NULLIF(o.amount_minor, 0))`
 
 const country = `CASE WHEN json_valid(buyer) THEN upper(COALESCE(json_extract(buyer, '$.country'), '')) ELSE '' END`
 
@@ -93,9 +110,8 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		return out, err
 	}
 	f, t := store.FormatTime(from), store.FormatTime(to)
-	rows, err := s.db.R.QueryContext(ctx, `SELECT substr(paid_at, 1, 7), currency, COUNT(*), SUM(amount_minor), SUM(COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0))),
-		SUM(COALESCE(tax_minor, 0)), SUM(COALESCE(credit_minor, 0)), SUM(CASE WHEN refunded_at IS NULL THEN 0 ELSE amount_minor END) `+paidIn+`
-		GROUP BY 1, 2 ORDER BY 1, 2`, f, t)
+	rows, err := s.db.R.QueryContext(ctx, entries+`SELECT substr(at, 1, 7), currency, SUM(n), SUM(total), SUM(net), SUM(tax), SUM(credit), SUM(refunded) FROM e
+		GROUP BY 1, 2 ORDER BY 1, 2`, f, t, f, t)
 	if err != nil {
 		return out, err
 	}
@@ -108,8 +124,8 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		out.Months = append(out.Months, m)
 	}
 	rows.Close()
-	rows, err = s.db.R.QueryContext(ctx, `SELECT package_name, kind, currency, COUNT(*), SUM(amount_minor) `+paidIn+` AND refunded_at IS NULL
-		GROUP BY 1, 2, 3 ORDER BY 5 DESC`, f, t)
+	rows, err = s.db.R.QueryContext(ctx, entries+`SELECT package_name, kind, currency, SUM(n), SUM(total) FROM e
+		GROUP BY 1, 2, 3 ORDER BY 5 DESC`, f, t, f, t)
 	if err != nil {
 		return out, err
 	}
@@ -122,9 +138,9 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 		out.Packages = append(out.Packages, r)
 	}
 	rows.Close()
-	rows, err = s.db.R.QueryContext(ctx, `SELECT `+country+`, COALESCE(tax_name, ''), COALESCE(tax_bp, 0), COALESCE(reverse_charge, 0), currency, COUNT(*),
-		SUM(COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0))), SUM(COALESCE(tax_minor, 0)) `+paidIn+` AND refunded_at IS NULL
-		GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 3 DESC`, f, t)
+	rows, err = s.db.R.QueryContext(ctx, entries+`SELECT `+country+`, COALESCE(tax_name, ''), COALESCE(tax_bp, 0), COALESCE(reverse_charge, 0), currency, SUM(n),
+		SUM(net), SUM(tax) FROM e
+		GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 3 DESC`, f, t, f, t)
 	if err != nil {
 		return out, err
 	}
@@ -152,7 +168,7 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal, from, to time.T
 
 func (s *Service) serviceCounts(ctx context.Context, f, t string) ([]ServiceRow, error) {
 	rows, err := s.db.R.QueryContext(ctx, `SELECT m, SUM(n), SUM(c) FROM (
-		SELECT substr(paid_at, 1, 7) AS m, 1 AS n, 0 AS c FROM orders WHERE kind = 'new' AND seller_id = '' AND refunded_at IS NULL AND paid_at >= ? AND paid_at < ?
+		SELECT substr(paid_at, 1, 7) AS m, 1 AS n, 0 AS c FROM orders WHERE kind = 'new' AND seller_id = '' AND invoice_no IS NOT NULL AND paid_at >= ? AND paid_at < ?
 		UNION ALL SELECT substr(c.at, 1, 7), 0, 1 FROM subscription_cancellations c LEFT JOIN subscriptions s ON s.account_id = c.account_id
 		WHERE COALESCE(s.seller_id, '') = '' AND c.at >= ? AND c.at < ?)
 		GROUP BY m ORDER BY m`, f, t, f, t)
@@ -215,7 +231,7 @@ func (s *Service) mrr(ctx context.Context) ([]Money, error) {
 	return out, rows.Err()
 }
 
-// InvoicesCSV writes the invoices paid in [from, to), one line each, for the accountant.
+// InvoicesCSV writes the invoices paid in [from, to), one line each, and the refunds made in it, for the accountant.
 func (s *Service) InvoicesCSV(ctx context.Context, p *auth.Principal, from, to time.Time, w io.Writer) error {
 	if err := admin(p); err != nil {
 		return err
@@ -223,9 +239,17 @@ func (s *Service) InvoicesCSV(ctx context.Context, p *auth.Principal, from, to t
 	if err := reportRange(from, to); err != nil {
 		return err
 	}
+	// A refund is a line of its own, at its time, with the amounts taken off (kind "refund", refunded: when the invoice was paid), so the
+	// lines of a closed month never change (B3).
+	f, t := store.FormatTime(from), store.FormatTime(to)
 	rows, err := s.db.R.QueryContext(ctx, `SELECT invoice_no, paid_at, kind, package_name, domain, email, buyer, `+country+`, currency, amount_minor,
 		COALESCE(net_minor, amount_minor - COALESCE(tax_minor, 0)), COALESCE(tax_name, ''), COALESCE(tax_bp, 0), COALESCE(tax_minor, 0), COALESCE(reverse_charge, 0),
-		COALESCE(credit_minor, 0), COALESCE(method, ''), COALESCE(refunded_at, '') `+paidIn+` ORDER BY invoice_no`, store.FormatTime(from), store.FormatTime(to))
+		COALESCE(credit_minor, 0), COALESCE(method, ''), '' `+paidIn+`
+		UNION ALL SELECT o.invoice_no, r.created_at, 'refund', o.package_name, o.domain, o.email, o.buyer, `+country+`, o.currency, -r.amount_minor,
+		-(r.amount_minor - `+refundTax+`), COALESCE(o.tax_name, ''), COALESCE(o.tax_bp, 0), -`+refundTax+`, COALESCE(o.reverse_charge, 0),
+		0, r.method, o.paid_at FROM payments r JOIN orders o ON o.id = r.order_id
+		WHERE r.seller_id = '' AND r.kind = 'refund' AND o.invoice_no IS NOT NULL AND r.created_at >= ? AND r.created_at < ?
+		ORDER BY 2, 1`, f, t, f, t)
 	if err != nil {
 		return err
 	}

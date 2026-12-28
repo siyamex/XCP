@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -162,6 +163,14 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	id := ids.New()
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		// Asked again in the write transaction, which SQLite runs one at a time: the daily run and the customer's "Renew now" at the
+		// same moment both found none above, and only one may make it (B4).
+		switch err := tx.QueryRowContext(ctx, `SELECT id FROM orders WHERE account_id = ? AND kind = 'renewal' AND status = ? LIMIT 1`, sub.AccountID, AwaitingPayment).Scan(&open); {
+		case err == nil:
+			return nil
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id)
 			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
 			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer), due, sub.Coupon, sub.Seller); err != nil {
@@ -175,8 +184,8 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.renewal", id, map[string]any{"account_id": sub.AccountID, "amount_minor": ch.TotalMinor}))
 	})
-	if err != nil {
-		return "", err
+	if err != nil || open != "" {
+		return open, err
 	}
 	if left == 0 {
 		method := "credit"
@@ -758,47 +767,82 @@ func showLimits(raw string) map[string]*int64 {
 	}
 }
 
-// RefundInput says where the money goes back to.
+// RefundInput says how much goes back, and where to.
 type RefundInput struct {
-	ToCredit bool `json:"to_credit"` // the account's credit instead of the card or PayPal
+	ToCredit    bool   `json:"to_credit"`    // the account's credit instead of the card or PayPal
+	AmountMinor int64  `json:"amount_minor"` // 0: all that was not refunded yet
+	Note        string `json:"note"`
 }
 
-// Refund gives the money of an order back in full: to the card (Stripe), to PayPal, or to the account's credit. Credit used on the order always
-// goes back to credit. It does not touch the account or the subscription: what happens to the service is the admin's decision.
+// Refund gives money of a paid invoice back, all of it or a part (ADR-0203): to the card (Stripe), to PayPal, or to the account's credit.
+// What was paid from credit goes back to credit, after the card's or PayPal's part. Once all of it went back the invoice counts as refunded.
+// It does not touch the account or the subscription: what happens to the service is the admin's decision.
 func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, id string, in RefundInput) error {
 	ctx, err := scope(ctx, p)
 	if err != nil {
 		return err
 	}
+	in.Note = strings.TrimSpace(in.Note)
+	if len(in.Note) > 500 {
+		return bad("note", "at most 500 characters")
+	}
 	var pi, account, cur, method string
-	var done sql.NullString
-	var amount, credit int64
+	var amount, credit, refunded int64
 	var invoiced sql.NullInt64
-	err = s.db.R.QueryRowContext(ctx, `SELECT payment_intent, refunded_at, account_id, currency, amount_minor, credit_minor, method, invoice_no FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).
-		Scan(&pi, &done, &account, &cur, &amount, &credit, &method, &invoiced)
+	err = s.db.R.QueryRowContext(ctx, `SELECT payment_intent, account_id, currency, amount_minor, credit_minor, refunded_minor, method, invoice_no FROM orders WHERE id = ? AND seller_id = ?`, id, sellerOf(ctx)).
+		Scan(&pi, &account, &cur, &amount, &credit, &refunded, &method, &invoiced)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	left := amount - refunded
+	x := in.AmountMinor
+	if x == 0 {
+		x = left
+	}
 	switch {
-	case done.Valid:
-		return apperr.NewConflict("already_refunded", "this order was refunded already")
 	case !invoiced.Valid || amount == 0:
 		return apperr.NewConflict("not_refundable", "nothing was paid for this order")
+	case left <= 0:
+		return apperr.NewConflict("already_refunded", "this order was refunded already")
+	case x < 0 || x > left:
+		return bad("amount_minor", "between 1 and "+strconv.FormatInt(left, 10)+", what was not refunded yet")
 	case in.ToCredit && account == "":
 		return apperr.NewConflict("not_refundable", "this order has no account to hold credit")
-	case !in.ToCredit && pi == "" && amount-credit > 0:
+	}
+	// Outside money goes back first, up to what came from outside and was not given back yet; the rest is credit.
+	var outLeft int64
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		done, err := refundedOut(ctx, tx, id)
+		outLeft = max(0, amount-credit-done)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	toOut := min(x, outLeft)
+	if in.ToCredit {
+		toOut = 0
+	}
+	if toOut > 0 && pi == "" {
 		return apperr.NewConflict("not_refundable", "no Stripe or PayPal payment is recorded for this order (a free order, a bank transfer, or paid before refunds existed): refund it to credit")
 	}
-	paid := amount - credit // what came from outside the store
-	if !in.ToCredit && paid > 0 {
+	n := 0 // the refunds of this order so far, for a key that differs per refund and stays the same when this one is retried
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM payments WHERE order_id = ? AND kind = 'refund'`, id).Scan(&n); err != nil {
+		return err
+	}
+	idem := fmt.Sprintf("refund-%s-%d", id, n+1)
+	outMethod, ref := "", ""
+	if toOut > 0 {
 		if capture, ok := strings.CutPrefix(pi, "paypal:"); ok {
-			if err := s.refundPayPal(ctx, capture, id); err != nil {
+			outMethod = "paypal"
+			if ref, err = s.refundPayPal(ctx, capture, toOut, cur, idem); err != nil {
 				return apperr.NewConflict("refund_failed", err.Error())
 			}
 		} else {
+			outMethod = "stripe"
 			key, _, _, err := s.secrets(ctx)
 			if err != nil {
 				return err
@@ -806,29 +850,41 @@ func (s *Service) Refund(ctx context.Context, c auth.Client, p *auth.Principal, 
 			if key == "" {
 				return apperr.NewConflict("payments_off", "the Stripe key is not saved")
 			}
-			if err := refund(ctx, s.hc, s.api, key, pi, id); err != nil {
+			if ref, err = refund(ctx, s.hc, s.api, key, pi, id, toOut, idem); err != nil {
 				return apperr.NewConflict("refund_failed", err.Error())
 			}
 		}
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_at = ? WHERE id = ?`, store.FormatTime(s.now()), id); err != nil {
+		now := store.FormatTime(s.now())
+		full := refunded+x >= amount
+		// The check on refunded_minor stops a second refund sent at the same moment (same key, so the same refund at Stripe) from counting twice.
+		// shortcut: when Stripe's charge.refunded event lands first it records the card part and this one stops with refund_raced, so the
+		// credit part of a mixed refund must then be given again by hand; match the event's refund id to ours if that is ever seen.
+		r, err := tx.ExecContext(ctx, `UPDATE orders SET refunded_minor = refunded_minor + ?, refunded_at = CASE WHEN ? THEN ? ELSE refunded_at END WHERE id = ? AND refunded_minor = ?`, x, full, now, id, refunded)
+		if err != nil {
 			return err
 		}
-		// A refunded order earns nothing; a commission already paid out stays the admin's business.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM affiliate_commissions WHERE order_id = ? AND status = 'pending'`, id); err != nil {
+		if n, _ := r.RowsAffected(); n == 0 {
+			return apperr.NewConflict("refund_raced", "another refund of this order was recorded at the same time: reload and check")
+		}
+		if full { // A refunded order earns nothing; a commission already paid out stays the admin's business.
+			if _, err := tx.ExecContext(ctx, `DELETE FROM affiliate_commissions WHERE order_id = ? AND status = 'pending'`, id); err != nil {
+				return err
+			}
+		}
+		if err := recordPayment(ctx, tx, id, sellerOf(ctx), payOut, outMethod, toOut, cur, ref, in.Note, p.Login.ID, now); err != nil {
 			return err
 		}
-		back := credit
-		if in.ToCredit {
-			back = amount
-		}
-		if back > 0 && account != "" {
+		if back := x - toOut; back > 0 && account != "" {
+			if err := recordPayment(ctx, tx, id, sellerOf(ctx), payOut, "credit", back, cur, "", in.Note, p.Login.ID, now); err != nil {
+				return err
+			}
 			if err := s.ledger(ctx, tx, account, back, cur, "Refund", id, p.Login.ID); err != nil {
 				return err
 			}
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi, "to_credit": in.ToCredit, "method": method}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.refund", id, map[string]any{"payment_intent": pi, "to_credit": in.ToCredit, "method": method, "amount_minor": x, "full": full}))
 	})
 }
 
@@ -869,7 +925,7 @@ func (s *Service) SetCancelled(ctx context.Context, c auth.Client, p *auth.Princ
 
 // Summary is the admin's overview of the store.
 type Summary struct {
-	Revenue              []Money `json:"revenue"`       // paid and not refunded, all time, by currency
+	Revenue              []Money `json:"revenue"`       // came in less refunded, all time, by currency
 	RevenueThisMonth     []Money `json:"revenue_month"` // since the first of this month (UTC)
 	ActiveSubscriptions  int     `json:"active_subscriptions"`
 	SuspendedSubs        int     `json:"suspended_subscriptions"`
@@ -885,8 +941,11 @@ type Money struct {
 	Currency    string `json:"currency"`
 }
 
+// revenue is the money that came in from outside, less what went back there (B2, ADR-0203): the part of an invoice paid from credit came
+// in earlier, or never (credit an admin gave), and a refund to credit keeps the money in the store as the customer's credit.
 func (s *Service) revenue(ctx context.Context, since string) ([]Money, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, SUM(amount_minor) FROM orders WHERE invoice_no IS NOT NULL AND refunded_at IS NULL AND paid_at >= ? AND seller_id = ? GROUP BY currency ORDER BY currency`, since, sellerOf(ctx))
+	rows, err := s.db.R.QueryContext(ctx, `SELECT currency, SUM(CASE WHEN kind = 'payment' THEN amount_minor ELSE -amount_minor END) FROM payments
+		WHERE seller_id = ? AND created_at >= ? AND NOT (kind = 'refund' AND method = 'credit') GROUP BY currency ORDER BY currency`, sellerOf(ctx), since)
 	if err != nil {
 		return nil, err
 	}

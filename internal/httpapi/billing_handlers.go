@@ -136,7 +136,13 @@ func (s *Server) listBillingOrders(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Server) markOrderPaid(w http.ResponseWriter, r *http.Request) error {
-	if err := s.Billing.MarkPaid(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+	var in billing.MarkPaidInput
+	if r.ContentLength != 0 { // no body: a bank transfer of the amount due, as before
+		if err := decodeJSON(w, r, &in); err != nil {
+			return err
+		}
+	}
+	if err := s.Billing.MarkPaid(r.Context(), client(r), principal(r), r.PathValue("id"), in); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

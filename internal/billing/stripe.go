@@ -63,11 +63,13 @@ func newCheckout(ctx context.Context, hc *http.Client, base, key string, s sessi
 	return out.ID, out.URL, nil
 }
 
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
+func firstNonEmpty(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
 	}
-	return b
+	return ""
 }
 
 // errSignature is returned for any event that is not proven to come from Stripe.
@@ -106,17 +108,20 @@ func verifySignature(secret string, body []byte, header string, now time.Time) e
 }
 
 // refund returns the whole payment; the idempotency key makes a retry the same refund, not a second one.
-func refund(ctx context.Context, hc *http.Client, base, key, paymentIntent, orderID string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/v1/refunds", strings.NewReader(url.Values{"payment_intent": {paymentIntent}, "metadata[order_id]": {orderID}}.Encode()))
+// refund gives amount back to the card; idem keeps a retried request from refunding twice. It returns Stripe's refund id.
+func refund(ctx context.Context, hc *http.Client, base, key, paymentIntent, orderID string, amount int64, idem string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/v1/refunds", strings.NewReader(url.Values{
+		"payment_intent": {paymentIntent}, "amount": {strconv.FormatInt(amount, 10)}, "metadata[order_id]": {orderID},
+	}.Encode()))
 	if err != nil {
-		return err
+		return "", err
 	}
 	req.SetBasicAuth(key, "")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Idempotency-Key", "refund-"+orderID)
+	req.Header.Set("Idempotency-Key", idem)
 	res, err := hc.Do(req)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -125,7 +130,7 @@ func refund(ctx context.Context, hc *http.Client, base, key, paymentIntent, orde
 		Error      struct{ Message string }
 	}
 	if err := json.Unmarshal(body, &out); err != nil || res.StatusCode != http.StatusOK || out.ID == "" || out.Status == "failed" || out.Status == "canceled" {
-		return fmt.Errorf("stripe: %d %s", res.StatusCode, firstNonEmpty(out.Error.Message, "the refund was not made"))
+		return "", fmt.Errorf("stripe: %d %s", res.StatusCode, firstNonEmpty(out.Error.Message, "the refund was not made"))
 	}
-	return nil
+	return out.ID, nil
 }

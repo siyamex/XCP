@@ -333,8 +333,12 @@ func TestServing(t *testing.T) {
 	}
 	// Tokens: tampered, another plugin's, expired, none.
 	tok := strings.Split(strings.TrimPrefix(u, UIPrefix), "/")[0]
+	flip := "0"
+	if strings.HasSuffix(tok, "0") { // the token may end in 0 already, which would leave it untouched
+		flip = "1"
+	}
 	for name, bad := range map[string]string{
-		"tampered": tok[:len(tok)-1] + "0", "other id": "other" + tok[len("hello"):], "empty": "", "garbage": "a.b.c",
+		"tampered": tok[:len(tok)-1] + flip, "other id": "other" + tok[len("hello"):], "empty": "", "garbage": "a.b.c",
 	} {
 		if w := e.get(t, UIPrefix+bad+"/index.html"); w.Code != http.StatusForbidden {
 			t.Errorf("%s: %d", name, w.Code)

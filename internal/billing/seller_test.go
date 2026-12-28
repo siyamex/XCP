@@ -92,7 +92,7 @@ func TestResellerStore(t *testing.T) {
 	if l, _ := r.s.Orders(ctx, res); len(l) != 1 || l[0].ID != o.ID {
 		t.Fatalf("reseller orders: %+v", l)
 	}
-	if err := r.s.MarkPaid(ctx, c, r.admin, o.ID); !errors.Is(err, store.ErrNotFound) {
+	if err := r.s.MarkPaid(ctx, c, r.admin, o.ID, MarkPaidInput{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("the admin marked a reseller's order paid: %v", err)
 	}
 
@@ -120,7 +120,7 @@ func TestResellerStore(t *testing.T) {
 
 	// Each store numbers its invoices from 1.
 	a := r.order("PBIG", "adm1")
-	if err := r.s.MarkPaid(ctx, c, r.admin, a.ID); err != nil {
+	if err := r.s.MarkPaid(ctx, c, r.admin, a.ID, MarkPaidInput{}); err != nil {
 		t.Fatal(err)
 	}
 	var na, nr int

@@ -2752,8 +2752,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark an unpaid order as paid (bank transfer, or Stripe's event never came)
-         * @description Queues the account, once. 409 when the order is not waiting for payment.
+         * Mark an unpaid order as paid (bank transfer, cash, or Stripe's event never came)
+         * @description Queues the account, once, and records the payment with its method and reference (ADR-0203). Without a body: a bank transfer of the amount due. 409 when the order is not waiting for payment; 400 when amount_minor is given and is not the amount due.
          */
         post: operations["markOrderPaid"];
         delete?: never;
@@ -2773,7 +2773,7 @@ export interface paths {
         put?: never;
         /**
          * Refund an order's payment in full
-         * @description ADR-0134, ADR-0171. Returns the payment of this order to the card (Stripe) or to PayPal, or with to_credit to the account's credit (one refund per order). Credit used on the order always goes back to credit. It does not change the account or its subscription. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed.
+         * @description ADR-0134, ADR-0171, ADR-0203. Gives back the whole of what is left of this order, or amount_minor of it: to the card (Stripe) or to PayPal first, up to what came from there, the rest to the account's credit; with to_credit all of it to credit. An order can be refunded in several parts. It does not change the account or its subscription. 400 when amount_minor is more than is left. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed, refund_raced.
          */
         post: operations["refundOrder"];
         delete?: never;
@@ -10163,6 +10163,23 @@ export interface components {
             /** @description How it can be paid now; empty unless awaiting payment. */
             methods: ("stripe" | "paypal" | "bank")[];
             bank_instructions?: string;
+            /** Format: int64 */
+            refunded_minor?: number;
+            /** @description How it was paid, and each refund, the oldest first. */
+            payments?: components["schemas"]["StorePayment"][];
+        };
+        StorePayment: {
+            id: string;
+            /** @enum {string} */
+            kind: "payment" | "refund";
+            /** @description stripe, paypal, bank, cash, cheque, card, other, credit, free */
+            method: string;
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+            reference: string;
+            note: string;
+            created_at: string;
         };
         StoreCredit: {
             balance: components["schemas"]["StoreMoney"][];
@@ -10291,7 +10308,13 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             paid_at?: string;
+            /** @description All of it was refunded. */
             refunded?: boolean;
+            /**
+             * Format: int64
+             * @description What went back so far, whole or in parts.
+             */
+            refunded_minor?: number;
             /** @description The customer disputed the payment with their bank (seen from Stripe's signed event). */
             disputed?: boolean;
         };
@@ -17902,7 +17925,24 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description bank when left out
+                     * @enum {string}
+                     */
+                    method?: "bank" | "cash" | "cheque" | "card" | "stripe" | "paypal" | "other";
+                    reference?: string;
+                    note?: string;
+                    /**
+                     * Format: int64
+                     * @description What arrived, as a check: must be the amount due. 0 or left out: no check.
+                     */
+                    amount_minor?: number;
+                };
+            };
+        };
         responses: {
             /** @description Queued. */
             204: {
@@ -17929,6 +17969,12 @@ export interface operations {
             content: {
                 "application/json": {
                     to_credit?: boolean;
+                    /**
+                     * Format: int64
+                     * @description 0 or left out: all that is left.
+                     */
+                    amount_minor?: number;
+                    note?: string;
                 };
             };
         };

@@ -2778,11 +2778,23 @@ paths:
   /billing/orders/{id}/paid:
     post:
       tags: [server]
-      summary: Mark an unpaid order as paid (bank transfer, or Stripe's event never came)
-      description: "Queues the account, once. 409 when the order is not waiting for payment."
+      summary: Mark an unpaid order as paid (bank transfer, cash, or Stripe's event never came)
+      description: "Queues the account, once, and records the payment with its method and reference (ADR-0203). Without a body: a bank transfer of the amount due. 409 when the order is not waiting for payment; 400 when amount_minor is given and is not the amount due."
       operationId: markOrderPaid
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                method: { type: string, enum: [bank, cash, cheque, card, stripe, paypal, other], description: "bank when left out" }
+                reference: { type: string, maxLength: 100 }
+                note: { type: string, maxLength: 500 }
+                amount_minor: { type: integer, format: int64, description: "What arrived, as a check: must be the amount due. 0 or left out: no check." }
       responses:
         "204": { description: Queued. }
         "403": { $ref: "#/components/responses/Problem" }
@@ -2792,13 +2804,13 @@ paths:
     post:
       tags: [server]
       summary: Refund an order's payment in full
-      description: "ADR-0134, ADR-0171. Returns the payment of this order to the card (Stripe) or to PayPal, or with to_credit to the account's credit (one refund per order). Credit used on the order always goes back to credit. It does not change the account or its subscription. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed."
+      description: "ADR-0134, ADR-0171, ADR-0203. Gives back the whole of what is left of this order, or amount_minor of it: to the card (Stripe) or to PayPal first, up to what came from there, the rest to the account's credit; with to_credit all of it to credit. An order can be refunded in several parts. It does not change the account or its subscription. 400 when amount_minor is more than is left. 409 not_refundable when nothing was paid or no Stripe or PayPal payment is recorded (refund such an order to credit), already_refunded, refund_failed, refund_raced."
       operationId: refundOrder
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
         required: false
-        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { to_credit: { type: boolean } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { to_credit: { type: boolean }, amount_minor: { type: integer, format: int64, description: "0 or left out: all that is left." }, note: { type: string, maxLength: 500 } } } } }
       responses:
         "204": { description: Refunded. }
         "403": { $ref: "#/components/responses/Problem" }
@@ -11166,6 +11178,20 @@ components:
             lines: { type: array, items: { type: object, required: [description, amount_minor], properties: { description: { type: string }, amount_minor: { type: integer, format: int64 } } } }
             methods: { type: array, items: { type: string, enum: [stripe, paypal, bank] }, description: "How it can be paid now; empty unless awaiting payment." }
             bank_instructions: { type: string }
+            refunded_minor: { type: integer, format: int64 }
+            payments: { type: array, items: { $ref: "#/components/schemas/StorePayment" }, description: "How it was paid, and each refund, the oldest first." }
+    StorePayment:
+      type: object
+      required: [id, kind, method, amount_minor, currency, reference, note, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [payment, refund] }
+        method: { type: string, description: "stripe, paypal, bank, cash, cheque, card, other, credit, free" }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        reference: { type: string }
+        note: { type: string }
+        created_at: { type: string }
     StoreCredit:
       type: object
       required: [balance, entries]
@@ -11302,7 +11328,8 @@ components:
         account_id: { type: string }
         created_at: { type: string, format: date-time }
         paid_at: { type: string, format: date-time }
-        refunded: { type: boolean }
+        refunded: { type: boolean, description: "All of it was refunded." }
+        refunded_minor: { type: integer, format: int64, description: "What went back so far, whole or in parts." }
         disputed: { type: boolean, description: "The customer disputed the payment with their bank (seen from Stripe's signed event)." }
     BillingSettings:
       type: object

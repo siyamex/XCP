@@ -27,6 +27,7 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/validate"
 )
 
 const whsec = "whsec_testsecret"
@@ -324,11 +325,11 @@ func TestTakenNameNeedsAttentionThenRetry(t *testing.T) {
 	r.configure()
 	o := r.order("PBIG", "dave")
 	r.accts.fail = apperr.NewConflict("domain_taken", "another account already uses this domain")
-	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID); err != nil {
+	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID, MarkPaidInput{}); err != nil {
 		t.Fatal(err)
 	}
 	r.waitStatus(o.ID, NeedsAttention)
-	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID); err == nil {
+	if err := r.s.MarkPaid(context.Background(), auth.Client{}, r.admin, o.ID, MarkPaidInput{}); err == nil {
 		t.Fatal("a second mark-as-paid was accepted")
 	}
 	r.accts.mu.Lock()
@@ -433,7 +434,7 @@ func TestBankTransferOnlyStore(t *testing.T) {
 	if err != nil || len(inv.Methods) != 1 || inv.Methods[0] != "bank" || inv.BankInstructions != "IBAN DE00 1234" {
 		t.Fatalf("%+v %v", inv, err)
 	}
-	if err := r.s.MarkPaid(ctx, auth.Client{}, r.admin, res.ID); err != nil {
+	if err := r.s.MarkPaid(ctx, auth.Client{}, r.admin, res.ID, MarkPaidInput{}); err != nil {
 		t.Fatal(err)
 	}
 	r.waitStatus(res.ID, "active")
@@ -789,7 +790,7 @@ func TestRefund(t *testing.T) {
 	if err := r.s.Refund(ctx, c, r.admin, o.ID, RefundInput{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.refunds) != 1 || r.refunds[0] != "pi_123|refund-"+o.ID {
+	if len(r.refunds) != 1 || r.refunds[0] != "pi_123|refund-"+o.ID+"-1" {
 		t.Fatalf("refund calls: %v", r.refunds)
 	}
 	var cf *apperr.Conflict
@@ -1225,6 +1226,33 @@ func TestSummary(t *testing.T) {
 	if sm.ActiveSubscriptions != 2 || sm.NeedsAttention != 1 || sm.DueSoon != 0 || sm.SuspendedSubs != 0 || sm.AwaitingRegistration != 0 {
 		t.Fatalf("%+v", sm)
 	}
+	// A part refund to the card takes off revenue; one to credit keeps the money in the store as credit (B2, ADR-0203).
+	if err := r.s.Refund(ctx, c, r.admin, a.ID, RefundInput{AmountMinor: 100, Note: "a week unused"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.Refund(ctx, c, r.admin, a.ID, RefundInput{AmountMinor: 50, ToCredit: true}); err != nil {
+		t.Fatal(err)
+	}
+	var bad *validate.Error
+	if err := r.s.Refund(ctx, c, r.admin, a.ID, RefundInput{AmountMinor: 351}); !errors.As(err, &bad) {
+		t.Fatalf("more than is left was refunded: %v", err)
+	}
+	if sm, _ := r.s.Summary(ctx, r.admin); len(sm.Revenue) != 1 || sm.Revenue[0].AmountMinor != 400 || sm.RevenueThisMonth[0].AmountMinor != 400 {
+		t.Fatalf("part refunds: %+v", sm.Revenue)
+	}
+	ps, err := paymentsOf(ctx, r.db.R, a.ID)
+	if err != nil || len(ps) != 3 || ps[0].Kind != payIn || ps[0].Reference != "pi_0" || ps[1].Method != "stripe" || ps[1].AmountMinor != 100 || ps[1].Note != "a week unused" || ps[2].Method != "credit" || ps[2].AmountMinor != 50 {
+		t.Fatalf("%+v %v", ps, err)
+	}
+	if len(r.refunds) != 2 || r.refunds[1] != "pi_0|refund-"+a.ID+"-1" {
+		t.Fatalf("refund calls: %v", r.refunds)
+	}
+	os, _ := r.s.Orders(ctx, r.admin)
+	for _, o := range os {
+		if o.ID == a.ID && o.Refunded {
+			t.Fatal("a part refund marked the order refunded")
+		}
+	}
 }
 
 func TestStorePageWords(t *testing.T) {
@@ -1303,7 +1331,7 @@ func TestStripeRefundAndDisputeEvents(t *testing.T) {
 	if r.s.Refund(ctx, auth.Client{}, r.admin, a.ID, RefundInput{}) == nil {
 		t.Fatal("refunded again")
 	}
-	// a partial refund is only noted
+	// a partial refund is noted and recorded, once
 	if err := r.hook(charge("evt_c2", "charge.refunded", "pi_b", `,"amount_refunded":200,"refunded":false`)); err != nil {
 		t.Fatal(err)
 	}
@@ -1317,7 +1345,7 @@ func TestStripeRefundAndDisputeEvents(t *testing.T) {
 	if o := view(d.ID); !o.Disputed || !strings.Contains(o.Detail, "fraudulent") || o.Status != Active {
 		t.Fatalf("%+v", o)
 	}
-	if sm, _ := r.s.Summary(ctx, r.admin); sm.Disputes != 1 || len(sm.Revenue) != 1 || sm.Revenue[0].AmountMinor != 1000 {
+	if sm, _ := r.s.Summary(ctx, r.admin); sm.Disputes != 1 || len(sm.Revenue) != 1 || sm.Revenue[0].AmountMinor != 800 { // 3 × 500, less the full and the part refund
 		t.Fatalf("%+v", sm)
 	}
 	// a payment that is not ours, one with no intent, and a bad signature change nothing
@@ -1359,5 +1387,33 @@ func TestClearDispute(t *testing.T) {
 	os, _ := r.s.Orders(ctx, r.admin)
 	if os[0].Disputed || os[0].Detail != "" || os[0].Status != Active {
 		t.Fatalf("%+v", os[0])
+	}
+}
+
+// B6: marking an invoice paid by hand records how the money came, and only for the whole amount.
+func TestMarkPaidRecordsPayment(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	o := r.order("PBIG", "mia")
+	var bad *validate.Error
+	for _, in := range []MarkPaidInput{{Method: "barter"}, {AmountMinor: 499}, {Reference: strings.Repeat("r", 101)}} {
+		if err := r.s.MarkPaid(ctx, c, r.admin, o.ID, in); !errors.As(err, &bad) {
+			t.Fatalf("%+v: %v", in, err)
+		}
+	}
+	if err := r.s.MarkPaid(ctx, c, r.admin, o.ID, MarkPaidInput{Method: "cash", Reference: " R-42 ", Note: "at the shop", AmountMinor: 500}); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := r.s.Invoice(ctx, o.ID)
+	if err != nil || len(inv.Payments) != 1 {
+		t.Fatalf("%+v %v", inv.Payments, err)
+	}
+	if p := inv.Payments[0]; p.Kind != payIn || p.Method != "cash" || p.Reference != "R-42" || p.Note != "at the shop" || p.AmountMinor != 500 || inv.Method != "cash" {
+		t.Fatalf("%+v %s", p, inv.Method)
+	}
+	var by string
+	if err := r.db.R.QueryRowContext(ctx, `SELECT created_by FROM payments WHERE order_id = ?`, o.ID).Scan(&by); err != nil || by != "ADM" {
+		t.Fatal(by, err)
 	}
 }

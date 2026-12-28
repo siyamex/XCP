@@ -245,17 +245,20 @@ func (s *Service) CapturePayPal(ctx context.Context, c auth.Client, orderID stri
 }
 
 // refundPayPal gives a PayPal capture back in full.
-func (s *Service) refundPayPal(ctx context.Context, captureID, orderID string) error {
+// refundPayPal gives amount back to the buyer's PayPal; idem keeps a retried request from refunding twice. It returns PayPal's refund id.
+func (s *Service) refundPayPal(ctx context.Context, captureID string, amount int64, cur, idem string) (string, error) {
 	var out struct {
+		ID     string `json:"id"`
 		Status string `json:"status"`
 	}
-	if err := s.paypalCall(ctx, http.MethodPost, "/v2/payments/captures/"+url.PathEscape(captureID)+"/refund", "refund-"+orderID, map[string]any{}, &out); err != nil {
-		return err
+	body := map[string]any{"amount": map[string]string{"currency_code": strings.ToUpper(cur), "value": paypalValue(amount, cur)}}
+	if err := s.paypalCall(ctx, http.MethodPost, "/v2/payments/captures/"+url.PathEscape(captureID)+"/refund", idem, body, &out); err != nil {
+		return "", err
 	}
 	if out.Status != "COMPLETED" && out.Status != "PENDING" {
-		return fmt.Errorf("PayPal refund is %s", out.Status)
+		return "", fmt.Errorf("PayPal refund is %s", out.Status)
 	}
-	return nil
+	return out.ID, nil
 }
 
 func truncate(s string, n int) string {

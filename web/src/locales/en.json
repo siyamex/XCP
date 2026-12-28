@@ -2368,7 +2368,6 @@
     "removeStripe": "Remove the Stripe keys",
     "confirmRemoveStripe": "Stop taking cards through Stripe? Unpaid invoices can still be paid by PayPal or bank transfer if those are set up.",
     "retry": "Try again",
-    "confirmPaid": "Mark the order of {{email}} as paid and make the account?",
     "confirmRetry": "Try this order again? It counts as paid, so check Stripe first.",
     "noOrders": "No orders yet."
   },
@@ -2447,7 +2446,7 @@
     "holder": "Who holds the domain",
     "holderHelp": "The domain is registered in this name. Registrars need the name, street address, city, postcode, country and a phone number.",
     "holderPhone": "Phone, like +1.5555551234",
-    "detailsHelp": "A company with a valid EU VAT number in another EU country pays no VAT here (reverse charge). You can add or change these later under My plan.",
+    "detailsHelp": "A company in another EU country pays no VAT here (reverse charge) once its VAT number is confirmed by the EU's VIES service; until then VAT is charged. You can add or change these later under My plan.",
     "discount": "Coupon: {{amount}} off"
   },
   "mofh": {
@@ -3822,8 +3821,15 @@
       "paypal": "PayPal",
       "bank": "bank transfer",
       "credit": "account credit",
-      "free": "nothing to pay"
+      "free": "nothing to pay",
+      "cash": "cash",
+      "cheque": "cheque",
+      "card": "card (in person)",
+      "other": "other"
     },
+    "payments": "Payments",
+    "paymentKinds": { "payment": "Paid", "refund": "Refunded" },
+    "partRefunded": "{{amount}} refunded so far.",
     "payCard": "Pay {{price}} by card",
     "payPayPal": "Pay with PayPal",
     "bank": "Bank transfer",
@@ -3842,7 +3848,7 @@
   },
   "profile": {
     "title": "Details on your invoices",
-    "help": "Shown on every new invoice. A company with an EU VAT number in another EU country pays no VAT (reverse charge).",
+    "help": "Shown on every new invoice. A company in another EU country pays no VAT (reverse charge) once the EU's VIES service confirms its VAT number.",
     "name": "Name",
     "company": "Company",
     "address": "Address",
@@ -3959,7 +3965,7 @@
     "moreTitle": "Tax, invoices, PayPal, registrar and affiliates",
     "moreTitleReseller": "Tax, invoices and PayPal",
     "tax": "Tax",
-    "taxHelp": "One rate per country (two letters), or * for everyone else. Prices include the tax unless you tick the box. With your own country set, a company from another EU country with a VAT number pays no VAT (reverse charge).",
+    "taxHelp": "One rate per country (two letters), or * for everyone else. Prices include the tax unless you tick the box. With your own country set, a company from another EU country pays no VAT (reverse charge) when the EU's VIES service confirms its VAT number; if VIES cannot be reached, VAT is charged.",
     "exclusive": "Add tax on top of prices",
     "homeCountry": "Your country",
     "reverseCharge": "EU reverse charge",
@@ -4012,7 +4018,19 @@
     "confirmCancelInvoice": "Cancel this invoice of {{email}}? Any credit used on it goes back to the account.",
     "refundCredit": "Refund to credit",
     "confirmRefundCredit": "Give {{amount}} back to {{email}} as account credit, not to the card?",
-    "accountBilling": "Billing"
+    "accountBilling": "Billing",
+    "paidHow": "Paid by",
+    "reference": "Reference",
+    "referenceHelp": "Bank reference, cheque number",
+    "note": "Note",
+    "recordPayment": "Record {{amount}} as paid",
+    "payHelp": "The invoice is paid in full. The account is made or renewed once this is saved.",
+    "refundAmount": "Amount to give back",
+    "refundHelp": "Up to {{left}} is left to give back. The money goes back the way it came first (card or PayPal); what was paid from credit goes back to credit.",
+    "refundToCredit": "All of it to the account's credit instead",
+    "doRefund": "Give back {{amount}}",
+    "partRefunded": "{{amount}} refunded",
+    "close": "Close"
   },
   "reports": {
     "title": "Reports",
@@ -4031,7 +4049,8 @@
     "net": "Net",
     "tax": "Tax",
     "credit": "From credit",
-    "refunded": "Refunded",
+    "refunded": "Refunded this month",
+    "refundsNote": "A refund is taken off in the month it is made, never from the month of the sale, so a month's figures do not change once it is over. The CSV has a line of its own for each refund.",
     "none": "No invoices paid in this time.",
     "taxTitle": "Tax by country (for your tax return)",
     "country": "Country",

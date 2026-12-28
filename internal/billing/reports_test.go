@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/store"
 )
 
 func TestReportAndCSV(t *testing.T) {
@@ -77,5 +78,41 @@ func TestReportAndCSV(t *testing.T) {
 		if want := map[bool]int{true: 1, false: 0}[cancel]; err != nil || rep.Services[0].Cancelled != want {
 			t.Fatalf("cancelled %v: %+v %v", cancel, rep.Services, err)
 		}
+	}
+
+	// B3: the invoice was paid last month and is refunded now. Last month stays as it was; the refund is taken off this month.
+	lastMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 3)
+	if _, err := r.db.W.ExecContext(ctx, `UPDATE orders SET paid_at = ? WHERE id = ?`, store.FormatTime(lastMonth), inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	before, _ := r.s.Report(ctx, r.admin, monthStart.AddDate(0, -1, 0), monthStart)
+	// in two halves, the tax of each in proportion (ADR-0203)
+	for _, amt := range []int64{595, 0} {
+		if err := r.s.Refund(ctx, c, r.admin, inv.ID, RefundInput{ToCredit: true, AmountMinor: amt}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, _ := r.s.Report(ctx, r.admin, monthStart.AddDate(0, -1, 0), monthStart)
+	if len(after.Months) != 1 || after.Months[0] != before.Months[0] || after.Months[0].TotalMinor != 1190 || len(after.Tax) != len(before.Tax) || after.Tax[0] != before.Tax[0] {
+		t.Fatalf("last month changed: %+v -> %+v", before, after)
+	}
+	cur, _ := r.s.Report(ctx, r.admin, monthStart, to)
+	if len(cur.Months) != 1 || cur.Months[0].TotalMinor != 500-1190 || cur.Months[0].RefundedMinor != 1190 || cur.Months[0].TaxMinor != -190 || cur.Months[0].Invoices != 1 {
+		t.Fatalf("this month: %+v", cur.Months)
+	}
+	buf.Reset()
+	if err := r.s.InvoicesCSV(ctx, r.admin, monthStart, to, &buf); err != nil {
+		t.Fatal(err)
+	}
+	lines, _ = csv.NewReader(&buf).ReadAll()
+	var refunds [][]string
+	for _, l := range lines {
+		if l[2] == "refund" {
+			refunds = append(refunds, l)
+		}
+	}
+	if len(refunds) != 2 || refunds[0][15] != "-5.95" || refunds[0][14] != "-0.95" || refunds[1][15] != "-5.95" || refunds[1][19] != store.FormatTime(lastMonth) || refunds[1][18] != "credit" {
+		t.Fatalf("refund line: %q", lines)
 	}
 }

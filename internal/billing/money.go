@@ -121,6 +121,7 @@ type Profile struct {
 	Country  string `json:"country"` // ISO 3166-1 alpha-2, upper case
 	TaxID    string `json:"tax_id"`  // a VAT or GST number, for businesses
 	Phone    string `json:"phone"`
+	vatOK    bool   // VIES knows TaxID: only then is a reverse charge given (set by chargeFor, never from input)
 }
 
 func cleanProfile(p Profile) (Profile, error) {
@@ -306,7 +307,7 @@ func charge(t Tax, sl Seller, price, discount int64, buyer Profile) Charge {
 			rule = &rules[i]
 		}
 	}
-	if rule != nil && t.ReverseCharge && buyer.TaxID != "" && buyer.Country != t.Country && euCountries[buyer.Country] && euCountries[t.Country] {
+	if rule != nil && reverseChargeCase(t, buyer) && buyer.vatOK {
 		c.ReverseCharge, c.TaxName = true, rule.Name
 		rule = nil
 	}
@@ -355,5 +356,14 @@ func (s *Service) chargeFor(ctx context.Context, price, discount int64, buyer Pr
 	if err != nil {
 		return Charge{}, err
 	}
+	if reverseChargeCase(st.Tax, buyer) {
+		buyer.vatOK = s.vatValid(ctx, buyer.Country, buyer.TaxID)
+	}
 	return charge(st.Tax, st.Seller, price, discount, buyer), nil
+}
+
+// reverseChargeCase is a business in another EU country than the seller's, when the store gives the reverse charge: it does,
+// once VIES confirms the tax ID.
+func reverseChargeCase(t Tax, buyer Profile) bool {
+	return t.ReverseCharge && buyer.TaxID != "" && buyer.Country != t.Country && euCountries[buyer.Country] && euCountries[t.Country]
 }
