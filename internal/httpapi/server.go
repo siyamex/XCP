@@ -297,6 +297,8 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/billing/accounts/{id}/export", access: authed, roles: adminOnly, h: s.exportAccountCustomer},
 		{method: "GET", path: "/api/v1/billing/accounts/{id}/timeline", access: authed, roles: adminOnly, h: s.accountTimeline},
 		{method: "POST", path: "/api/v1/billing/privacy/erase", access: authed, roles: adminOnly, h: s.eraseCustomer},
+		{method: "GET", path: "/api/v1/me/billing/card", access: authed, roles: []string{store.RoleUser}, h: s.getMyCard},
+		{method: "DELETE", path: "/api/v1/me/billing/card", access: authed, roles: []string{store.RoleUser}, h: s.removeMyCard},
 		{method: "GET", path: "/api/v1/me/billing/export", access: authed, roles: []string{store.RoleUser}, h: s.exportMyData},
 		{method: "PUT", path: "/api/v1/me/billing/plan", access: authed, roles: []string{store.RoleUser}, h: s.setMyPlan},
 		{method: "POST", path: "/api/v1/me/billing/cancel", access: authed, roles: []string{store.RoleUser}, h: s.cancelMine},

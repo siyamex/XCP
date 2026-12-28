@@ -517,6 +517,23 @@ func (s *Server) exportAccountCustomer(w http.ResponseWriter, r *http.Request) e
 	return s.exportCustomer(w, r, r.PathValue("id"))
 }
 
+func (s *Server) getMyCard(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.MyCard(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"card": v})
+	return nil
+}
+
+func (s *Server) removeMyCard(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.RemoveMyCard(r.Context(), client(r), principal(r)); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) exportMyData(w http.ResponseWriter, r *http.Request) error {
 	return s.exportCustomer(w, r, principal(r).Login.AccountID)
 }

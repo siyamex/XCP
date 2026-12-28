@@ -28,6 +28,8 @@ type session struct {
 	OrderID, Email, Name, Currency string
 	Amount                         int64
 	Success, Cancel                string
+	Save                           bool   // keep the card for charges made without the customer (ADR-0222)
+	Customer                       string // the Stripe customer to keep it for; "": a new one
 }
 
 // newCheckout asks Stripe for a hosted Checkout page and returns its id and address.
@@ -39,6 +41,15 @@ func newCheckout(ctx context.Context, hc *http.Client, base, key string, s sessi
 		"line_items[0][price_data][currency]":           {s.Currency},
 		"line_items[0][price_data][unit_amount]":        {strconv.FormatInt(s.Amount, 10)},
 		"line_items[0][price_data][product_data][name]": {s.Name},
+	}
+	if s.Save {
+		f.Set("payment_intent_data[setup_future_usage]", "off_session")
+		if s.Customer != "" {
+			f.Del("customer_email") // Stripe takes one or the other
+			f.Set("customer", s.Customer)
+		} else {
+			f.Set("customer_creation", "always")
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/v1/checkout/sessions", strings.NewReader(f.Encode()))
 	if err != nil {

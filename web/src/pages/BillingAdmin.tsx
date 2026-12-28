@@ -84,6 +84,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <Field id="iv-term" label={t("billing2.terminateDays")}><Input id="iv-term" inputMode="numeric" value={iv.terminate_days} onChange={(e) => setInv({ ...iv, terminate_days: num(e.target.value) })} /></Field>
           <Field id="iv-fee" label={t("invoiceEdit.lateFee")}><Input id="iv-fee" inputMode="decimal" placeholder="0" defaultValue={(iv.late_fee_bp ?? 0) / 100 || ""} onChange={(e) => setInv({ ...iv, late_fee_bp: Math.round(parseFloat(e.target.value || "0") * 100) || 0 })} /></Field>
           <Field id="iv-feedays" label={t("invoiceEdit.lateFeeDays")}><Input id="iv-feedays" inputMode="numeric" value={iv.late_fee_days ?? 0} onChange={(e) => setInv({ ...iv, late_fee_days: num(e.target.value) })} /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={!!iv.auto_charge} onChange={(e) => setInv({ ...iv, auto_charge: e.target.checked })} />{t("cards.autoCharge")}</label>
           <p className="text-sm text-slate-500 sm:col-span-3">{t("billing2.invoicingHelp")}</p>
           <div className="sm:col-span-3">
             <Field id="iv-bank" label={t("billing2.bank")}>

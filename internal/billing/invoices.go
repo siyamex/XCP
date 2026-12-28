@@ -27,6 +27,7 @@ type Invoicing struct {
 	Bank          string `json:"bank"`           // bank transfer instructions; empty: no bank transfer
 	LateFeeBP     int    `json:"late_fee_bp"`    // a fee of this part of the invoice (basis points) added once when it is late (ADR-0216); 0: none
 	LateFeeDays   int    `json:"late_fee_days"`  // added this many days after the due date
+	AutoCharge    bool   `json:"auto_charge"`    // Stripe checkouts save the card, and account invoices are charged to it (ADR-0222)
 }
 
 func cleanInvoicing(in Invoicing) (Invoicing, error) {

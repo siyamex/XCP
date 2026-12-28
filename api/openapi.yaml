@@ -2450,6 +2450,41 @@ paths:
       responses:
         "200": { description: The data., content: { application/json: { schema: { type: object } } } }
         "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/card:
+    get:
+      tags: [server]
+      summary: The card the signed-in customer's invoices are charged to
+      description: "ADR-0222. card is null when none is saved."
+      operationId: getMyCard
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The card.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [card]
+                properties:
+                  card:
+                    type: object
+                    nullable: true
+                    required: [brand, last4, exp, since]
+                    properties:
+                      brand: { type: string }
+                      last4: { type: string }
+                      exp: { type: string, description: MM/YYYY }
+                      since: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove the saved card, here and at Stripe
+      operationId: removeMyCard
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /me/billing/renew:
     post:
       tags: [server]
@@ -11870,6 +11905,7 @@ components:
         bank: { type: string, maxLength: 1000, description: "Bank transfer instructions; empty offers no bank transfer." }
         late_fee_bp: { type: integer, minimum: 0, maximum: 5000, description: "ADR-0216. A fee of this part of the invoice (500 = 5%), added once when it is late_fee_days past due; 0 none." }
         late_fee_days: { type: integer, minimum: 0, maximum: 90 }
+        auto_charge: { type: boolean, description: "ADR-0222. Stripe checkouts save the card, and the account's invoices are charged to it on the due date, then 3 and 7 days later." }
     StoreSeller:
       type: object
       additionalProperties: false

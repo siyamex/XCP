@@ -93,6 +93,9 @@ func TestEraseAndRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.waitStatus(first.ID, Active)
+	for n := 0; n == 0; time.Sleep(10 * time.Millisecond) { // the "ready" email is queued just after the order turns active
+		_ = r.db.R.QueryRow(`SELECT COUNT(*) FROM billing_emails`).Scan(&n)
+	}
 	var acc string
 	_ = r.db.R.QueryRow(`SELECT account_id FROM orders WHERE id = ?`, first.ID).Scan(&acc)
 	inv := first

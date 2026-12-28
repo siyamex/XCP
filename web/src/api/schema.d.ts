@@ -2299,6 +2299,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The card the signed-in customer's invoices are charged to
+         * @description ADR-0222. card is null when none is saved.
+         */
+        get: operations["getMyCard"];
+        put?: never;
+        post?: never;
+        /** Remove the saved card, here and at Stripe */
+        delete: operations["removeMyCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/renew": {
         parameters: {
             query?: never;
@@ -11095,6 +11116,8 @@ export interface components {
             /** @description ADR-0216. A fee of this part of the invoice (500 = 5%), added once when it is late_fee_days past due; 0 none. */
             late_fee_bp?: number;
             late_fee_days?: number;
+            /** @description ADR-0222. Stripe checkouts save the card, and the account's invoices are charged to it on the due date, then 3 and 7 days later. */
+            auto_charge?: boolean;
         };
         StoreSeller: {
             name: string;
@@ -18246,6 +18269,56 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getMyCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        card: {
+                            brand: string;
+                            last4: string;
+                            /** @description MM/YYYY */
+                            exp: string;
+                            /** Format: date-time */
+                            since: string;
+                        } | null;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    removeMyCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     renewMine: {

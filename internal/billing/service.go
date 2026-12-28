@@ -918,8 +918,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 // openCheckout makes the Stripe page for an order and remembers its session. On a failure the order stays open with no page when it can
 // still be paid by PayPal or a bank transfer; otherwise it is left for a person.
 func (s *Service) openCheckout(ctx context.Context, key, site, orderID, email, name, currency string, amount int64) (string, error) {
+	save, customer := s.checkoutSaving(ctx, orderID)
 	id, addr, err := newCheckout(ctx, s.hc, s.api, key, session{
-		OrderID: orderID, Email: email, Name: name, Currency: currency, Amount: amount,
+		OrderID: orderID, Email: email, Name: name, Currency: currency, Amount: amount, Save: save, Customer: customer,
 		Success: s.storeLink(ctx, site, "order="+orderID+"&paid=1"), Cancel: s.storeLink(ctx, site, "order="+orderID+"&canceled=1"),
 	})
 	if err != nil {
@@ -1129,6 +1130,12 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 				AmountRefunded    int64  `json:"amount_refunded"`
 				Refunded          bool   `json:"refunded"`
 				Reason            string `json:"reason"`
+				Customer          string `json:"customer"`
+				Status            string `json:"status"`
+				Metadata          struct {
+					OrderID string `json:"order_id"`
+					Auto    string `json:"auto"`
+				} `json:"metadata"`
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -1143,10 +1150,19 @@ func (s *Service) Webhook(ctx context.Context, c auth.Client, body []byte, heade
 				return err
 			}
 			if o.PaymentIntent != "" { // kept so the admin can refund; only an order's own session may set it
-				_, err := s.db.W.ExecContext(ctx, `UPDATE orders SET payment_intent = ? WHERE id = ? AND payment_intent = '' AND stripe_session = ? AND seller_id = ?`, o.PaymentIntent, o.ClientReferenceID, o.ID, sellerOf(ctx))
-				return err
+				r, err := s.db.W.ExecContext(ctx, `UPDATE orders SET payment_intent = ? WHERE id = ? AND payment_intent = '' AND stripe_session = ? AND seller_id = ?`, o.PaymentIntent, o.ClientReferenceID, o.ID, sellerOf(ctx))
+				if err != nil {
+					return err
+				}
+				if n, _ := r.RowsAffected(); n == 1 {
+					s.rememberCard(ctx, o.ClientReferenceID, o.Customer, o.PaymentIntent)
+				}
 			}
 			return nil
+		}
+	case "payment_intent.succeeded": // a charge to a saved card whose answer the daily run did not get (ADR-0222)
+		if o.Metadata.Auto == "1" && o.Metadata.OrderID != "" && o.Status == "succeeded" {
+			return s.chargeSeen(ctx, c, raw.ID, o.Metadata.OrderID, o.ID, o.Amount, o.Currency)
 		}
 	case "checkout.session.async_payment_failed": // a bank debit or transfer that did not go through (ADR-0214)
 		if o.ClientReferenceID != "" {
@@ -1323,6 +1339,7 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 		err = s.accts.ApplyNow(ctx, a.ID)
 	}
 	if err == nil {
+		s.saveCard(ctx, in.OrderID) // the card its checkout saved, now that there is an account to keep it for
 		s.notify(ctx, o.Email, "hosting_ready", kv("invoice_id", in.OrderID, "package", o.PackageName, "domain", o.Domain, "username", o.Username), "Your hosting is ready", "Your "+o.PackageName+" hosting for "+o.Domain+" is ready.\n\nSign in to the control panel with the username "+o.Username+" and the password you chose when you ordered.\n"+s.renewHint(ctx, o.Cycle))
 	}
 	return map[string]string{"account_id": a.ID}, err

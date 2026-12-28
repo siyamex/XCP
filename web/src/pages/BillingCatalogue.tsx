@@ -99,6 +99,25 @@ function downloadJSON(name: string, data: unknown) {
   URL.revokeObjectURL(a.href);
 }
 
+/** The card the customer's invoices are charged to, which they can remove (ADR-0222). */
+export function MyCardCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["my-card"], queryFn: () => unwrap(api.GET("/me/billing/card")) });
+  const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/me/billing/card")), onSuccess: () => qc.invalidateQueries({ queryKey: ["my-card"] }) });
+  const card = q.data?.card;
+  if (!card) return null;
+  return (
+    <Card className="space-y-2">
+      <CardTitle>{t("cards.title")}</CardTitle>
+      <p className="text-sm">{t("cards.card", { brand: card.brand.toUpperCase(), last4: card.last4, exp: card.exp })}</p>
+      <p className="text-sm text-slate-500">{t("cards.help")}</p>
+      <ErrorAlert error={remove.error} />
+      <Button variant="ghost" disabled={remove.isPending} onClick={() => window.confirm(t("cards.confirm")) && remove.mutate()}>{t("cards.remove")}</Button>
+    </Card>
+  );
+}
+
 /** The customer takes a copy of everything the store holds about them (ADR-0217). */
 export function MyDataCard() {
   const { t } = useTranslation();

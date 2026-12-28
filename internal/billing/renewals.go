@@ -459,6 +459,10 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 		}
 		issued += domains
 	}
+	charged, err := s.autoCharge(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.R.QueryContext(ctx, `SELECT account_id FROM subscriptions WHERE state = 'active' AND seller_id = ? AND paid_until < CASE cancelled WHEN 1 THEN ? ELSE ? END`, sellerOf(ctx), store.FormatTime(s.now()), store.FormatTime(s.now().AddDate(0, 0, -inv.GraceDays)))
 	if err != nil {
 		return nil, err
@@ -534,7 +538,7 @@ func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed, "late_fees": fees, "anonymised": retired}, nil
+	return map[string]int{"issued": issued, "suspended": done, "suspend_failed": failed, "reminded": reminded + nudged, "removed": removed, "late_fees": fees, "anonymised": retired, "charged": charged}, nil
 }
 
 // renewHint is the sentence about renewing in an email; "" for a package that is paid once.

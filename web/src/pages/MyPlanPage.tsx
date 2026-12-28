@@ -9,7 +9,7 @@ import { MyDomainsCard } from "../components/Nameservers";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
-import { MyDataCard } from "./BillingCatalogue";
+import { MyCardCard, MyDataCard } from "./BillingCatalogue";
 
 /** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
 function useStoreTail() {
@@ -68,6 +68,7 @@ export function MyPlanPage() {
       {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
       <MailPrefsCard />
+      {s && <MyCardCard />}
       {(s || receipts.length > 0) && <MyDataCard />}
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">

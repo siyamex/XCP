@@ -2462,6 +2462,14 @@
     "new": "New",
     "still": "Still renewing"
   },
+  "cards": {
+    "title": "Saved card",
+    "card": "{{brand}} ending {{last4}}, expires {{exp}}",
+    "help": "Your invoices are charged to this card on their due date. If a payment fails we email you and try again 3 and 7 days later.",
+    "remove": "Remove card",
+    "confirm": "Remove this card? Your invoices will then be paid by hand.",
+    "autoCharge": "Save customers' cards at Stripe checkout and charge their invoices on the due date (retried 3 and 7 days later)"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

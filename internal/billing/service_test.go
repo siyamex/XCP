@@ -126,6 +126,9 @@ func (f *fakeAccts) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f
 
 type rig struct {
 	sessions string // what Stripe lists as checkouts
+	charges  []map[string][]string
+	detached []string
+	decline  bool // the saved card is declined
 	t        *testing.T
 	s        *Service
 	db       *store.DB
@@ -165,8 +168,26 @@ func newRig(t *testing.T) *rig {
 	r := &rig{t: t, db: db, accts: &fakeAccts{}, admin: &auth.Principal{Login: &store.Login{ID: "ADM", Role: store.RoleAdmin}, Session: &store.Session{}}}
 	r.stripe = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		_ = req.ParseForm()
-		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || (req.URL.Path != "/v1/checkout/sessions" && req.URL.Path != "/v1/refunds") {
+		if u, _, _ := req.BasicAuth(); u != "sk_test_abc" || (req.URL.Path != "/v1/checkout/sessions" && req.URL.Path != "/v1/refunds" && !strings.HasPrefix(req.URL.Path, "/v1/payment_")) {
 			http.Error(w, `{"error":{"message":"no"}}`, http.StatusUnauthorized)
+			return
+		}
+		if strings.HasPrefix(req.URL.Path, "/v1/payment_") { // saved cards (ADR-0222)
+			switch {
+			case req.Method == http.MethodGet: // the payment of a checkout, with its card
+				fmt.Fprint(w, `{"id":"pi_1","payment_method":{"id":"pm_1","card":{"brand":"visa","last4":"4242","exp_month":4,"exp_year":2030}}}`)
+			case strings.HasSuffix(req.URL.Path, "/detach"):
+				r.detached = append(r.detached, req.URL.Path)
+				fmt.Fprint(w, `{"id":"pm_1"}`)
+			default:
+				r.charges = append(r.charges, req.PostForm)
+				r.idem = append(r.idem, req.Header.Get("Idempotency-Key"))
+				if r.decline {
+					http.Error(w, `{"error":{"type":"card_error","code":"card_declined","message":"Your card was declined."}}`, http.StatusPaymentRequired)
+					return
+				}
+				fmt.Fprintf(w, `{"id":"pi_auto%d","status":"succeeded"}`, len(r.charges))
+			}
 			return
 		}
 		if req.Method == http.MethodGet { // the list of checkouts, for reconciliation (ADR-0218)
