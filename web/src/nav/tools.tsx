@@ -292,6 +292,7 @@ const staffPageAreas: Record<string, string> = {
   "/accounts": "accounts", "/accounts/new": "accounts", "/packages": "accounts", "/feature-lists": "accounts", "/usage": "accounts",
   "/dns": "dns", "/dns/settings": "dns", "/email": "mail", "/databases": "databases",
   "/services": "monitoring", "/jobs": "monitoring", "/audit": "monitoring", "/account/security": "",
+  "/billing": "billing",
 };
 
 /** Whether a staff login with these areas has a page. */

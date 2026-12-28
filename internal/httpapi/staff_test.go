@@ -38,6 +38,14 @@ func TestStaffMay(t *testing.T) {
 		{all, "PUT", "/api/v1/server/dns", false},
 		{all, "POST", "/api/v1/server/dns/bulk-ttl", false},
 		{only("monitoring"), "GET", "/api/v1/server/status", true},
+		// ADR-0208: billing per action.
+		{only("billing"), "POST", "/api/v1/billing/orders/{id}/paid", true},
+		{only("billing"), "POST", "/api/v1/billing/orders/{id}/refund", false},
+		{only("billing"), "PUT", "/api/v1/billing/settings", false},
+		{only("billing_refunds"), "POST", "/api/v1/billing/orders/{id}/refund", true},
+		{only("billing_refunds"), "GET", "/api/v1/billing/orders", false},
+		{only("billing_settings"), "PUT", "/api/v1/billing/prices/{id}", true},
+		{only("billing_settings"), "POST", "/api/v1/billing/accounts/{id}/credit", false},
 		{only("monitoring"), "POST", "/api/v1/server/jobs/{id}/cancel", false}, // reading only
 		{only("monitoring"), "POST", "/api/v1/server/services/{id}/{action}", false},
 		{only("monitoring"), "GET", "/api/v1/audit", true},

@@ -20,10 +20,14 @@ const (
 	StaffMail       = "mail"       // the mail server's queue, deliveries, holds, statistics, troubleshooter
 	StaffDatabases  = "databases"  // MariaDB connections, slow queries, the database map
 	StaffMonitoring = "monitoring" // status, metrics, services, jobs and the audit log: reading only
+	// Billing, per action (ADR-0208): the desk that raises and records invoices, giving money back, and setting the store up.
+	StaffBilling        = "billing"          // orders, invoices, subscriptions and reports: read; raise, cancel and mark invoices paid
+	StaffBillingRefunds = "billing_refunds"  // refunds, account credit and affiliate payouts: money going out
+	StaffBillingStore   = "billing_settings" // prices, add-ons, coupons, domain prices, subscriptions' dates and the store's settings
 )
 
 // StaffAreaList is every area, in the order the page shows them.
-var StaffAreaList = []string{StaffAccounts, StaffDNS, StaffMail, StaffDatabases, StaffMonitoring}
+var StaffAreaList = []string{StaffAccounts, StaffDNS, StaffMail, StaffDatabases, StaffMonitoring, StaffBilling, StaffBillingRefunds, StaffBillingStore}
 
 // staffRoutes are the routes of a single method and path in an area. What is
 // not here and not in staffPrefixes is closed: terminating accounts,
@@ -83,6 +87,43 @@ var staffRoutes = map[string]string{
 	"GET /api/v1/server/mysql/slow-log":                          StaffDatabases,
 	"GET /api/v1/server/mysql/map":                               StaffDatabases,
 	"GET /api/v1/server/mysql/settings":                          StaffDatabases,
+	// Billing (ADR-0208).
+	"GET /api/v1/billing/summary":                      StaffBilling,
+	"GET /api/v1/billing/orders":                       StaffBilling,
+	"POST /api/v1/billing/invoices":                    StaffBilling,
+	"POST /api/v1/billing/orders/{id}/paid":            StaffBilling,
+	"POST /api/v1/billing/orders/{id}/cancel":          StaffBilling,
+	"POST /api/v1/billing/orders/{id}/retry":           StaffBilling,
+	"POST /api/v1/billing/orders/{id}/registered":      StaffBilling,
+	"POST /api/v1/billing/orders/{id}/dispute-cleared": StaffBilling,
+	"GET /api/v1/billing/subscriptions":                StaffBilling,
+	"GET /api/v1/billing/report":                       StaffBilling,
+	"GET /api/v1/billing/invoices.csv":                 StaffBilling,
+	"GET /api/v1/billing/domain-registrations":         StaffBilling,
+	"GET /api/v1/billing/accounts/{id}/addons":         StaffBilling,
+	"GET /api/v1/billing/accounts/{id}/credit":         StaffBilling,
+	"GET /api/v1/billing/accounts/{id}/profile":        StaffBilling,
+	"PUT /api/v1/billing/accounts/{id}/profile":        StaffBilling,
+	"GET /api/v1/billing/prices":                       StaffBilling,
+	"GET /api/v1/billing/addons":                       StaffBilling,
+	"GET /api/v1/billing/coupons":                      StaffBilling,
+	"GET /api/v1/billing/domain-prices":                StaffBilling,
+	"POST /api/v1/billing/orders/{id}/refund":          StaffBillingRefunds,
+	"POST /api/v1/billing/accounts/{id}/credit":        StaffBillingRefunds,
+	"GET /api/v1/billing/affiliates":                   StaffBillingRefunds,
+	"POST /api/v1/billing/affiliates/{id}/payout":      StaffBillingRefunds,
+	"PUT /api/v1/billing/prices/{id}":                  StaffBillingStore,
+	"POST /api/v1/billing/addons":                      StaffBillingStore,
+	"PUT /api/v1/billing/addons/{id}":                  StaffBillingStore,
+	"DELETE /api/v1/billing/addons/{id}":               StaffBillingStore,
+	"PUT /api/v1/billing/coupons/{code}":               StaffBillingStore,
+	"DELETE /api/v1/billing/coupons/{code}":            StaffBillingStore,
+	"PUT /api/v1/billing/domain-prices/{tld}":          StaffBillingStore,
+	"DELETE /api/v1/billing/domain-prices/{tld}":       StaffBillingStore,
+	"GET /api/v1/billing/settings":                     StaffBillingStore,
+	"PUT /api/v1/billing/settings":                     StaffBillingStore,
+	"PUT /api/v1/billing/subscriptions/{id}":           StaffBillingStore,
+	"DELETE /api/v1/billing/subscriptions/{id}":        StaffBillingStore,
 }
 
 // staffPrefixes are whole families of routes (every method) in an area: the

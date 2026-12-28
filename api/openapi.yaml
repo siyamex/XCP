@@ -11729,7 +11729,7 @@ components:
         id: { type: string }
         username: { type: string }
         email: { type: string }
-        areas: { type: array, items: { type: string, enum: [accounts, dns, mail, databases, monitoring] } }
+        areas: { type: array, items: { type: string, enum: [accounts, dns, mail, databases, monitoring, billing, billing_refunds, billing_settings] } }
         active: { type: boolean }
         totp: { type: boolean }
         must_change_password: { type: boolean }

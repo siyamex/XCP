@@ -1641,13 +1641,16 @@
     "title": "Staff logins",
     "intro": "Staff are admins that can use only some areas of this panel, for support and operations people who should not see or change everything. A staff login cannot make other staff, sign in as a customer, terminate accounts, change the server's settings, firewall, certificates or backups, or open a terminal.",
     "areasTitle": "The areas",
-    "areas": { "accounts": "Support desk", "dns": "DNS", "mail": "Mail", "databases": "Databases", "monitoring": "Monitoring" },
+    "areas": { "accounts": "Support desk", "dns": "DNS", "mail": "Mail", "databases": "Databases", "monitoring": "Monitoring", "billing": "Billing", "billing_refunds": "Refunds and credit", "billing_settings": "Store settings" },
     "areaHelp": {
       "accounts": "customers: see, create and change them, suspend and unsuspend, set passwords, sign-in help, notes; packages to choose from",
       "dns": "DNS zones and records, and the server's DNS check",
       "mail": "the mail queue, track delivery, holds, statistics, the troubleshooter and the repair of mailbox permissions",
       "databases": "MariaDB connections, ending slow queries, the slow query log and the database map",
-      "monitoring": "status, services, jobs, the audit log and other pages, for reading only"
+      "monitoring": "status, services, jobs, the audit log and other pages, for reading only",
+      "billing": "orders, invoices, customers' subscriptions and reports: see them, raise and cancel invoices, record payments",
+      "billing_refunds": "with Billing: give money back, add or take account credit, pay affiliates",
+      "billing_settings": "with Billing: prices, add-ons, coupons, domain prices, subscription dates and the store's settings"
     },
     "none": "No staff yet.",
     "add": "Add a staff login",

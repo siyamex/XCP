@@ -10742,7 +10742,7 @@ export interface components {
             id: string;
             username: string;
             email: string;
-            areas: ("accounts" | "dns" | "mail" | "databases" | "monitoring")[];
+            areas: ("accounts" | "dns" | "mail" | "databases" | "monitoring" | "billing" | "billing_refunds" | "billing_settings")[];
             active: boolean;
             totp: boolean;
             must_change_password: boolean;

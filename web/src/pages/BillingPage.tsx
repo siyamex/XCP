@@ -26,7 +26,8 @@ export function BillingPage() {
   const { t } = useTranslation();
   const sq = useStoreQuery();
   const admin = !sq;
-  const tabs = admin ? TABS : TABS.filter((k) => k !== "domains" && k !== "reports");
+  const staff = useMe().data?.staff_areas; // a staff login without the store's settings area does not get that tab (ADR-0208)
+  const tabs = (admin ? TABS : TABS.filter((k) => k !== "domains" && k !== "reports")).filter((k) => k !== "settings" || !staff || staff.includes("billing_settings"));
   const [tab, setTab] = useState<Tab>(() => tabs.find((k) => window.location.hash === `#${k}`) ?? "orders");
   const choose = (k: Tab) => { setTab(k); window.history.replaceState(null, "", `#${k}`); };
   return (
