@@ -138,3 +138,28 @@ func (s *Server) putWebFront(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, v)
 	return nil
 }
+
+// getSchedules lists the scheduled jobs and when they run (ADR-0232).
+func (s *Server) getSchedules(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Settings.Schedules(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
+func (s *Server) putSchedule(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Spec string `json:"spec"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Settings.SetSchedule(r.Context(), client(r), principal(r), r.PathValue("kind"), in.Spec)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}

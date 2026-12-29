@@ -11,6 +11,7 @@ import { HooksCard } from "./HooksCard";
 import { LanguagesCard } from "./LanguagesCard";
 import { LogRotationCard } from "./LogRotationCard";
 import { WebServerCard } from "./WebServerCard";
+import { SchedulesCard } from "./SchedulesCard";
 import { fmtDateTime } from "../lib/format";
 
 type Setup = components["schemas"]["ServerSetup"];
@@ -35,6 +36,7 @@ export function SettingsPage() {
       <HooksCard />
       <LanguagesCard />
       <LogRotationCard />
+      <SchedulesCard />
       <UpdatesCard />
       <PowerCard />
     </div>

@@ -530,6 +530,9 @@ func serve(args []string) error {
 	if err := dnsprov.Schedule(sched); err != nil {
 		return err
 	}
+	if err := setts.UseScheduler(ctx, sched); err != nil {
+		a.Log.Warn("saved job schedules not all applied", "err", err)
+	}
 	go sched.Run(ctx)
 	// Catch up at once: zones may wait for a DNS server that is there now.
 	if _, err := queue.Enqueue(ctx, zones.JobSync, struct{}{}, jobs.EnqueueOptions{

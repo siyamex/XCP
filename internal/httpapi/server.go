@@ -870,6 +870,8 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/server/postgresql", access: authed, roles: adminOnly, h: s.putPostgreSQL},
 		{method: "PUT", path: "/api/v1/dns/zones/{id}/dnssec", access: authed, h: s.putDNSSEC},
 		{method: "PUT", path: "/api/v1/server/web/front", access: authed, roles: adminOnly, h: s.putWebFront},
+		{method: "GET", path: "/api/v1/server/schedules", access: authed, roles: adminOnly, h: s.getSchedules},
+		{method: "PUT", path: "/api/v1/server/schedules/{kind}", access: authed, roles: adminOnly, h: s.putSchedule},
 		{method: "GET", path: "/api/v1/server/web/include", access: authed, roles: adminOnly, h: s.getGlobalInclude},
 		{method: "PUT", path: "/api/v1/server/web/include", access: authed, roles: adminOnly, h: s.putGlobalInclude},
 		{method: "GET", path: "/api/v1/accounts/{id}/web-include", access: authed, roles: adminOnly, h: s.getInclude(store.IncludeAccount)},

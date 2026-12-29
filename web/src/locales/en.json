@@ -2580,6 +2580,14 @@
     "fieldLabel": "Label",
     "addField": "Add a field"
   },
+  "schedules": {
+    "title": "Scheduled jobs",
+    "help": "When the panel's own jobs run: five cron fields in UTC (minute, hour, day, month, weekday), such as 30 2 * * * for 02:30 every day. Type off to stop a job. A change applies at once.",
+    "job": "Job",
+    "runs": "Runs at",
+    "default": "Built in: {{spec}}",
+    "reset": "Use built-in"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

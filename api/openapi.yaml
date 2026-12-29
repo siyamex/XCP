@@ -6621,6 +6621,32 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/schedules:
+    get:
+      tags: [system]
+      summary: The scheduled jobs and when they run
+      description: "Admins only (ADR-0232). Each job's built-in run times and the ones in force, five cron fields in UTC."
+      operationId: getSchedules
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The jobs., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [kind, default, spec], properties: { kind: { type: string }, default: { type: string }, spec: { type: string, description: "Five cron fields in UTC, or off." } } } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /server/schedules/{kind}:
+    put:
+      tags: [system]
+      summary: Change when a scheduled job runs
+      description: "spec is five cron fields in UTC, off to stop it, or empty for its built-in run times. It applies at once and after restarts."
+      operationId: putSchedule
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: kind, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [spec], properties: { spec: { type: string, maxLength: 100 } } } } } }
+      responses:
+        "200": { description: The jobs., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [kind, default, spec], properties: { kind: { type: string }, default: { type: string }, spec: { type: string, description: "Five cron fields in UTC, or off." } } } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/web/include:
     get:
       tags: [system]

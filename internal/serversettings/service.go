@@ -19,6 +19,7 @@ import (
 	"github.com/siyamex/XCP/internal/apperr"
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/ssl"
 	"github.com/siyamex/XCP/internal/store"
@@ -41,6 +42,8 @@ type Service struct {
 	applyAll  func(ctx context.Context, by string) (int, error)
 	setLimits func(idle, lifetime time.Duration)
 	setMFA    func(policy string)
+
+	sched *jobs.Scheduler // ADR-0232; nil in processes without one
 
 	mu      sync.Mutex
 	updInfo UpdateInfo
