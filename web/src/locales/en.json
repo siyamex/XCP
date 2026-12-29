@@ -2603,6 +2603,26 @@
     "uploading": "Uploading…",
     "mine": "Downloads"
   },
+  "quotes": {
+    "title": "Quotes",
+    "help": "Offer a customer a price for work or a product you do not sell in the store. They are emailed, see it on their plan page, and accepting it raises an invoice due in 7 days.",
+    "until": "Valid until {{date}}",
+    "status": { "sent": "Waiting", "accepted": "Accepted", "declined": "Declined", "withdrawn": "Withdrawn", "expired": "Expired" },
+    "invoice": "Invoice",
+    "withdraw": "Withdraw",
+    "confirmWithdraw": "Withdraw the quote {{title}}? The customer can no longer accept it.",
+    "pick": "Choose a customer",
+    "what": "What it is for",
+    "whatPlaceholder": "Moving your site from your old host",
+    "days": "Valid days",
+    "note": "Note to the customer",
+    "send": "Send quote",
+    "mine": "Quotes for you",
+    "total": "Total before tax",
+    "accept": "Accept and get the invoice",
+    "decline": "Decline",
+    "confirmDecline": "Decline this quote?"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",
@@ -2647,6 +2667,7 @@
       "domain_renewed": "Domain renewed",
       "domain_transfer_paid": "Domain transfer payment received",
       "domain_transfer_started": "Domain transfer started",
+      "quote_new": "A new quote",
       "domain_transferred": "Domain transferred"
     }
   },

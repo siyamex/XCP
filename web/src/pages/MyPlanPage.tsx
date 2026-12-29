@@ -10,7 +10,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 import { MyCardCard, MyDataCard } from "./BillingCatalogue";
-import { MyAddressesCard, MyDownloadsCard } from "./CustomersCards";
+import { MyAddressesCard, MyDownloadsCard, MyQuotesCard } from "./CustomersCards";
 
 /** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
 function useStoreTail() {
@@ -47,6 +47,7 @@ export function MyPlanPage() {
       {!s && receipts.length === 0 && invoices.length === 0 && <Alert kind="info">{t("myPlan.none")}</Alert>}
       {credit.length > 0 && <Alert kind="info">{t("myPlan.credit", { amount: credit.map((c) => money(c.amount_minor, c.currency)).join(" · ") })}</Alert>}
       {invoices.length > 0 && <OpenInvoices invoices={invoices} credit={credit} />}
+      <MyQuotesCard />
       <Card className="flex flex-wrap items-center gap-3">
         <div className="min-w-60 flex-1">
           <CardTitle>{t("myPlan.orderTitle")}</CardTitle>

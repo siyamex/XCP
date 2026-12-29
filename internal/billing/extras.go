@@ -37,25 +37,12 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	switch {
 	case !validCurrency(cur):
 		return Invoice{}, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
-	case len(in.Lines) == 0 || len(in.Lines) > 50:
-		return Invoice{}, bad("lines", "1 to 50 lines")
 	case in.DueDays < 0 || in.DueDays > 90:
 		return Invoice{}, bad("due_days", "due within 0 to 90 days")
 	}
-	var total int64
-	for i, l := range in.Lines {
-		l.Description = strings.TrimSpace(l.Description)
-		if l.Description == "" || len(l.Description) > 200 || strings.ContainsAny(l.Description, "<>") {
-			return Invoice{}, bad("lines", "each line needs a description of up to 200 characters, without < or >")
-		}
-		if l.AmountMinor < -100_000_000 || l.AmountMinor > 100_000_000 {
-			return Invoice{}, bad("lines", "a line is up to 1000000.00 either way")
-		}
-		in.Lines[i] = l
-		total += l.AmountMinor
-	}
-	if total <= 0 {
-		return Invoice{}, bad("lines", "the invoice must come to more than zero")
+	lines, total, err := cleanLines(in.Lines)
+	if err != nil {
+		return Invoice{}, err
 	}
 	a, err := s.accts.Get(ctx, p, in.AccountID)
 	if err != nil {
@@ -64,22 +51,31 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	if sellerOf(s.byAccount(ctx, a.ID)) != "" {
 		return Invoice{}, apperr.NewConflict("not_in_this_store", "this account is a reseller's customer: the reseller bills it")
 	}
-	buyer, err := profileOf(ctx, s.db.R, a.ID)
+	id, err := s.manualInvoice(ctx, c, p, a.ID, a.Email, a.Username, cur, lines, total, in.DueDays, "store.invoice")
 	if err != nil {
 		return Invoice{}, err
+	}
+	return s.Invoice(ctx, id)
+}
+
+// manualInvoice raises an invoice of lines for an account of the admins' store, uses its credit, and emails it.
+func (s *Service) manualInvoice(ctx context.Context, c auth.Client, p *auth.Principal, accountID, email, username, cur string, in []Line, total int64, dueDays int, action string) (string, error) {
+	buyer, err := profileOf(ctx, s.db.R, accountID)
+	if err != nil {
+		return "", err
 	}
 	ch, err := s.chargeFor(ctx, total, 0, buyer)
 	if err != nil {
-		return Invoice{}, err
+		return "", err
 	}
-	lines, _ := json.Marshal(in.Lines)
+	lines, _ := json.Marshal(in)
 	id := ids.New()
-	due := s.now().AddDate(0, 0, in.DueDays)
+	due := s.now().AddDate(0, 0, dueDays)
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, kind, account_id, buyer, due_at, lines)
-			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, 'manual', ?, ?, ?, ?)`, id, truncate(in.Lines[0].Description, 120), a.Email, a.Username, ch.TotalMinor, cur, AwaitingPayment,
-			store.FormatTime(s.now()), a.ID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines)); err != nil {
+			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, 'manual', ?, ?, ?, ?)`, id, truncate(in[0].Description, 120), email, username, ch.TotalMinor, cur, AwaitingPayment,
+			store.FormatTime(s.now()), accountID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines)); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -88,19 +84,19 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 		if left, err = s.applyCredit(ctx, tx, id); err != nil {
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "store.invoice", id, map[string]any{"account_id": a.ID, "amount_minor": ch.TotalMinor}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, action, id, map[string]any{"account_id": accountID, "amount_minor": ch.TotalMinor}))
 	})
 	if err != nil {
-		return Invoice{}, err
+		return "", err
 	}
 	if left == 0 {
 		if err := s.markPaid(ctx, c, system, id, "", "", 0, "", "credit"); err != nil {
-			return Invoice{}, err
+			return "", err
 		}
 	} else {
-		s.notify(ctx, a.Email, "invoice_new", kv("invoice_id", id, "amount", money(left, cur), "due", due.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice", "You have a new invoice of "+money(left, cur)+", due on "+due.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
+		s.notify(ctx, email, "invoice_new", kv("invoice_id", id, "amount", money(left, cur), "due", due.Format("2 January 2006"), "pay_url", s.payURL(ctx, id)), "New invoice", "You have a new invoice of "+money(left, cur)+", due on "+due.Format("2 January 2006")+".\n\nView and pay it at "+s.payURL(ctx, id)+"\n")
 	}
-	return s.Invoice(ctx, id)
+	return id, nil
 }
 
 // ---- upgrade now ----

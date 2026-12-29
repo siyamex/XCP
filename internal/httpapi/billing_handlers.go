@@ -1163,3 +1163,53 @@ func (s *Server) myDownload(w http.ResponseWriter, r *http.Request) error {
 	_, err = w.Write(data) //nolint:gosec // G705: sent as an octet-stream attachment with nosniff, not rendered
 	return err
 }
+
+func (s *Server) listQuotes(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Quotes(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) offerQuote(w http.ResponseWriter, r *http.Request) error {
+	var in billing.QuoteOfferInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	q, err := s.Billing.OfferQuote(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, q)
+	return nil
+}
+
+func (s *Server) withdrawQuote(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.WithdrawQuote(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) myQuotes(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.MyQuotes(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) decideQuote(accept bool) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		q, err := s.Billing.DecideQuote(r.Context(), client(r), principal(r), r.PathValue("id"), accept)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, http.StatusOK, q)
+		return nil
+	}
+}

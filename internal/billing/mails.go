@@ -47,6 +47,7 @@ var MailKinds = []MailKind{
 	{"domain_transfer_paid", []string{"domain"}, true},
 	{"domain_transfer_started", []string{"domain"}, false},
 	{"domain_transferred", []string{"domain", "until"}, false},
+	{"quote_new", []string{"title", "amount", "until", "quote_url"}, false}, // ADR-0235
 }
 
 func mailKind(k string) (MailKind, bool) {

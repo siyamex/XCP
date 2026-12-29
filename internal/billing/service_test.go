@@ -86,7 +86,7 @@ func (f *fakeAccts) Unsuspend(_ context.Context, _ auth.Client, p *auth.Principa
 }
 
 func (f *fakeAccts) Get(_ context.Context, p *auth.Principal, id string) (accounts.Account, error) {
-	if p.Login.ID != "ADM" && p.Login.ID != "RES" {
+	if p.Login.ID != "ADM" && p.Login.ID != "RES" && p != system {
 		return accounts.Account{}, apperr.ErrForbidden
 	}
 	return accounts.Account{ID: id, Email: "keep@example.com", PHPVersion: "8.3"}, nil

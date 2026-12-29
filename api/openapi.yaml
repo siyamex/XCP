@@ -3164,6 +3164,87 @@ paths:
         "200": { description: The file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /billing/quotes:
+    get:
+      tags: [server]
+      summary: The store's quotes
+      description: "Admins (ADR-0235). Newest first, up to 500; a sent quote past its date shows as expired."
+      operationId: listQuotes
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The quotes., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Quote" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Send a customer a quote
+      description: "The customer is emailed and may accept it until it runs out; accepted, it becomes an invoice due in 7 days, with tax worked out then."
+      operationId: offerQuote
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account_id, title, currency, lines, valid_days]
+              properties:
+                account_id: { type: string }
+                title: { type: string, maxLength: 120 }
+                currency: { type: string }
+                lines: { type: array, minItems: 1, maxItems: 50, items: { $ref: "#/components/schemas/InvoiceLine" } }
+                note: { type: string, maxLength: 2000 }
+                valid_days: { type: integer, minimum: 1, maximum: 90 }
+      responses:
+        "201": { description: Sent., content: { application/json: { schema: { $ref: "#/components/schemas/Quote" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/quotes/{id}:
+    delete:
+      tags: [server]
+      summary: Withdraw a quote not yet decided
+      operationId: withdrawQuote
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Withdrawn. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /me/billing/quotes:
+    get:
+      tags: [server]
+      summary: My quotes
+      operationId: myQuotes
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The quotes., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Quote" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/quotes/{id}/accept:
+    post:
+      tags: [server]
+      summary: Accept a quote; it becomes an invoice
+      operationId: acceptQuote
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The quote., content: { application/json: { schema: { $ref: "#/components/schemas/Quote" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/billing/quotes/{id}/decline:
+    post:
+      tags: [server]
+      summary: Decline a quote
+      operationId: declineQuote
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The quote., content: { application/json: { schema: { $ref: "#/components/schemas/Quote" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/deliveries:
     get:
       tags: [server]
@@ -12515,6 +12596,28 @@ components:
             properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret_set: { type: boolean } }
         currencies: { $ref: "#/components/schemas/StoreCurrencies" }
         customer_fields: { type: array, maxItems: 10, description: "ADR-0231. Fields of the store's own kept about each customer.", items: { type: object, additionalProperties: false, required: [id, label], properties: { id: { type: string, pattern: "^[a-z0-9_]{1,30}$" }, label: { type: string, maxLength: 60 } } } }
+    InvoiceLine:
+      type: object
+      additionalProperties: false
+      required: [description, amount_minor]
+      properties: { description: { type: string, maxLength: 200 }, amount_minor: { type: integer, format: int64 } }
+    Quote:
+      type: object
+      required: [id, account_id, username, title, lines, currency, total_minor, note, valid_until, status, invoice_id, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        username: { type: string }
+        title: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/InvoiceLine" } }
+        currency: { type: string }
+        total_minor: { type: integer, format: int64, description: "Before tax." }
+        note: { type: string }
+        valid_until: { type: string, format: date-time }
+        status: { type: string, enum: [sent, accepted, declined, withdrawn, expired] }
+        invoice_id: { type: string }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time }
     Download:
       type: object
       required: [id, title, description, file_name, size, package_id, addon_id, created_at]
