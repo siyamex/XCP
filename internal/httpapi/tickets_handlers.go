@@ -180,3 +180,70 @@ func (s *Server) ticketInbound(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]string{"ticket": th.Ticket.ID})
 	return nil
 }
+
+// ---- the knowledgebase (ADR-0226) ----
+
+func (s *Server) listArticles(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Tickets.Articles(r.Context(), principal(r), r.URL.Query().Get("q"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
+func (s *Server) getArticle(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Tickets.Article(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
+func (s *Server) saveArticle(w http.ResponseWriter, r *http.Request, id string, status int) error {
+	var in tickets.ArticleInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Tickets.SaveArticle(r.Context(), client(r), principal(r), id, in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, status, v)
+	return nil
+}
+
+func (s *Server) createArticle(w http.ResponseWriter, r *http.Request) error {
+	return s.saveArticle(w, r, "", http.StatusCreated)
+}
+
+func (s *Server) updateArticle(w http.ResponseWriter, r *http.Request) error {
+	return s.saveArticle(w, r, r.PathValue("id"), http.StatusOK)
+}
+
+func (s *Server) deleteArticle(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Tickets.DeleteArticle(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) publicArticles(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Tickets.PublicArticles(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
+func (s *Server) publicArticle(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Tickets.PublicArticle(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}

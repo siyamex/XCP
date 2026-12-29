@@ -25,6 +25,8 @@ var closedToSubUsers = []string{
 	"PATCH /api/v1/tickets/{id}",
 	"GET /api/v1/tickets/{id}/attachments/{file}",
 	"GET /api/v1/tickets/options",
+	"GET /api/v1/kb",
+	"GET /api/v1/kb/{id}",
 	"GET /api/v1/accounts/{id}/team",
 	"POST /api/v1/accounts/{id}/team",
 	"PUT /api/v1/team/{id}",

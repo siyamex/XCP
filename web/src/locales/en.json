@@ -2489,6 +2489,26 @@
     "tlds": "TLDs",
     "add": "Add a registrar for some TLDs"
   },
+  "kb": {
+    "title": "Help articles",
+    "search": "Search help",
+    "none": "No articles found.",
+    "new": "Write an article",
+    "edit": "Edit",
+    "draft": "draft",
+    "public": "public",
+    "titleField": "Title",
+    "category": "Category",
+    "position": "Order in its category",
+    "body": "Text (blank lines start a new paragraph)",
+    "published": "Published (customers can read it)",
+    "publicField": "Also on the store page, for anyone",
+    "save": "Save article",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete this article?",
+    "maybe": "These articles may answer your question:"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

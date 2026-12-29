@@ -2110,6 +2110,80 @@ paths:
       responses:
         "200": { description: The choices., content: { application/json: { schema: { $ref: "#/components/schemas/TicketOptions" } } } }
         "403": { $ref: "#/components/responses/Problem" }
+  /kb:
+    get:
+      tags: [server]
+      summary: Help articles the caller may read
+      description: "ADR-0226. Customers read their answering side's (their reseller's or the admins'), resellers the admins' and their own, the answering side its own drafts too. q matches the title or text. Bodies are left out; excerpt is the first 200 characters."
+      operationId: listArticles
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ name: q, in: query, schema: { type: string } }]
+      responses:
+        "200": { description: The articles., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/KBArticle" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Write a help article for the caller's side
+      description: "ADR-0226. Admins and resellers. At most 500 articles per side; only the admins' can be public (shown on the store page)."
+      operationId: createArticle
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/KBArticleInput" } } } }
+      responses:
+        "201": { description: The article., content: { application/json: { schema: { $ref: "#/components/schemas/KBArticle" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /kb/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [server]
+      summary: One help article, with its text
+      description: "ADR-0226. Counts a view."
+      operationId: getArticle
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The article., content: { application/json: { schema: { $ref: "#/components/schemas/KBArticle" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Change a help article of the caller's side
+      operationId: updateArticle
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/KBArticleInput" } } } }
+      responses:
+        "200": { description: The article., content: { application/json: { schema: { $ref: "#/components/schemas/KBArticle" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a help article of the caller's side
+      operationId: deleteArticle
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /store/kb:
+    get:
+      tags: [server]
+      summary: The admins' public help articles, for the store page
+      description: "ADR-0226. No sign-in. q matches the title or text."
+      operationId: publicArticles
+      security: []
+      parameters: [{ name: q, in: query, schema: { type: string } }]
+      responses:
+        "200": { description: The articles., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/KBArticle" } } } } } } }
+  /store/kb/{id}:
+    get:
+      tags: [server]
+      summary: One public help article
+      operationId: publicArticle
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The article., content: { application/json: { schema: { $ref: "#/components/schemas/KBArticle" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
   /tickets/desk:
     put:
       tags: [server]
@@ -11788,6 +11862,31 @@ components:
         addons: { type: array, maxItems: 5, items: { type: string }, description: "ADR-0215. Add-on ids bought with the package (the admins' store)." }
         answers: { type: object, additionalProperties: { type: string, maxLength: 500 }, description: "ADR-0215. Answers to the package's questions, by question id." }
         accept_terms: { type: boolean, description: "ADR-0215. Required when the store has terms; the order records them." }
+    KBArticle:
+      type: object
+      required: [id, category, title, excerpt, published, public, position, views, mine]
+      properties:
+        id: { type: string }
+        category: { type: string }
+        title: { type: string }
+        excerpt: { type: string }
+        body: { type: string, description: "Plain text, blank lines between paragraphs. Only on a single article." }
+        published: { type: boolean }
+        public: { type: boolean }
+        position: { type: integer }
+        views: { type: integer }
+        mine: { type: boolean, description: "The caller's side wrote it, so may change it." }
+    KBArticleInput:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        category: { type: string, maxLength: 60 }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 20000 }
+        published: { type: boolean }
+        public: { type: boolean }
+        position: { type: integer, minimum: 0, maximum: 10000 }
     StoreOrderResult:
       type: object
       required: [id, status]

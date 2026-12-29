@@ -149,6 +149,11 @@ var staffRoutes = map[string]string{
 	"POST /api/v1/tickets/{id}/close":                               StaffTickets,
 	"GET /api/v1/tickets/{id}/attachments/{file}":                   StaffTickets,
 	"GET /api/v1/tickets/options":                                   StaffTickets,
+	"GET /api/v1/kb":                                                StaffTickets,
+	"POST /api/v1/kb":                                               StaffTickets,
+	"GET /api/v1/kb/{id}":                                           StaffTickets,
+	"PUT /api/v1/kb/{id}":                                           StaffTickets,
+	"DELETE /api/v1/kb/{id}":                                        StaffTickets,
 	"PUT /api/v1/tickets/desk":                                      StaffTickets,
 	"GET /api/v1/tickets/report":                                    StaffTickets,
 }

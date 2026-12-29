@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { BrandFooter, BrandMark } from "../branding";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { PublicHelp } from "../components/Knowledgebase";
 import { PointingText, type Pointing } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
@@ -60,6 +61,7 @@ export function StorePage() {
       {page?.intro && <p className="text-slate-600 dark:text-slate-400">{page.intro}</p>}
       {!orderId && me?.role === "user" && !me.sub_user && <Alert kind="info">{t("store.signedInAs", { user: me.username })}</Alert>}
       {orderId ? <Status id={orderId} returned={returned} /> : <Shop terms={page?.terms_url} />}
+      {!orderId && !storeSeller() && <PublicHelp />}
       <BrandFooter />
     </div>
   );

@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { HelpArticles, SuggestedArticles } from "../components/Knowledgebase";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 
@@ -90,6 +91,7 @@ export function TicketsPage() {
       <p className="text-sm text-slate-500">{t(role === "user" ? "tickets.helpUser" : role === "reseller" ? "tickets.helpReseller" : "tickets.helpAdmin")}</p>
       {panel === "desk" && opts.data && <DeskCard o={opts.data} admin={role === "admin"} />}
       {panel === "report" && <ReportCard />}
+      {!me.data?.sub_user && <HelpArticles writer={answers} admin={role === "admin"} />}
       <div className="flex flex-wrap items-center gap-2">
         <Input aria-label={t("tickets.search")} placeholder={t("tickets.search")} className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label={t("tickets.filter")} className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -239,6 +241,7 @@ function Compose({ options, onDone }: { options?: Options; onDone: (id: string) 
       <CardTitle>{t("tickets.new")}</CardTitle>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
         <Field id="tk-subject" label={t("tickets.subject")}><Input id="tk-subject" value={subject} maxLength={150} onChange={(e) => setSubject(e.target.value)} /></Field>
+        <SuggestedArticles subject={subject} />
         <div className="flex flex-wrap gap-2">
           {(options?.open.length ?? 0) > 0 && (
             <select aria-label={t("tickets.department")} className={selectClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
