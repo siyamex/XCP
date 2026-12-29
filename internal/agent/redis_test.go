@@ -28,3 +28,22 @@ func TestRenderRedis(t *testing.T) {
 		t.Error("names")
 	}
 }
+
+func TestRenderMemcached(t *testing.T) {
+	u := RenderMemcachedUnit("alice", "/home/alice", 64)
+	for _, want := range []string{
+		"User=alice\n", "Slice=xcp-u-alice.slice\n", "ExecStartPre=/usr/bin/mkdir -p -m 0700 /home/alice/.memcached\n",
+		"ExecStart=/usr/bin/memcached -s /home/alice/.memcached/memcached.sock -a 0700 -m 64 -c 512 -t 2\n",
+		"MemoryMax=96M\n", "NoNewPrivileges=yes\n",
+	} {
+		if !strings.Contains(u, want) {
+			t.Errorf("unit lacks %q", want)
+		}
+	}
+	if _, start, _ := strings.Cut(u, "ExecStart="); strings.Contains(start, " -l ") || strings.Contains(start, " -p ") {
+		t.Error("listens on TCP")
+	}
+	if MemcachedSocket("/home", "alice") != "/home/alice/.memcached/memcached.sock" || MemcachedUnit("alice") != "xcp-memcached-alice.service" {
+		t.Error("names")
+	}
+}

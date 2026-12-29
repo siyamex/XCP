@@ -54,6 +54,7 @@ type State struct {
 	Enabled   bool   `json:"enabled"`
 	MemoryMB  int    `json:"memory_mb"`
 	MaxMB     int    `json:"max_mb"`
+	Engine    string `json:"engine"` // redis or memcached (ADR-0240)
 	Socket    string `json:"socket"`
 	Active    string `json:"active"` // the unit's state; "" unknown
 	UsedBytes int64  `json:"used_bytes"`
@@ -101,21 +102,35 @@ func (s *Service) Get(ctx context.Context, p *auth.Principal, accountID string) 
 	if err != nil {
 		return State{}, err
 	}
-	st := State{Enabled: r.Enabled, MemoryMB: r.MemoryMB, MaxMB: s.maxMB(ctx), Socket: agent.RedisSocket(s.homesRoot, a.Username)}
+	st := State{Enabled: r.Enabled, MemoryMB: r.MemoryMB, MaxMB: s.maxMB(ctx), Engine: r.Engine, Socket: s.socket(r.Engine, a.Username)}
 	if r.Enabled {
 		sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if res, err := s.agent.RedisStatus(sctx, &agentv1.RedisRef{Username: a.Username}); err == nil {
+		if res, err := s.agent.RedisStatus(sctx, &agentv1.RedisRef{Username: a.Username, Engine: r.Engine}); err == nil {
 			st.Active, st.UsedBytes, st.Keys = res.GetActive(), res.GetUsedBytes(), res.GetKeys()
 		}
 	}
 	return st, nil
 }
 
+func (s *Service) socket(engine, username string) string {
+	if engine == EngineMemcached {
+		return agent.MemcachedSocket(s.homesRoot, username)
+	}
+	return agent.RedisSocket(s.homesRoot, username)
+}
+
+// The engines of an account's cache (ADR-0240).
+const (
+	EngineRedis     = "redis"
+	EngineMemcached = "memcached"
+)
+
 // SetInput turns an account's Redis on or off.
 type SetInput struct {
-	Enabled  bool `json:"enabled"`
-	MemoryMB int  `json:"memory_mb"`
+	Enabled  bool   `json:"enabled"`
+	MemoryMB int    `json:"memory_mb"`
+	Engine   string `json:"engine"` // "": as it is
 }
 
 // Set turns an account's Redis on (with its memory) or off.
@@ -135,6 +150,13 @@ func (s *Service) Set(ctx context.Context, c auth.Client, p *auth.Principal, acc
 	if err != nil {
 		return State{}, err
 	}
+	switch in.Engine {
+	case "":
+	case EngineRedis, EngineMemcached:
+		r.Engine = in.Engine
+	default:
+		return State{}, &validate.Error{Field: "engine", Code: validate.CodeFormat, Message: "redis or memcached"}
+	}
 	r.Enabled = in.Enabled
 	if in.Enabled {
 		r.MemoryMB = in.MemoryMB
@@ -151,14 +173,14 @@ func (s *Service) Set(ctx context.Context, c auth.Client, p *auth.Principal, acc
 		}
 		return s.audit.RecordTx(ctx, tx, audit.Event{
 			IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: "redis.set", Result: audit.ResultOK,
-			TargetType: "account", TargetID: a.ID, AccountID: a.ID, Details: map[string]any{"enabled": r.Enabled, "memory_mb": r.MemoryMB},
+			TargetType: "account", TargetID: a.ID, AccountID: a.ID, Details: map[string]any{"enabled": r.Enabled, "memory_mb": r.MemoryMB, "engine": r.Engine},
 			ActorID: p.Login.ID, ImpersonatorID: p.Session.ImpersonatorID, Role: p.Login.Role,
 		})
 	})
 	if err != nil {
 		return State{}, err
 	}
-	return State{Enabled: r.Enabled, MemoryMB: r.MemoryMB, MaxMB: maxMB, Socket: agent.RedisSocket(s.homesRoot, a.Username), JobID: jobID}, nil
+	return State{Enabled: r.Enabled, MemoryMB: r.MemoryMB, MaxMB: maxMB, Engine: r.Engine, Socket: s.socket(r.Engine, a.Username), JobID: jobID}, nil
 }
 
 // Flush empties an account's Redis.
@@ -167,8 +189,12 @@ func (s *Service) Flush(ctx context.Context, c auth.Client, p *auth.Principal, a
 	if err != nil {
 		return err
 	}
-	if _, err := s.agent.RedisFlush(ctx, &agentv1.RedisRef{Username: a.Username}); err != nil {
-		return apperr.NewConflict("not_running", "Redis does not answer: is it on?")
+	r, err := store.AccountRedis(ctx, s.db.R, a.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.agent.RedisFlush(ctx, &agentv1.RedisRef{Username: a.Username, Engine: r.Engine}); err != nil {
+		return apperr.NewConflict("not_running", "the cache does not answer: is it on?")
 	}
 	return s.audit.Record(ctx, audit.Event{
 		IP: c.IP, UserAgent: c.UserAgent, RequestID: c.RequestID, Action: "redis.flush", Result: audit.ResultOK,
@@ -188,18 +214,18 @@ func (s *Service) Apply(ctx context.Context, a *store.Account) (string, error) {
 		return "", err
 	}
 	if !r.Enabled {
-		if _, err := s.agent.RedisApply(ctx, &agentv1.RedisApplyRequest{Username: a.Username}); err != nil {
+		if _, err := s.agent.RedisApply(ctx, &agentv1.RedisApplyRequest{Username: a.Username, Engine: r.Engine}); err != nil {
 			return "", err
 		}
 		return "off", nil
 	}
 	_, err = s.agent.RedisApply(ctx, &agentv1.RedisApplyRequest{
-		Username: a.Username, Enabled: true, MemoryMb: uint32(r.MemoryMB), Suspended: a.Status == store.AccountSuspended, //nolint:gosec // G115: 8..8192
+		Username: a.Username, Enabled: true, MemoryMb: uint32(r.MemoryMB), Suspended: a.Status == store.AccountSuspended, Engine: r.Engine, //nolint:gosec // G115: 8..8192
 	})
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d MB", r.MemoryMB), nil
+	return fmt.Sprintf("%s %d MB", r.Engine, r.MemoryMB), nil
 }
 
 // RemoveAccount removes an account's Redis (accounts.Extra).

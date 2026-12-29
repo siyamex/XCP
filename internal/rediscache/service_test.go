@@ -101,6 +101,27 @@ func TestRedis(t *testing.T) {
 	if err := s.Flush(ctx, c, alice, "alice"); err != nil || !slices.Contains(fake.Calls(), "RedisFlush alice") {
 		t.Errorf("flush: %v", err)
 	}
+	// Memcached instead (ADR-0240): the engine is kept, the socket is its own, flush goes to it.
+	if _, err := s.Set(ctx, c, alice, "alice", SetInput{Enabled: true, MemoryMB: 64, Engine: "mongodb"}); !errors.As(err, &ve) {
+		t.Errorf("engine: %v", err)
+	}
+	if st, err = s.Set(ctx, c, alice, "alice", SetInput{Enabled: true, MemoryMB: 64, Engine: EngineMemcached}); err != nil || st.Socket != "/home/alice/.memcached/memcached.sock" {
+		t.Fatalf("%+v %v", st, err)
+	}
+	wait(st.JobID)
+	if r := fake.RedisOf("alice"); r.GetEngine() != EngineMemcached || r.GetMemoryMb() != 64 {
+		t.Fatalf("applied: %v", r)
+	}
+	if st, _ := s.Get(ctx, alice, "alice"); st.Active != "active" || st.Engine != EngineMemcached {
+		t.Errorf("state: %+v", st)
+	}
+	if st, _ = s.Set(ctx, c, alice, "alice", SetInput{Enabled: true, MemoryMB: 96}); st.Engine != EngineMemcached {
+		t.Errorf("engine not kept: %+v", st)
+	}
+	wait(st.JobID)
+	if err := s.Flush(ctx, c, alice, "alice"); err != nil || !slices.Contains(fake.Calls(), "RedisFlush alice memcached") {
+		t.Errorf("flush: %v", err)
+	}
 	a, _ := db.AccountByID(ctx, "alice")
 	a.Status = store.AccountSuspended
 	if _, err := s.Apply(ctx, a); err != nil || !fake.RedisOf("alice").GetSuspended() {

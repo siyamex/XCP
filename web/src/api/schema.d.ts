@@ -6413,7 +6413,7 @@ export interface paths {
         };
         /**
          * The account's Redis
-         * @description USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it.
+         * @description USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it. The engine is Redis or Memcached (ADR-0240), one at a time.
          */
         get: operations["getRedis"];
         /** Turn the account's Redis on (with its memory) or off */
@@ -13809,6 +13809,8 @@ export interface components {
             enabled: boolean;
             memory_mb: number;
             max_mb: number;
+            /** @enum {string} */
+            engine: "redis" | "memcached";
             socket: string;
             /** @description The service's state: active, inactive, failed...; empty when off or unknown */
             active: string;
@@ -26131,6 +26133,11 @@ export interface operations {
                     enabled: boolean;
                     /** @description 8 up to the server's max_mb */
                     memory_mb?: number;
+                    /**
+                     * @description Left out: as it is
+                     * @enum {string}
+                     */
+                    engine?: "redis" | "memcached";
                 };
             };
         };

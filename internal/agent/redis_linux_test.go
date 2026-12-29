@@ -53,3 +53,31 @@ func TestRedisApply(t *testing.T) {
 		t.Error("the unit stays")
 	}
 }
+
+func TestCacheEngineSwitch(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("writes files owned by root")
+	}
+	units, confs := t.TempDir(), t.TempDir()
+	m := &fakeManager{fail: "no such unit"}
+	a := &Accounts{HomesRoot: "/home", UnitDir: units, RedisConfDir: confs, Services: m, SkipUserCheck: true}
+	ctx := context.Background()
+	if err := a.RedisApply(ctx, "alice", true, 64, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.MemcachedApply(ctx, "alice", true, 64, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(units, "xcp-redis-alice.service")); !os.IsNotExist(err) {
+		t.Error("Redis stays beside Memcached")
+	}
+	if !slices.Contains(m.calls, "restart xcp-memcached-alice.service") {
+		t.Errorf("%v", m.calls)
+	}
+	if err := a.RedisApply(ctx, "alice", true, 64, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(units, "xcp-memcached-alice.service")); !os.IsNotExist(err) {
+		t.Error("Memcached stays beside Redis")
+	}
+}

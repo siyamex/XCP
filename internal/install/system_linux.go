@@ -366,6 +366,14 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if m, _ := filepath.Glob("/etc/php/*/mods-available/redis.ini"); len(m) == 0 {
 		pkgs = append(pkgs, "php-redis") // PHP's client for it
 	}
+	newMemcached := false
+	if _, err := os.Stat(agent.MemcachedPath); err != nil {
+		pkgs = append(pkgs, "memcached") // or a Memcached per account (ADR-0240); the shared one stays off
+		newMemcached = true
+	}
+	if m, _ := filepath.Glob("/etc/php/*/mods-available/memcached.ini"); len(m) == 0 {
+		pkgs = append(pkgs, "php-memcached")
+	}
 	newPG := false
 	if _, err := os.Stat(agent.PsqlPath); err != nil {
 		pkgs = append(pkgs, "postgresql") // PostgreSQL, off until the admin turns it on (ADR-0058)
@@ -415,6 +423,11 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 		}
 		if newRedis {
 			if err := s.Systemctl(ctx, "disable", "--now", "redis-server.service"); err != nil {
+				return true, err
+			}
+		}
+		if newMemcached {
+			if err := s.Systemctl(ctx, "disable", "--now", "memcached.service"); err != nil {
 				return true, err
 			}
 		}

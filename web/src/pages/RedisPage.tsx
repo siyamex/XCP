@@ -27,25 +27,36 @@ export function RedisPanel({ accountId }: { accountId: string }) {
   const path = { params: { path: { id: accountId } } };
   const q = useQuery({ queryKey: key, retry: false, queryFn: () => unwrap(api.GET("/accounts/{id}/redis", path)) });
   const [memory, setMemory] = useState<string>();
+  const [engine, setEngine] = useState<"redis" | "memcached">();
   const [jobId, setJobId] = useState<string>();
   const set = useMutation({
-    mutationFn: (enabled: boolean) => unwrap(api.PUT("/accounts/{id}/redis", { ...path, body: { enabled, memory_mb: Number(memory ?? q.data?.memory_mb ?? 64) } })),
+    mutationFn: (enabled: boolean) => unwrap(api.PUT("/accounts/{id}/redis", { ...path, body: { enabled, memory_mb: Number(memory ?? q.data?.memory_mb ?? 64), engine: engine ?? q.data?.engine } })),
     onSuccess: (r) => setJobId(r.job_id),
   });
   const flush = useMutation({ mutationFn: () => unwrap(api.POST("/accounts/{id}/redis/flush", path)), onSuccess: () => void qc.invalidateQueries({ queryKey: key }) });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
   const r = q.data;
+  const name = r.engine === "memcached" ? "Memcached" : "Redis";
+  const snippet = r.engine === "memcached"
+    ? `# ${t("redis.socket")}\n${r.socket}\n\n# PHP (memcached extension)\n$m = new Memcached();\n$m->addServer('${r.socket}', 0);`
+    : `# ${t("redis.socket")}\n${r.socket}\n\n# WordPress (Redis Object Cache) in wp-config.php\ndefine('WP_REDIS_SCHEME', 'unix');\ndefine('WP_REDIS_PATH', '${r.socket}');`;
   return (
     <>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("redis.intro")}</p>
       <JobNotice jobId={jobId} onDone={() => void qc.invalidateQueries({ queryKey: key })} />
       <Card className="space-y-4">
-        <CardTitle id="redis" className="scroll-mt-24">{r.enabled ? t("redis.on", { state: r.active || "…" }) : t("redis.off")}</CardTitle>
+        <CardTitle id="redis" className="scroll-mt-24">{r.enabled ? t("redis.on", { name, state: r.active || "…" }) : t("redis.off")}</CardTitle>
         {r.enabled && r.active === "active" && (
           <p className="text-sm text-slate-500">{t("redis.usage", { used: (r.used_bytes / (1 << 20)).toFixed(1), max: r.memory_mb, keys: r.keys })}</p>
         )}
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); set.mutate(true); }}>
+          <Field id="rd-engine" label={t("redis.engine")}>
+            <select id="rd-engine" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={engine ?? r.engine} onChange={(e) => setEngine(e.target.value as "redis" | "memcached")}>
+              <option value="redis">Redis</option>
+              <option value="memcached">Memcached</option>
+            </select>
+          </Field>
           <Field id="rd-mem" label={t("redis.memory", { max: r.max_mb })}>
             <Input id="rd-mem" type="number" min={8} max={r.max_mb} value={memory ?? String(r.memory_mb)} onChange={(e) => setMemory(e.target.value)} />
           </Field>
@@ -56,7 +67,7 @@ export function RedisPanel({ accountId }: { accountId: string }) {
         <ErrorAlert error={set.error ?? flush.error} />
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("redis.connect")}</p>
-          <pre className="overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{`# ${t("redis.socket")}\n${r.socket}\n\n# WordPress (Redis Object Cache) in wp-config.php\ndefine('WP_REDIS_SCHEME', 'unix');\ndefine('WP_REDIS_PATH', '${r.socket}');`}</pre>
+          <pre className="overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-xs text-slate-100">{snippet}</pre>
         </div>
       </Card>
     </>

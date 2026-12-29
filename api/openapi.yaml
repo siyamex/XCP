@@ -6554,7 +6554,7 @@ paths:
     get:
       tags: [databases]
       summary: The account's Redis
-      description: "USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it."
+      description: "USR-DB-09, ADR-0065. Runs as the account on the Unix socket in socket; nothing else can reach it. The engine is Redis or Memcached (ADR-0240), one at a time."
       operationId: getRedis
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       responses:
@@ -6570,7 +6570,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean }, memory_mb: { type: integer, description: "8 up to the server's max_mb" } } }
+            schema: { type: object, additionalProperties: false, required: [enabled], properties: { enabled: { type: boolean }, memory_mb: { type: integer, description: "8 up to the server's max_mb" }, engine: { type: string, enum: [redis, memcached], description: "Left out: as it is" } } }
       responses:
         "202": { description: Saved; job_id applies it., content: { application/json: { schema: { $ref: "#/components/schemas/RedisState" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -14468,11 +14468,12 @@ components:
 
     RedisState:
       type: object
-      required: [enabled, memory_mb, max_mb, socket, active, used_bytes, keys]
+      required: [enabled, memory_mb, max_mb, engine, socket, active, used_bytes, keys]
       properties:
         enabled: { type: boolean }
         memory_mb: { type: integer }
         max_mb: { type: integer }
+        engine: { type: string, enum: [redis, memcached] }
         socket: { type: string }
         active: { type: string, description: "The service's state: active, inactive, failed...; empty when off or unknown" }
         used_bytes: { type: integer }

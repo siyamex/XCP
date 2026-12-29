@@ -19178,6 +19178,7 @@ type RedisApplyRequest struct {
 	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	MemoryMb      uint32                 `protobuf:"varint,3,opt,name=memory_mb,json=memoryMb,proto3" json:"memory_mb,omitempty"`
 	Suspended     bool                   `protobuf:"varint,4,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	Engine        string                 `protobuf:"bytes,5,opt,name=engine,proto3" json:"engine,omitempty"` // "" or "redis", or "memcached" (ADR-0240)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19240,9 +19241,17 @@ func (x *RedisApplyRequest) GetSuspended() bool {
 	return false
 }
 
+func (x *RedisApplyRequest) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
 type RedisRef struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	Engine        string                 `protobuf:"bytes,2,opt,name=engine,proto3" json:"engine,omitempty"` // as in RedisApplyRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19280,6 +19289,13 @@ func (*RedisRef) Descriptor() ([]byte, []int) {
 func (x *RedisRef) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *RedisRef) GetEngine() string {
+	if x != nil {
+		return x.Engine
 	}
 	return ""
 }
@@ -23448,14 +23464,16 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12.\n" +
 	"\x05rules\x18\a \x03(\v2\x18.xcp.agent.v1.WAFRuleHitR\x05rules\"E\n" +
 	"\x0eWAFLogResponse\x123\n" +
-	"\aentries\x18\x01 \x03(\v2\x19.xcp.agent.v1.WAFLogEntryR\aentries\"\x84\x01\n" +
+	"\aentries\x18\x01 \x03(\v2\x19.xcp.agent.v1.WAFLogEntryR\aentries\"\x9c\x01\n" +
 	"\x11RedisApplyRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1b\n" +
 	"\tmemory_mb\x18\x03 \x01(\rR\bmemoryMb\x12\x1c\n" +
-	"\tsuspended\x18\x04 \x01(\bR\tsuspended\"&\n" +
+	"\tsuspended\x18\x04 \x01(\bR\tsuspended\x12\x16\n" +
+	"\x06engine\x18\x05 \x01(\tR\x06engine\">\n" +
 	"\bRedisRef\x12\x1a\n" +
-	"\busername\x18\x01 \x01(\tR\busername\"\x7f\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x16\n" +
+	"\x06engine\x18\x02 \x01(\tR\x06engine\"\x7f\n" +
 	"\x13RedisStatusResponse\x12\x16\n" +
 	"\x06active\x18\x01 \x01(\tR\x06active\x12\x1d\n" +
 	"\n" +

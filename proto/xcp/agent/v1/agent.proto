@@ -2451,10 +2451,12 @@ message RedisApplyRequest {
   bool enabled = 2;
   uint32 memory_mb = 3;
   bool suspended = 4;
+  string engine = 5; // "" or "redis", or "memcached" (ADR-0240)
 }
 
 message RedisRef {
   string username = 1;
+  string engine = 2; // as in RedisApplyRequest
 }
 
 message RedisStatusResponse {

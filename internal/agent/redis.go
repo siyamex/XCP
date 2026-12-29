@@ -103,7 +103,7 @@ func (a *Accounts) RedisApply(ctx context.Context, username string, on bool, mem
 	}
 	unit := RedisUnit(username)
 	if !on {
-		return a.redisRemove(ctx, username, false)
+		return errors.Join(a.redisRemove(ctx, username, false), a.memcachedRemove(ctx, username, false))
 	}
 	if _, err := os.Stat(RedisServerPath); err != nil && !a.SkipUserCheck {
 		return fmt.Errorf("%w: redis-server", ErrNotInstalled)
@@ -112,6 +112,9 @@ func (a *Accounts) RedisApply(ctx context.Context, username string, on bool, mem
 		if err := ourUser(username); err != nil {
 			return err
 		}
+	}
+	if err := a.memcachedRemove(ctx, username, true); err != nil { // one engine at a time (ADR-0240)
+		return err
 	}
 	home := filepath.ToSlash(filepath.Join(a.HomesRoot, username))
 	if err := os.MkdirAll(a.redisConfDir(), 0o755); err != nil { //nolint:gosec // G301: redis-server, as the account, reads its file
@@ -164,7 +167,7 @@ func (a *Accounts) RedisRemove(ctx context.Context, username string) error {
 	if err := checkPGAccountName(username); err != nil {
 		return err
 	}
-	return a.redisRemove(ctx, username, true)
+	return errors.Join(a.redisRemove(ctx, username, true), a.memcachedRemove(ctx, username, true))
 }
 
 // RedisInfo is how an account's Redis runs.
