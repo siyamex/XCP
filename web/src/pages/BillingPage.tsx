@@ -10,6 +10,7 @@ import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
 import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
+import { CustomerGroupsCard, CustomerMetaCard, DuplicatesCard } from "./CustomersCards";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
@@ -47,7 +48,7 @@ export function BillingPage() {
       </div>
       {tab === "orders" && <><SummaryCard />{admin && <DeliveriesCard />}<OrdersCard /></>}
       {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}</>}
-      {tab === "customers" && <SubscriptionsCard />}
+      {tab === "customers" && <><SubscriptionsCard /><CustomerGroupsCard /><DuplicatesCard /></>}
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
       {tab === "logs" && <><ReconcileCard /><EmailLogCard /><GatewayLogCard /></>}
@@ -363,11 +364,11 @@ function SubscriptionsCard() {
       </td>
       <td className="px-4 py-3">{t(`billing.subStates.${s.state}`)}</td>
       <td className="whitespace-nowrap px-4 py-3 text-right">
-        {admin && <Button variant="ghost" aria-expanded={open === s.account_id} onClick={() => setOpen(open === s.account_id ? "" : s.account_id)}>{t("billing2.accountBilling")}</Button>}
+        <Button variant="ghost" aria-expanded={open === s.account_id} onClick={() => setOpen(open === s.account_id ? "" : s.account_id)}>{t("billing2.accountBilling")}</Button>
         <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button>
       </td>
     </tr>,
-    open === s.account_id && <tr key={s.account_id + "-b"}><td colSpan={5} className="bg-slate-50 p-4 dark:bg-slate-900/40"><AccountBilling accountId={s.account_id} currency={s.currency} /></td></tr>,
+    open === s.account_id && <tr key={s.account_id + "-b"}><td colSpan={5} className="space-y-4 bg-slate-50 p-4 dark:bg-slate-900/40"><CustomerMetaCard sub={s} />{admin && <AccountBilling accountId={s.account_id} currency={s.currency} />}</td></tr>,
   ];
   return (
     <Card className="overflow-x-auto p-0">

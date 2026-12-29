@@ -2579,7 +2579,7 @@ paths:
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string, description: "ADR-0231. Another cycle of the current package from the next renewal on (with an empty package_id); empty keeps the cycle." } } } } }
       responses:
         "204": { description: Saved. }
         "400": { $ref: "#/components/responses/Problem" }
@@ -3004,6 +3004,105 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200": { description: The add-ons., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreAccountAddon" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/customer-groups:
+    get:
+      tags: [server]
+      summary: Customer groups and their discounts
+      description: "ADR-0231. A group's discount comes off its customers' renewals and add-ons (after a coupon)."
+      operationId: listCustomerGroups
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The groups., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CustomerGroup" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add a customer group
+      operationId: createCustomerGroup
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerGroup" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/CustomerGroup" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/customer-groups/{id}:
+    put:
+      tags: [server]
+      summary: Change a customer group
+      operationId: putCustomerGroup
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerGroup" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/CustomerGroup" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a customer group; its customers are in none after
+      operationId: deleteCustomerGroup
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/customers/{id}/meta:
+    get:
+      tags: [server]
+      summary: A customer's group, own fields and saved addresses
+      description: "ADR-0231. id is the account id."
+      operationId: getCustomerMeta
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The record., content: { application/json: { schema: { $ref: "#/components/schemas/CustomerMeta" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Change a customer's group, own fields or saved addresses
+      description: "ADR-0231. A part left out is kept. Fields must be ones the store's settings define."
+      operationId: putCustomerMeta
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { group_id: { type: string }, fields: { type: object, additionalProperties: { type: string } }, addresses: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } } } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/CustomerMeta" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/duplicates:
+    get:
+      tags: [server]
+      summary: Customers who may be the same person
+      description: "ADR-0231. Sets of customers sharing an email, a phone number, a tax ID, or a name and postcode (up to 200 sets)."
+      operationId: listDuplicates
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The sets., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [reason, value, accounts], properties: { reason: { type: string, enum: [email, phone, tax_id, name] }, value: { type: string }, accounts: { type: array, items: { type: object, required: [account_id, username, email], properties: { account_id: { type: string }, username: { type: string }, email: { type: string } } } } } } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/addresses:
+    get:
+      tags: [server]
+      summary: My saved addresses
+      description: "ADR-0231. Up to 5, each with a label."
+      operationId: getMyAddresses
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The addresses., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Replace my saved addresses
+      operationId: putMyAddresses
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/CustomerAddress" } } } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
   /billing/deliveries:
     get:
@@ -3466,7 +3565,7 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [paid_until], properties: { paid_until: { type: string, format: date-time } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { paid_until: { type: string, format: date-time }, amount_minor: { type: integer, format: int64, minimum: 0, description: "ADR-0231. The customer's own renewal price; it holds until their package or cycle changes." } } } } }
       responses:
         "204": { description: Saved. }
         "400": { $ref: "#/components/responses/Problem" }
@@ -11939,6 +12038,7 @@ components:
         cancelled: { type: boolean, description: "The customer stopped it: it ends with the paid time, with no grace days." }
         package_id: { type: string, description: "The package the account is sold on." }
         next_package_id: { type: string, description: "The package chosen for the next renewal; empty for none." }
+        next_cycle: { type: string, description: "ADR-0231. The cycle chosen for the next renewal; empty for none." }
     StoreReceipt:
       type: object
       required: [number, date, kind, package, email, amount_minor, currency, seller, tax_minor, net_minor]
@@ -12326,6 +12426,27 @@ components:
             required: [name, url, tlds, secret_set]
             properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret_set: { type: boolean } }
         currencies: { $ref: "#/components/schemas/StoreCurrencies" }
+        customer_fields: { type: array, maxItems: 10, description: "ADR-0231. Fields of the store's own kept about each customer.", items: { type: object, additionalProperties: false, required: [id, label], properties: { id: { type: string, pattern: "^[a-z0-9_]{1,30}$" }, label: { type: string, maxLength: 60 } } } }
+    CustomerGroup:
+      type: object
+      required: [name, discount_bp]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string, maxLength: 60 }
+        discount_bp: { type: integer, minimum: 0, maximum: 10000, description: "Hundredths of a percent: 1000 is 10%." }
+        members: { type: integer, readOnly: true }
+    CustomerAddress:
+      type: object
+      additionalProperties: false
+      required: [label, address]
+      properties: { label: { type: string }, name: { type: string }, company: { type: string }, address: { type: string }, city: { type: string }, region: { type: string }, postcode: { type: string }, country: { type: string } }
+    CustomerMeta:
+      type: object
+      required: [group_id, fields, addresses]
+      properties:
+        group_id: { type: string }
+        fields: { type: object, additionalProperties: { type: string } }
+        addresses: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } }
     StoreCurrencies:
       type: object
       additionalProperties: false
@@ -12508,6 +12629,7 @@ components:
             required: [name, url, tlds]
             properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret: { type: string } }
         currencies: { $ref: "#/components/schemas/StoreCurrencies" }
+        customer_fields: { type: array, maxItems: 10, description: "ADR-0231. Fields of the store's own kept about each customer.", items: { type: object, additionalProperties: false, required: [id, label], properties: { id: { type: string, pattern: "^[a-z0-9_]{1,30}$" }, label: { type: string, maxLength: 60 } } } }
     BillingPriceInput:
       type: object
       additionalProperties: false

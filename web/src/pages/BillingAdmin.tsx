@@ -31,15 +31,16 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
   const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
   const [tr, setTR] = useState<{ name: string; url: string; tlds: string[]; secret: string }[]>();
+  const [cf, setCF] = useState<{ id: string; label: string }[]>();
   const [cu, setCU] = useState<{ base: string; sync: boolean; rates: { code: string; rate: string }[] }>();
   const [rg, setRG] = useState<{ kind: string; url: string; nameservers: string[]; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af,
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af, customer_fields: cf,
         currencies: cu && { base: cu.base, sync: cu.sync, rates: cu.rates.map((x) => ({ code: x.code, rate_micro: Math.round((parseFloat(x.rate) || 0) * 1e6) })) } } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); setCU(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); setCU(undefined); setCF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
@@ -54,6 +55,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const setTld = (i: number, x: Partial<(typeof trs)[number]>) => setTR(trs.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const cur = cu ?? { base: s.currencies?.base || "usd", sync: !!s.currencies?.sync, rates: (s.currencies?.rates ?? []).map((x) => ({ code: x.code, rate: String(x.rate_micro / 1e6) })) };
   const setRate = (i: number, x: Partial<(typeof cur.rates)[number]>) => setCU({ ...cur, rates: cur.rates.map((y, j) => (j === i ? { ...y, ...x } : y)) });
+  const cfs = cf ?? s.customer_fields ?? [];
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
@@ -120,6 +122,18 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
             </div>
           ))}
           <Button type="button" variant="secondary" onClick={() => setGW([...gws, { id: "", name: "", url: "", secret: "" }])}>{t("gateways.add")}</Button>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 font-medium">{t("customers.fields")}</legend>
+          <p className="text-sm text-slate-500">{t("customers.fieldsHelp")}</p>
+          {cfs.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Input aria-label={t("customers.fieldId")} className="w-40" maxLength={30} placeholder="vat_office" value={x.id} onChange={(e) => setCF(cfs.map((y, j) => (j === i ? { ...y, id: e.target.value.toLowerCase() } : y)))} />
+              <Input aria-label={t("customers.fieldLabel")} className="w-56" maxLength={60} placeholder={t("customers.fieldLabel")} value={x.label} onChange={(e) => setCF(cfs.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
+              <Button type="button" variant="ghost" onClick={() => setCF(cfs.filter((_, j) => j !== i))}>{t("billing.remove")}</Button>
+            </div>
+          ))}
+          <Button type="button" variant="secondary" disabled={cfs.length >= 10} onClick={() => setCF([...cfs, { id: "", label: "" }])}>{t("customers.addField")}</Button>
         </fieldset>
         {admin && <><fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-1 font-medium">{t("registrar.title")}</legend>

@@ -226,13 +226,21 @@ func (s *Server) listSubscriptions(w http.ResponseWriter, r *http.Request) error
 
 func (s *Server) putSubscription(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
-		PaidUntil time.Time `json:"paid_until"`
+		PaidUntil   *time.Time `json:"paid_until"`
+		AmountMinor *int64     `json:"amount_minor"` // ADR-0231: the customer's own renewal price
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	if err := s.Billing.SetPaidUntil(r.Context(), client(r), principal(r), r.PathValue("id"), in.PaidUntil); err != nil {
-		return err
+	if in.PaidUntil != nil {
+		if err := s.Billing.SetPaidUntil(r.Context(), client(r), principal(r), r.PathValue("id"), *in.PaidUntil); err != nil {
+			return err
+		}
+	}
+	if in.AmountMinor != nil {
+		if err := s.Billing.SetSubscriptionPrice(r.Context(), client(r), principal(r), r.PathValue("id"), *in.AmountMinor); err != nil {
+			return err
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -306,11 +314,12 @@ func (s *Server) resumeMine(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) setMyPlan(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		PackageID string `json:"package_id"`
+		Cycle     string `json:"cycle"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	if err := s.Billing.SetNextPlan(r.Context(), client(r), principal(r), in.PackageID); err != nil {
+	if err := s.Billing.SetNextPlan(r.Context(), client(r), principal(r), in.PackageID, in.Cycle); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -1013,4 +1022,90 @@ func (s *Server) billingInvoicesCSV(w http.ResponseWriter, r *http.Request) erro
 	w.Header().Set("Content-Disposition", `attachment; filename="invoices-`+from.Format(time.DateOnly)+`-`+to.AddDate(0, 0, -1).Format(time.DateOnly)+`.csv"`)
 	_, err = w.Write(buf.Bytes())
 	return err
+}
+
+func (s *Server) listCustomerGroups(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.CustomerGroups(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) saveCustomerGroup(w http.ResponseWriter, r *http.Request) error {
+	var in billing.CustomerGroup
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	in.ID = r.PathValue("id")
+	g, err := s.Billing.SaveCustomerGroup(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, g)
+	return nil
+}
+
+func (s *Server) deleteCustomerGroup(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteCustomerGroup(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) getCustomerMeta(w http.ResponseWriter, r *http.Request) error {
+	m, err := s.Billing.CustomerMetaOf(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, m)
+	return nil
+}
+
+func (s *Server) putCustomerMeta(w http.ResponseWriter, r *http.Request) error {
+	var in billing.CustomerMetaInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	m, err := s.Billing.SetCustomerMeta(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, m)
+	return nil
+}
+
+func (s *Server) listDuplicates(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Duplicates(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) getMyAddresses(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.MyAddresses(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) putMyAddresses(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Items []billing.Address `json:"items"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	l, err := s.Billing.SetMyAddresses(r.Context(), client(r), principal(r), in.Items)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
 }

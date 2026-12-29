@@ -1015,17 +1015,17 @@ func TestPlanChangeAtRenewal(t *testing.T) {
 	r.waitStatus(o.ID, Active)
 	mine := &auth.Principal{Login: &store.Login{ID: "L1", Role: store.RoleUser, AccountID: "ACC1"}, Session: &store.Session{}}
 	for _, p := range []*auth.Principal{r.admin, nil, {Login: &store.Login{Role: store.RoleSubuser, AccountID: "ACC1"}, Session: &store.Session{}}} {
-		if err := r.s.SetNextPlan(ctx, c, p, "PHIDDEN"); !errors.Is(err, apperr.ErrForbidden) {
+		if err := r.s.SetNextPlan(ctx, c, p, "PHIDDEN", ""); !errors.Is(err, apperr.ErrForbidden) {
 			t.Fatalf("%v", err)
 		}
 	}
-	if err := r.s.SetNextPlan(ctx, c, mine, "PFREE"); err == nil {
+	if err := r.s.SetNextPlan(ctx, c, mine, "PFREE", ""); err == nil {
 		t.Fatal("a package paid once was accepted")
 	}
-	if err := r.s.SetNextPlan(ctx, c, mine, "nope"); err == nil {
+	if err := r.s.SetNextPlan(ctx, c, mine, "nope", ""); err == nil {
 		t.Fatal("a package that is not for sale was accepted")
 	}
-	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN"); err != nil {
+	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN", ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := r.s.Billing(ctx, mine); b.Subscription.NextPackageID != "PHIDDEN" || b.Subscription.PackageID != "PBIG" {
@@ -1054,7 +1054,7 @@ func TestPlanChangeAtRenewal(t *testing.T) {
 		t.Fatalf("%+v until %v -> %v", sub, until, until2)
 	}
 	// Choosing the package it is on clears the choice; a move that fails is said on the order, and the period stays paid.
-	if err := r.s.SetNextPlan(ctx, c, mine, "PBIG"); err != nil {
+	if err := r.s.SetNextPlan(ctx, c, mine, "PBIG", ""); err != nil {
 		t.Fatal(err)
 	}
 	r.accts.updateErr = apperr.NewConflict("php_not_allowed", "PHP 8.3 is not in this package")
@@ -1077,10 +1077,10 @@ func TestPlanChangeAtRenewal(t *testing.T) {
 	if !found {
 		t.Fatalf("no note on the order: %+v", os)
 	}
-	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN"); err != nil { // already on... the failed move left the subscription on PBIG: choosing PHIDDEN is a change
+	if err := r.s.SetNextPlan(ctx, c, mine, "PHIDDEN", ""); err != nil { // already on... the failed move left the subscription on PBIG: choosing PHIDDEN is a change
 		t.Fatal(err)
 	}
-	if err := r.s.SetNextPlan(ctx, c, mine, ""); err != nil {
+	if err := r.s.SetNextPlan(ctx, c, mine, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := r.s.Billing(ctx, mine); b.Subscription.NextPackageID != "" {

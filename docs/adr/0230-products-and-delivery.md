@@ -35,5 +35,5 @@ certificate, a managed service or a VPS: nothing told staff to deliver it, and n
 
 - Products are sold to customers who have a hosting account: an add-on needs an account.
   `shortcut: no product without an account; a standalone product needs a customer record apart from accounts.`
-- Ending a manual product only emits nothing beyond its state change. Staff revoke it themselves.
+- Ending a manual product changes only its state. Staff revoke it themselves.
 - Migration 0138. The modules guide documents the protocol.

@@ -3000,6 +3000,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/customer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer groups and their discounts
+         * @description ADR-0231. A group's discount comes off its customers' renewals and add-ons (after a coupon).
+         */
+        get: operations["listCustomerGroups"];
+        put?: never;
+        /** Add a customer group */
+        post: operations["createCustomerGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/customer-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a customer group */
+        put: operations["putCustomerGroup"];
+        post?: never;
+        /** Remove a customer group; its customers are in none after */
+        delete: operations["deleteCustomerGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/customers/{id}/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's group, own fields and saved addresses
+         * @description ADR-0231. id is the account id.
+         */
+        get: operations["getCustomerMeta"];
+        /**
+         * Change a customer's group, own fields or saved addresses
+         * @description ADR-0231. A part left out is kept. Fields must be ones the store's settings define.
+         */
+        put: operations["putCustomerMeta"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers who may be the same person
+         * @description ADR-0231. Sets of customers sharing an email, a phone number, a tax ID, or a name and postcode (up to 200 sets).
+         */
+        get: operations["listDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/billing/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My saved addresses
+         * @description ADR-0231. Up to 5, each with a label.
+         */
+        get: operations["getMyAddresses"];
+        /** Replace my saved addresses */
+        put: operations["putMyAddresses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/deliveries": {
         parameters: {
             query?: never;
@@ -11162,6 +11266,8 @@ export interface components {
             package_id: string;
             /** @description The package chosen for the next renewal; empty for none. */
             next_package_id: string;
+            /** @description ADR-0231. The cycle chosen for the next renewal; empty for none. */
+            next_cycle?: string;
         };
         StoreReceipt: {
             /** Format: int64 */
@@ -11622,6 +11728,35 @@ export interface components {
                 secret_set: boolean;
             }[];
             currencies?: components["schemas"]["StoreCurrencies"];
+            /** @description ADR-0231. Fields of the store's own kept about each customer. */
+            customer_fields?: {
+                id: string;
+                label: string;
+            }[];
+        };
+        CustomerGroup: {
+            readonly id?: string;
+            name: string;
+            /** @description Hundredths of a percent: 1000 is 10%. */
+            discount_bp: number;
+            readonly members?: number;
+        };
+        CustomerAddress: {
+            label: string;
+            name?: string;
+            company?: string;
+            address: string;
+            city?: string;
+            region?: string;
+            postcode?: string;
+            country?: string;
+        };
+        CustomerMeta: {
+            group_id: string;
+            fields: {
+                [key: string]: string;
+            };
+            addresses: components["schemas"]["CustomerAddress"][];
         };
         /** @description ADR-0228. Other currencies customers may order in. rate_micro is millionths of the currency per unit of the base (1.08 is 1080000). No rates: one currency. */
         StoreCurrencies: {
@@ -11790,6 +11925,11 @@ export interface components {
                 secret?: string;
             }[];
             currencies?: components["schemas"]["StoreCurrencies"];
+            /** @description ADR-0231. Fields of the store's own kept about each customer. */
+            customer_fields?: {
+                id: string;
+                label: string;
+            }[];
         };
         BillingPriceInput: {
             /** Format: int64 */
@@ -18897,6 +19037,8 @@ export interface operations {
             content: {
                 "application/json": {
                     package_id: string;
+                    /** @description ADR-0231. Another cycle of the current package from the next renewal on (with an empty package_id); empty keeps the cycle. */
+                    cycle?: string;
                 };
             };
         };
@@ -19769,6 +19911,251 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Problem"];
+        };
+    };
+    listCustomerGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CustomerGroup"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createCustomerGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerGroup"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    putCustomerGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerGroup"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteCustomerGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getCustomerMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMeta"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putCustomerMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    group_id?: string;
+                    fields?: {
+                        [key: string]: string;
+                    };
+                    addresses?: components["schemas"]["CustomerAddress"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMeta"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listDuplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            reason: "email" | "phone" | "tax_id" | "name";
+                            value: string;
+                            accounts: {
+                                account_id: string;
+                                username: string;
+                                email: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getMyAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CustomerAddress"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putMyAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: components["schemas"]["CustomerAddress"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CustomerAddress"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
     };
@@ -20754,7 +21141,12 @@ export interface operations {
             content: {
                 "application/json": {
                     /** Format: date-time */
-                    paid_until: string;
+                    paid_until?: string;
+                    /**
+                     * Format: int64
+                     * @description ADR-0231. The customer's own renewal price; it holds until their package or cycle changes.
+                     */
+                    amount_minor?: number;
                 };
             };
         };

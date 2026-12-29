@@ -10,6 +10,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 import { MyCardCard, MyDataCard } from "./BillingCatalogue";
+import { MyAddressesCard } from "./CustomersCards";
 
 /** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
 function useStoreTail() {
@@ -30,7 +31,7 @@ export function MyPlanPage() {
   const tail = useStoreTail();
   const plans = useQuery({ queryKey: ["store-plans", store], enabled: !!q.data, queryFn: () => unwrap(api.GET("/store/plans", { params: { query: { seller: store || undefined } } })), retry: false });
   const setPlan = useMutation({
-    mutationFn: (id: string) => unwrap(api.PUT("/me/billing/plan", { body: { package_id: id } })),
+    mutationFn: (v: { id: string; cycle?: string }) => unwrap(api.PUT("/me/billing/plan", { body: { package_id: v.id, cycle: v.cycle } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["my-billing"] }),
   });
   const renew = useMutation({
@@ -67,11 +68,12 @@ export function MyPlanPage() {
               ? <Button variant="secondary" disabled={flip.isPending} onClick={() => flip.mutate(false)}>{t("myPlan.keep")}</Button>
               : <Button variant="ghost" disabled={flip.isPending} onClick={() => window.confirm(t("myPlan.confirmCancel", { date: fmtDate(s.paid_until) })) && flip.mutate(true)}>{t("myPlan.cancel")}</Button>)}
           </div>
-          <PlanChoice sub={s} plans={plans.data?.items ?? []} busy={setPlan.isPending} error={setPlan.error} onPick={(id) => setPlan.mutate(id)} />
+          <PlanChoice sub={s} plans={plans.data?.items ?? []} busy={setPlan.isPending} error={setPlan.error} onPick={(id, cycle) => setPlan.mutate({ id, cycle })} />
         </Card>
       )}
       {s && !store && <AddonsCard />}
       {(s || receipts.length > 0) && <ProfileCard />}
+      {(s || receipts.length > 0) && <MyAddressesCard />}
       {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
       <MailPrefsCard />
@@ -110,7 +112,7 @@ type Money = components["schemas"]["StoreMoney"];
 const priceOn = (p: Plan, cycle: string) => (p.cycles?.length ? p.cycles.find((c) => c.cycle === cycle)?.price_minor : p.cycle === cycle ? p.price_minor : undefined);
 
 /** A bigger package on the same cycle can be had now, for the rest of the period; any other change waits for the renewal. */
-function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan[]; busy: boolean; error: unknown; onPick: (id: string) => void }) {
+function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan[]; busy: boolean; error: unknown; onPick: (id: string, cycle?: string) => void }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState("");
   const tail = useStoreTail();
@@ -125,7 +127,9 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
   });
   const options = plans.filter((p) => p.cycle !== "once" && p.package_id !== sub.package_id);
   const queued = plans.find((p) => p.package_id === sub.next_package_id);
-  if (options.length === 0 && !queued) return null;
+  const mine = plans.find((p) => p.package_id === sub.package_id);
+  const cycles = (mine?.cycles ?? []).filter((c) => c.cycle !== "once" && c.cycle !== sub.cycle); // ADR-0231
+  if (options.length === 0 && !queued && cycles.length === 0 && !sub.next_cycle) return null;
   const label = (p: Plan) => `${p.name}: ${money(priceOn(p, sub.cycle) ?? p.price_minor, p.currency)} ${t(`billing.cycles.${priceOn(p, sub.cycle) != null ? sub.cycle : p.cycle}`).toLowerCase()}`;
   const chosen = options.find((p) => p.package_id === pick);
   const same = chosen && sub.state === "active" && chosen.currency.toLowerCase() === sub.currency.toLowerCase() && priceOn(chosen, sub.cycle) != null;
@@ -141,6 +145,12 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
           <button type="button" className="underline" disabled={busy} onClick={() => onPick("")}>{t("myPlan.undo")}</button>
         </Alert>
       )}
+      {sub.next_cycle && (
+        <Alert kind="info">
+          {t("myPlan.queuedCycle", { cycle: t(`billing.cycles.${sub.next_cycle}`).toLowerCase() })}{" "}
+          <button type="button" className="underline" disabled={busy} onClick={() => onPick("")}>{t("myPlan.undo")}</button>
+        </Alert>
+      )}
       <ErrorAlert error={error ?? upgrade.error ?? down.error} />
       {down.data && <Alert kind="success">{t("myPlan.downgraded", { credit: money(down.data.credit_minor, down.data.currency) })}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
@@ -152,6 +162,14 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
         {downNow && <Button disabled={down.isPending} onClick={() => window.confirm(t("myPlan.confirmDowngrade")) && down.mutate(pick)}>{t("myPlan.downgradeNow")}</Button>}
         <Button variant="secondary" disabled={busy || !pick} onClick={() => { onPick(pick); setPick(""); }}>{t("myPlan.change")}</Button>
       </div>
+      {cycles.length > 0 && mine && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label={t("myPlan.cycleTitle")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value="" disabled={busy} onChange={(e) => e.target.value && onPick("", e.target.value)}>
+            <option value="">{t("myPlan.cycleTitle")}</option>
+            {cycles.map((c) => <option key={c.cycle} value={c.cycle}>{t(`billing.cycles.${c.cycle}`)}: {money(c.price_minor, mine.currency)}</option>)}
+          </select>
+        </div>
+      )}
     </div>
   );
 }

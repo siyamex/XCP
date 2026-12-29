@@ -444,22 +444,23 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 // ---- Stripe settings ----
 
 type stored struct {
-	KeySealed     []byte              `json:"key"`
-	WebhookSealed []byte              `json:"webhook"`
-	SiteURL       string              `json:"site_url"`
-	Seller        Seller              `json:"seller"`
-	Page          Page                `json:"page"`
-	Tax           Tax                 `json:"tax"`
-	Invoicing     *Invoicing          `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
-	PayPal        *PayPal             `json:"paypal,omitempty"`
-	Gateways      []Gateway           `json:"gateways,omitempty"`
-	Registrar     *RegistrarConf      `json:"registrar,omitempty"`
-	TLDRegistrars []TLDRegistrar      `json:"tld_registrars,omitempty"` // ADR-0224
-	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
-	Templates     map[string]Template `json:"templates,omitempty"`  // the store's own text per email kind (ADR-0214)
-	Fraud         *FraudConf          `json:"fraud,omitempty"`      // checks on new orders (ADR-0215)
-	Privacy       *Privacy            `json:"privacy,omitempty"`    // how long gone customers stay on invoices (ADR-0217)
-	Currencies    *Currencies         `json:"currencies,omitempty"` // others customers may order in (ADR-0228)
+	KeySealed      []byte              `json:"key"`
+	WebhookSealed  []byte              `json:"webhook"`
+	SiteURL        string              `json:"site_url"`
+	Seller         Seller              `json:"seller"`
+	Page           Page                `json:"page"`
+	Tax            Tax                 `json:"tax"`
+	Invoicing      *Invoicing          `json:"invoicing,omitempty"` // nil: the defaults (no early invoices, 3 grace days)
+	PayPal         *PayPal             `json:"paypal,omitempty"`
+	Gateways       []Gateway           `json:"gateways,omitempty"`
+	Registrar      *RegistrarConf      `json:"registrar,omitempty"`
+	TLDRegistrars  []TLDRegistrar      `json:"tld_registrars,omitempty"` // ADR-0224
+	Affiliates     *AffiliateConf      `json:"affiliates,omitempty"`
+	Templates      map[string]Template `json:"templates,omitempty"`       // the store's own text per email kind (ADR-0214)
+	Fraud          *FraudConf          `json:"fraud,omitempty"`           // checks on new orders (ADR-0215)
+	Privacy        *Privacy            `json:"privacy,omitempty"`         // how long gone customers stay on invoices (ADR-0217)
+	Currencies     *Currencies         `json:"currencies,omitempty"`      // others customers may order in (ADR-0228)
+	CustomerFields []CustomField       `json:"customer_fields,omitempty"` // ADR-0231
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -476,36 +477,38 @@ type Settings struct {
 		SecretSet bool   `json:"secret_set"`
 		Sandbox   bool   `json:"sandbox"`
 	} `json:"paypal"`
-	Gateways   []GatewayView       `json:"gateways"`
-	Registrar  RegistrarView       `json:"registrar"`
-	TLDRegs    []TLDRegistrarView  `json:"tld_registrars"` // ADR-0224
-	Affiliates AffiliateConf       `json:"affiliates"`
-	Templates  map[string]Template `json:"templates"`
-	MailKinds  []MailKind          `json:"mail_kinds"`
-	Fraud      FraudConf           `json:"fraud"`
-	Privacy    Privacy             `json:"privacy"`
-	Currencies Currencies          `json:"currencies"` // ADR-0228
+	Gateways       []GatewayView       `json:"gateways"`
+	Registrar      RegistrarView       `json:"registrar"`
+	TLDRegs        []TLDRegistrarView  `json:"tld_registrars"` // ADR-0224
+	Affiliates     AffiliateConf       `json:"affiliates"`
+	Templates      map[string]Template `json:"templates"`
+	MailKinds      []MailKind          `json:"mail_kinds"`
+	Fraud          FraudConf           `json:"fraud"`
+	Privacy        Privacy             `json:"privacy"`
+	Currencies     Currencies          `json:"currencies"`      // ADR-0228
+	CustomerFields []CustomField       `json:"customer_fields"` // ADR-0231
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
 type SettingsInput struct {
-	StripeKey     string               `json:"stripe_key"`
-	StripeWebhook string               `json:"stripe_webhook_secret"`
-	StripeRemove  bool                 `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
-	SiteURL       string               `json:"site_url"`
-	Seller        *Seller              `json:"seller"`         // nil keeps the saved one
-	Page          *Page                `json:"page"`           // nil keeps the saved one
-	Tax           *Tax                 `json:"tax"`            // nil keeps the saved one
-	Invoicing     *Invoicing           `json:"invoicing"`      // nil keeps the saved one
-	PayPal        *PayPalInput         `json:"paypal"`         // nil keeps the saved one
-	Gateways      *[]GatewayInput      `json:"gateways"`       // nil keeps the saved ones; the list replaces them
-	Registrar     *RegistrarInput      `json:"registrar"`      // nil keeps the saved one
-	TLDRegistrars *[]TLDRegistrarInput `json:"tld_registrars"` // nil keeps the saved ones; the list replaces them (ADR-0224)
-	Affiliates    *AffiliateConf       `json:"affiliates"`     // nil keeps the saved one; a zero percent ends the program
-	Templates     *map[string]Template `json:"templates"`      // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
-	Fraud         *FraudConf           `json:"fraud"`          // nil keeps the saved checks
-	Privacy       *Privacy             `json:"privacy"`        // nil keeps the saved retention
-	Currencies    *Currencies          `json:"currencies"`     // nil keeps the saved ones; no rates: one currency (ADR-0228)
+	StripeKey      string               `json:"stripe_key"`
+	StripeWebhook  string               `json:"stripe_webhook_secret"`
+	StripeRemove   bool                 `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
+	SiteURL        string               `json:"site_url"`
+	Seller         *Seller              `json:"seller"`          // nil keeps the saved one
+	Page           *Page                `json:"page"`            // nil keeps the saved one
+	Tax            *Tax                 `json:"tax"`             // nil keeps the saved one
+	Invoicing      *Invoicing           `json:"invoicing"`       // nil keeps the saved one
+	PayPal         *PayPalInput         `json:"paypal"`          // nil keeps the saved one
+	Gateways       *[]GatewayInput      `json:"gateways"`        // nil keeps the saved ones; the list replaces them
+	Registrar      *RegistrarInput      `json:"registrar"`       // nil keeps the saved one
+	TLDRegistrars  *[]TLDRegistrarInput `json:"tld_registrars"`  // nil keeps the saved ones; the list replaces them (ADR-0224)
+	Affiliates     *AffiliateConf       `json:"affiliates"`      // nil keeps the saved one; a zero percent ends the program
+	Templates      *map[string]Template `json:"templates"`       // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
+	Fraud          *FraudConf           `json:"fraud"`           // nil keeps the saved checks
+	Privacy        *Privacy             `json:"privacy"`         // nil keeps the saved retention
+	Currencies     *Currencies          `json:"currencies"`      // nil keeps the saved ones; no rates: one currency (ADR-0228)
+	CustomerFields *[]CustomField       `json:"customer_fields"` // nil keeps them; the list replaces them (ADR-0231)
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -530,6 +533,10 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 	}
 	out.Fraud = FraudConf{ReviewCountries: []string{}, Block: []string{}}
 	out.Currencies = Currencies{Rates: []CurrencyRate{}}
+	out.CustomerFields = st.CustomerFields
+	if out.CustomerFields == nil {
+		out.CustomerFields = []CustomField{}
+	}
 	if st.Currencies != nil {
 		out.Currencies = *st.Currencies
 	}
@@ -621,6 +628,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Templates != nil {
 		if st.Templates, err = cleanTemplates(*in.Templates); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.CustomerFields != nil {
+		if st.CustomerFields, err = cleanCustomFields(*in.CustomerFields); err != nil {
 			return Settings{}, err
 		}
 	}

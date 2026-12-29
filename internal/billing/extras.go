@@ -565,7 +565,7 @@ func (s *Service) raiseAddon(ctx context.Context, c auth.Client, accountID, emai
 	if err != nil {
 		return OrderResult{}, err
 	}
-	ch, err := s.chargeFor(ctx, a.PriceMinor, 0, buyer)
+	ch, err := s.chargeFor(ctx, a.PriceMinor, s.groupDiscount(ctx, accountID, a.PriceMinor, 0), buyer) // ADR-0231
 	if err != nil {
 		return OrderResult{}, err
 	}
