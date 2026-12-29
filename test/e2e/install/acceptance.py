@@ -8,11 +8,11 @@ mail with DKIM, back up, terminate, restore, and the site works again.
 Pebble (Let's Encrypt's test CA) runs on localhost like in acme.py; the
 server's resolver points to PowerDNS for the test. Everything is restored
 at the end."""
-import glob, hashlib, imaplib, json, os, smtplib, socket, sqlite3, ssl, subprocess, tempfile, time, urllib.request
+import glob, hashlib, imaplib, json, os, smtplib, socket, ssl, subprocess, tempfile, time, urllib.request
 from email.message import EmailMessage
 from ftplib import FTP_TLS
 
-from xcpe2e import Session, admin, check, finish
+from xcpe2e import Session, admin, check, drop_host_cert, finish
 
 PEBBLE = os.environ.get("PEBBLE", "/opt/xcp/pebble")
 PW = "acceptance password 1234"
@@ -291,13 +291,7 @@ try:
 finally:
     body = {k: ssl_before[k] for k in ("enabled", "provider", "directory_url", "ca_bundle", "eab_key_id", "email", "hostname")}
     api("PUT", "/server/ssl", body)
-    db = sqlite3.connect("/var/lib/xcp/xcp.db")
-    db.execute("DELETE FROM certificates WHERE domain_id IS NULL")
-    db.commit()
-    db.close()
-    for f in ("/etc/xcp/ssl/hostname.crt", "/etc/xcp/ssl/hostname.key"):
-        if os.path.exists(f):
-            os.remove(f)
+    drop_host_cert()
     pebble.terminate()
     pebble.wait()
 finish()

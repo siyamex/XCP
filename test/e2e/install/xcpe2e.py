@@ -87,3 +87,20 @@ def as_user(user, path, content):
 def finish():
     print(f"\n{_failures} failure(s)")
     sys.exit(1 if _failures else 0)
+
+
+def drop_host_cert():
+    """Removes a test's host name certificate. Dovecot, Postfix and Pure-FTPd
+    now point at its files, so the panel's own pair takes their place."""
+    import os, shutil, sqlite3, subprocess
+    db = sqlite3.connect("/var/lib/xcp/xcp.db")
+    db.execute("DELETE FROM certificates WHERE domain_id IS NULL")
+    db.commit()
+    db.close()
+    for ext in ("crt", "key"):
+        src, dst = f"/etc/xcp/ssl/panel.{ext}", f"/etc/xcp/ssl/hostname.{ext}"
+        shutil.copyfile(src, dst)
+        shutil.copymode(src, dst)
+        st = os.stat(src)
+        os.chown(dst, st.st_uid, st.st_gid)
+    subprocess.run(["systemctl", "restart", "pure-ftpd", "dovecot"], capture_output=True)

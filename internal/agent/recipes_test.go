@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -53,11 +55,16 @@ func TestCheckRecipe(t *testing.T) {
 }
 
 func TestFetchArchive(t *testing.T) {
-	body := []byte("pretend this is a tarball")
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	_, _ = zw.Write([]byte("pretend this is a tarball"))
+	_ = zw.Close()
+	body := gz.Bytes()
 	sum := sha256.Sum256(body)
 	var hits atomic.Int32
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
+		w.Header().Set("Content-Encoding", "gzip") // as builds.matomo.org does; the file must stay packed
 		_, _ = w.Write(body)
 	}))
 	defer srv.Close()

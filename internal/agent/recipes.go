@@ -170,6 +170,8 @@ func (a *Accounts) fetchArchive(ctx context.Context, ar RecipeArchive) (string, 
 		return "", err
 	}
 	req.Header.Set("User-Agent", "XCP app installer")
+	// Some servers label a .tar.gz as gzip encoding; without this Go would unpack it on the way.
+	req.Header.Set("Accept-Encoding", "identity")
 	client := a.HTTPClient
 	if client == nil {
 		client = http.DefaultClient

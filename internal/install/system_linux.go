@@ -465,6 +465,8 @@ func (s *LinuxSystem) Download(ctx context.Context, url string, maxBytes int64) 
 	if err != nil {
 		return nil, err
 	}
+	// Some servers label a .tar.gz as gzip encoding; without this Go would unpack it on the way.
+	req.Header.Set("Accept-Encoding", "identity")
 	hc := &http.Client{Timeout: 10 * time.Minute}
 	resp, err := hc.Do(req)
 	if err != nil {

@@ -96,11 +96,16 @@ ftp = next((s for s in svcs if s["id"] == "ftp" and s["installed"]), None)
 if not ftp:
     print("NOTE no FTP server here; the service alert is not tried")
 else:
+    looks = lambda: {j["id"] for j in api("GET", "/server/jobs?kind=alerts.check&limit=100")[1]["items"]}
+    seen = looks()
     st, r = api("POST", "/server/services/ftp/stop")
     check(st == 200, "the FTP server is stopped", f"{st} {r}")
     look()
     st, o = api("GET", "/server/alerts")
-    check(not any(x["kind"] == "service_down" and x["key"] == "ftp" for x in o["open"]), "one look opens no alert yet")
+    if len(looks() - seen) > 1:
+        print("NOTE the panel's own five-minute look ran in between; 'one look opens no alert yet' is not tried")
+    else:
+        check(not any(x["kind"] == "service_down" and x["key"] == "ftp" for x in o["open"]), "one look opens no alert yet")
     look()
     st, o = api("GET", "/server/alerts")
     al = next((x for x in o["open"] if x["kind"] == "service_down" and x["key"] == "ftp"), None)

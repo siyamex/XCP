@@ -9,7 +9,7 @@ it point here" check sees the same. Everything is restored at the end.
 """
 import json, os, socket, sqlite3, ssl, subprocess, tempfile, time, urllib.request
 
-from xcpe2e import Session, admin, check, finish
+from xcpe2e import Session, admin, check, drop_host_cert, finish
 
 PEBBLE = os.environ.get("PEBBLE", "/opt/xcp/pebble")
 admin_session = admin()
@@ -232,20 +232,7 @@ try:
 finally:
     body = {k: ssl_before[k] for k in ("enabled", "provider", "directory_url", "ca_bundle", "eab_key_id", "email", "hostname")}
     api("PUT", "/server/ssl", body)
-    # The test's host name certificate must not stay around.
-    db = sqlite3.connect("/var/lib/xcp/xcp.db")
-    db.execute("DELETE FROM certificates WHERE domain_id IS NULL")
-    db.commit()
-    db.close()
-    # Pure-FTPd and Dovecot now point at the host name's files: put the
-    # panel's own pair there instead of leaving them without a certificate.
-    import shutil
-    for src, dst in (("/etc/xcp/ssl/panel.crt", "/etc/xcp/ssl/hostname.crt"), ("/etc/xcp/ssl/panel.key", "/etc/xcp/ssl/hostname.key")):
-        shutil.copyfile(src, dst)
-        shutil.copymode(src, dst)
-        st = os.stat(src)
-        os.chown(dst, st.st_uid, st.st_gid)
-    subprocess.run(["systemctl", "restart", "pure-ftpd", "dovecot"], capture_output=True)
+    drop_host_cert()
     pebble.terminate()
     pebble.wait()
 finish()
