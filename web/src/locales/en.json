@@ -2636,6 +2636,14 @@
     }
   },
   "webhooks": {
+    "format": "Send as",
+    "formats": { "json": "Signed JSON", "slack": "Slack, Mattermost or Google Chat message", "discord": "Discord message", "telegram": "Telegram message" },
+    "formatHelp": {
+      "json": "The event as JSON, signed with the secret, for your own code.",
+      "slack": "A one-line message to an incoming webhook. Paste the webhook address from the chat app.",
+      "discord": "A one-line message to a Discord channel. Paste the channel's webhook address.",
+      "telegram": "A one-line message from your bot to a chat. Make the bot with BotFather, add it to the chat, and fill in its token and the chat ID."
+    },
     "title": "Webhooks",
     "intro": "Get a signed POST at an address of yours when something happens to one of your accounts: it was made, suspended, reactivated or removed, or it reached its disk or traffic limit. Use it to keep a billing system in step.",
     "new": "Add a webhook",

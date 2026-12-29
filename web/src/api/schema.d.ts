@@ -11000,6 +11000,11 @@ export interface components {
         WebhookInput: {
             /** @example https://billing.example.com/xcp-hook */
             url?: string;
+            /**
+             * @description ADR-0233. json: the signed event; slack, discord: a chat message to an incoming webhook; telegram: a message by a bot, url https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>. Empty: json when made, unchanged when changed.
+             * @enum {string}
+             */
+            format?: "json" | "slack" | "discord" | "telegram";
             events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic" | "order.paid" | "invoice.overdue" | "service.pending")[];
             enabled?: boolean;
             rotate_secret?: boolean;
@@ -11007,6 +11012,8 @@ export interface components {
         Webhook: {
             id: string;
             url: string;
+            /** @enum {string} */
+            format: "json" | "slack" | "discord" | "telegram";
             events: string[];
             enabled: boolean;
             /** @description Events in a row that failed for good */

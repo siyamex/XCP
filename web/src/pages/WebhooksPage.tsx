@@ -10,18 +10,26 @@ import { fmtDateTime } from "../lib/format";
 type Hook = components["schemas"]["Webhook"];
 type Delivery = components["schemas"]["WebhookDelivery"];
 
+const PLACEHOLDER: Record<Hook["format"], string> = {
+  json: "https://billing.example.com/xcp-hook",
+  slack: "https://hooks.slack.com/services/T000/B000/XXXX",
+  discord: "https://discord.com/api/webhooks/123/abc",
+  telegram: "https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>",
+};
+
 /** Webhooks for the events of a reseller's (or the admin's) accounts (RSL-DEV-02, ADR-0105). */
 export function WebhooksPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["webhooks"], queryFn: () => unwrap(api.GET("/webhooks")), retry: false });
   const [url, setUrl] = useState("");
+  const [format, setFormat] = useState<Hook["format"]>("json");
   const [picked, setPicked] = useState<string[]>([]);
   const [secret, setSecret] = useState<string>();
   const refresh = () => void qc.invalidateQueries({ queryKey: ["webhooks"] });
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/webhooks", { body: { url, events: picked as never } })),
-    onSuccess: (h) => { setSecret(h.secret); setUrl(""); setPicked([]); refresh(); },
+    mutationFn: () => unwrap(api.POST("/webhooks", { body: { url, format, events: picked as never } })),
+    onSuccess: (h) => { if (h.format === "json") setSecret(h.secret); setUrl(""); setPicked([]); refresh(); },
   });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
@@ -42,8 +50,14 @@ export function WebhooksPage() {
         <Card className="space-y-3">
           <CardTitle id="new" className="scroll-mt-24">{t("webhooks.new")}</CardTitle>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+            <Field id="wh-format" label={t("webhooks.format")}>
+              <select id="wh-format" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={format} onChange={(e) => setFormat(e.target.value as Hook["format"])}>
+                {(["json", "slack", "discord", "telegram"] as const).map((f) => <option key={f} value={f}>{t(`webhooks.formats.${f}`)}</option>)}
+              </select>
+            </Field>
+            <p className="text-xs text-slate-500">{t(`webhooks.formatHelp.${format}`)}</p>
             <Field id="wh-url" label={t("webhooks.url")}>
-              <Input id="wh-url" value={url} placeholder="https://billing.example.com/xcp-hook" onChange={(e) => setUrl(e.target.value)} />
+              <Input id="wh-url" value={url} placeholder={PLACEHOLDER[format]} onChange={(e) => setUrl(e.target.value)} />
             </Field>
             <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
               <legend className="text-sm font-medium">{t("webhooks.events")}</legend>
@@ -86,6 +100,7 @@ function HookCard({ h, events, onChange, onSecret }: { h: Hook; events: string[]
     <Card className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="break-all font-mono text-sm">{h.url}</span>
+        {h.format !== "json" && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t(`webhooks.formats.${h.format}`)}</span>}
         <span className={`rounded px-2 py-0.5 text-xs ${h.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
           {h.enabled ? t("webhooks.on") : t("webhooks.off")}
         </span>

@@ -476,3 +476,42 @@ func TestOldDeliveriesArePruned(t *testing.T) {
 		t.Errorf("%d deliveries after pruning", len(ds))
 	}
 }
+
+func TestChatFormats(t *testing.T) {
+	e := newEnv(t)
+	rc := newReceiver(t)
+	for _, bad := range []webhooks.Input{
+		{URL: rc.srv.URL, Format: "sms", Events: []string{webhooks.EventCreated}},
+		{URL: "https://api.telegram.org/botTOKEN/sendMessage", Format: "telegram", Events: []string{webhooks.EventCreated}},
+		{URL: "https://example.com/botTOKEN/sendMessage?chat_id=1", Format: "telegram", Events: []string{webhooks.EventCreated}},
+	} {
+		if _, err := e.svc.Create(ctx, auth.Client{}, e.r1, bad); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	tg, err := e.svc.Create(ctx, auth.Client{}, e.r1, webhooks.Input{URL: "https://api.telegram.org/bot123:abc/sendMessage?chat_id=-100", Format: "telegram", Events: []string{webhooks.EventCreated}})
+	if err != nil || tg.Format != "telegram" {
+		t.Fatalf("telegram: %+v %v", tg, err)
+	}
+	h := e.hook(t, e.r1, rc.srv.URL, []string{webhooks.EventCreated})
+	if _, err := e.svc.Update(ctx, auth.Client{}, e.r1, h.ID, webhooks.Input{Format: "slack"}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := e.svc.Test(ctx, e.r1, h.ID); err != nil || d.Status != "ok" {
+		t.Fatalf("slack test: %+v %v", d, err)
+	}
+	if got := string(rc.last().Body); got != `{"text":"XCP: test · message: a test of this webhook"}` {
+		t.Errorf("slack body: %s", got)
+	}
+	if _, err := e.svc.Update(ctx, auth.Client{}, e.r1, h.ID, webhooks.Input{Format: "discord"}); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.Emit(ctx, e.account(t, "acc1", "R1"), webhooks.EventCreated, map[string]any{"package": "Gold", "nested": map[string]any{"x": 1}})
+	ds := e.deliveries(t, h.ID)
+	if err := e.svc.DeliverForTest(ctx, ds[0].ID, 1, 3); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(rc.last().Body); got != `{"content":"XCP: account.created · account acc1 (acc1.example) · package: Gold"}` {
+		t.Errorf("discord body: %s", got)
+	}
+}

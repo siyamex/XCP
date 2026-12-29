@@ -20,6 +20,7 @@ type Webhook struct {
 	ID           string
 	OwnerID      string
 	URL          string
+	Format       string // json, slack, discord or telegram (ADR-0233)
 	SecretSealed []byte
 	Events       []string
 	Enabled      bool
@@ -44,14 +45,14 @@ type WebhookDelivery struct {
 	DoneAt     *time.Time
 }
 
-const webhookColumns = `id, owner_id, url, secret_sealed, events, enabled, fails, last_at, last_status, last_error, created_at`
+const webhookColumns = `id, owner_id, url, format, secret_sealed, events, enabled, fails, last_at, last_status, last_error, created_at`
 
 func scanWebhook(s scanner) (*Webhook, error) {
 	var w Webhook
 	var events, created string
 	var last sql.NullString
 	var enabled int
-	err := s.Scan(&w.ID, &w.OwnerID, &w.URL, &w.SecretSealed, &events, &enabled, &w.Fails, &last, &w.LastStatus, &w.LastError, &created)
+	err := s.Scan(&w.ID, &w.OwnerID, &w.URL, &w.Format, &w.SecretSealed, &events, &enabled, &w.Fails, &last, &w.LastStatus, &w.LastError, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -99,16 +100,19 @@ func (db *DB) WebhookByID(ctx context.Context, id string) (*Webhook, error) {
 func InsertWebhook(ctx context.Context, q querier, w *Webhook) error {
 	w.CreatedAt = time.Now().UTC()
 	ev, _ := json.Marshal(w.Events)
-	_, err := q.ExecContext(ctx, `INSERT INTO webhooks (id, owner_id, url, secret_sealed, events, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		w.ID, w.OwnerID, w.URL, w.SecretSealed, string(ev), b2i(w.Enabled), FormatTime(w.CreatedAt))
+	if w.Format == "" {
+		w.Format = "json"
+	}
+	_, err := q.ExecContext(ctx, `INSERT INTO webhooks (id, owner_id, url, format, secret_sealed, events, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		w.ID, w.OwnerID, w.URL, w.Format, w.SecretSealed, string(ev), b2i(w.Enabled), FormatTime(w.CreatedAt))
 	return err
 }
 
 // UpdateWebhook changes what the owner may change; a webhook switched on starts with no failures.
 func UpdateWebhook(ctx context.Context, q querier, w *Webhook) error {
 	ev, _ := json.Marshal(w.Events)
-	_, err := q.ExecContext(ctx, `UPDATE webhooks SET url = ?, secret_sealed = ?, events = ?, enabled = ? WHERE id = ?`,
-		w.URL, w.SecretSealed, string(ev), b2i(w.Enabled), w.ID)
+	_, err := q.ExecContext(ctx, `UPDATE webhooks SET url = ?, format = ?, secret_sealed = ?, events = ?, enabled = ? WHERE id = ?`,
+		w.URL, w.Format, w.SecretSealed, string(ev), b2i(w.Enabled), w.ID)
 	return err
 }
 

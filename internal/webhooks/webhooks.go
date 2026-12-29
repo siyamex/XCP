@@ -109,6 +109,7 @@ func (s *Service) newClient() *http.Client {
 type Hook struct {
 	ID         string     `json:"id"`
 	URL        string     `json:"url"`
+	Format     string     `json:"format"`
 	Events     []string   `json:"events"`
 	Enabled    bool       `json:"enabled"`
 	Fails      int        `json:"fails"`
@@ -122,6 +123,7 @@ type Hook struct {
 // Input makes or changes a webhook.
 type Input struct {
 	URL          string   `json:"url"`
+	Format       string   `json:"format"` // empty: json when made, unchanged when changed
 	Events       []string `json:"events"`
 	Enabled      *bool    `json:"enabled"`
 	RotateSecret bool     `json:"rotate_secret"`
@@ -141,7 +143,7 @@ type Delivery struct {
 }
 
 func toHook(w store.Webhook) Hook {
-	return Hook{ID: w.ID, URL: w.URL, Events: w.Events, Enabled: w.Enabled, Fails: w.Fails, LastAt: w.LastAt, LastStatus: w.LastStatus, LastError: w.LastError, CreatedAt: w.CreatedAt}
+	return Hook{ID: w.ID, URL: w.URL, Format: w.Format, Events: w.Events, Enabled: w.Enabled, Fails: w.Fails, LastAt: w.LastAt, LastStatus: w.LastStatus, LastError: w.LastError, CreatedAt: w.CreatedAt}
 }
 
 func toDelivery(d store.WebhookDelivery) Delivery {
@@ -263,8 +265,14 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
+	if in.Format == "" {
+		in.Format = formatJSON
+	}
+	if err := checkFormat(in.Format, u); err != nil {
+		return nil, err
+	}
 	secret := newSecret()
-	w := &store.Webhook{ID: ids.New(), OwnerID: o, URL: u, SecretSealed: s.box.Seal([]byte(secret), []byte(secretAD)), Events: evs, Enabled: in.Enabled == nil || *in.Enabled}
+	w := &store.Webhook{ID: ids.New(), OwnerID: o, URL: u, Format: in.Format, SecretSealed: s.box.Seal([]byte(secret), []byte(secretAD)), Events: evs, Enabled: in.Enabled == nil || *in.Enabled}
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		n, err := store.CountWebhooks(ctx, tx, o)
 		if err != nil {
@@ -308,6 +316,12 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if w.Events, err = checkEvents(in.Events); err != nil {
 			return nil, err
 		}
+	}
+	if in.Format != "" {
+		w.Format = in.Format
+	}
+	if err := checkFormat(w.Format, w.URL); err != nil {
+		return nil, err
 	}
 	reset := false
 	if in.Enabled != nil {
@@ -453,10 +467,13 @@ func (s *Service) send(ctx context.Context, w *store.Webhook, d *store.WebhookDe
 	if err != nil {
 		return 0, "", errors.New("the secret cannot be read")
 	}
-	body := []byte(d.Payload)
+	body, to := []byte(d.Payload), w.URL
+	if w.Format != formatJSON && w.Format != "" {
+		body, to = chatMessage(w.Format, w.URL, d.Payload)
+	}
 	mac := hmac.New(sha256.New, secret)
 	mac.Write(body)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.URL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, to, bytes.NewReader(body))
 	if err != nil {
 		return 0, "", errors.New("the address is not valid")
 	}

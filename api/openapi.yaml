@@ -11843,15 +11843,17 @@ components:
       additionalProperties: false
       properties:
         url: { type: string, example: "https://billing.example.com/xcp-hook" }
+        format: { type: string, enum: [json, slack, discord, telegram], description: "ADR-0233. json: the signed event; slack, discord: a chat message to an incoming webhook; telegram: a message by a bot, url https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat>. Empty: json when made, unchanged when changed." }
         events: { type: array, items: { type: string, enum: [account.created, account.suspended, account.unsuspended, account.terminated, quota.disk, quota.traffic, order.paid, invoice.overdue, service.pending] } }
         enabled: { type: boolean }
         rotate_secret: { type: boolean }
     Webhook:
       type: object
-      required: [id, url, events, enabled, fails, last_status, last_error, created_at]
+      required: [id, url, format, events, enabled, fails, last_status, last_error, created_at]
       properties:
         id: { type: string }
         url: { type: string }
+        format: { type: string, enum: [json, slack, discord, telegram] }
         events: { type: array, items: { type: string } }
         enabled: { type: boolean }
         fails: { type: integer, description: Events in a row that failed for good }
