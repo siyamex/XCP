@@ -193,6 +193,14 @@ for path, what in (("rootfile.sql", "a file of another user"), ("link.sql", "a l
     j = user.wait_job(r["job_id"]) if st == 202 else {}
     check(st == 400 or j.get("status") == "failed", f"import refuses {what}", f"{st} {j.get('status')} {j.get('error')}")
 check("mysql" in root_sql("SHOW DATABASES").split() and "stolen" not in root_sql("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA LIKE 'db2%'"), "and nothing outside the database was touched")
+# The client runs more than SQL from a dump: none of it may run, least of all as root (ADR-0244).
+for text, what in (("\\! touch /tmp/xcp-e2e-pwned\n", "a shell command"), ("tee /tmp/xcp-e2e-pwned\nSELECT 1;\n", "writing a file"),
+                   ("CREATE TABLE stolen (t TEXT);\nLOAD DATA LOCAL INFILE '/etc/shadow' INTO TABLE stolen;\n", "a file of the server")):
+    open(evil, "w").write(text)
+    st, r = user.call("POST", f"/databases/{w['database']['id']}/import", {"path": "evil.sql"})
+    j = user.wait_job(r["job_id"]) if st == 202 else {}
+    check(st == 202 and j.get("status") == "failed" and not os.path.exists("/tmp/xcp-e2e-pwned"), f"a dump cannot use {what}", f"{st} {j.get('status')} {j.get('error')}")
+root_sql("DROP TABLE IF EXISTS db1_store.stolen")
 for f in ("rootfile.sql", "link.sql", "evil.sql"):
     os.remove(os.path.join("/home/db1", f))
 st, r = user2.call("POST", f"/databases/{w['database']['id']}/export")

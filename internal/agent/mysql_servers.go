@@ -346,12 +346,14 @@ func (m *MySQL) remoteClient(ctx context.Context, user, password string) (args, 
 	}
 	args = []string{"--host=" + r.srv.Host, "--port=" + strconv.Itoa(r.srv.Port), "--user=" + user, "--ssl", "--ssl-verify-server-cert"}
 	if r.srv.CA != "" {
-		f, err := os.CreateTemp("", "xcp-dbca-*.pem") //nolint:forbidigo // a 0600 file of the agent's, removed after the command
+		f, err := os.CreateTemp("", "xcp-dbca-*.pem") //nolint:forbidigo // removed after the command
 		if err != nil {
 			return nil, nil, cleanup, err
 		}
 		cleanup = func() { _ = os.Remove(f.Name()) }
-		if _, err := f.WriteString(r.srv.CA); err != nil {
+		// A CA certificate is no secret, and a client that runs a dump reads it as the account.
+		_, werr := f.WriteString(r.srv.CA)
+		if err := errors.Join(werr, f.Chmod(0o644)); err != nil {
 			f.Close()
 			cleanup()
 			return nil, nil, func() {}, err

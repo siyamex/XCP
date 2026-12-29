@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/siyamex/XCP/internal/execx"
@@ -67,6 +66,10 @@ func (p *PostgreSQL) RestoreDump(ctx context.Context, username, db string, dump 
 	if err := p.ready(); err != nil {
 		return err
 	}
+	uid, gid, err := accountIDs(username)
+	if err != nil {
+		return err
+	}
 	b := make([]byte, 20)
 	_, _ = rand.Read(b) // never fails (crypto/rand)
 	role := "xcp:restore:" + hex.EncodeToString(b[:4])
@@ -82,9 +85,9 @@ func (p *PostgreSQL) RestoreDump(ctx context.Context, username, db string, dump 
 		_, _ = p.sql(bg, "postgres", fmt.Sprintf("DROP OWNED BY %[1]s;\nDROP ROLE %[1]s;\n", ri))
 	}()
 	res, err := p.Run.Run(ctx, execx.Cmd{
-		Path: p.psql(), Stdin: dump, Dir: "/", Timeout: backupMaxRuntime, MaxOutput: 64 << 10,
-		Args: []string{"-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", role, "-d", db, "-f", "-"},
-		Env:  append(slices.Clone(execx.SafeEnv), "PGPASSWORD="+pass),
+		Path: SystemdRunPath, Stdin: dump, Dir: "/", Timeout: backupMaxRuntime, MaxOutput: 64 << 10, // as the account: psql runs "\\!" from a dump (ADR-0244)
+		Args: asAccount(username, uid, gid, p.psql(), "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", role, "-d", db, "-f", "-"),
+		Env:  clientEnv("PGPASSWORD=" + pass),
 	})
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr)))

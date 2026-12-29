@@ -163,5 +163,5 @@ func (b *Backups) ImportDatabase(ctx context.Context, m *MySQL, username, db, re
 		dump = zr
 	}
 	defer m.lock(ctx)()
-	return m.runDump(ctx, b.Run, db, dump, true)
+	return m.runDump(ctx, b.Run, username, db, dump, true)
 }

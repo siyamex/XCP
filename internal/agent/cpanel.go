@@ -648,11 +648,11 @@ func (a *Accounts) RestoreImportDatabase(ctx context.Context, my *MySQL, run *ex
 	}
 	switch source {
 	case SourceHestia:
-		return a.restoreHestiaDatabase(ctx, my, run, name, from, to)
+		return a.restoreHestiaDatabase(ctx, my, run, name, username, from, to)
 	case SourceCyberPanel:
-		return a.restoreCyberDatabase(ctx, my, run, name, from, to)
+		return a.restoreCyberDatabase(ctx, my, run, name, username, from, to)
 	}
-	return a.restoreDADatabase(ctx, my, run, name, from, to)
+	return a.restoreDADatabase(ctx, my, run, name, username, from, to)
 }
 
 // RestoreCPanelHome unpacks the home of a cPanel backup into the account's
@@ -775,7 +775,7 @@ func (a *Accounts) RestoreCPanelDatabase(ctx context.Context, my *MySQL, run *ex
 		}
 		pr, pw := io.Pipe()
 		go func() { pw.CloseWithError(dumpFilter(pw, tr)) }()
-		err = my.runDump(ctx, run, to, pr, true)
+		err = my.runDump(ctx, run, username, to, pr, true)
 		pr.Close()
 		return err
 	}

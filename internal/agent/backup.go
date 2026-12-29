@@ -116,19 +116,31 @@ func (b *Backups) now() time.Time {
 
 // account checks the username and finds the account's ids and home.
 func (b *Backups) account(username string) (uid, gid int, home string, err error) {
+	if uid, gid, err = accountIDs(username); err != nil {
+		return 0, 0, "", err
+	}
+	return uid, gid, filepath.Join(b.HomesRoot, username), nil
+}
+
+// accountIDs returns the UID and GID of an account's user, checking that XCP made it.
+func accountIDs(username string) (uid, gid int, err error) {
 	if validate.Username(username) != nil {
-		return 0, 0, "", invalid("%q is not an account name", username)
+		return 0, 0, invalid("%q is not an account name", username)
 	}
 	u, err := lookup(username)
 	if err != nil {
-		return 0, 0, "", err
+		return 0, 0, err
 	}
 	if u == nil || u.Name != AccountMarker {
-		return 0, 0, "", ErrNotOurUser
+		return 0, 0, ErrNotOurUser
 	}
-	uid, _ = strconv.Atoi(u.Uid)
-	gid, _ = strconv.Atoi(u.Gid)
-	return uid, gid, filepath.Join(b.HomesRoot, username), nil
+	if uid, err = strconv.Atoi(u.Uid); err != nil || uid == 0 {
+		return 0, 0, ErrNotOurUser
+	}
+	if gid, err = strconv.Atoi(u.Gid); err != nil || gid == 0 {
+		return 0, 0, ErrNotOurUser
+	}
+	return uid, gid, nil
 }
 
 // accountDir opens (making it) the account's root-only backup folder.

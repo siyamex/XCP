@@ -381,7 +381,7 @@ func (b *Backups) RestoreDatabases(ctx context.Context, username, file string, m
 			if m == nil {
 				return done, fmt.Errorf("the database server is not installed: %w", ErrNotInstalled)
 			}
-			err = m.RestoreDump(ctx, b.Run, db, tr)
+			err = m.RestoreDump(ctx, b.Run, username, db, tr)
 		}
 		if err != nil {
 			return done, fmt.Errorf("restore database %s: %w", key, err)

@@ -420,7 +420,7 @@ func (a *Accounts) restoreDAHome(ctx context.Context, name, username string) err
 }
 
 // restoreDADatabase loads backup/<from>.sql (or .sql.gz) into a database.
-func (a *Accounts) restoreDADatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, from, to string) error {
+func (a *Accounts) restoreDADatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, username, from, to string) error {
 	tr, done, err := a.openImport(name)
 	if err != nil {
 		return err
@@ -449,7 +449,7 @@ func (a *Accounts) restoreDADatabase(ctx context.Context, my *MySQL, run *execx.
 		}
 		pr, pw := io.Pipe()
 		go func() { pw.CloseWithError(dumpFilter(pw, src)) }()
-		err = my.runDump(ctx, run, to, pr, true)
+		err = my.runDump(ctx, run, username, to, pr, true)
 		pr.Close()
 		return err
 	}

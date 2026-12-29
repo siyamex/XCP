@@ -30,7 +30,7 @@ func (b *Backups) CopyDatabase(ctx context.Context, username, from, to string) e
 		pw.CloseWithError(err)
 		dumped <- err
 	}()
-	err := b.MySQL.runDump(ctx, b.Run, to, pr, true)
+	err := b.MySQL.runDump(ctx, b.Run, username, to, pr, true)
 	pr.CloseWithError(io.ErrClosedPipe) // a load that stopped early must not leave the dump writing for ever
 	derr := <-dumped
 	if err != nil { // a load that failed makes the dump fail too (a broken pipe): the load's error is the one that says why

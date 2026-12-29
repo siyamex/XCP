@@ -378,7 +378,7 @@ func (a *Accounts) restoreHestiaHome(ctx context.Context, name, username string)
 }
 
 // restoreHestiaDatabase loads db/<from>/<from>.mysql.sql.zst (or .gz) into a database.
-func (a *Accounts) restoreHestiaDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, from, to string) error {
+func (a *Accounts) restoreHestiaDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, username, from, to string) error {
 	tr, done, err := a.openImport(name)
 	if err != nil {
 		return err
@@ -415,7 +415,7 @@ func (a *Accounts) restoreHestiaDatabase(ctx context.Context, my *MySQL, run *ex
 		}
 		pr, pw := io.Pipe()
 		go func() { pw.CloseWithError(dumpFilter(pw, src)) }()
-		err = my.runDump(ctx, run, to, pr, true)
+		err = my.runDump(ctx, run, username, to, pr, true)
 		pr.Close()
 		return err
 	}

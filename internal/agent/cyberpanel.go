@@ -286,7 +286,7 @@ func (a *Accounts) restoreCyberHome(ctx context.Context, name, username string) 
 }
 
 // restoreCyberDatabase loads <from>.sql (or .sql.gz) of the backup into a database.
-func (a *Accounts) restoreCyberDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, from, to string) error {
+func (a *Accounts) restoreCyberDatabase(ctx context.Context, my *MySQL, run *execx.Runner, name, username, from, to string) error {
 	tr, done, err := a.openImport(name)
 	if err != nil {
 		return err
@@ -315,7 +315,7 @@ func (a *Accounts) restoreCyberDatabase(ctx context.Context, my *MySQL, run *exe
 		}
 		pr, pw := io.Pipe()
 		go func() { pw.CloseWithError(dumpFilter(pw, src)) }()
-		err = my.runDump(ctx, run, to, pr, true)
+		err = my.runDump(ctx, run, username, to, pr, true)
 		pr.Close()
 		return err
 	}
