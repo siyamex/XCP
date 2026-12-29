@@ -3,6 +3,7 @@ package agent
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWebOptionsClean(t *testing.T) {
@@ -132,6 +133,12 @@ func TestMaintenanceClean(t *testing.T) {
 		"everyone (IPv6)": {Allow: []string{"::/0"}},
 		"too many":        {Allow: manyAddresses(MaxMaintenanceAllow + 1)},
 		"injection":       {Allow: []string{"1.2.3.4' || true || '"}},
+		"long page":       {HTML: strings.Repeat("a", MaxMaintenanceHTML+1)},
+		"page of quotes":  {HTML: strings.Repeat(`"`, MaxMaintenanceHTML)}, // doubles when quoted for Apache
+		"control in page": {HTML: "a\x00b"},
+		"not a time":      {From: "tomorrow"},
+		"ends first":      {From: "2026-12-30T12:00:00Z", Until: "2026-12-30T11:00:00Z"},
+		"time injection":  {Until: "2026-12-30T11:00:00Z\nRewriteRule"},
 	} {
 		if _, err := in.Clean(); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -150,6 +157,38 @@ func manyAddresses(n int) []string {
 		out[i] = "203.0.113." + string(rune('0'+i/10)) + string(rune('0'+i%10))
 	}
 	return out
+}
+
+func TestMaintenanceOwnPageAndWindow(t *testing.T) {
+	old := maintenanceZone
+	maintenanceZone = time.FixedZone("UTC+2", 2*3600)
+	t.Cleanup(func() { maintenanceZone = old })
+	m, err := Maintenance{
+		Enabled: true, HTML: "<h1 class=\"big\">Moving</h1>\r\n  <p>C:\\new</p>\n", Allow: []string{"203.0.113.9"},
+		From: "2026-12-30T23:30:00+01:00", Until: "2026-12-31T04:00:00Z",
+	}.Clean()
+	if err != nil || m.From != "2026-12-30T22:30:00Z" || m.Until != "2026-12-31T04:00:00Z" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	got := WebOptions{Maintenance: m}.directives("shop.example", "")
+	for _, want := range []string{
+		`    ErrorDocument 503 "<h1 class=\"big\">Moving</h1> <p>C:\\new</p>"` + "\n",
+		"    RewriteCond %{TIME} >=20261231003000\n", // in the server's zone
+		"    RewriteCond %{TIME} <20261231060000\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+	}
+	// The conditions belong to the rule that closes the site.
+	if strings.Index(got, "%{TIME}") > strings.Index(got, "R=503") {
+		t.Errorf("the window comes after the rule:\n%s", got)
+	}
+	// Without a window there is no condition on the time.
+	m.From, m.Until = "", ""
+	if got := (WebOptions{Maintenance: m}).directives("shop.example", ""); strings.Contains(got, "%{TIME}") {
+		t.Errorf("a window from nowhere:\n%s", got)
+	}
 }
 
 func TestMaintenanceDirectives(t *testing.T) {

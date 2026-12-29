@@ -1051,6 +1051,9 @@ message Maintenance {
   string message = 3;
   uint32 retry_minutes = 4;
   repeated string allow = 5;  // addresses and networks that see the site as usual
+  string html = 6;            // the customer's own page, "" the default one (ADR-0241)
+  string from = 7;            // RFC 3339; "" at once
+  string until = 8;           // RFC 3339; "" until turned off
 }
 
 message HSTS {

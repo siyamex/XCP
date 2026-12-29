@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"net/netip"
@@ -122,6 +123,9 @@ type Maintenance struct {
 	Message      string   `json:"message"`
 	RetryMinutes int      `json:"retry_minutes"` // Retry-After, for browsers and search engines
 	Allow        []string `json:"allow"`         // addresses and networks that see the site as usual
+	HTML         string   `json:"html"`          // a page of the customer's own instead of title and message (ADR-0241)
+	From         string   `json:"from"`          // RFC 3339, UTC: the page starts then; "" at once
+	Until        string   `json:"until"`         // RFC 3339, UTC: the page ends then; "" when turned off
 }
 
 // Bounds of the maintenance page.
@@ -129,6 +133,8 @@ const (
 	MaxMaintenanceTitle   = 80
 	MaxMaintenanceMessage = 500
 	MaxMaintenanceAllow   = 20
+	MaxMaintenanceHTML    = 6000
+	maxErrorDocumentLine  = 7800 // Apache reads configuration lines of up to 8 KB
 	DefaultRetryMinutes   = 60
 	MaxRetryMinutes       = 1440
 )
@@ -194,17 +200,61 @@ func (m Maintenance) Clean() (Maintenance, error) {
 			out.Allow = append(out.Allow, s)
 		}
 	}
+	out.HTML = strings.TrimSpace(strings.ReplaceAll(m.HTML, "\r", ""))
+	if len(out.HTML) > MaxMaintenanceHTML {
+		return out, fmt.Errorf("maintenance page: at most %d bytes", MaxMaintenanceHTML)
+	}
+	for _, r := range out.HTML {
+		if (r < ' ' && r != '\n' && r != '\t') || r == 0x7f {
+			return out, errors.New("maintenance page: control characters are not allowed")
+		}
+	}
+	if len(out.page()) > maxErrorDocumentLine {
+		return out, errors.New("maintenance page: too long once written on one line; make it shorter")
+	}
+	var from, until time.Time
+	for _, w := range []struct {
+		in  string
+		out *string
+		t   *time.Time
+	}{{m.From, &out.From, &from}, {m.Until, &out.Until, &until}} {
+		if s := strings.TrimSpace(w.in); s != "" {
+			t, err := time.Parse(time.RFC3339, s)
+			if err != nil {
+				return out, fmt.Errorf("maintenance: %q is not a time like 2026-12-30T22:00:00Z", s)
+			}
+			*w.t, *w.out = t.UTC(), t.UTC().Format(time.RFC3339)
+		}
+	}
+	if !from.IsZero() && !until.IsZero() && !until.After(from) {
+		return out, errors.New("maintenance: the end must be after the start")
+	}
 	return out, nil
+}
+
+// maintenanceZone is the zone of Apache's %{TIME}: the server's own. Tests change it.
+var maintenanceZone = time.Local
+
+// apacheTime is an RFC 3339 time as Apache's %{TIME} writes it, in the server's zone.
+func apacheTime(rfc3339 string) string {
+	t, _ := time.Parse(time.RFC3339, rfc3339) // Clean checked it
+	return t.In(maintenanceZone).Format("20060102150405")
 }
 
 // page is the maintenance page as the one line Apache's ErrorDocument takes:
 // the text is escaped for HTML, then for the quoted directive.
 func (m Maintenance) page() string {
-	esc := func(s string) string {
-		s = html.EscapeString(s)
-		// In the quoted text of the directive only the backslash and the quote need a backslash.
-		return strings.NewReplacer("\\", "\\\\", "\"", "\\\"").Replace(s)
+	// In the quoted text of the directive only the backslash and the quote need a backslash.
+	quote := strings.NewReplacer("\\", "\\\\", "\"", "\\\"")
+	if m.HTML != "" {
+		// The customer's own markup (ADR-0241), on one line: each line break with its indent becomes a space.
+		lines := strings.Split(m.HTML, "\n")
+		for i, l := range lines {
+			lines[i] = strings.TrimSpace(l)
+		}
+		return quote.Replace(strings.Join(lines, " "))
 	}
+	esc := func(s string) string { return quote.Replace(html.EscapeString(s)) }
 	return `<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>` + esc(m.Title) +
 		`</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a}main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.6rem}p{color:#475569;line-height:1.5}</style></head><body><main><h1>` +
 		esc(m.Title) + `</h1><p>` + esc(m.Message) + `</p></main></body></html>`
@@ -573,6 +623,12 @@ func (o WebOptions) directives(host, socket string) string {
 		// addresses that may see the site, gets 503 with the page and a time to try again.
 		b.WriteString("    RewriteEngine On\n")
 		b.WriteString("    RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/\n")
+		if m.From != "" { // a window (ADR-0241): %{TIME} compares as text, digits of the same length
+			fmt.Fprintf(&b, "    RewriteCond %%{TIME} >=%s\n", apacheTime(m.From))
+		}
+		if m.Until != "" {
+			fmt.Fprintf(&b, "    RewriteCond %%{TIME} <%s\n", apacheTime(m.Until))
+		}
 		if len(m.Allow) > 0 {
 			parts := make([]string, len(m.Allow))
 			for i, a := range m.Allow {

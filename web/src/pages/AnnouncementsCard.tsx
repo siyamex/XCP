@@ -7,22 +7,12 @@ import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
-import { fmtDate, fmtDateTime } from "../lib/format";
+import { fmtDate, fmtDateTime, fromLocal, toLocal } from "../lib/format";
 
 type Input = components["schemas"]["AnnouncementInput"];
 type Announcement = components["schemas"]["Announcement"];
 
 const selectClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
-
-// datetime-local works in local time without a zone.
-function toLocal(iso?: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-function fromLocal(v: string) {
-  return v ? new Date(v).toISOString() : null;
-}
 
 /** Writing announcements for dashboards (ADM-UI-03), for admins and resellers. */
 export function AnnouncementsCard() {

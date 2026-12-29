@@ -14722,6 +14722,9 @@ components:
         message: { type: string, maxLength: 500, description: "Plain text, one line; empty: a standard message" }
         retry_minutes: { type: integer, minimum: 0, maximum: 1440, description: "The Retry-After for browsers and search engines; 0: 60" }
         allow: { type: array, maxItems: 20, items: { type: string }, description: "Addresses and networks that see the site as usual" }
+        html: { type: string, maxLength: 6000, description: "A page of your own instead of title and message (ADR-0241). It is sent on one line, and must hold its styles and images itself" }
+        from: { type: string, description: "RFC 3339: the page starts then; empty: at once" }
+        until: { type: string, description: "RFC 3339: the page ends then by itself; empty: when turned off" }
 
     EnvVar:
       type: object

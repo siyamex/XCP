@@ -33,3 +33,15 @@ export function fmtDateTime(v: string | number | Date): string {
 export function fmtDate(v: string | number | Date): string {
   return toDate(v).toLocaleDateString(locales[current]);
 }
+
+/** A time for a datetime-local input, which works in local time without a zone. */
+export function toLocal(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+/** The time of a datetime-local input; null when empty. */
+export function fromLocal(v: string) {
+  return v ? new Date(v).toISOString() : null;
+}

@@ -4917,6 +4917,9 @@ type Maintenance struct {
 	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	RetryMinutes  uint32                 `protobuf:"varint,4,opt,name=retry_minutes,json=retryMinutes,proto3" json:"retry_minutes,omitempty"`
 	Allow         []string               `protobuf:"bytes,5,rep,name=allow,proto3" json:"allow,omitempty"` // addresses and networks that see the site as usual
+	Html          string                 `protobuf:"bytes,6,opt,name=html,proto3" json:"html,omitempty"`   // the customer's own page, "" the default one (ADR-0241)
+	From          string                 `protobuf:"bytes,7,opt,name=from,proto3" json:"from,omitempty"`   // RFC 3339; "" at once
+	Until         string                 `protobuf:"bytes,8,opt,name=until,proto3" json:"until,omitempty"` // RFC 3339; "" until turned off
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4984,6 +4987,27 @@ func (x *Maintenance) GetAllow() []string {
 		return x.Allow
 	}
 	return nil
+}
+
+func (x *Maintenance) GetHtml() string {
+	if x != nil {
+		return x.Html
+	}
+	return ""
+}
+
+func (x *Maintenance) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *Maintenance) GetUntil() string {
+	if x != nil {
+		return x.Until
+	}
+	return ""
 }
 
 type HSTS struct {
@@ -22472,13 +22496,16 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x04type\x18\x02 \x01(\tR\x04type\";\n" +
 	"\vHandlerRule\x12\x12\n" +
 	"\x04exts\x18\x01 \x03(\tR\x04exts\x12\x18\n" +
-	"\ahandler\x18\x02 \x01(\tR\ahandler\"\x92\x01\n" +
+	"\ahandler\x18\x02 \x01(\tR\ahandler\"\xd0\x01\n" +
 	"\vMaintenance\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12#\n" +
 	"\rretry_minutes\x18\x04 \x01(\rR\fretryMinutes\x12\x14\n" +
-	"\x05allow\x18\x05 \x03(\tR\x05allow\"|\n" +
+	"\x05allow\x18\x05 \x03(\tR\x05allow\x12\x12\n" +
+	"\x04html\x18\x06 \x01(\tR\x04html\x12\x12\n" +
+	"\x04from\x18\a \x01(\tR\x04from\x12\x14\n" +
+	"\x05until\x18\b \x01(\tR\x05until\"|\n" +
 	"\x04HSTS\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12 \n" +
 	"\fmax_age_days\x18\x02 \x01(\rR\n" +

@@ -68,7 +68,10 @@ func siteFrom(req *agentv1.SiteApplyRequest) agent.Site {
 				vh.Web.Handlers = append(vh.Web.Handlers, agent.Handler{Extensions: r.GetExts(), Handler: r.GetHandler()})
 			}
 			if m := w.GetMaintenance(); m != nil {
-				vh.Web.Maintenance = agent.Maintenance{Enabled: m.GetEnabled(), Title: m.GetTitle(), Message: m.GetMessage(), RetryMinutes: int(m.GetRetryMinutes()), Allow: m.GetAllow()}
+				vh.Web.Maintenance = agent.Maintenance{
+					Enabled: m.GetEnabled(), Title: m.GetTitle(), Message: m.GetMessage(), RetryMinutes: int(m.GetRetryMinutes()), Allow: m.GetAllow(),
+					HTML: m.GetHtml(), From: m.GetFrom(), Until: m.GetUntil(),
+				}
 			}
 			if h := w.GetHsts(); h != nil {
 				vh.Web.HSTS = agent.HSTS{Enabled: h.GetEnabled(), MaxAgeDays: int(h.GetMaxAgeDays()), Subdomains: h.GetSubdomains(), Preload: h.GetPreload()}

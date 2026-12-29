@@ -224,7 +224,7 @@ func (s *Service) SetMaintenance(ctx context.Context, c auth.Client, p *auth.Pri
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "domain.maintenance", a.ID, "domain", d.ID, map[string]any{
-			"domain": d.Name, "enabled": m.Enabled, "allow": len(m.Allow),
+			"domain": d.Name, "enabled": m.Enabled, "allow": len(m.Allow), "own_page": m.HTML != "", "from": m.From, "until": m.Until,
 		}))
 	})
 	if err != nil {
@@ -306,7 +306,10 @@ func protoWeb(o agent.WebOptions) *agentv1.WebOptions {
 		w.Handlers = append(w.Handlers, &agentv1.HandlerRule{Exts: r.Extensions, Handler: r.Handler})
 	}
 	if m := o.Maintenance; m.Enabled {
-		w.Maintenance = &agentv1.Maintenance{Enabled: true, Title: m.Title, Message: m.Message, RetryMinutes: uint32(m.RetryMinutes), Allow: m.Allow} //nolint:gosec // G115: 1..1440 by Clean
+		w.Maintenance = &agentv1.Maintenance{
+			Enabled: true, Title: m.Title, Message: m.Message, RetryMinutes: uint32(m.RetryMinutes), Allow: m.Allow, //nolint:gosec // G115: 1..1440 by Clean
+			Html: m.HTML, From: m.From, Until: m.Until,
+		}
 	}
 	if o.HSTS.Enabled {
 		w.Hsts = &agentv1.HSTS{Enabled: true, MaxAgeDays: uint32(o.HSTS.MaxAgeDays), Subdomains: o.HSTS.Subdomains, Preload: o.HSTS.Preload} //nolint:gosec // G115: 1..730 by Clean

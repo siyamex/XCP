@@ -622,6 +622,15 @@ func TestMaintenance(t *testing.T) {
 	}
 
 	// Off.
+	// A page of its own and a window reach the agent (ADR-0241).
+	ws, err = e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{Enabled: true, HTML: "<h1>Moving</h1>", From: "2026-12-30T22:00:00Z", Until: "2026-12-31T02:00:00Z"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, ws.JobID)
+	if m := e.vhosts(t, "alice")["alice.example"].Web.Maintenance; m.HTML != "<h1>Moving</h1>" || m.From != "2026-12-30T22:00:00Z" || m.Until != "2026-12-31T02:00:00Z" {
+		t.Fatalf("the agent got %+v", m)
+	}
 	ws, err = e.svc.SetMaintenance(ctx, client, alice, dm.ID, agent.Maintenance{})
 	if err != nil || ws.Maintenance.Enabled {
 		t.Fatalf("%+v %v", ws, err)

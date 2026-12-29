@@ -571,7 +571,15 @@
       "allowHint": "Your own address, and your office's, one per line or separated by commas; networks like 198.51.100.0/24 work too. Visitors from anywhere else get the page. If you list nothing, nobody sees the site, you included.",
       "turnOn": "Turn on maintenance mode",
       "turnOff": "Turn off: open the site",
-      "saveText": "Save the text and addresses",
+      "saveText": "Save the settings",
+      "planned": "{{domain}} is open now. Its maintenance page starts on {{at}}.",
+      "ended": "The maintenance of {{domain}} ended on {{at}}: visitors see the site. Turn it off, or choose new times.",
+      "from": "Start (optional)",
+      "until": "End (optional)",
+      "windowHint": "In your own time zone. Without a start the page shows as soon as you turn it on; without an end it stays until you turn it off. The site closes and opens at these times by itself.",
+      "html": "A page of your own, in HTML (optional)",
+      "htmlHint": "Shown instead of the title and message above. Put styles in the page itself and use images from another address, because nothing on this domain can be loaded during maintenance. The page is sent on one line, so do not use // comments in scripts.",
+      "confirmPlan": "Close {{domain}} to visitors from the start time you chose?",
       "confirmOn": "Close {{domain}} to visitors now? They will see the maintenance page until you turn it off."
     },
     "web": {

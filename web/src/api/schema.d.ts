@@ -14054,6 +14054,12 @@ export interface components {
             retry_minutes: number;
             /** @description Addresses and networks that see the site as usual */
             allow: string[];
+            /** @description A page of your own instead of title and message (ADR-0241). It is sent on one line, and must hold its styles and images itself */
+            html?: string;
+            /** @description RFC 3339: the page starts then; empty: at once */
+            from?: string;
+            /** @description RFC 3339: the page ends then by itself; empty: when turned off */
+            until?: string;
         };
         EnvVar: {
             name: string;

@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
+import { fmtDateTime, fromLocal, toLocal } from "../lib/format";
 
 type Domain = components["schemas"]["Domain"];
 type Maintenance = components["schemas"]["Maintenance"];
@@ -49,20 +50,30 @@ function MaintenanceForm({ domain, initial, onStarted }: { domain: Domain; initi
   const [message, setMessage] = useState(initial.message);
   const [retry, setRetry] = useState(String(initial.retry_minutes || 60));
   const [allow, setAllow] = useState(initial.allow.join("\n"));
+  const [html, setHtml] = useState(initial.html ?? "");
+  const [from, setFrom] = useState(toLocal(initial.from));
+  const [until, setUntil] = useState(toLocal(initial.until));
+  // What is saved decides what the notice says, not what is being typed.
+  const [saved, setSaved] = useState({ from: initial.from, until: initial.until });
+  const name = domain.display_name || domain.name;
+  const notice = saved.until && new Date(saved.until) <= new Date() ? t("domains.maintenance.ended", { domain: name, at: fmtDateTime(saved.until) })
+    : saved.from && new Date(saved.from) > new Date() ? t("domains.maintenance.planned", { domain: name, at: fmtDateTime(saved.from) })
+    : t("domains.maintenance.isOn", { domain: name });
   const save = useMutation({
     mutationFn: (enabled: boolean) => unwrap(api.PUT("/domains/{id}/maintenance", {
       params: { path: { id: domain.id } },
-      body: { enabled, title: title.trim(), message: message.trim(), retry_minutes: Number(retry) || 60, allow: allow.split(/[\s,]+/).filter(Boolean) },
+      body: { enabled, title: title.trim(), message: message.trim(), retry_minutes: Number(retry) || 60, allow: allow.split(/[\s,]+/).filter(Boolean), html, from: fromLocal(from) ?? "", until: fromLocal(until) ?? "" },
     })),
     onSuccess: (r, enabled) => {
       setOn(enabled);
+      setSaved({ from: r.maintenance?.from, until: r.maintenance?.until });
       void qc.invalidateQueries({ queryKey: ["web-settings", domain.id] });
       onStarted(r);
     },
   });
   return (
     <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(on); }}>
-      {on && <Alert kind="info">{t("domains.maintenance.isOn", { domain: domain.display_name || domain.name })}</Alert>}
+      {on && <Alert kind="info">{notice}</Alert>}
       <Field id="mt-title" label={t("domains.maintenance.pageTitle")}>
         <Input id="mt-title" value={title} maxLength={80} placeholder={t("domains.maintenance.titleDefault")} onChange={(e) => setTitle(e.target.value)} />
       </Field>
@@ -78,8 +89,21 @@ function MaintenanceForm({ domain, initial, onStarted }: { domain: Domain; initi
         </Field>
       </div>
       <p className="text-xs text-slate-500">{t("domains.maintenance.allowHint")}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="mt-from" label={t("domains.maintenance.from")}>
+          <Input id="mt-from" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field id="mt-until" label={t("domains.maintenance.until")}>
+          <Input id="mt-until" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+        </Field>
+      </div>
+      <p className="text-xs text-slate-500">{t("domains.maintenance.windowHint")}</p>
+      <Field id="mt-html" label={t("domains.maintenance.html")}>
+        <textarea id="mt-html" className={`${areaClass} font-mono`} rows={4} maxLength={6000} value={html} aria-describedby="mt-html-hint" onChange={(e) => setHtml(e.target.value)} />
+      </Field>
+      <p id="mt-html-hint" className="text-xs text-slate-500">{t("domains.maintenance.htmlHint")}</p>
       <div className="flex flex-wrap gap-2">
-        {!on && <Button type="button" disabled={save.isPending} onClick={() => window.confirm(t("domains.maintenance.confirmOn", { domain: domain.display_name || domain.name })) && save.mutate(true)}>{t("domains.maintenance.turnOn")}</Button>}
+        {!on && <Button type="button" disabled={save.isPending} onClick={() => window.confirm(t(from ? "domains.maintenance.confirmPlan" : "domains.maintenance.confirmOn", { domain: name })) && save.mutate(true)}>{t("domains.maintenance.turnOn")}</Button>}
         {on && <Button type="button" disabled={save.isPending} onClick={() => save.mutate(false)}>{t("domains.maintenance.turnOff")}</Button>}
         {on && <Button type="submit" variant="secondary" disabled={save.isPending}>{t("domains.maintenance.saveText")}</Button>}
         {!on && <Button type="submit" variant="secondary" disabled={save.isPending}>{t("domains.maintenance.saveText")}</Button>}
