@@ -360,3 +360,43 @@ func TestDDNSConcurrentUpdates(t *testing.T) {
 		t.Errorf("%d A records in the database", n)
 	}
 }
+
+func TestDDNSHistoryAndHostname(t *testing.T) {
+	zones.SetDDNSInterval(0)
+	t.Cleanup(func() { zones.SetDDNSInterval(10 * time.Second) })
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "example.com")
+	z := e.zone(t, alice, a.ID)
+	h := e.ddnsHost(t, alice, a.ID, z.ID, "home")
+
+	// Another host name is refused and changes nothing; this one, in any case, works.
+	if _, err := e.svc.DDNSUpdateFor(ctx, callFrom("198.51.100.7"), h.Token, "cam.example.com", []string{"198.51.100.7"}); !errors.Is(err, zones.ErrDDNSHostname) {
+		t.Fatalf("other host: %v", err)
+	}
+	if res, err := e.svc.DDNSUpdateFor(ctx, callFrom("198.51.100.7"), h.Token, "HOME.example.com.", []string{"198.51.100.7"}); err != nil || !res.Changed {
+		t.Fatalf("%+v %v", res, err)
+	}
+	// Only changes are kept, newest first, with where they came from.
+	_, _ = e.svc.DDNSUpdate(ctx, callFrom("198.51.100.7"), h.Token, []string{"198.51.100.7"})
+	if _, err := e.svc.DDNSUpdate(ctx, callFrom("203.0.113.9"), h.Token, []string{"203.0.113.9"}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := e.svc.DDNSHistory(ctx, alice, h.ID)
+	if err != nil || len(l) != 2 || l[0].IP4 != "203.0.113.9" || l[0].Source != "203.0.113.9" || l[1].IP4 != "198.51.100.7" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	// Someone else's host is not found.
+	_, bob := e.account(t, "bob", "example.org")
+	if _, err := e.svc.DDNSHistory(ctx, bob, h.ID); err == nil {
+		t.Fatal("bob read alice's history")
+	}
+	// The newest 50 are kept.
+	for i := range 55 {
+		if err := store.AddDDNSUpdate(ctx, e.db.W, h.ID, fmt.Sprintf("192.0.2.%d", i), "", "x", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l, _ = e.svc.DDNSHistory(ctx, alice, h.ID); len(l) != 50 || l[0].IP4 != "192.0.2.54" {
+		t.Fatalf("%d %+v", len(l), l[0])
+	}
+}

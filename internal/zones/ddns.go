@@ -261,6 +261,15 @@ func (s *Service) ChangeDDNS(ctx context.Context, c auth.Client, p *auth.Princip
 	return ddnsView(*h, z.Name), err
 }
 
+// DDNSHistory returns the newest 50 address changes of a host.
+func (s *Service) DDNSHistory(ctx context.Context, p *auth.Principal, id string) ([]store.DDNSUpdate, error) {
+	h, _, err := s.host(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	return store.DDNSUpdates(ctx, s.db.R, h.ID)
+}
+
 // DeleteDDNS removes a host. Its records stay as they are.
 func (s *Service) DeleteDDNS(ctx context.Context, c auth.Client, p *auth.Principal, id string) error {
 	h, _, err := s.host(ctx, p, id)
@@ -302,6 +311,15 @@ func ParseDDNSAddress(s string) (netip.Addr, error) {
 // credential: it is looked up by its hash, and wrong tokens are counted per
 // caller address so that they cannot be tried at will.
 func (s *Service) DDNSUpdate(ctx context.Context, c auth.Client, token string, addresses []string) (DDNSResult, error) {
+	return s.DDNSUpdateFor(ctx, c, token, "", addresses)
+}
+
+// ErrDDNSHostname is returned when the update names a host the token is not for (dyndns2 "nohost").
+var ErrDDNSHostname = apperr.NewConflict("nohost", "the token is not for this host name")
+
+// DDNSUpdateFor is DDNSUpdate for a named host: when hostname is set it must
+// be the token's host (ADR-0239, the dyndns2 /nic/update protocol).
+func (s *Service) DDNSUpdateFor(ctx context.Context, c auth.Client, token, hostname string, addresses []string) (DDNSResult, error) {
 	key := "ddns:" + c.IP
 	if ok, wait := s.ddnsFails.Allowed(key); !ok {
 		return DDNSResult{}, &auth.RateLimitedError{RetryAfter: wait}
@@ -320,6 +338,9 @@ func (s *Service) DDNSUpdate(ctx context.Context, c auth.Client, token string, a
 	}
 	if !h.Enabled {
 		return DDNSResult{}, apperr.ErrForbidden
+	}
+	if hostname != "" && !strings.EqualFold(strings.TrimSuffix(hostname, "."), strings.TrimSuffix(h.Name, ".")) {
+		return DDNSResult{}, ErrDDNSHostname
 	}
 	var want4, want6 netip.Addr
 	for _, raw := range addresses {
@@ -371,7 +392,13 @@ func (s *Service) DDNSUpdate(ctx context.Context, c auth.Client, token string, a
 		res.Changed = res.Changed || changed
 	}
 	if cur["A"] != h.IP4 || cur["AAAA"] != h.IP6 {
-		if err := store.SetDDNSAddresses(ctx, s.db.W, h.ID, cur["A"], cur["AAAA"], c.IP, time.Now().UTC()); err != nil {
+		now := time.Now().UTC()
+		if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+			if err := store.SetDDNSAddresses(ctx, tx, h.ID, cur["A"], cur["AAAA"], c.IP, now); err != nil {
+				return err
+			}
+			return store.AddDDNSUpdate(ctx, tx, h.ID, cur["A"], cur["AAAA"], c.IP, now)
+		}); err != nil {
 			return res, err
 		}
 	}

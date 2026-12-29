@@ -114,3 +114,44 @@ func SetDDNSAddresses(ctx context.Context, q querier, id, ip4, ip6, source strin
 func DeleteDDNSHost(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `DELETE FROM ddns_hosts WHERE id = ?`, id)
 }
+
+// DDNSUpdate is one change of a host's addresses (ADR-0239).
+type DDNSUpdate struct {
+	At     time.Time `json:"at"`
+	Source string    `json:"source"`
+	IP4    string    `json:"ip4"`
+	IP6    string    `json:"ip6"`
+}
+
+// AddDDNSUpdate records a change and keeps only the newest 50 of the host.
+func AddDDNSUpdate(ctx context.Context, q querier, hostID, ip4, ip6, source string, at time.Time) error {
+	if _, err := q.ExecContext(ctx, `INSERT INTO ddns_updates (host_id, at, source, ip4, ip6) VALUES (?, ?, ?, ?, ?)`,
+		hostID, FormatTime(at), source, ip4, ip6); err != nil {
+		return err
+	}
+	_, err := q.ExecContext(ctx, `DELETE FROM ddns_updates WHERE host_id = ? AND id NOT IN
+		(SELECT id FROM ddns_updates WHERE host_id = ? ORDER BY id DESC LIMIT 50)`, hostID, hostID)
+	return err
+}
+
+// DDNSUpdates returns a host's changes, newest first.
+func DDNSUpdates(ctx context.Context, q querier, hostID string) ([]DDNSUpdate, error) {
+	rows, err := q.QueryContext(ctx, `SELECT at, source, ip4, ip6 FROM ddns_updates WHERE host_id = ? ORDER BY id DESC`, hostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DDNSUpdate{}
+	for rows.Next() {
+		var u DDNSUpdate
+		var at string
+		if err := rows.Scan(&at, &u.Source, &u.IP4, &u.IP6); err != nil {
+			return nil, err
+		}
+		if u.At, err = ParseTime(at); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}

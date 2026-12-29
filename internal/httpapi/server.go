@@ -729,6 +729,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/ddns/{id}/token", access: authed, roles: adminOrUser, h: s.renewDDNS},
 		{method: "PUT", path: "/api/v1/ddns/{id}", access: authed, roles: adminOrUser, h: s.changeDDNS},
 		{method: "DELETE", path: "/api/v1/ddns/{id}", access: authed, roles: adminOrUser, h: s.deleteDDNS},
+		{method: "GET", path: "/api/v1/ddns/{id}/history", access: authed, roles: adminOrUser, h: s.ddnsHistory},
 		{method: "GET", path: "/api/v1/ddns/update", access: public, h: s.ddnsUpdate},
 		{method: "POST", path: "/api/v1/ddns/update", access: public, h: s.ddnsUpdate},
 		{method: "GET", path: "/api/v1/accounts/{id}/team", access: authed, roles: adminOrUser, h: s.listTeam},
@@ -917,6 +918,7 @@ func New(d Deps) *Server {
 	if s.Plugins != nil { // pages of plugins are sent by token, without cookies, in a sandbox (ADR-0115)
 		s.mux.Handle(plugins.UIPrefix, s.Plugins)
 	}
+	s.mux.HandleFunc(NicUpdatePath, s.nicUpdate) // dyndns2 routers: plain words, the token in Basic (ADR-0239)
 	s.mux.Handle("/", s.spa())
 	return s
 }

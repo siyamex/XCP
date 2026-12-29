@@ -1497,7 +1497,14 @@
     "exRouter": "For a router that takes an update address (the token is the password):",
     "exCron": "Every five minutes, from cron:",
     "tokenHow": "The address of the update works with IPv4 and IPv6: the one the call comes from is set, and the other kind is left as it is. To set an address by hand, add ?ip=203.0.113.7 or ?ip6=2001:db8::7.",
-    "done": "I have saved it"
+    "done": "I have saved it",
+    "exDyndns": "For a router with a \"DynDNS\" or \"Custom (dyndns2)\" choice (it calls /nic/update; any user name):",
+    "exServer": "server",
+    "exHostname": "host name",
+    "exPassword": "password",
+    "history": "History",
+    "historyNone": "No changes yet.",
+    "historyRow": "{{at}}  {{addresses}}  from {{from}}"
   },
   "team": {
     "title": "Team members",

@@ -2,10 +2,15 @@ package httpapi
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/siyamex/XCP/internal/apperr"
+	"github.com/siyamex/XCP/internal/auth"
+	"github.com/siyamex/XCP/internal/validate"
 	"github.com/siyamex/XCP/internal/zones"
 )
 
@@ -54,6 +59,15 @@ func (s *Server) changeDDNS(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, h)
+	return nil
+}
+
+func (s *Server) ddnsHistory(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Zones.DDNSHistory(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
 	return nil
 }
 
@@ -116,4 +130,47 @@ func (s *Server) ddnsUpdate(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = fmt.Fprintf(w, "%s %s\n", word, strings.Join(res.Addresses, " "))
 	return nil
+}
+
+// NicUpdatePath is where routers that speak the dyndns2 protocol send updates
+// (ADR-0239). It is outside /api/v1 because they expect plain words, never JSON.
+const NicUpdatePath = "/nic/update"
+
+// nicUpdate answers a dyndns2 update: hostname and myip, the token as the
+// password of HTTP Basic. Every answer is 200 with one dyndns2 word, since
+// routers read the body, not the status.
+func (s *Server) nicUpdate(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	host := strings.TrimSpace(strings.Split(r.URL.Query().Get("hostname"), ",")[0])
+	res, err := s.Zones.DDNSUpdateFor(r.Context(), client(r), ddnsToken(r), host, ddnsAddresses(r))
+	_, _ = fmt.Fprintln(w, nicWord(w, res, err, s)) //nolint:gosec // text/plain: a dyndns2 word and checked IP addresses
+}
+
+func nicWord(w http.ResponseWriter, res zones.DDNSResult, err error, s *Server) string {
+	var rl *auth.RateLimitedError
+	var conflict *apperr.Conflict
+	var invalid *validate.Error
+	switch {
+	case err == nil && res.Changed:
+		return "good " + strings.Join(res.Addresses, " ")
+	case err == nil:
+		return "nochg " + strings.Join(res.Addresses, " ")
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return "badauth"
+	case errors.Is(err, zones.ErrDDNSHostname), errors.Is(err, apperr.ErrForbidden):
+		return "nohost"
+	case errors.As(err, &rl):
+		w.Header().Set("Retry-After", strconv.Itoa(int(rl.RetryAfter.Seconds())+1))
+		return "911"
+	case errors.As(err, &conflict), errors.As(err, &invalid):
+		return "dnserr"
+	default:
+		s.Log.Error("nic update", "err", err)
+		return "911"
+	}
 }

@@ -9649,6 +9649,32 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /ddns/{id}/history:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [dns]
+      summary: The newest 50 address changes of a dynamic DNS host
+      operationId: ddnsHistory
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, source, ip4, ip6]
+                      properties: { at: { type: string, format: date-time }, source: { type: string }, ip4: { type: string }, ip6: { type: string } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /ddns/update:
     get:
       tags: [dns]
@@ -9660,6 +9686,9 @@ paths:
         request comes from. It changes the A record for IPv4, the AAAA record for IPv6, and leaves the other
         as it is. The answer is one line: good (changed) or nochg (as it was), then the host's addresses.
         A host's addresses change at most once in 10 seconds; wrong tokens are counted per address.
+        Routers that speak the dyndns2 protocol use /nic/update on the panel's address instead (outside
+        this API): hostname and myip, the token as the Basic password, and the answer is always 200 with
+        good, nochg, badauth, nohost, dnserr or 911.
       operationId: updateDDNS
       security: []
       parameters:

@@ -88,6 +88,7 @@ function HostRow({ h, onFresh, onDone }: { h: Host; onFresh: (c: Created) => voi
   });
   const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/ddns/{id}", { params: { path: { id: h.id } } })), onSuccess: onDone });
   const busy = change.isPending || renew.isPending || remove.isPending;
+  const [showHistory, setShowHistory] = useState(false);
   return (
     <div className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -104,10 +105,30 @@ function HostRow({ h, onFresh, onDone }: { h: Host; onFresh: (c: Created) => voi
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" disabled={busy} onClick={() => window.confirm(t("ddns.confirmRenew", { name: h.fqdn })) && renew.mutate()}>{t("ddns.newToken")}</Button>
         <Button variant="secondary" disabled={busy} onClick={() => change.mutate({ enabled: !h.enabled })}>{h.enabled ? t("ddns.switchOff") : t("ddns.switchOn")}</Button>
+        <Button variant="ghost" onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory}>{t("ddns.history")}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => window.confirm(t("ddns.confirmRemove", { name: h.fqdn })) && remove.mutate()}>{t("ddns.remove")}</Button>
       </div>
+      {showHistory && <History id={h.id} />}
       <ErrorAlert error={change.error ?? renew.error ?? remove.error} />
     </div>
+  );
+}
+
+/** The newest 50 address changes of a host (ADR-0239). */
+function History({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ["ddns-history", id], queryFn: () => unwrap(api.GET("/ddns/{id}/history", { params: { path: { id } } })) });
+  if (q.isPending) return <Spinner />;
+  if (!q.data) return <ErrorAlert error={q.error} />;
+  if (q.data.items.length === 0) return <p className="text-sm text-slate-500">{t("ddns.historyNone")}</p>;
+  return (
+    <ul className="space-y-1 text-sm">
+      {q.data.items.map((u, i) => (
+        <li key={i} className="font-mono text-xs">
+          {t("ddns.historyRow", { at: fmtDateTime(u.at), addresses: [u.ip4, u.ip6].filter(Boolean).join(", "), from: u.source })}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -122,6 +143,9 @@ function Token({ host, onClose }: { host: Created; onClose: () => void }) {
     "",
     `# ${t("ddns.exRouter")}`,
     `${url.replace("://", `://${host.name === "@" ? "host" : host.name}:${host.token}@`)}`,
+    "",
+    `# ${t("ddns.exDyndns")}`,
+    `${t("ddns.exServer")}: ${window.location.host}  ${t("ddns.exHostname")}: ${host.fqdn}  ${t("ddns.exPassword")}: ${host.token}`,
     "",
     `# ${t("ddns.exCron")}`,
     `*/5 * * * * curl -fsS -H "Authorization: Bearer ${host.token}" ${url} >/dev/null`,

@@ -9124,6 +9124,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ddns/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** The newest 50 address changes of a dynamic DNS host */
+        get: operations["ddnsHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ddns/update": {
         parameters: {
             query?: never;
@@ -9133,7 +9152,7 @@ export interface paths {
         };
         /**
          * Point a dynamic DNS host at an address
-         * @description For routers, scripts and cameras. No session: the host's token is the credential, sent as a bearer token, as the password of HTTP Basic (any user name), or as the token parameter. Never put it in the path. The address is ip (or myip, for an IPv4 address) and ip6, and when none is given the one the request comes from. It changes the A record for IPv4, the AAAA record for IPv6, and leaves the other as it is. The answer is one line: good (changed) or nochg (as it was), then the host's addresses. A host's addresses change at most once in 10 seconds; wrong tokens are counted per address.
+         * @description For routers, scripts and cameras. No session: the host's token is the credential, sent as a bearer token, as the password of HTTP Basic (any user name), or as the token parameter. Never put it in the path. The address is ip (or myip, for an IPv4 address) and ip6, and when none is given the one the request comes from. It changes the A record for IPv4, the AAAA record for IPv6, and leaves the other as it is. The answer is one line: good (changed) or nochg (as it was), then the host's addresses. A host's addresses change at most once in 10 seconds; wrong tokens are counted per address. Routers that speak the dyndns2 protocol use /nic/update on the panel's address instead (outside this API): hostname and myip, the token as the Basic password, and the answer is always 200 with good, nochg, badauth, nohost, dnserr or 911.
          */
         get: operations["updateDDNS"];
         put?: never;
@@ -30737,6 +30756,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DDNSCreated"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    ddnsHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: date-time */
+                            at: string;
+                            source: string;
+                            ip4: string;
+                            ip6: string;
+                        }[];
+                    };
                 };
             };
             403: components["responses"]["Problem"];
