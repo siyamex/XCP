@@ -46,6 +46,13 @@ export function MyPlanPage() {
       {!s && receipts.length === 0 && invoices.length === 0 && <Alert kind="info">{t("myPlan.none")}</Alert>}
       {credit.length > 0 && <Alert kind="info">{t("myPlan.credit", { amount: credit.map((c) => money(c.amount_minor, c.currency)).join(" · ") })}</Alert>}
       {invoices.length > 0 && <OpenInvoices invoices={invoices} credit={credit} />}
+      <Card className="flex flex-wrap items-center gap-3">
+        <div className="min-w-60 flex-1">
+          <CardTitle>{t("myPlan.orderTitle")}</CardTitle>
+          <p className="text-sm text-slate-500">{t("myPlan.orderHelp")}</p>
+        </div>
+        <a href={store ? `/store?seller=${encodeURIComponent(store)}` : "/store"}><Button variant="secondary">{t("myPlan.orderNew")}</Button></a>
+      </Card>
       {s && (
         <Card className="space-y-3">
           <CardTitle>{s.package}</CardTitle>

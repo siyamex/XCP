@@ -283,52 +283,18 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	if err != nil {
 		return OrderResult{}, validate.WithField(err, "email")
 	}
-	if in.Years == 0 {
-		in.Years = 1
-	}
-	if in.Years < 1 || in.Years > 10 {
-		return OrderResult{}, bad("years", "1 to 10 years")
-	}
-	var sealedCode []byte
-	if in.Transfer {
-		in.Years = 1 // a transfer adds one year to the domain, at most registries
-		code := strings.TrimSpace(in.AuthCode)
-		if code == "" || len(code) > 64 || strings.ContainsFunc(code, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
-			return OrderResult{}, bad("auth_code", "the transfer (EPP) code the domain's current registrar gives you")
-		}
-		sealedCode = s.box.Seal([]byte(code), []byte(transferAD))
-	}
 	var buyer Profile
 	if in.Buyer != nil {
 		if buyer, err = cleanProfile(*in.Buyer); err != nil {
 			return OrderResult{}, err
 		}
 	}
-	reg, _, err := s.registrarFor(ctx, in.Domain)
+	d, err := s.checkDomainBuy(ctx, in.Domain, in.Transfer, in.AuthCode, in.Years, buyer)
 	if err != nil {
 		return OrderResult{}, err
 	}
-	if reg != nil {
-		if err := checkRegistrant(buyer); err != nil {
-			return OrderResult{}, err
-		}
-	}
-	domain, tld, err := registrable(in.Domain)
-	if err != nil {
-		return OrderResult{}, err
-	}
-	pr, ok, err := s.domainPrice(ctx, tld)
-	if err != nil {
-		return OrderResult{}, err
-	}
-	if !ok {
-		return OrderResult{}, bad("domain", "."+tld+" is not sold here")
-	}
-	if a := s.rdap.available(ctx, domain); in.Transfer && (a == nil || *a) {
-		return OrderResult{}, apperr.NewConflict("domain_not_registered", "this domain is not registered anywhere, or that could not be checked right now: buy it instead")
-	} else if !in.Transfer && (a == nil || !*a) {
-		return OrderResult{}, apperr.NewConflict("domain_unavailable", "this domain is taken, or its availability could not be checked right now")
-	}
+	domain, pr, sealedCode := d.Domain, d.Price, d.Sealed
+	in.Years = d.Years
 	key, _, site, err := s.secrets(ctx)
 	if err != nil {
 		return OrderResult{}, err
@@ -343,15 +309,6 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 	}
 	if open >= maxOpenOrders {
 		return OrderResult{}, apperr.NewConflict("busy", "too many orders are open right now; try again later")
-	}
-	// One open order per domain: a second buyer of the same name waits for the first to pay or for the hour to pass.
-	var dup int
-	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND domain = ? AND (status = 'paid' OR status = 'active' OR (status = ? AND created_at > ?))`,
-		domain, AwaitingPayment, store.FormatTime(s.now().Add(-time.Hour))).Scan(&dup); err != nil {
-		return OrderResult{}, err
-	}
-	if dup > 0 {
-		return OrderResult{}, apperr.NewConflict("domain_unavailable", "someone is already buying this domain")
 	}
 	amount := pr.PriceMinor * int64(in.Years)
 	id := ids.New()
@@ -383,6 +340,71 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 		return OrderResult{}, err
 	}
 	return OrderResult{ID: id, Status: AwaitingPayment, CheckoutURL: addr}, nil
+}
+
+// domainBuy is a domain checked for buying or transferring: free (or registered elsewhere for a transfer), sold here, not being bought.
+type domainBuy struct {
+	Domain string
+	Price  DomainPrice
+	Years  int
+	Sealed []byte // the transfer code, sealed
+}
+
+// Amount is what the domain costs for its years.
+func (d domainBuy) Amount() int64 { return d.Price.PriceMinor * int64(d.Years) }
+
+// checkDomainBuy runs the checks of a domain order, alone or with hosting (ADR-0229).
+func (s *Service) checkDomainBuy(ctx context.Context, name string, transfer bool, authCode string, years int, buyer Profile) (domainBuy, error) {
+	if years == 0 {
+		years = 1
+	}
+	if years < 1 || years > 10 {
+		return domainBuy{}, bad("years", "1 to 10 years")
+	}
+	var sealedCode []byte
+	if transfer {
+		years = 1 // a transfer adds one year to the domain, at most registries
+		code := strings.TrimSpace(authCode)
+		if code == "" || len(code) > 64 || strings.ContainsFunc(code, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+			return domainBuy{}, bad("auth_code", "the transfer (EPP) code the domain's current registrar gives you")
+		}
+		sealedCode = s.box.Seal([]byte(code), []byte(transferAD))
+	}
+	reg, _, err := s.registrarFor(ctx, name)
+	if err != nil {
+		return domainBuy{}, err
+	}
+	if reg != nil {
+		if err := checkRegistrant(buyer); err != nil {
+			return domainBuy{}, err
+		}
+	}
+	domain, tld, err := registrable(name)
+	if err != nil {
+		return domainBuy{}, err
+	}
+	pr, ok, err := s.domainPrice(ctx, tld)
+	if err != nil {
+		return domainBuy{}, err
+	}
+	if !ok {
+		return domainBuy{}, bad("domain", "."+tld+" is not sold here")
+	}
+	if a := s.rdap.available(ctx, domain); transfer && (a == nil || *a) {
+		return domainBuy{}, apperr.NewConflict("domain_not_registered", "this domain is not registered anywhere, or that could not be checked right now: buy it instead")
+	} else if !transfer && (a == nil || !*a) {
+		return domainBuy{}, apperr.NewConflict("domain_unavailable", "this domain is taken, or its availability could not be checked right now")
+	}
+	// One open order per domain: a second buyer of the same name waits for the first to pay or for the hour to pass.
+	var dup int
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM orders WHERE kind = 'domain' AND domain = ? AND (status = 'paid' OR status = 'active' OR (status = ? AND created_at > ?))`,
+		domain, AwaitingPayment, store.FormatTime(s.now().Add(-time.Hour))).Scan(&dup); err != nil {
+		return domainBuy{}, err
+	}
+	if dup > 0 {
+		return domainBuy{}, apperr.NewConflict("domain_unavailable", "someone is already buying this domain")
+	}
+	return domainBuy{Domain: domain, Price: pr, Years: years, Sealed: sealedCode}, nil
 }
 
 func yearsText(n int) string {
@@ -660,4 +682,76 @@ func (s *Service) DomainRegistrations(ctx context.Context, p *auth.Principal) ([
 		return nil, err
 	}
 	return scanRegistrations(rows)
+}
+
+// domainAmountIn is a domain's price for its years in an order's currency, converted at the store's rates when it differs (ADR-0228).
+func (s *Service) domainAmountIn(ctx context.Context, pr DomainPrice, years int, cur string) (int64, error) {
+	amount := pr.PriceMinor * int64(years)
+	if pr.Currency == cur {
+		return amount, nil
+	}
+	st, err := s.stored(withSeller(ctx, ""))
+	if err != nil {
+		return 0, err
+	}
+	from, ok1 := st.Currencies.rateOf(pr.Currency)
+	to, ok2 := st.Currencies.rateOf(cur)
+	if !ok1 || !ok2 {
+		return 0, bad("domain_action", "domains are sold in "+strings.ToUpper(pr.Currency)+": order the hosting in it, or the domain on its own")
+	}
+	return convert(amount, from, to), nil
+}
+
+// bundledDomain is the line a domain bought with hosting adds to the hosting order (ADR-0229).
+func (s *Service) bundledDomain(ctx context.Context, action, domain, authCode string, years, trial int, cur string, buyer Profile) (*domainBuy, Line, error) {
+	if action != "register" && action != "transfer" {
+		return nil, Line{}, bad("domain_action", "register or transfer")
+	}
+	if trial > 0 {
+		return nil, Line{}, bad("domain_action", "a free trial comes without a domain: order the domain on its own")
+	}
+	d, err := s.checkDomainBuy(ctx, domain, action == "transfer", authCode, years, buyer)
+	if err != nil {
+		return nil, Line{}, err
+	}
+	amount, err := s.domainAmountIn(ctx, d.Price, d.Years, cur)
+	if err != nil {
+		return nil, Line{}, err
+	}
+	desc := "Domain registration " + d.Domain + ", " + yearsText(d.Years)
+	if action == "transfer" {
+		desc = "Domain transfer " + d.Domain + ", 1 year"
+	}
+	return &d, Line{Description: desc, AmountMinor: amount}, nil
+}
+
+// payBundled marks the domain orders paid with a hosting order and queues their registration, in the hosting order's transaction.
+func (s *Service) payBundled(ctx context.Context, tx *sql.Tx, parentID, method, now string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM orders WHERE parent_id = ? AND status = ?`, parentID, AwaitingPayment)
+	if err != nil {
+		return err
+	}
+	var kids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		kids = append(kids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range kids {
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, paid_at = ?, method = ? WHERE id = ?`, Paid, now, method, id); err != nil {
+			return err
+		}
+		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": id},
+			jobs.EnqueueOptions{LockKey: "order:" + id, Unique: true, MaxAttempts: 3, CreatedBy: "system"}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

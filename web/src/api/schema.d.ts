@@ -11064,6 +11064,15 @@ export interface components {
             accept_terms?: boolean;
             /** @description ADR-0228. One the store offers: the prices are converted at its rate and the order (and its renewals) stay in it. Add-ons are sold in the base currency only. */
             currency?: string;
+            /**
+             * @description ADR-0229. The order's domain is also registered, or transferred, here: its price is a line of the same invoice and it is registered once the order is paid. 409 domain_unavailable / domain_not_registered.
+             * @enum {string}
+             */
+            domain_action?: "register" | "transfer";
+            /** @description ADR-0229. Years of a registration (a transfer is one). */
+            domain_years?: number;
+            /** @description ADR-0229. The transfer (EPP) code, for domain_action transfer. */
+            auth_code?: string;
         };
         KBArticle: {
             id: string;
@@ -19716,6 +19725,13 @@ export interface operations {
                     addons?: string[];
                     /** @description ADR-0228. One the store offers; empty for the package's own. */
                     currency?: string;
+                    domain?: string;
+                    /**
+                     * @description ADR-0229. Adds the domain's price (availability is checked by the order).
+                     * @enum {string}
+                     */
+                    domain_action?: "register" | "transfer";
+                    domain_years?: number;
                 };
             };
         };

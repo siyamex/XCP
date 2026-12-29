@@ -143,13 +143,20 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
   const [cur, setCur] = useState(plan.currency);
   const conv = (amount: number) => (cur === plan.currency ? amount : Math.round((amount * rateOf(cur)!) / rateOf(plan.currency)!));
   const offered = plan.trial_days > 0 ? [] : addons.filter((a) => a.id && a.currency === cur);
+  // ADR-0229: the order's domain registered or transferred here too, checked when the field is left.
+  const [domAction, setDomAction] = useState<"" | "register" | "transfer">("");
+  const [domYears, setDomYears] = useState(1);
+  const [authCode, setAuthCode] = useState("");
+  const [checked, setChecked] = useState("");
+  const look = useQuery({ queryKey: ["store-domain", checked], enabled: !!domAction && checked.includes("."), retry: false, queryFn: () => unwrap(api.GET("/store/domains/search", { params: { query: { name: checked } } })) });
+  const dom = domAction && plan.trial_days === 0 ? { domain: f.domain, domain_action: domAction, domain_years: domAction === "register" ? domYears : 1 } : {};
   // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
   const quote = useQuery({
-    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras, cur], retry: false,
-    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras, currency: cur } })),
+    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras, cur, domAction, checked, domYears], retry: false,
+    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras, currency: cur, ...(checked.includes(".") ? dom : {}) } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed, currency: cur } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed, currency: cur, ...dom, auth_code: domAction === "transfer" ? authCode : undefined } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   const q = quote.data;
@@ -180,7 +187,19 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
           </div>
         </Field>}
         <Field id="o-email" label={t("store.email")}><Input id="o-email" type="email" required autoComplete="email" value={f.email} onChange={set("email")} /></Field>
-        <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} /></Field>
+        <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} onBlur={() => setChecked(f.domain.trim().toLowerCase())} /></Field>
+        {plan.trial_days === 0 && <fieldset className="space-y-1 sm:col-span-2">
+          <legend className="text-sm font-medium">{t("bundle.title")}</legend>
+          {(["", "register", "transfer"] as const).map((a) => <label key={a} className="mr-4 inline-flex items-center gap-1 text-sm"><input type="radio" name="o-domact" checked={domAction === a} onChange={() => { setDomAction(a); setChecked(f.domain.trim().toLowerCase()); }} />{t(`bundle.${a || "own"}`)}</label>)}
+          {domAction && look.data && <p className="text-sm text-slate-600 dark:text-slate-400">{
+            !look.data.price_minor ? t("bundle.notSold", { tld: look.data.tld }) :
+            domAction === "register" ? (look.data.available ? t("bundle.free", { domain: look.data.domain, price: money(look.data.price_minor, look.data.currency) }) : t("bundle.taken", { domain: look.data.domain })) :
+            (look.data.transferable ? t("bundle.transferable", { domain: look.data.domain, price: money(look.data.price_minor, look.data.currency) }) : t("bundle.notTransferable", { domain: look.data.domain }))
+          }</p>}
+          {domAction && look.isError && <ErrorAlert error={look.error} />}
+          {domAction === "register" && <Field id="o-domyears" label={t("bundle.years")}><select id="o-domyears" className={selectClass} value={domYears} onChange={(e) => setDomYears(Number(e.target.value))}>{[1, 2, 3, 5, 10].map((y) => <option key={y} value={y}>{y}</option>)}</select></Field>}
+          {domAction === "transfer" && <Field id="o-auth" label={t("bundle.authCode")}><Input id="o-auth" required autoComplete="off" maxLength={64} value={authCode} onChange={(e) => setAuthCode(e.target.value)} /></Field>}
+        </fieldset>}
         <Field id="o-user" label={t("store.username")}><Input id="o-user" required autoComplete="username" value={f.username} onChange={set("username")} /></Field>
         <Field id="o-pass" label={t("store.password")}><Input id="o-pass" required autoComplete="new-password" value={f.password} onChange={set("password")} /></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">{t("store.passwordHelp")}</p>

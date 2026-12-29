@@ -2523,6 +2523,19 @@
     "add": "Add a currency",
     "choose": "Currency"
   },
+  "bundle": {
+    "title": "The domain",
+    "own": "I have it already",
+    "register": "Register it with the hosting",
+    "transfer": "Transfer it here",
+    "free": "{{domain}} is free: {{price}} a year, on this invoice.",
+    "taken": "{{domain}} is taken. If it is yours, choose to transfer it or that you have it.",
+    "transferable": "{{domain}} can be transferred here: {{price}} for a year, on this invoice.",
+    "notTransferable": "{{domain}} is not registered anywhere yet: register it instead.",
+    "notSold": "Domains ending in .{{tld}} are not sold here.",
+    "years": "Years",
+    "authCode": "Transfer (EPP) code from its current registrar"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",
@@ -2686,6 +2699,9 @@
     "noOrders": "No orders yet."
   },
   "myPlan": {
+    "orderTitle": "Order something new",
+    "orderHelp": "Another hosting plan, a domain, or both on one invoice. What you order while signed in is added to your login, and you switch between your accounts at the top of the panel.",
+    "orderNew": "Go to the store",
     "changeTitle": "Change plan",
     "changeHelp": "The change happens at your next renewal, which is then charged at the new plan's price. Nothing changes or is charged now.",
     "queued": "From the next renewal: {{plan}}.",

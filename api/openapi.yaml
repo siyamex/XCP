@@ -3015,7 +3015,7 @@ paths:
       parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" }, addons: { type: array, items: { type: string } }, currency: { type: string, description: "ADR-0228. One the store offers; empty for the package's own." } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" }, addons: { type: array, items: { type: string } }, currency: { type: string, description: "ADR-0228. One the store offers; empty for the package's own." }, domain: { type: string }, domain_action: { type: string, enum: [register, transfer], description: "ADR-0229. Adds the domain's price (availability is checked by the order)." }, domain_years: { type: integer } } } } }
       responses:
         "200": { description: The charge., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCharge" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -11863,6 +11863,9 @@ components:
         answers: { type: object, additionalProperties: { type: string, maxLength: 500 }, description: "ADR-0215. Answers to the package's questions, by question id." }
         accept_terms: { type: boolean, description: "ADR-0215. Required when the store has terms; the order records them." }
         currency: { type: string, description: "ADR-0228. One the store offers: the prices are converted at its rate and the order (and its renewals) stay in it. Add-ons are sold in the base currency only." }
+        domain_action: { type: string, enum: [register, transfer], description: "ADR-0229. The order's domain is also registered, or transferred, here: its price is a line of the same invoice and it is registered once the order is paid. 409 domain_unavailable / domain_not_registered." }
+        domain_years: { type: integer, minimum: 1, maximum: 10, description: "ADR-0229. Years of a registration (a transfer is one)." }
+        auth_code: { type: string, maxLength: 64, description: "ADR-0229. The transfer (EPP) code, for domain_action transfer." }
     KBArticle:
       type: object
       required: [id, category, title, excerpt, published, public, position, views, mine]

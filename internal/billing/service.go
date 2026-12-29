@@ -780,6 +780,10 @@ type OrderInput struct {
 	Answers     map[string]string `json:"answers,omitempty"` // by question id
 	AcceptTerms bool              `json:"accept_terms,omitempty"`
 	Currency    string            `json:"currency,omitempty"` // one the store offers (ADR-0228); empty: the package's own
+	// ADR-0229: the order's domain registered ("register") or transferred ("transfer") here too, on the same invoice.
+	DomainAction string `json:"domain_action,omitempty"`
+	DomainYears  int    `json:"domain_years,omitempty"`
+	AuthCode     string `json:"auth_code,omitempty"`
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -857,6 +861,17 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		return OrderResult{}, err
 	}
 	lines, trial, addons, ch := pr.Lines, pr.Trial, pr.Addons, pr.Charge
+	var dom *domainBuy
+	if in.DomainAction != "" {
+		var line Line
+		if dom, line, err = s.bundledDomain(ctx, in.DomainAction, domain, in.AuthCode, in.DomainYears, trial, plan.Currency, buyer); err != nil {
+			return OrderResult{}, err
+		}
+		lines = append(lines, line)
+		if ch, err = s.chargeFor(ctx, ch.PriceMinor+line.AmountMinor, ch.DiscountMinor, buyer); err != nil {
+			return OrderResult{}, err
+		}
+	}
 	if sellerOf(ctx) != "" {
 		in.Ref = "" // affiliates earn on the admins' store only
 	}
@@ -921,6 +936,17 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		}
 		if err := setCharge(ctx, tx, o.ID, ch); err != nil {
 			return err
+		}
+		if dom != nil { // its price is on this order's invoice; the domain order is paid with it
+			name := "Domain " + dom.Domain
+			if dom.Sealed != nil {
+				name = "Domain transfer " + dom.Domain
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, years, buyer, transfer, transfer_code, seller_id, parent_id)
+				VALUES (?, '', ?, ?, '', ?, 0, ?, ?, ?, 'once', 'domain', ?, ?, ?, ?, ?, ?)`, ids.New(), name, email, dom.Domain, o.Currency, AwaitingPayment, now, dom.Years, profileJSON(buyer.onInvoice()),
+				dom.Sealed != nil, dom.Sealed, sellerOf(ctx), o.ID); err != nil {
+				return err
+			}
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, system, "store.order", o.ID, map[string]any{"package": plan.Name, "amount_minor": o.AmountMinor, "email": email, "review": review}))
 	})
@@ -1051,6 +1077,9 @@ func (s *Service) markPaidWith(ctx context.Context, c auth.Client, p *auth.Princ
 			return err
 		}
 		if err := s.commission(ctx, tx, orderID); err != nil {
+			return err
+		}
+		if err := s.payBundled(ctx, tx, orderID, method, now); err != nil { // ADR-0229
 			return err
 		}
 		if _, err := s.jobs.EnqueueTx(ctx, tx, JobProvision, map[string]string{"order_id": orderID},
@@ -1347,6 +1376,13 @@ func (s *Service) provisionJob(ctx context.Context, j *jobs.Job, r jobs.Reporter
 			}
 		}
 		if err := s.orderExtras(ctx, tx, in.OrderID, a.ID, o.Addons); err != nil {
+			return err
+		}
+		// A domain bought with it belongs to the new account (ADR-0229), whichever of the two jobs finishes first.
+		if _, err := tx.ExecContext(ctx, `UPDATE orders SET account_id = ? WHERE parent_id = ?`, a.ID, in.OrderID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE domain_registrations SET account_id = ? WHERE account_id = '' AND domain IN (SELECT domain FROM orders WHERE parent_id = ?)`, a.ID, in.OrderID); err != nil {
 			return err
 		}
 		if err := s.saveCard(ctx, tx, in.OrderID); err != nil { // the card its checkout saved, now that there is an account (ADR-0222)

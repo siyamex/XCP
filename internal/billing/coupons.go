@@ -232,6 +232,10 @@ type QuoteInput struct {
 	Profile   *Profile `json:"profile"`
 	Addons    []string `json:"addons,omitempty"`   // add-ons chosen with the package (ADR-0215)
 	Currency  string   `json:"currency,omitempty"` // ADR-0228
+	// ADR-0229: the price of the domain bought with the hosting, without the availability check of the order.
+	Domain       string `json:"domain,omitempty"`
+	DomainAction string `json:"domain_action,omitempty"`
+	DomainYears  int    `json:"domain_years,omitempty"`
 }
 
 // Quote is the price the order form shows before ordering: list price, discount, tax and total.
@@ -265,5 +269,27 @@ func (s *Service) Quote(ctx context.Context, c auth.Client, in QuoteInput) (Char
 		}
 	}
 	pr, err := s.pricing(ctx, pl[0], price, in.Cycle, "", in.Coupon, in.Addons, buyer)
-	return pr.Charge, err
+	if err != nil || in.DomainAction == "" {
+		return pr.Charge, err
+	}
+	_, tld, err := registrable(in.Domain)
+	if err != nil {
+		return Charge{}, err
+	}
+	dp, ok, err := s.domainPrice(ctx, tld)
+	if err != nil {
+		return Charge{}, err
+	}
+	if !ok {
+		return Charge{}, bad("domain", "."+tld+" is not sold here")
+	}
+	years := in.DomainYears
+	if years < 1 || in.DomainAction == "transfer" {
+		years = 1
+	}
+	amount, err := s.domainAmountIn(ctx, dp, min(years, 10), pl[0].Currency)
+	if err != nil {
+		return Charge{}, err
+	}
+	return s.chargeFor(ctx, pr.Charge.PriceMinor+amount, pr.Charge.DiscountMinor, buyer)
 }
