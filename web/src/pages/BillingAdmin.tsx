@@ -31,13 +31,15 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
   const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
   const [tr, setTR] = useState<{ name: string; url: string; tlds: string[]; secret: string }[]>();
+  const [cu, setCU] = useState<{ base: string; sync: boolean; rates: { code: string; rate: string }[] }>();
   const [rg, setRG] = useState<{ kind: string; url: string; nameservers: string[]; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af } }));
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af,
+        currencies: cu && { base: cu.base, sync: cu.sync, rates: cu.rates.map((x) => ({ code: x.code, rate_micro: Math.round((parseFloat(x.rate) || 0) * 1e6) })) } } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); setCU(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
@@ -50,6 +52,8 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const g = rg ?? { kind: s.registrar?.kind ?? "", url: s.registrar?.url ?? "", nameservers: s.registrar?.nameservers ?? [], api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const trs = tr ?? (s.tld_registrars ?? []).map((x) => ({ name: x.name, url: x.url, tlds: x.tlds, secret: "" }));
   const setTld = (i: number, x: Partial<(typeof trs)[number]>) => setTR(trs.map((y, j) => (j === i ? { ...y, ...x } : y)));
+  const cur = cu ?? { base: s.currencies?.base || "usd", sync: !!s.currencies?.sync, rates: (s.currencies?.rates ?? []).map((x) => ({ code: x.code, rate: String(x.rate_micro / 1e6) })) };
+  const setRate = (i: number, x: Partial<(typeof cur.rates)[number]>) => setCU({ ...cur, rates: cur.rates.map((y, j) => (j === i ? { ...y, ...x } : y)) });
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
@@ -153,6 +157,24 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
             </div>
           ))}
           <Button type="button" variant="secondary" onClick={() => setTR([...trs, { name: "", url: "", tlds: [], secret: "" }])}>{t("tldRegs.add")}</Button>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 font-medium">{t("currencies.title")}</legend>
+          <p className="text-sm text-slate-500">{t("currencies.help")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field id="cu-base" label={t("currencies.base")}><Input id="cu-base" className="w-24" maxLength={3} value={cur.base} onChange={(e) => setCU({ ...cur, base: e.target.value.toLowerCase() })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cur.sync} onChange={(e) => setCU({ ...cur, sync: e.target.checked })} />{t("currencies.sync")}</label>
+            {s.currencies?.synced_at && <span className="text-xs text-slate-500">{t("currencies.synced", { when: new Date(s.currencies.synced_at).toLocaleString() })}</span>}
+          </div>
+          {cur.rates.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Input aria-label={t("currencies.code")} className="w-24" maxLength={3} placeholder="eur" value={x.code} onChange={(e) => setRate(i, { code: e.target.value.toLowerCase() })} />
+              <span className="text-sm">{t("currencies.per", { base: cur.base.toUpperCase() })}</span>
+              <Input aria-label={t("currencies.rate")} className="w-32" inputMode="decimal" placeholder="0.92" value={x.rate} onChange={(e) => setRate(i, { rate: e.target.value })} />
+              <Button type="button" variant="ghost" onClick={() => setCU({ ...cur, rates: cur.rates.filter((_, j) => j !== i) })}>{t("billing.remove")}</Button>
+            </div>
+          ))}
+          <Button type="button" variant="secondary" onClick={() => setCU({ ...cur, rates: [...cur.rates, { code: "", rate: "" }] })}>{t("currencies.add")}</Button>
         </fieldset>
         <fieldset className="flex flex-wrap items-end gap-3">
           <legend className="mb-1 font-medium">{t("affiliate.adminTitle")}</legend>

@@ -2511,6 +2511,18 @@
     "confirmDelete": "Delete this article?",
     "maybe": "These articles may answer your question:"
   },
+  "currencies": {
+    "title": "Currencies",
+    "help": "Customers can order in these currencies as well as the base one. Prices are converted at the rate when they order, and their renewals stay in that currency at that price. Add-ons are sold in the base currency only. Without any currency listed, the store has one.",
+    "base": "Base currency",
+    "sync": "Update the rates every night from the European Central Bank",
+    "synced": "Rates updated {{when}}",
+    "code": "Currency",
+    "rate": "Rate",
+    "per": "for 1 {{base}}:",
+    "add": "Add a currency",
+    "choose": "Currency"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

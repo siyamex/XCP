@@ -76,12 +76,16 @@ type Service struct {
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
 	registrarAPI string
+	ratesAPI     string // the ECB's rates (tests)
 	viesAPI      string // VIES's address (tests)
 	vies         viesCache
 }
 
 // UseRegistrarAPI points registrar calls at another address ("" for the registrar's own).
 func (s *Service) UseRegistrarAPI(base string) { s.registrarAPI = base }
+
+// UseRatesAPI replaces the ECB's exchange rates address (tests).
+func (s *Service) UseRatesAPI(addr string) { s.ratesAPI = addr }
 
 // UsePayPalAPI points PayPal calls at another address ("" for PayPal's own).
 func (s *Service) UsePayPalAPI(base string) { s.paypalAPI = strings.TrimRight(base, "/") }
@@ -451,9 +455,10 @@ type stored struct {
 	Registrar     *RegistrarConf      `json:"registrar,omitempty"`
 	TLDRegistrars []TLDRegistrar      `json:"tld_registrars,omitempty"` // ADR-0224
 	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
-	Templates     map[string]Template `json:"templates,omitempty"` // the store's own text per email kind (ADR-0214)
-	Fraud         *FraudConf          `json:"fraud,omitempty"`     // checks on new orders (ADR-0215)
-	Privacy       *Privacy            `json:"privacy,omitempty"`   // how long gone customers stay on invoices (ADR-0217)
+	Templates     map[string]Template `json:"templates,omitempty"`  // the store's own text per email kind (ADR-0214)
+	Fraud         *FraudConf          `json:"fraud,omitempty"`      // checks on new orders (ADR-0215)
+	Privacy       *Privacy            `json:"privacy,omitempty"`    // how long gone customers stay on invoices (ADR-0217)
+	Currencies    *Currencies         `json:"currencies,omitempty"` // others customers may order in (ADR-0228)
 }
 
 // Settings is what the admin sees: never the secrets.
@@ -478,6 +483,7 @@ type Settings struct {
 	MailKinds  []MailKind          `json:"mail_kinds"`
 	Fraud      FraudConf           `json:"fraud"`
 	Privacy    Privacy             `json:"privacy"`
+	Currencies Currencies          `json:"currencies"` // ADR-0228
 }
 
 // SettingsInput saves the Stripe keys; an empty secret keeps the saved one.
@@ -498,6 +504,7 @@ type SettingsInput struct {
 	Templates     *map[string]Template `json:"templates"`      // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
 	Fraud         *FraudConf           `json:"fraud"`          // nil keeps the saved checks
 	Privacy       *Privacy             `json:"privacy"`        // nil keeps the saved retention
+	Currencies    *Currencies          `json:"currencies"`     // nil keeps the saved ones; no rates: one currency (ADR-0228)
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -521,6 +528,10 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		out.Templates = map[string]Template{}
 	}
 	out.Fraud = FraudConf{ReviewCountries: []string{}, Block: []string{}}
+	out.Currencies = Currencies{Rates: []CurrencyRate{}}
+	if st.Currencies != nil {
+		out.Currencies = *st.Currencies
+	}
 	if st.Privacy != nil {
 		out.Privacy = *st.Privacy
 	}
@@ -543,7 +554,7 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		return Settings{}, err
 	}
 	if sellerOf(ctx) != "" { // the admins' alone: domains are bought from their registrar, and affiliates earn on their store
-		in.Registrar, in.TLDRegistrars, in.Affiliates = nil, nil, nil
+		in.Registrar, in.TLDRegistrars, in.Affiliates, in.Currencies = nil, nil, nil, nil
 	}
 	st, err := s.stored(ctx)
 	if err != nil {
@@ -609,6 +620,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Templates != nil {
 		if st.Templates, err = cleanTemplates(*in.Templates); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.Currencies != nil {
+		if st.Currencies, err = cleanCurrencies(*in.Currencies, st.Currencies); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -763,6 +779,7 @@ type OrderInput struct {
 	Addons      []string          `json:"addons,omitempty"`  // add-ons bought with the package
 	Answers     map[string]string `json:"answers,omitempty"` // by question id
 	AcceptTerms bool              `json:"accept_terms,omitempty"`
+	Currency    string            `json:"currency,omitempty"` // one the store offers (ADR-0228); empty: the package's own
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -799,7 +816,10 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	if len(pl) == 0 {
 		return OrderResult{}, bad("package_id", "this package is not for sale")
 	}
-	plan := pl[0]
+	plan, err := s.inCurrency(ctx, pl[0], in.Currency)
+	if err != nil {
+		return OrderResult{}, err
+	}
 	if in.Cycle == "" {
 		in.Cycle = plan.Cycle
 	}

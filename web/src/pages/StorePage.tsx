@@ -17,6 +17,7 @@ import { InvoiceView } from "./InvoiceView";
 type Plan = components["schemas"]["StorePlan"];
 type Profile = components["schemas"]["BillingProfile"];
 type Addon = components["schemas"]["StoreAddon"];
+type Currencies = components["schemas"]["StoreCurrencies"];
 
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
 const refKey = "xcp-store-ref";
@@ -116,14 +117,14 @@ function Shop({ terms }: { terms?: string }) {
         ))}
       </div>
       </section>)}
-      {chosen && <OrderForm key={chosen.package_id} plan={chosen} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} />}
+      {chosen && <OrderForm key={chosen.package_id} plan={chosen} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} currencies={plans.data.currencies} />}
       {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan, terms, pointing, addons }: { plan: Plan; terms?: string; pointing: Pointing; addons: Addon[] }) {
+function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; terms?: string; pointing: Pointing; addons: Addon[]; currencies?: Currencies | null }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -136,18 +137,23 @@ function OrderForm({ plan, terms, pointing, addons }: { plan: Plan; terms?: stri
   const [extras, setExtras] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [agreed, setAgreed] = useState(false);
-  const offered = plan.trial_days > 0 ? [] : addons.filter((a) => a.id && a.currency === plan.currency);
+  // ADR-0228: other currencies, converted at the store's rate; the server converts the same way when the order is placed.
+  const rateOf = (c: string) => (c === currencies?.base ? 1e6 : currencies?.rates.find((r) => r.code === c)?.rate_micro);
+  const choices = currencies && rateOf(plan.currency) ? [currencies.base, ...currencies.rates.map((r) => r.code)] : [];
+  const [cur, setCur] = useState(plan.currency);
+  const conv = (amount: number) => (cur === plan.currency ? amount : Math.round((amount * rateOf(cur)!) / rateOf(plan.currency)!));
+  const offered = plan.trial_days > 0 ? [] : addons.filter((a) => a.id && a.currency === cur);
   // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
   const quote = useQuery({
-    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras], retry: false,
-    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras } })),
+    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras, cur], retry: false,
+    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras, currency: cur } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed, currency: cur } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   const q = quote.data;
-  const total = q?.total_minor ?? cycles.find((c) => c.cycle === cycle)?.price_minor ?? plan.price_minor;
+  const total = q?.total_minor ?? conv(cycles.find((c) => c.cycle === cycle)?.price_minor ?? plan.price_minor);
   const p = (k: keyof Profile) => (e: { target: { value: string } }) => setProfile({ ...profile, [k]: e.target.value });
   return (
     <Card className="space-y-3">
@@ -156,7 +162,14 @@ function OrderForm({ plan, terms, pointing, addons }: { plan: Plan; terms?: stri
         {cycles.length > 1 && (
           <Field id="o-cycle" label={t("billing.cycle")}>
             <select id="o-cycle" className={selectClass} value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>
-              {cycles.map((c) => <option key={c.cycle} value={c.cycle}>{money(c.price_minor, plan.currency)} {t(`store.per.${c.cycle}`)}</option>)}
+              {cycles.map((c) => <option key={c.cycle} value={c.cycle}>{money(conv(c.price_minor), cur)} {t(`store.per.${c.cycle}`)}</option>)}
+            </select>
+          </Field>
+        )}
+        {choices.length > 1 && (
+          <Field id="o-currency" label={t("currencies.choose")}>
+            <select id="o-currency" className={selectClass} value={cur} onChange={(e) => { setCur(e.target.value); setExtras([]); }}>
+              {choices.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
             </select>
           </Field>
         )}
@@ -196,15 +209,15 @@ function OrderForm({ plan, terms, pointing, addons }: { plan: Plan; terms?: stri
         </details>
         {q && (
           <div className="space-y-0.5 text-sm sm:col-span-2">
-            {q.discount_minor > 0 && <div>{t("store.discount", { amount: money(q.discount_minor, plan.currency) })}</div>}
-            {q.tax_minor > 0 && <div className="text-slate-500">{t("store.taxIncluded", { tax: money(q.tax_minor, plan.currency), name: q.tax_name, rate: q.tax_bp / 100, net: money(q.net_minor, plan.currency) })}</div>}
+            {q.discount_minor > 0 && <div>{t("store.discount", { amount: money(q.discount_minor, cur) })}</div>}
+            {q.tax_minor > 0 && <div className="text-slate-500">{t("store.taxIncluded", { tax: money(q.tax_minor, cur), name: q.tax_name, rate: q.tax_bp / 100, net: money(q.net_minor, cur) })}</div>}
             {q.reverse_charge && <div className="text-slate-500">{t("invoice.reverseCharge")}</div>}
           </div>
         )}
         {terms && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{t("catalogue.agree")} <a className="underline" href={terms} target="_blank" rel="noreferrer">{t("store.terms")}</a></label>}
         {plan.trial_days > 0 && <p className="text-sm text-emerald-700 sm:col-span-2 dark:text-emerald-300">{t("catalogue.trialOrder", { n: plan.trial_days })}</p>}
         <div className="sm:col-span-2"><ErrorAlert error={order.error ?? (coupon ? quote.error : null)} /></div>
-        <div><Button type="submit" disabled={order.isPending}>{total ? t("store.pay", { price: money(total, plan.currency) }) : t("store.create")}</Button></div>
+        <div><Button type="submit" disabled={order.isPending}>{total ? t("store.pay", { price: money(total, cur) }) : t("store.create")}</Button></div>
       </form>
     </Card>
   );

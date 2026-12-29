@@ -11062,6 +11062,8 @@ export interface components {
             };
             /** @description ADR-0215. Required when the store has terms; the order records them. */
             accept_terms?: boolean;
+            /** @description ADR-0228. One the store offers: the prices are converted at its rate and the order (and its renewals) stay in it. Add-ons are sold in the base currency only. */
+            currency?: string;
         };
         KBArticle: {
             id: string;
@@ -11543,6 +11545,19 @@ export interface components {
                 tlds: string[];
                 secret_set: boolean;
             }[];
+            currencies?: components["schemas"]["StoreCurrencies"];
+        };
+        /** @description ADR-0228. Other currencies customers may order in. rate_micro is millionths of the currency per unit of the base (1.08 is 1080000). No rates: one currency. */
+        StoreCurrencies: {
+            base: string;
+            rates: {
+                code: string;
+                rate_micro: number;
+            }[];
+            /** @description The rates follow the European Central Bank's daily reference rates (with the night's billing run). */
+            sync: boolean;
+            /** Format: date-time */
+            synced_at?: string;
         };
         /** @description ADR-0215. Orders from blocked emails, @domains, IP addresses or networks are refused; the others listed wait for a person to approve them once paid. */
         StoreFraud: {
@@ -11698,6 +11713,7 @@ export interface components {
                 tlds: string[];
                 secret?: string;
             }[];
+            currencies?: components["schemas"]["StoreCurrencies"];
         };
         BillingPriceInput: {
             /** Format: int64 */
@@ -18886,6 +18902,8 @@ export interface operations {
                         page: components["schemas"]["StorePageText"];
                         pointing: components["schemas"]["DomainPointing"];
                         addons: components["schemas"]["StoreAddon"][];
+                        /** @description ADR-0228. The other currencies a visitor may order in; null when there is one. */
+                        currencies?: components["schemas"]["StoreCurrencies"] | null;
                     };
                 };
             };
@@ -19696,6 +19714,8 @@ export interface operations {
                     coupon?: string;
                     profile?: components["schemas"]["BillingProfile"];
                     addons?: string[];
+                    /** @description ADR-0228. One the store offers; empty for the package's own. */
+                    currency?: string;
                 };
             };
         };

@@ -425,6 +425,9 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if err := s.syncRates(ctx); err != nil { // a failed look keeps yesterday's rates
+		r.Logf("exchange rates: %v", err)
+	}
 	total := map[string]int{}
 	var errs []error
 	for _, id := range sellers { // one store failing (a reseller removed, say) does not stop the others
