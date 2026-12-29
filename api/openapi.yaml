@@ -12805,6 +12805,8 @@ components:
         version: { type: string }
         hostname: { type: string }
         accounts: { type: integer }
+        group: { type: string, description: "Server group packages place new accounts in (ADR-0227); empty for none" }
+        max_accounts: { type: integer, description: "Accounts the node takes; 0 for no limit" }
         last_seen_at: { type: string, format: date-time }
     NodeInput:
       type: object
@@ -12815,6 +12817,8 @@ components:
         address: { type: string, description: "Host name or IP address of the node's agent, with a port if it is not 2444" }
         public_ip: { type: string, description: "What the DNS records of its accounts point to; IPv4" }
         outbound: { type: boolean, description: "For a node that cannot be reached (behind NAT): it dials the panel, so address is then the panel's address as the node reaches it (port 2445 unless given) and the panel must listen for nodes (api.node_listen). Fixed when the node is made." }
+        group: { type: string, maxLength: 40, description: "Server group (lowercase letters, digits, dashes); a package naming it places new accounts on the least-loaded online node of it (ADR-0227)" }
+        max_accounts: { type: integer, minimum: 0, maximum: 100000, description: "Accounts the node takes; 0 for no limit. A full node gets no new accounts." }
     NodeBundle:
       type: object
       required: [ca, cert, key, listen, command]
@@ -13380,6 +13384,7 @@ components:
           items: { type: string, pattern: "^[5-9]\\.[0-9]$" }
         dedicated_ip: { type: boolean }
         auto_app: { type: string, description: "An app (an app-catalog id with auto_install) installed on the primary domain of each new account; empty for none (ADR-0189)" }
+        server_group: { type: string, description: "New accounts go to the online node of this server group with the fewest accounts and room (ADR-0227); empty for this server" }
 
     Package:
       type: object

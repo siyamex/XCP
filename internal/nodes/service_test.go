@@ -311,3 +311,59 @@ func TestRenewReplacesCertificatesNearTheirEnd(t *testing.T) {
 		t.Errorf("audit entries: %d", renewed)
 	}
 }
+
+// Pick takes the online node of a group with the fewest accounts below its limit; Full says when a node has as many as it takes (ADR-0227).
+func TestPickByGroupAndCapacity(t *testing.T) {
+	e := newSvcEnv(t)
+	var ve *validate.Error
+	if _, _, err := e.svc.Create(ctx, client, e.admin, Input{Name: "X", Address: "x.example.com", Group: "Bad Group"}); !errors.As(err, &ve) || ve.Field != "group" {
+		t.Errorf("a bad group: %v", err)
+	}
+	if _, _, err := e.svc.Create(ctx, client, e.admin, Input{Name: "X", Address: "x.example.com", MaxAccounts: -1}); !errors.As(err, &ve) || ve.Field != "max_accounts" {
+		t.Errorf("a negative limit: %v", err)
+	}
+	mk := func(name string, limit int) string {
+		n, _, err := e.svc.Create(ctx, client, e.admin, Input{Name: name, Address: name + ".example.com", Group: "eu", MaxAccounts: limit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.db.SetNodeHealth(ctx, n.ID, store.NodeOnline, "", "", "", nil); err != nil {
+			t.Fatal(err)
+		}
+		return n.ID
+	}
+	a, b := mk("a", 1), mk("b", 0)
+	if got, err := e.svc.Pick(ctx, "us"); err != nil || got != "" {
+		t.Errorf("an empty group: %q %v", got, err)
+	}
+	now := store.FormatTime(time.Now())
+	if err := store.SaveFeatureList(ctx, e.db.W, &store.FeatureList{ID: "F", Name: "f"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SavePackage(ctx, e.db.W, &store.Package{ID: "P", Name: "p", FeatureListID: "F", Limits: []byte("{}")}, true); err != nil {
+		t.Fatal(err)
+	}
+	add := func(user, node string, uid int) {
+		if _, err := e.db.W.Exec(`INSERT INTO accounts (id, username, uid, package_id, primary_domain, email, php_version, status, status_detail, created_at, updated_at, node_id)
+			VALUES (?, ?, ?, 'P', ?, '', '', 'active', '', ?, ?, ?)`, "A-"+user, user, uid, user+".example", now, now, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("u1", b, 20001) // b has one, a none: a is picked
+	if got, _ := e.svc.Pick(ctx, "eu"); got != a {
+		t.Errorf("the emptiest node: %q", got)
+	}
+	add("u2", a, 20002) // a is full now
+	if full, _ := e.svc.Full(ctx, a); !full {
+		t.Error("a node at its limit is not full")
+	}
+	if got, _ := e.svc.Pick(ctx, "eu"); got != b {
+		t.Errorf("a full node was picked: %q", got)
+	}
+	if err := e.db.SetNodeHealth(ctx, b, store.NodeOffline, "", "", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.Pick(ctx, "eu"); got != "" {
+		t.Errorf("an offline node was picked: %q", got)
+	}
+}

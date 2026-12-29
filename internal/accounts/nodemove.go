@@ -72,7 +72,7 @@ func (s *Service) MoveAccount(ctx context.Context, c auth.Client, p *auth.Princi
 		return Account{}, apperr.NewConflict("same_node", "the account is there already")
 	}
 	if to != "" {
-		if _, err := s.placement(ctx, p, to); err != nil {
+		if _, err := s.placement(ctx, p, to, ""); err != nil {
 			return Account{}, err
 		}
 		if a.DBServerID != "" {

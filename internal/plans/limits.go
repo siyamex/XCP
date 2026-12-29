@@ -34,7 +34,8 @@ type Limits struct {
 	Shell        string   `json:"shell"`        // none, jailed, full
 	PHPVersions  []string `json:"php_versions"` // empty: every version installed on the server
 	DedicatedIP  bool     `json:"dedicated_ip"`
-	AutoApp      string   `json:"auto_app"` // an app installed on the primary domain of each new account (ADR-0189); "" none
+	AutoApp      string   `json:"auto_app"`     // an app installed on the primary domain of each new account (ADR-0189); "" none
+	ServerGroup  string   `json:"server_group"` // new accounts go to the least-loaded node of this group (ADR-0227); "" this server
 }
 
 // Shell access levels.
@@ -87,6 +88,9 @@ func (l *Limits) Normalize() error {
 	}
 	if l.AutoApp != "" && !autoAppRe.MatchString(l.AutoApp) {
 		return field("limits.auto_app", validate.CodeFormat, "not an app of the installer")
+	}
+	if l.ServerGroup != "" && !autoAppRe.MatchString(l.ServerGroup) {
+		return field("limits.server_group", validate.CodeFormat, "a group name of lowercase letters, digits and dashes")
 	}
 	slices.Sort(l.PHPVersions)
 	l.PHPVersions = slices.Compact(l.PHPVersions)

@@ -997,6 +997,8 @@ func (n nodeOnline) Exists(_ context.Context, id string) bool { _, ok := n[id]; 
 func (n nodeOnline) Online(_ context.Context, id string) (bool, error) {
 	return n[id], nil
 }
+func (nodeOnline) Full(context.Context, string) (bool, error)   { return false, nil }
+func (nodeOnline) Pick(context.Context, string) (string, error) { return "", nil }
 
 // An account that moves to a node (and back) has the records of its websites and its mail follow it (ADR-0120, ADR-0160); the user's own records stay.
 func TestAccountMovedRetargetsItsWebsites(t *testing.T) {

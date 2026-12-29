@@ -17,26 +17,28 @@ const (
 
 // Node is another server whose agent the panel calls.
 type Node struct {
-	ID         string
-	Name       string
-	Address    string
-	PublicIP   string
-	Status     string
-	Detail     string
-	Version    string
-	Hostname   string
-	Outbound   bool // the node dials the panel (behind NAT); Address is then the panel's address as the node reaches it
-	CreatedAt  time.Time
-	LastSeenAt *time.Time
+	ID          string
+	Name        string
+	Address     string
+	PublicIP    string
+	Status      string
+	Detail      string
+	Version     string
+	Hostname    string
+	Outbound    bool // the node dials the panel (behind NAT); Address is then the panel's address as the node reaches it
+	Group       string
+	MaxAccounts int // 0: no limit
+	CreatedAt   time.Time
+	LastSeenAt  *time.Time
 }
 
-const nodeColumns = `id, name, address, public_ip, status, detail, version, hostname, outbound, created_at, last_seen_at`
+const nodeColumns = `id, name, address, public_ip, status, detail, version, hostname, outbound, created_at, last_seen_at, group_name, max_accounts`
 
 func scanNode(s scanner) (*Node, error) {
 	var n Node
 	var created string
 	var seen sql.NullString
-	err := s.Scan(&n.ID, &n.Name, &n.Address, &n.PublicIP, &n.Status, &n.Detail, &n.Version, &n.Hostname, &n.Outbound, &created, &seen)
+	err := s.Scan(&n.ID, &n.Name, &n.Address, &n.PublicIP, &n.Status, &n.Detail, &n.Version, &n.Hostname, &n.Outbound, &created, &seen, &n.Group, &n.MaxAccounts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -85,17 +87,18 @@ func InsertNode(ctx context.Context, q querier, n *Node) error {
 	if n.Status == "" {
 		n.Status = NodePending
 	}
-	_, err := q.ExecContext(ctx, `INSERT INTO nodes (id, name, address, public_ip, status, detail, version, hostname, outbound, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.ID, n.Name, n.Address, n.PublicIP, n.Status, n.Detail, n.Version, n.Hostname, n.Outbound, FormatTime(n.CreatedAt))
+	_, err := q.ExecContext(ctx, `INSERT INTO nodes (id, name, address, public_ip, status, detail, version, hostname, outbound, created_at, group_name, max_accounts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.ID, n.Name, n.Address, n.PublicIP, n.Status, n.Detail, n.Version, n.Hostname, n.Outbound, FormatTime(n.CreatedAt), n.Group, n.MaxAccounts)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
 	return err
 }
 
-// UpdateNode saves a node's name, address and public IP.
+// UpdateNode saves a node's name, address, public IP, group and capacity.
 func UpdateNode(ctx context.Context, q querier, n *Node) error {
-	_, err := q.ExecContext(ctx, `UPDATE nodes SET name = ?, address = ?, public_ip = ?, outbound = ? WHERE id = ?`, n.Name, n.Address, n.PublicIP, n.Outbound, n.ID)
+	_, err := q.ExecContext(ctx, `UPDATE nodes SET name = ?, address = ?, public_ip = ?, outbound = ?, group_name = ?, max_accounts = ? WHERE id = ?`,
+		n.Name, n.Address, n.PublicIP, n.Outbound, n.Group, n.MaxAccounts, n.ID)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}
@@ -125,6 +128,17 @@ func (db *DB) AccountsOnNode(ctx context.Context, id string) (int, error) {
 	var n int
 	err := db.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM accounts WHERE node_id = ?`, id).Scan(&n)
 	return n, err
+}
+
+// PickNode is the online node of a group with the fewest accounts that is below its limit; ErrNotFound if none is.
+func (db *DB) PickNode(ctx context.Context, group string) (string, error) {
+	var id string
+	err := db.R.QueryRowContext(ctx, `SELECT id FROM (SELECT n.id, n.name, n.max_accounts, (SELECT COUNT(*) FROM accounts a WHERE a.node_id = n.id) AS cnt
+		FROM nodes n WHERE n.group_name = ? AND n.status = ?) WHERE max_accounts = 0 OR cnt < max_accounts ORDER BY cnt, name LIMIT 1`, group, NodeOnline).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
 }
 
 // NodePKI is the panel's authority for nodes and its own client certificate (PEM; the keys are sealed).

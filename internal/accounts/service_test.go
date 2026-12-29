@@ -513,11 +513,36 @@ func TestDefaultTasksAndCompilers(t *testing.T) {
 	}
 }
 
-type fakeNodes struct{ online map[string]bool }
+type fakeNodes struct {
+	online map[string]bool
+	full   map[string]bool
+	groups map[string]string // group: the node Pick gives
+}
 
 func (f fakeNodes) Exists(_ context.Context, id string) bool { _, ok := f.online[id]; return ok }
 func (f fakeNodes) Online(_ context.Context, id string) (bool, error) {
 	return f.online[id], nil
+}
+func (f fakeNodes) Full(_ context.Context, id string) (bool, error)  { return f.full[id], nil }
+func (f fakeNodes) Pick(_ context.Context, g string) (string, error) { return f.groups[g], nil }
+
+// A package with a server group places new accounts on the node its group picks; none with room is a conflict, and a full node is refused (ADR-0227).
+func TestAccountPlacedByServerGroup(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Nodes = fakeNodes{online: map[string]bool{"n1": true, "n3": true}, full: map[string]bool{"n3": true}, groups: map[string]string{"eu": "n1"}}
+	var c *apperr.Conflict
+	if _, err := e.svc.placement(ctx, e.admin, "n3", ""); !errors.As(err, &c) || c.Code != "node_full" {
+		t.Errorf("a full node: %v", err)
+	}
+	if id, err := e.svc.placement(ctx, nil, "", "eu"); err != nil || id != "n1" {
+		t.Errorf("the group's pick: %q %v", id, err)
+	}
+	if _, err := e.svc.placement(ctx, nil, "", "us"); !errors.As(err, &c) || c.Code != "no_capacity" {
+		t.Errorf("a group with no room: %v", err)
+	}
+	if id, err := e.svc.placement(ctx, nil, "", ""); err != nil || id != "" {
+		t.Errorf("no group is this server: %q %v", id, err)
+	}
 }
 
 func TestAccountOnANode(t *testing.T) {
@@ -534,7 +559,7 @@ func TestAccountOnANode(t *testing.T) {
 		t.Errorf("a node that is down: %v", err)
 	}
 	reseller := &auth.Principal{Login: &store.Login{ID: "R", Role: store.RoleReseller}, Session: &store.Session{}}
-	if _, err := e.svc.placement(ctx, reseller, "n1"); !errors.As(err, &ve) {
+	if _, err := e.svc.placement(ctx, reseller, "n1", ""); !errors.As(err, &ve) {
 		t.Errorf("a reseller placing an account: %v", err)
 	}
 	a := e.create(t, "node1", "node1.example")

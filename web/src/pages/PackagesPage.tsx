@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
+import { useMe } from "../auth";
 import type { components } from "../api/schema";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
@@ -10,7 +11,7 @@ import { bytes } from "./UsagePage";
 import { PackageTransferCard } from "./PackageTransferCard";
 
 type Limits = components["schemas"]["Limits"];
-type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip" | "auto_app">;
+type NumericLimit = Exclude<keyof Limits, "shell" | "php_versions" | "dedicated_ip" | "auto_app" | "server_group">;
 
 const groups: Record<string, NumericLimit[]> = {
   storage: ["disk_mb", "inodes", "bandwidth_mb"],
@@ -161,6 +162,8 @@ export function PackageEditPage() {
   const [php, setPhp] = useState("");
   const [dedicatedIp, setDedicatedIp] = useState(false);
   const [autoApp, setAutoApp] = useState("");
+  const [serverGroup, setServerGroup] = useState("");
+  const isAdmin = useMe().data?.role === "admin";
   const catalog = useQuery({ queryKey: ["app-catalog"], queryFn: () => unwrap(api.GET("/app-catalog")) });
 
   useEffect(() => {
@@ -175,6 +178,7 @@ export function PackageEditPage() {
     setPhp((p.limits.php_versions ?? []).join(", "));
     setDedicatedIp(!!p.limits.dedicated_ip);
     setAutoApp(p.limits.auto_app ?? "");
+    setServerGroup(p.limits.server_group ?? "");
   }, [existing.data]);
 
   useEffect(() => {
@@ -182,7 +186,7 @@ export function PackageEditPage() {
   }, [isNew, featureListId, lists.data]);
 
   const body = () => {
-    const limits: Limits = { shell, dedicated_ip: dedicatedIp, auto_app: autoApp, php_versions: php.split(/[\s,]+/).filter(Boolean) };
+    const limits: Limits = { shell, dedicated_ip: dedicatedIp, auto_app: autoApp, server_group: serverGroup.trim(), php_versions: php.split(/[\s,]+/).filter(Boolean) };
     for (const keys of Object.values(groups)) {
       for (const k of keys) {
         const v = nums[k]?.trim();
@@ -274,6 +278,10 @@ export function PackageEditPage() {
             </select>
             <p className="text-xs text-slate-500">{t("packages.limits.auto_app_hint")}</p>
           </Field>
+          {isAdmin && <Field id="server_group" label={t("packages.limits.server_group")}>
+            <Input id="server_group" value={serverGroup} maxLength={40} placeholder="eu-web" onChange={(e) => setServerGroup(e.target.value)} />
+            <p className="text-xs text-slate-500">{t("packages.limits.server_group_hint")}</p>
+          </Field>}
         </div>
       </Card>
       <div className="flex gap-2">

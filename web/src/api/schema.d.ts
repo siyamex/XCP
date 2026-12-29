@@ -12058,6 +12058,10 @@ export interface components {
             version: string;
             hostname: string;
             accounts: number;
+            /** @description Server group packages place new accounts in (ADR-0227); empty for none */
+            group?: string;
+            /** @description Accounts the node takes; 0 for no limit */
+            max_accounts?: number;
             /** Format: date-time */
             last_seen_at?: string;
         };
@@ -12069,6 +12073,10 @@ export interface components {
             public_ip?: string;
             /** @description For a node that cannot be reached (behind NAT): it dials the panel, so address is then the panel's address as the node reaches it (port 2445 unless given) and the panel must listen for nodes (api.node_listen). Fixed when the node is made. */
             outbound?: boolean;
+            /** @description Server group (lowercase letters, digits, dashes); a package naming it places new accounts on the least-loaded online node of it (ADR-0227) */
+            group?: string;
+            /** @description Accounts the node takes; 0 for no limit. A full node gets no new accounts. */
+            max_accounts?: number;
         };
         NodeBundle: {
             ca: string;
@@ -12658,6 +12666,8 @@ export interface components {
             dedicated_ip?: boolean;
             /** @description An app (an app-catalog id with auto_install) installed on the primary domain of each new account; empty for none (ADR-0189) */
             auto_app?: string;
+            /** @description New accounts go to the online node of this server group with the fewest accounts and room (ADR-0227); empty for this server */
+            server_group?: string;
         };
         Package: {
             id: string;

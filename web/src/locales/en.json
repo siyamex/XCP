@@ -285,6 +285,8 @@
       "php_versions_hint": "Comma-separated, like 8.2, 8.3. Empty: all installed versions.",
       "dedicated_ip": "Dedicated IP address",
       "auto_app": "Install an app on new accounts",
+      "server_group": "Server group",
+      "server_group_hint": "New accounts go to the least-loaded online node of this group (set groups on the Nodes page). Empty: this server.",
       "auto_app_hint": "Set up on the primary domain when an account is made, with the account's email as the admin. The customer signs in with a password reset from the app."
     },
     "shell": {
@@ -3084,6 +3086,11 @@
     "testOk": "Connected: MariaDB {{version}}."
   },
   "nodes": {
+    "group": "Server group",
+    "groupHelp": "Packages that name this group place new accounts on its online node with the fewest accounts. Empty: not in a group.",
+    "groupTag": "group {{group}}",
+    "maxAccounts": "Most accounts",
+    "maxAccountsHelp": "A full node gets no new accounts. 0: no limit.",
     "outbound": "Behind NAT: the node dials the panel",
     "outboundHelp": "Tick this for a server that cannot be reached from outside. It dials the panel instead, so the address is the panel's as that server reaches it (port 2445 unless given). Add node_listen = \":2445\" under [api] in the panel's xcp.toml and open that port to the node.",
     "outboundTag": "dials the panel",

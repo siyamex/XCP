@@ -98,6 +98,8 @@ type Service struct {
 	Nodes interface {
 		Exists(ctx context.Context, id string) bool
 		Online(ctx context.Context, id string) (bool, error)
+		Full(ctx context.Context, id string) (bool, error)
+		Pick(ctx context.Context, group string) (string, error) // "" when no node of the group has room
 	}
 	hooks Hooks
 	move  *MoveDeps // moving accounts between nodes (ADR-0120); nil: not set up
@@ -388,7 +390,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err := s.checkQuota(ctx, own, in.PackageID, ""); err != nil {
 		return Account{}, err
 	}
-	node, err := s.placement(ctx, p, in.NodeID)
+	node, err := s.placement(ctx, p, in.NodeID, pk.Limits.ServerGroup)
 	if err != nil {
 		return Account{}, err
 	}
@@ -796,10 +798,20 @@ func (s *Service) defaultDBServer(ctx context.Context) string {
 	return s.DefaultDBServer(ctx)
 }
 
-// placement checks the node a new account is to live on: the admin's choice, a node that exists and answered at its last look.
-func (s *Service) placement(ctx context.Context, p *auth.Principal, id string) (string, error) {
+// placement checks the node a new account is to live on: the admin's choice, a node that exists, answered at its last look and has room.
+// Without a choice, a package's server group picks the least-loaded node of it (ADR-0227); no group: this server.
+func (s *Service) placement(ctx context.Context, p *auth.Principal, id, group string) (string, error) {
 	if id == "" {
-		return "", nil
+		if group == "" {
+			return "", nil
+		}
+		if s.Nodes != nil {
+			picked, err := s.Nodes.Pick(ctx, group)
+			if err != nil || picked != "" {
+				return picked, err
+			}
+		}
+		return "", apperr.NewConflict("no_capacity", "no server of the package's group is online with room for another account")
 	}
 	if p == nil || p.Login.Role != store.RoleAdmin {
 		return "", &validate.Error{Field: "node_id", Code: validate.CodeFormat, Message: "only an admin places an account on a node"}
@@ -811,6 +823,11 @@ func (s *Service) placement(ctx context.Context, p *auth.Principal, id string) (
 		return "", err
 	} else if !ok {
 		return "", apperr.NewConflict("node_down", "the node did not answer at its last look: an account is made on a node that is online")
+	}
+	if full, err := s.Nodes.Full(ctx, id); err != nil {
+		return "", err
+	} else if full {
+		return "", apperr.NewConflict("node_full", "the node has as many accounts as it takes")
 	}
 	return id, nil
 }

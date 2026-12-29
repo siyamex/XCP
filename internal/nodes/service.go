@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,17 +75,19 @@ func NewService(db *store.DB, rec *audit.Recorder, box *secretbox.Box, version s
 
 // Node is a node as the admin sees it.
 type Node struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Address    string     `json:"address"`
-	PublicIP   string     `json:"public_ip"`
-	Status     string     `json:"status"`
-	Detail     string     `json:"detail"`
-	Version    string     `json:"version"`
-	Hostname   string     `json:"hostname"`
-	Outbound   bool       `json:"outbound"` // the node dials the panel; Address is then the panel's address as the node reaches it
-	Accounts   int        `json:"accounts"`
-	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Address     string     `json:"address"`
+	PublicIP    string     `json:"public_ip"`
+	Status      string     `json:"status"`
+	Detail      string     `json:"detail"`
+	Version     string     `json:"version"`
+	Hostname    string     `json:"hostname"`
+	Outbound    bool       `json:"outbound"` // the node dials the panel; Address is then the panel's address as the node reaches it
+	Accounts    int        `json:"accounts"`
+	Group       string     `json:"group"`        // server group packages place accounts in (ADR-0227); "" none
+	MaxAccounts int        `json:"max_accounts"` // 0: no limit
+	LastSeenAt  *time.Time `json:"last_seen_at,omitempty"`
 }
 
 // Input makes or changes a node.
@@ -94,6 +97,25 @@ type Input struct {
 	PublicIP string `json:"public_ip"`
 	// Outbound is for a node that cannot be reached (behind NAT): it dials the panel, whose address as the node reaches it is Address (port 2445 by default). Fixed when the node is made.
 	Outbound bool `json:"outbound"`
+	// Group is the server group the node is in; a package that names it has new accounts placed on the least-loaded node of it (ADR-0227).
+	Group       string `json:"group"`
+	MaxAccounts int    `json:"max_accounts"` // accounts the node takes, 0: no limit
+}
+
+var groupRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+
+// MaxCapacity bounds a node's account limit.
+const MaxCapacity = 100000
+
+func checkGroup(in Input) (string, int, error) {
+	g := strings.ToLower(strings.TrimSpace(in.Group))
+	if g != "" && !groupRe.MatchString(g) {
+		return "", 0, bad("group", "a group name of lowercase letters, digits and dashes")
+	}
+	if in.MaxAccounts < 0 || in.MaxAccounts > MaxCapacity {
+		return "", 0, bad("max_accounts", "0 (no limit) to 100000")
+	}
+	return g, in.MaxAccounts, nil
 }
 
 // Bundle is what the node needs to be set up: the authority, its certificate and key. It is shown once; the panel keeps no copy of the key.
@@ -200,7 +222,7 @@ func cleanName(s string) (string, error) {
 
 func (s *Service) view(ctx context.Context, n store.Node) (Node, error) {
 	cnt, err := s.db.AccountsOnNode(ctx, n.ID)
-	return Node{ID: n.ID, Name: n.Name, Address: n.Address, PublicIP: n.PublicIP, Status: n.Status, Detail: n.Detail, Version: n.Version, Hostname: n.Hostname, Outbound: n.Outbound, Accounts: cnt, LastSeenAt: n.LastSeenAt}, err
+	return Node{ID: n.ID, Name: n.Name, Address: n.Address, PublicIP: n.PublicIP, Status: n.Status, Detail: n.Detail, Version: n.Version, Hostname: n.Hostname, Outbound: n.Outbound, Accounts: cnt, Group: n.Group, MaxAccounts: n.MaxAccounts, LastSeenAt: n.LastSeenAt}, err
 }
 
 func (s *Service) bundle(ca Keys, n *store.Node) (*Bundle, error) {
@@ -256,6 +278,10 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, nil, err
 	}
+	group, maxAcc, err := checkGroup(in)
+	if err != nil {
+		return nil, nil, err
+	}
 	if n, err := s.db.CountNodes(ctx); err != nil {
 		return nil, nil, err
 	} else if n >= MaxNodes {
@@ -265,7 +291,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, nil, err
 	}
-	n := &store.Node{ID: "n" + strings.ToLower(ids.New())[16:], Name: name, Address: addr, PublicIP: pub, Outbound: in.Outbound}
+	n := &store.Node{ID: "n" + strings.ToLower(ids.New())[16:], Name: name, Address: addr, PublicIP: pub, Outbound: in.Outbound, Group: group, MaxAccounts: maxAcc}
 	b, err := s.bundle(ca, n)
 	if err != nil {
 		return nil, nil, err
@@ -277,7 +303,7 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 			}
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "node.create", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub, "outbound": in.Outbound}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.create", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub, "outbound": in.Outbound, "group": group, "max_accounts": maxAcc}))
 	})
 	if err != nil {
 		return nil, nil, err
@@ -335,7 +361,11 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	n.Name, n.Address, n.PublicIP = name, addr, pub
+	group, maxAcc, err := checkGroup(in)
+	if err != nil {
+		return nil, err
+	}
+	n.Name, n.Address, n.PublicIP, n.Group, n.MaxAccounts = name, addr, pub, group, maxAcc
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := store.UpdateNode(ctx, tx, n); err != nil {
 			if errors.Is(err, store.ErrConflict) {
@@ -343,7 +373,7 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 			}
 			return err
 		}
-		return s.audit.RecordTx(ctx, tx, event(c, p, "node.update", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub}))
+		return s.audit.RecordTx(ctx, tx, event(c, p, "node.update", n.ID, map[string]any{"name": name, "address": addr, "public_ip": pub, "group": group, "max_accounts": maxAcc}))
 	})
 	if err != nil {
 		return nil, err
@@ -571,6 +601,25 @@ func (s *Service) Online(ctx context.Context, id string) (bool, error) {
 		return false, err
 	}
 	return n.Status == store.NodeOnline, nil
+}
+
+// Pick is the node of a group a new account goes to: online, below its limit, with the fewest accounts; "" if none is.
+func (s *Service) Pick(ctx context.Context, group string) (string, error) {
+	id, err := s.db.PickNode(ctx, group)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	return id, err
+}
+
+// Full tells whether a node has as many accounts as it takes.
+func (s *Service) Full(ctx context.Context, id string) (bool, error) {
+	n, err := s.db.NodeByID(ctx, id)
+	if err != nil || n.MaxAccounts == 0 {
+		return false, err
+	}
+	cnt, err := s.db.AccountsOnNode(ctx, id)
+	return cnt >= n.MaxAccounts, err
 }
 
 // Exists tells whether there is such a node.

@@ -400,6 +400,9 @@ func (s *Service) SavePackage(ctx context.Context, c auth.Client, p *auth.Princi
 	if in.Limits.AutoApp != "" && (s.autoApps == nil || !s.autoApps(in.Limits.AutoApp)) {
 		return Package{}, field("limits.auto_app", validate.CodeFormat, "not an app the installer can set up on its own")
 	}
+	if in.Limits.ServerGroup != "" && p.Login.Role != store.RoleAdmin {
+		return Package{}, field("limits.server_group", validate.CodeFormat, "only an admin places accounts on server groups")
+	}
 	if _, err := s.featureList(ctx, p, in.FeatureListID); errors.Is(err, store.ErrNotFound) {
 		return Package{}, &validate.Error{Field: "feature_list_id", Code: validate.CodeFormat, Message: "no such feature list"}
 	} else if err != nil {
