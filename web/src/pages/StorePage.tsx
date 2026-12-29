@@ -18,6 +18,7 @@ type Plan = components["schemas"]["StorePlan"];
 type Profile = components["schemas"]["BillingProfile"];
 type Addon = components["schemas"]["StoreAddon"];
 type Currencies = components["schemas"]["StoreCurrencies"];
+type StoreBundle = components["schemas"]["StoreBundle"];
 
 /** The public store (ADR-0127): a visitor picks a package, gives a name and domain, pays at Stripe, and gets an account. No login. */
 const refKey = "xcp-store-ref";
@@ -90,14 +91,31 @@ function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "c
 function Shop({ terms }: { terms?: string }) {
   const { t } = useTranslation();
   const plans = useQuery({ queryKey: ["store-plans", storeSeller(), linkedPackage()], queryFn: () => unwrap(api.GET("/store/plans", plansQuery())), retry: false });
-  const [picked, setChosen] = useState<Plan>();
+  const [picked, setPicked] = useState<{ plan: Plan; bundle?: StoreBundle }>();
+  const setChosen = (plan: Plan, bundle?: StoreBundle) => setPicked({ plan, bundle });
   if (plans.isPending) return <Spinner />;
   if (!plans.data) return <ErrorAlert error={plans.error} />;
-  const chosen = picked ?? plans.data.items.find((p) => p.package_id === linkedPackage());
+  const chosen = picked?.plan ?? plans.data.items.find((p) => p.package_id === linkedPackage());
+  const bundles = (plans.data.bundles ?? []).map((b) => ({ b, plan: plans.data.items.find((p) => p.package_id === b.package_id) })).filter((x) => x.plan);
   const groups = [...new Set(plans.data.items.map((p) => p.category))];
   return (
     <>
       {plans.data.items.length === 0 && <Alert kind="info">{t("store.none")}</Alert>}
+      {bundles.length > 0 && <section className="space-y-3">
+        <h2 className="text-xl font-semibold">{t("bundles.storeTitle")}</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {bundles.map(({ b, plan }) => (
+            <Card key={b.id} className="space-y-2 border-emerald-300 dark:border-emerald-800">
+              <CardTitle>{b.name}</CardTitle>
+              <p className="text-2xl font-semibold">{money(b.price_minor - b.discount_minor, b.currency)} <span className="text-sm font-normal text-slate-500">{t("bundles.first", { per: t(`store.per.${b.cycle}`) })}</span></p>
+              {b.discount_minor > 0 && <p className="text-sm text-emerald-700 dark:text-emerald-300">{t("bundles.save", { amount: money(b.discount_minor, b.currency), was: money(b.price_minor, b.currency) })}</p>}
+              <p className="text-sm text-slate-500">{b.blurb}</p>
+              <ul className="list-inside list-disc text-sm">{[b.package, ...b.addons].map((n) => <li key={n}>{n}</li>)}</ul>
+              <Button onClick={() => setChosen(plan!, b)}>{t("store.order")}</Button>
+            </Card>
+          ))}
+        </div>
+      </section>}
       {groups.map((g) => <section key={g} className="space-y-3">
       {groups.length > 1 && <h2 className="text-xl font-semibold">{g || t("catalogue.otherPlans")}</h2>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -117,19 +135,19 @@ function Shop({ terms }: { terms?: string }) {
         ))}
       </div>
       </section>)}
-      {chosen && <OrderForm key={chosen.package_id} plan={chosen} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} currencies={plans.data.currencies} />}
+      {chosen && <OrderForm key={picked?.bundle?.id ?? chosen.package_id} plan={chosen} bundle={picked?.bundle} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} currencies={plans.data.currencies} />}
       {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; terms?: string; pointing: Pointing; addons: Addon[]; currencies?: Currencies | null }) {
+function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan: Plan; bundle?: StoreBundle; terms?: string; pointing: Pointing; addons: Addon[]; currencies?: Currencies | null }) {
   const { t } = useTranslation();
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const cycles = plan.cycles?.length ? plan.cycles : [{ cycle: plan.cycle, price_minor: plan.price_minor }];
-  const [cycle, setCycle] = useState(plan.cycle);
+  const [cycle, setCycle] = useState((bundle?.cycle ?? plan.cycle) as Plan["cycle"]); // a bundle fixes the cycle, add-ons and coupon (ADR-0238)
   const [code, setCode] = useState("");
   const [coupon, setCoupon] = useState(""); // the code last applied
   const [profile, setProfile] = useState<Profile>({});
@@ -139,10 +157,10 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
   const [agreed, setAgreed] = useState(false);
   // ADR-0228: other currencies, converted at the store's rate; the server converts the same way when the order is placed.
   const rateOf = (c: string) => (c === currencies?.base ? 1e6 : currencies?.rates.find((r) => r.code === c)?.rate_micro);
-  const choices = currencies && rateOf(plan.currency) ? [currencies.base, ...currencies.rates.map((r) => r.code)] : [];
+  const choices = !bundle && currencies && rateOf(plan.currency) ? [currencies.base, ...currencies.rates.map((r) => r.code)] : [];
   const [cur, setCur] = useState(plan.currency);
   const conv = (amount: number) => (cur === plan.currency ? amount : Math.round((amount * rateOf(cur)!) / rateOf(plan.currency)!));
-  const offered = plan.trial_days > 0 ? [] : addons.filter((a) => a.id && a.currency === cur);
+  const offered = plan.trial_days > 0 || bundle ? [] : addons.filter((a) => a.id && a.currency === cur);
   // ADR-0229: the order's domain registered or transferred here too, checked when the field is left.
   const [domAction, setDomAction] = useState<"" | "register" | "transfer">("");
   const [domYears, setDomYears] = useState(1);
@@ -152,11 +170,11 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
   const dom = domAction && plan.trial_days === 0 ? { domain: f.domain, domain_action: domAction, domain_years: domAction === "register" ? domYears : 1 } : {};
   // Without a coupon the quote is not rate limited; with one it is asked once per change, not per keystroke.
   const quote = useQuery({
-    queryKey: ["store-quote", plan.package_id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras, cur, domAction, checked, domYears], retry: false,
-    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras, currency: cur, ...(checked.includes(".") ? dom : {}) } })),
+    queryKey: ["store-quote", plan.package_id, bundle?.id, cycle, coupon, profile.country ?? "", profile.tax_id ?? "", extras, cur, domAction, checked, domYears], retry: false,
+    queryFn: () => unwrap(api.POST("/store/quote", { ...sellerQuery(), body: { package_id: plan.package_id, bundle: bundle?.id, cycle, coupon: coupon || undefined, profile: buyer, addons: extras, currency: cur, ...(checked.includes(".") ? dom : {}) } })),
   });
   const order = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed, currency: cur, ...dom, auth_code: domAction === "transfer" ? authCode : undefined } })),
+    mutationFn: () => unwrap(api.POST("/store/orders", { ...sellerQuery(), body: { package_id: plan.package_id, bundle: bundle?.id, ...f, cycle, coupon: coupon || undefined, profile: buyer, ref: storeSeller() ? undefined : storeRef(), addons: extras, answers, accept_terms: agreed, currency: cur, ...dom, auth_code: domAction === "transfer" ? authCode : undefined } })),
     onSuccess: (r) => { window.location.href = r.checkout_url ?? `/store?order=${r.id}${storeSeller() ? `&seller=${encodeURIComponent(storeSeller()!)}` : ""}`; },
   });
   const q = quote.data;
@@ -164,9 +182,10 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
   const p = (k: keyof Profile) => (e: { target: { value: string } }) => setProfile({ ...profile, [k]: e.target.value });
   return (
     <Card className="space-y-3">
-      <CardTitle>{t("store.orderName", { name: plan.name })}</CardTitle>
+      <CardTitle>{t("store.orderName", { name: bundle?.name ?? plan.name })}</CardTitle>
+      {bundle && <p className="text-sm text-slate-500">{t("bundles.contains", { items: [bundle.package, ...bundle.addons].join(", "), per: t(`store.per.${bundle.cycle}`) })}</p>}
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); order.mutate(); }}>
-        {cycles.length > 1 && (
+        {cycles.length > 1 && !bundle && (
           <Field id="o-cycle" label={t("billing.cycle")}>
             <select id="o-cycle" className={selectClass} value={cycle} onChange={(e) => setCycle(e.target.value as Plan["cycle"])}>
               {cycles.map((c) => <option key={c.cycle} value={c.cycle}>{money(conv(c.price_minor), cur)} {t(`store.per.${c.cycle}`)}</option>)}
@@ -180,7 +199,7 @@ function OrderForm({ plan, terms, pointing, addons, currencies }: { plan: Plan; 
             </select>
           </Field>
         )}
-        {!storeSeller() && <Field id="o-coupon" label={t("store.coupon")}>
+        {!storeSeller() && !bundle && <Field id="o-coupon" label={t("store.coupon")}>
           <div className="flex gap-2">
             <Input id="o-coupon" value={code} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
             <Button type="button" variant="secondary" disabled={!code || code === coupon} onClick={() => setCoupon(code.trim())}>{t("store.apply")}</Button>

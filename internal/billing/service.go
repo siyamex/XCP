@@ -797,6 +797,7 @@ type OrderInput struct {
 	DomainAction string `json:"domain_action,omitempty"`
 	DomainYears  int    `json:"domain_years,omitempty"`
 	AuthCode     string `json:"auth_code,omitempty"`
+	Bundle       string `json:"bundle,omitempty"` // ADR-0238: its package, cycle, add-ons and coupon replace those given
 }
 
 // OrderResult tells the page where to go: the Stripe page, or on when nothing is to be paid.
@@ -825,6 +826,9 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 	}
 	if err := validate.Password(in.Password); err != nil {
 		return OrderResult{}, validate.WithField(err, "password")
+	}
+	if err := s.applyBundle(ctx, in.Bundle, &in.PackageID, &in.Cycle, &in.Coupon, &in.Addons); err != nil {
+		return OrderResult{}, err
 	}
 	pl, err := s.plans(ctx, true, in.PackageID)
 	if err != nil {

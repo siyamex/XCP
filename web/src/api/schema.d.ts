@@ -3271,6 +3271,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's bundles
+         * @description Admins (ADR-0238). A bundle sells a package on a cycle with add-ons, and a coupon for the deal price, as one order.
+         */
+        get: operations["listBundles"];
+        put?: never;
+        /**
+         * Add a bundle
+         * @description Its package, cycle, add-ons and coupon must be on sale now.
+         */
+        post: operations["createBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bundles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a bundle */
+        put: operations["putBundle"];
+        post?: never;
+        /** Remove a bundle */
+        delete: operations["deleteBundle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/deliveries": {
         parameters: {
             query?: never;
@@ -11431,6 +11473,8 @@ export interface components {
             domain_years?: number;
             /** @description ADR-0229. The transfer (EPP) code, for domain_action transfer. */
             auth_code?: string;
+            /** @description ADR-0238. A bundle's id: its package, cycle, add-ons and coupon replace those given. */
+            bundle?: string;
         };
         KBArticle: {
             id: string;
@@ -11961,6 +12005,33 @@ export interface components {
                 id: string;
                 label: string;
             }[];
+        };
+        Bundle: {
+            readonly id?: string;
+            name: string;
+            blurb?: string;
+            package_id: string;
+            cycle: string;
+            addon_ids?: string[];
+            /** @description Applied for the buyer, never shown on the store page. */
+            coupon?: string;
+        };
+        StoreBundle: {
+            id: string;
+            name: string;
+            blurb: string;
+            package_id: string;
+            package: string;
+            cycle: string;
+            addons: string[];
+            currency: string;
+            /**
+             * Format: int64
+             * @description The parts at list price for the first period, before tax.
+             */
+            price_minor: number;
+            /** Format: int64 */
+            discount_minor: number;
         };
         InvoiceLine: {
             description: string;
@@ -19390,6 +19461,8 @@ export interface operations {
                         addons: components["schemas"]["StoreAddon"][];
                         /** @description ADR-0228. The other currencies a visitor may order in; null when there is one. */
                         currencies?: components["schemas"]["StoreCurrencies"] | null;
+                        /** @description ADR-0238. Offers of the admins' store that are on sale now. */
+                        bundles?: components["schemas"]["StoreBundle"][];
                     };
                 };
             };
@@ -20715,6 +20788,107 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    listBundles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Bundle"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    createBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bundle"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    putBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bundle"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listDeliveries: {
         parameters: {
             query?: never;
@@ -20795,6 +20969,8 @@ export interface operations {
                      */
                     domain_action?: "register" | "transfer";
                     domain_years?: number;
+                    /** @description ADR-0238. */
+                    bundle?: string;
                 };
             };
         };

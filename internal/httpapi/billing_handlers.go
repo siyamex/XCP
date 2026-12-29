@@ -53,7 +53,11 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt, "addons": ad, "currencies": cur})
+	bu, err := s.Billing.StoreBundles(ctx)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt, "addons": ad, "currencies": cur, "bundles": bu})
 	return nil
 }
 
@@ -1212,4 +1216,35 @@ func (s *Server) decideQuote(accept bool) func(http.ResponseWriter, *http.Reques
 		writeJSON(w, http.StatusOK, q)
 		return nil
 	}
+}
+
+func (s *Server) listBundles(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Bundles(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) saveBundle(w http.ResponseWriter, r *http.Request) error {
+	var in billing.Bundle
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	in.ID = r.PathValue("id")
+	b, err := s.Billing.SaveBundle(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, b)
+	return nil
+}
+
+func (s *Server) deleteBundle(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteBundle(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }

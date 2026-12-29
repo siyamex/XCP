@@ -2617,7 +2617,7 @@ paths:
         - { name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }
         - { name: package, in: query, required: false, schema: { type: string }, description: "ADR-0215. A package sold only by its link: it is added to items." }
       responses:
-        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page, pointing, addons], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" }, pointing: { $ref: "#/components/schemas/DomainPointing" }, addons: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } }, currencies: { oneOf: [{ $ref: "#/components/schemas/StoreCurrencies" }, { type: "null" }], description: "ADR-0228. The other currencies a visitor may order in; null when there is one." } } } } } }
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page, pointing, addons], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" }, pointing: { $ref: "#/components/schemas/DomainPointing" }, addons: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } }, currencies: { oneOf: [{ $ref: "#/components/schemas/StoreCurrencies" }, { type: "null" }], description: "ADR-0228. The other currencies a visitor may order in; null when there is one." }, bundles: { type: array, items: { $ref: "#/components/schemas/StoreBundle" }, description: "ADR-0238. Offers of the admins' store that are on sale now." } } } } } }
   /store/orders:
     post:
       tags: [server]
@@ -3248,6 +3248,51 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /billing/bundles:
+    get:
+      tags: [server]
+      summary: The store's bundles
+      description: "Admins (ADR-0238). A bundle sells a package on a cycle with add-ons, and a coupon for the deal price, as one order."
+      operationId: listBundles
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The bundles., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Bundle" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Add a bundle
+      description: "Its package, cycle, add-ons and coupon must be on sale now."
+      operationId: createBundle
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Bundle" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/Bundle" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/bundles/{id}:
+    put:
+      tags: [server]
+      summary: Change a bundle
+      operationId: putBundle
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Bundle" } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/Bundle" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [server]
+      summary: Remove a bundle
+      operationId: deleteBundle
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /billing/deliveries:
     get:
       tags: [server]
@@ -3283,7 +3328,7 @@ paths:
       parameters: [{ name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" }, addons: { type: array, items: { type: string } }, currency: { type: string, description: "ADR-0228. One the store offers; empty for the package's own." }, domain: { type: string }, domain_action: { type: string, enum: [register, transfer], description: "ADR-0229. Adds the domain's price (availability is checked by the order)." }, domain_years: { type: integer } } } } }
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string }, cycle: { type: string }, coupon: { type: string }, profile: { $ref: "#/components/schemas/BillingProfile" }, addons: { type: array, items: { type: string } }, currency: { type: string, description: "ADR-0228. One the store offers; empty for the package's own." }, domain: { type: string }, domain_action: { type: string, enum: [register, transfer], description: "ADR-0229. Adds the domain's price (availability is checked by the order)." }, domain_years: { type: integer }, bundle: { type: string, description: "ADR-0238." } } } } }
       responses:
         "200": { description: The charge., content: { application/json: { schema: { $ref: "#/components/schemas/StoreCharge" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -12162,6 +12207,7 @@ components:
         domain_action: { type: string, enum: [register, transfer], description: "ADR-0229. The order's domain is also registered, or transferred, here: its price is a line of the same invoice and it is registered once the order is paid. 409 domain_unavailable / domain_not_registered." }
         domain_years: { type: integer, minimum: 1, maximum: 10, description: "ADR-0229. Years of a registration (a transfer is one)." }
         auth_code: { type: string, maxLength: 64, description: "ADR-0229. The transfer (EPP) code, for domain_action transfer." }
+        bundle: { type: string, description: "ADR-0238. A bundle's id: its package, cycle, add-ons and coupon replace those given." }
     KBArticle:
       type: object
       required: [id, category, title, excerpt, published, public, position, views, mine]
@@ -12607,6 +12653,32 @@ components:
             properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret_set: { type: boolean } }
         currencies: { $ref: "#/components/schemas/StoreCurrencies" }
         customer_fields: { type: array, maxItems: 10, description: "ADR-0231. Fields of the store's own kept about each customer.", items: { type: object, additionalProperties: false, required: [id, label], properties: { id: { type: string, pattern: "^[a-z0-9_]{1,30}$" }, label: { type: string, maxLength: 60 } } } }
+    Bundle:
+      type: object
+      additionalProperties: false
+      required: [name, package_id, cycle]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string, maxLength: 60 }
+        blurb: { type: string, maxLength: 300 }
+        package_id: { type: string }
+        cycle: { type: string }
+        addon_ids: { type: array, maxItems: 5, items: { type: string } }
+        coupon: { type: string, description: "Applied for the buyer, never shown on the store page." }
+    StoreBundle:
+      type: object
+      required: [id, name, blurb, package_id, package, cycle, addons, currency, price_minor, discount_minor]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        blurb: { type: string }
+        package_id: { type: string }
+        package: { type: string }
+        cycle: { type: string }
+        addons: { type: array, items: { type: string } }
+        currency: { type: string }
+        price_minor: { type: integer, format: int64, description: "The parts at list price for the first period, before tax." }
+        discount_minor: { type: integer, format: int64 }
     InvoiceLine:
       type: object
       additionalProperties: false

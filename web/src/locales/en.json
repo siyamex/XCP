@@ -2642,6 +2642,23 @@
     "footer": "Text at the end",
     "footerPlaceholder": "Payment terms, thanks, legal notes"
   },
+  "bundles": {
+    "title": "Bundles",
+    "help": "Sell a package on one cycle together with add-ons as one offer. Give it a coupon for the deal price: it is applied for the buyer and never shown on the store. A bundle leaves the store by itself when one of its parts is no longer for sale.",
+    "name": "Name",
+    "namePlaceholder": "Business starter",
+    "coupon": "Coupon for the deal price",
+    "blurb": "What it is for",
+    "pickPackage": "Choose a package",
+    "add": "Add bundle",
+    "edit": "Change",
+    "cancel": "Cancel",
+    "confirmDelete": "Remove the bundle {{name}}? Orders placed with it stay as they are.",
+    "storeTitle": "Bundles",
+    "first": "{{per}}, first period",
+    "save": "You save {{amount}} on {{was}}",
+    "contains": "{{items}}, billed {{per}}"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

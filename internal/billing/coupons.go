@@ -236,6 +236,7 @@ type QuoteInput struct {
 	Domain       string `json:"domain,omitempty"`
 	DomainAction string `json:"domain_action,omitempty"`
 	DomainYears  int    `json:"domain_years,omitempty"`
+	Bundle       string `json:"bundle,omitempty"` // ADR-0238
 }
 
 // Quote is the price the order form shows before ordering: list price, discount, tax and total.
@@ -244,6 +245,9 @@ func (s *Service) Quote(ctx context.Context, c auth.Client, in QuoteInput) (Char
 		if err := s.limit(c); err != nil {
 			return Charge{}, err
 		}
+	}
+	if err := s.applyBundle(ctx, in.Bundle, &in.PackageID, &in.Cycle, &in.Coupon, &in.Addons); err != nil {
+		return Charge{}, err
 	}
 	pl, err := s.plans(ctx, true, in.PackageID)
 	if err != nil {

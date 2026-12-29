@@ -10,6 +10,7 @@ import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
 import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
+import { BundlesCard } from "./BundlesCard";
 import { CustomerGroupsCard, CustomerMetaCard, DownloadsAdminCard, DuplicatesCard, QuotesCard } from "./CustomersCards";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
@@ -47,7 +48,7 @@ export function BillingPage() {
         ))}
       </div>
       {tab === "orders" && <><SummaryCard />{admin && <DeliveriesCard />}<OrdersCard />{admin && <QuotesCard />}</>}
-      {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}<DownloadsAdminCard admin={admin} /></>}
+      {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><BundlesCard /><CouponsCard /><AffiliatesAdminCard /></>}<DownloadsAdminCard admin={admin} /></>}
       {tab === "customers" && <><SubscriptionsCard /><CustomerGroupsCard /><DuplicatesCard /></>}
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
