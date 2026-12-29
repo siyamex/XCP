@@ -127,47 +127,17 @@ func prorate(diff int64, until time.Time, cycle string, now time.Time) int64 {
 // UpgradeMine moves the signed-in customer to a bigger package now: an invoice for the difference over the rest of the paid period, and the move
 // when it is paid. A smaller package is chosen for the next renewal instead (SetNextPlan).
 func (s *Service) UpgradeMine(ctx context.Context, c auth.Client, p *auth.Principal, in UpgradeInput) (OrderResult, error) {
-	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
-		return OrderResult{}, apperr.ErrForbidden
-	}
 	if err := s.limit(c); err != nil {
 		return OrderResult{}, err
 	}
-	sub, err := s.subscriptionWhere(ctx, `account_id = ?`, p.Login.AccountID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return OrderResult{}, apperr.NewConflict("no_subscription", "this account does not renew: ask us to change its package")
-	}
+	ctx, sub, plan, price, end, err := s.planMove(ctx, p, in.PackageID)
 	if err != nil {
 		return OrderResult{}, err
 	}
-	ctx = withSeller(ctx, sub.Seller)
-	var until, state string
-	if err := s.db.R.QueryRowContext(ctx, `SELECT paid_until, state FROM subscriptions WHERE account_id = ?`, sub.AccountID).Scan(&until, &state); err != nil {
-		return OrderResult{}, err
+	if price <= sub.Amount {
+		return OrderResult{}, bad("package_id", "this package costs no more than yours: move to it now with POST /me/billing/downgrade, or at the next renewal")
 	}
-	if state != "active" {
-		return OrderResult{}, apperr.NewConflict("suspended", "pay the open renewal first")
-	}
-	pl, err := s.plans(ctx, true, in.PackageID)
-	if err != nil {
-		return OrderResult{}, err
-	}
-	if len(pl) == 0 || in.PackageID == sub.PackageID {
-		return OrderResult{}, bad("package_id", "choose another package that is for sale")
-	}
-	price, ok := priceFor(pl[0], sub.Cycle)
-	switch {
-	case !ok:
-		return OrderResult{}, bad("package_id", "this package is not sold on your billing cycle: choose it for the next renewal instead")
-	case !strings.EqualFold(pl[0].Currency, sub.Currency):
-		return OrderResult{}, bad("package_id", "this package is priced in another currency: choose it for the next renewal instead")
-	case price <= sub.Amount:
-		return OrderResult{}, bad("package_id", "this package costs no more than yours: choose it for the next renewal instead")
-	}
-	end, err := store.ParseTime(until)
-	if err != nil {
-		return OrderResult{}, err
-	}
+	pl := []Plan{plan}
 	amount := prorate(price-sub.Amount, end, sub.Cycle, s.now())
 	buyer, err := profileOf(ctx, s.db.R, sub.AccountID)
 	if err != nil {
@@ -225,6 +195,102 @@ func (s *Service) UpgradeMine(ctx context.Context, c auth.Client, p *auth.Princi
 		return OrderResult{ID: id, Status: Paid}, s.markPaid(ctx, c, system, id, "", "", 0, "", method)
 	}
 	return OrderResult{ID: id, Status: AwaitingPayment}, nil
+}
+
+// planMove checks a move of the signed-in customer's renewing account to another package now: for sale, on its cycle and currency.
+func (s *Service) planMove(ctx context.Context, p *auth.Principal, pkg string) (context.Context, subRow, Plan, int64, time.Time, error) {
+	var none subRow
+	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
+		return ctx, none, Plan{}, 0, time.Time{}, apperr.ErrForbidden
+	}
+	sub, err := s.subscriptionWhere(ctx, `account_id = ?`, p.Login.AccountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ctx, none, Plan{}, 0, time.Time{}, apperr.NewConflict("no_subscription", "this account does not renew: ask us to change its package")
+	}
+	if err != nil {
+		return ctx, none, Plan{}, 0, time.Time{}, err
+	}
+	ctx = withSeller(ctx, sub.Seller)
+	var until, state string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT paid_until, state FROM subscriptions WHERE account_id = ?`, sub.AccountID).Scan(&until, &state); err != nil {
+		return ctx, none, Plan{}, 0, time.Time{}, err
+	}
+	if state != "active" {
+		return ctx, none, Plan{}, 0, time.Time{}, apperr.NewConflict("suspended", "pay the open renewal first")
+	}
+	pl, err := s.plans(ctx, true, pkg)
+	if err != nil {
+		return ctx, none, Plan{}, 0, time.Time{}, err
+	}
+	if len(pl) == 0 || pkg == sub.PackageID {
+		return ctx, none, Plan{}, 0, time.Time{}, bad("package_id", "choose another package that is for sale")
+	}
+	price, ok := priceFor(pl[0], sub.Cycle)
+	switch {
+	case !ok:
+		return ctx, none, Plan{}, 0, time.Time{}, bad("package_id", "this package is not sold on your billing cycle: choose it for the next renewal instead")
+	case !strings.EqualFold(pl[0].Currency, sub.Currency):
+		return ctx, none, Plan{}, 0, time.Time{}, bad("package_id", "this package is priced in another currency: choose it for the next renewal instead")
+	}
+	end, err := store.ParseTime(until)
+	return ctx, sub, pl[0], price, end, err
+}
+
+// Downgraded is a move to a smaller package made now, and the credit given for the rest of the period.
+type Downgraded struct {
+	PackageID   string `json:"package_id"`
+	CreditMinor int64  `json:"credit_minor"`
+	Currency    string `json:"currency"`
+}
+
+// DowngradeMine moves the signed-in customer to a package that costs no more, now (ADR-0225). The difference in price over the rest of the
+// paid period, with its tax, goes to the account's credit and pays the next invoices.
+func (s *Service) DowngradeMine(ctx context.Context, c auth.Client, p *auth.Principal, in UpgradeInput) (Downgraded, error) {
+	if err := s.limit(c); err != nil {
+		return Downgraded{}, err
+	}
+	ctx, sub, plan, price, end, err := s.planMove(ctx, p, in.PackageID)
+	if err != nil {
+		return Downgraded{}, err
+	}
+	if price > sub.Amount {
+		return Downgraded{}, bad("package_id", "this package costs more than yours: upgrade to it instead")
+	}
+	buyer, err := profileOf(ctx, s.db.R, sub.AccountID)
+	if err != nil {
+		return Downgraded{}, err
+	}
+	var credit int64
+	if diff := prorate(sub.Amount-price, end, sub.Cycle, s.now()); diff > 0 {
+		ch, err := s.chargeFor(ctx, diff, 0, buyer)
+		if err != nil {
+			return Downgraded{}, err
+		}
+		credit = ch.TotalMinor
+	}
+	owner, err := s.owner(ctx)
+	if err != nil {
+		return Downgraded{}, err
+	}
+	if why := s.movePackage(ctx, owner, sub.AccountID, plan.PackageID); why != "" { // first: the account may not fit the smaller package
+		return Downgraded{}, apperr.NewConflict("move_failed", "the account could not be moved to "+plan.Name+": "+why)
+	}
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET package_id = ?, package_name = ?, amount_minor = ?, next_package_id = '' WHERE account_id = ?`, plan.PackageID, plan.Name, price, sub.AccountID); err != nil {
+			return err
+		}
+		if credit > 0 {
+			reason := fmt.Sprintf("Moved from %s to %s: the rest of the period until %s", sub.Name, plan.Name, end.Format("2 January 2006"))
+			if err := s.ledger(ctx, tx, sub.AccountID, credit, sub.Currency, reason, "", p.Login.ID); err != nil {
+				return err
+			}
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.downgrade", sub.AccountID, map[string]any{"package_id": plan.PackageID, "credit_minor": credit}))
+	})
+	if err != nil {
+		return Downgraded{}, err
+	}
+	return Downgraded{PackageID: plan.PackageID, CreditMinor: credit, Currency: strings.ToLower(sub.Currency)}, nil
 }
 
 // upgraded moves a paid upgrade's account to its package and puts the subscription on that package's price for the cycle.

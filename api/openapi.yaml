@@ -2960,6 +2960,22 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /me/billing/downgrade:
+    post:
+      tags: [server]
+      summary: Move to a package that costs no more, now
+      description: "ADR-0225. Same cycle and currency. The account moves at once; the difference in price over the rest of the paid period, with its tax, is added to the account's credit. 409 move_failed when the account does not fit the package (its disk, say), no_subscription, suspended."
+      operationId: downgradeMine
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [package_id], properties: { package_id: { type: string } } } } } }
+      responses:
+        "200":
+          description: Moved.
+          content: { application/json: { schema: { type: object, required: [package_id, credit_minor, currency], properties: { package_id: { type: string }, credit_minor: { type: integer, format: int64 }, currency: { type: string } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /me/billing/addons:
     get:
       tags: [server]

@@ -151,6 +151,45 @@ func TestCancelWithdrawsAnOpenUpgrade(t *testing.T) {
 	}
 }
 
+func TestDowngradeNowGivesCredit(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	acc, until := r.monthlyCustomer("vic")
+	if _, err := r.s.SetPrice(ctx, c, r.admin, "PHIDDEN", PriceInput{PriceMinor: 100, Currency: "usd", ForSale: true, Cycle: "monthly"}); err != nil {
+		t.Fatal(err)
+	}
+	me := customer(acc)
+	if _, err := r.s.UpgradeMine(ctx, c, me, UpgradeInput{PackageID: "PHIDDEN"}); err == nil {
+		t.Fatal("a cheaper package was taken as an upgrade")
+	}
+	now := until.AddDate(0, -1, 0).Add(until.Sub(until.AddDate(0, -1, 0)) / 2) // half way through the month
+	r.s.now = func() time.Time { return now }
+	got, err := r.s.DowngradeMine(ctx, c, me, UpgradeInput{PackageID: "PHIDDEN"})
+	if err != nil || got.CreditMinor != 200 || got.Currency != "usd" {
+		t.Fatalf("downgrade (half of 400 less): %+v %v", got, err)
+	}
+	r.accts.mu.Lock()
+	last := r.accts.updated[len(r.accts.updated)-1]
+	r.accts.mu.Unlock()
+	var pkg string
+	var amount int64
+	_ = r.db.R.QueryRow(`SELECT package_id, amount_minor FROM subscriptions WHERE account_id = ?`, acc).Scan(&pkg, &amount)
+	if last.PackageID != "PHIDDEN" || pkg != "PHIDDEN" || amount != 100 {
+		t.Fatalf("after the downgrade: moved to %s, subscription %s at %d", last.PackageID, pkg, amount)
+	}
+	cr, err := r.s.credit(ctx, acc)
+	if err != nil || len(cr.Balance) != 1 || cr.Balance[0].AmountMinor != 200 {
+		t.Fatalf("credit: %+v %v", cr, err)
+	}
+	if until2, _ := r.subscription(acc); !until2.Equal(until) {
+		t.Fatal("a downgrade changed the paid time")
+	}
+	if _, err := r.s.DowngradeMine(ctx, c, me, UpgradeInput{PackageID: "PBIG"}); err == nil {
+		t.Fatal("a dearer package was taken as a downgrade")
+	}
+}
+
 func TestProrate(t *testing.T) {
 	until := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {

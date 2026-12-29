@@ -111,12 +111,19 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
     mutationFn: (id: string) => unwrap(api.POST("/me/billing/upgrade", { body: { package_id: id } })),
     onSuccess: (r) => { window.location.href = `/store?invoice=${r.id}${tail}`; },
   });
+  const qc = useQueryClient();
+  const down = useMutation({
+    mutationFn: (id: string) => unwrap(api.POST("/me/billing/downgrade", { body: { package_id: id } })),
+    onSuccess: () => { setPick(""); void qc.invalidateQueries({ queryKey: ["my-billing"] }); },
+  });
   const options = plans.filter((p) => p.cycle !== "once" && p.package_id !== sub.package_id);
   const queued = plans.find((p) => p.package_id === sub.next_package_id);
   if (options.length === 0 && !queued) return null;
   const label = (p: Plan) => `${p.name}: ${money(priceOn(p, sub.cycle) ?? p.price_minor, p.currency)} ${t(`billing.cycles.${priceOn(p, sub.cycle) != null ? sub.cycle : p.cycle}`).toLowerCase()}`;
   const chosen = options.find((p) => p.package_id === pick);
-  const now = chosen && sub.state === "active" && chosen.currency.toLowerCase() === sub.currency.toLowerCase() && (priceOn(chosen, sub.cycle) ?? 0) > sub.amount_minor;
+  const same = chosen && sub.state === "active" && chosen.currency.toLowerCase() === sub.currency.toLowerCase() && priceOn(chosen, sub.cycle) != null;
+  const now = same && (priceOn(chosen, sub.cycle) ?? 0) > sub.amount_minor;
+  const downNow = same && !now;
   return (
     <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
       <div className="text-sm font-medium">{t("myPlan.changeTitle")}</div>
@@ -127,13 +134,15 @@ function PlanChoice({ sub, plans, busy, error, onPick }: { sub: Sub; plans: Plan
           <button type="button" className="underline" disabled={busy} onClick={() => onPick("")}>{t("myPlan.undo")}</button>
         </Alert>
       )}
-      <ErrorAlert error={error ?? upgrade.error} />
+      <ErrorAlert error={error ?? upgrade.error ?? down.error} />
+      {down.data && <Alert kind="success">{t("myPlan.downgraded", { credit: money(down.data.credit_minor, down.data.currency) })}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label={t("myPlan.changeTitle")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">{t("myPlan.choose")}</option>
           {options.map((p) => <option key={p.package_id} value={p.package_id}>{label(p)}</option>)}
         </select>
         {now && <Button disabled={upgrade.isPending} onClick={() => upgrade.mutate(pick)}>{t("myPlan.upgradeNow")}</Button>}
+        {downNow && <Button disabled={down.isPending} onClick={() => window.confirm(t("myPlan.confirmDowngrade")) && down.mutate(pick)}>{t("myPlan.downgradeNow")}</Button>}
         <Button variant="secondary" disabled={busy || !pick} onClick={() => { onPick(pick); setPick(""); }}>{t("myPlan.change")}</Button>
       </div>
     </div>

@@ -797,6 +797,19 @@ func (s *Server) upgradeMine(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) downgradeMine(w http.ResponseWriter, r *http.Request) error {
+	var in billing.UpgradeInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.DowngradeMine(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) listAddons(w http.ResponseWriter, r *http.Request) error {
 	l, err := s.Billing.Addons(r.Context(), principal(r))
 	if err != nil {

@@ -2955,6 +2955,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/billing/downgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move to a package that costs no more, now
+         * @description ADR-0225. Same cycle and currency. The account moves at once; the difference in price over the rest of the paid period, with its tax, is added to the account's credit. 409 move_failed when the account does not fit the package (its disk, say), no_subscription, suspended.
+         */
+        post: operations["downgradeMine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/billing/addons": {
         parameters: {
             query?: never;
@@ -19425,6 +19445,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoreOrderResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    downgradeMine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    package_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        package_id: string;
+                        /** Format: int64 */
+                        credit_minor: number;
+                        currency: string;
+                    };
                 };
             };
             400: components["responses"]["Problem"];

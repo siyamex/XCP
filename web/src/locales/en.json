@@ -2677,6 +2677,9 @@
     "useCredit": "Pay from credit",
     "payNow": "Pay",
     "upgradeNow": "Upgrade now",
+    "downgradeNow": "Move now",
+    "confirmDowngrade": "Move to this package now? What you paid for the rest of the period goes to your credit and pays your next invoices.",
+    "downgraded": "Moved. {{credit}} was added to your credit for the rest of the period.",
     "changeHelp2": "A bigger plan on the same billing period can start now: you pay only the difference for the rest of this period. Any other change happens at your next renewal, and nothing is charged now."
   },
   "store": {
