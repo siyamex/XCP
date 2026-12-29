@@ -2482,6 +2482,13 @@
     "syncFailed": "registrar check failed",
     "f": { "name": "Name", "company": "Company", "address": "Street address", "city": "City", "region": "State or region", "postcode": "Postcode", "country": "Country", "phone": "Phone", "email": "Email" }
   },
+  "tldRegs": {
+    "title": "Registrars for some TLDs",
+    "help": "A registrar bridge takes the domains of the TLDs listed next to it; every other TLD goes to the registrar above. A bridge is a small web service you run for any registrar (see docs/guides/modules.md).",
+    "name": "Name",
+    "tlds": "TLDs",
+    "add": "Add a registrar for some TLDs"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

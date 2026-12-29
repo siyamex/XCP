@@ -449,6 +449,7 @@ type stored struct {
 	PayPal        *PayPal             `json:"paypal,omitempty"`
 	Gateways      []Gateway           `json:"gateways,omitempty"`
 	Registrar     *RegistrarConf      `json:"registrar,omitempty"`
+	TLDRegistrars []TLDRegistrar      `json:"tld_registrars,omitempty"` // ADR-0224
 	Affiliates    *AffiliateConf      `json:"affiliates,omitempty"`
 	Templates     map[string]Template `json:"templates,omitempty"` // the store's own text per email kind (ADR-0214)
 	Fraud         *FraudConf          `json:"fraud,omitempty"`     // checks on new orders (ADR-0215)
@@ -471,6 +472,7 @@ type Settings struct {
 	} `json:"paypal"`
 	Gateways   []GatewayView       `json:"gateways"`
 	Registrar  RegistrarView       `json:"registrar"`
+	TLDRegs    []TLDRegistrarView  `json:"tld_registrars"` // ADR-0224
 	Affiliates AffiliateConf       `json:"affiliates"`
 	Templates  map[string]Template `json:"templates"`
 	MailKinds  []MailKind          `json:"mail_kinds"`
@@ -484,17 +486,18 @@ type SettingsInput struct {
 	StripeWebhook string               `json:"stripe_webhook_secret"`
 	StripeRemove  bool                 `json:"stripe_remove"` // forget both Stripe secrets: the store stops taking cards
 	SiteURL       string               `json:"site_url"`
-	Seller        *Seller              `json:"seller"`     // nil keeps the saved one
-	Page          *Page                `json:"page"`       // nil keeps the saved one
-	Tax           *Tax                 `json:"tax"`        // nil keeps the saved one
-	Invoicing     *Invoicing           `json:"invoicing"`  // nil keeps the saved one
-	PayPal        *PayPalInput         `json:"paypal"`     // nil keeps the saved one
-	Gateways      *[]GatewayInput      `json:"gateways"`   // nil keeps the saved ones; the list replaces them
-	Registrar     *RegistrarInput      `json:"registrar"`  // nil keeps the saved one
-	Affiliates    *AffiliateConf       `json:"affiliates"` // nil keeps the saved one; a zero percent ends the program
-	Templates     *map[string]Template `json:"templates"`  // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
-	Fraud         *FraudConf           `json:"fraud"`      // nil keeps the saved checks
-	Privacy       *Privacy             `json:"privacy"`    // nil keeps the saved retention
+	Seller        *Seller              `json:"seller"`         // nil keeps the saved one
+	Page          *Page                `json:"page"`           // nil keeps the saved one
+	Tax           *Tax                 `json:"tax"`            // nil keeps the saved one
+	Invoicing     *Invoicing           `json:"invoicing"`      // nil keeps the saved one
+	PayPal        *PayPalInput         `json:"paypal"`         // nil keeps the saved one
+	Gateways      *[]GatewayInput      `json:"gateways"`       // nil keeps the saved ones; the list replaces them
+	Registrar     *RegistrarInput      `json:"registrar"`      // nil keeps the saved one
+	TLDRegistrars *[]TLDRegistrarInput `json:"tld_registrars"` // nil keeps the saved ones; the list replaces them (ADR-0224)
+	Affiliates    *AffiliateConf       `json:"affiliates"`     // nil keeps the saved one; a zero percent ends the program
+	Templates     *map[string]Template `json:"templates"`      // nil keeps the saved ones; the map replaces them, an empty one is the built-in text
+	Fraud         *FraudConf           `json:"fraud"`          // nil keeps the saved checks
+	Privacy       *Privacy             `json:"privacy"`        // nil keeps the saved retention
 }
 
 func (s *Service) stored(ctx context.Context) (stored, error) {
@@ -513,7 +516,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (Settings,
 		return Settings{}, err
 	}
 	st, err := s.stored(ctx)
-	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), Gateways: gatewayViews(st.Gateways), Templates: st.Templates, MailKinds: MailKinds}
+	out := Settings{KeySet: len(st.KeySealed) > 0, WebhookSet: len(st.WebhookSealed) > 0, SiteURL: st.SiteURL, Seller: st.Seller, Page: st.Page, Tax: st.Tax, Invoicing: s.invoicing(ctx), Registrar: registrarView(st.Registrar), TLDRegs: tldRegistrarViews(st.TLDRegistrars), Gateways: gatewayViews(st.Gateways), Templates: st.Templates, MailKinds: MailKinds}
 	if out.Templates == nil {
 		out.Templates = map[string]Template{}
 	}
@@ -540,7 +543,7 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 		return Settings{}, err
 	}
 	if sellerOf(ctx) != "" { // the admins' alone: domains are bought from their registrar, and affiliates earn on their store
-		in.Registrar, in.Affiliates = nil, nil
+		in.Registrar, in.TLDRegistrars, in.Affiliates = nil, nil, nil
 	}
 	st, err := s.stored(ctx)
 	if err != nil {
@@ -591,6 +594,11 @@ func (s *Service) SaveSettings(ctx context.Context, c auth.Client, p *auth.Princ
 	}
 	if in.Registrar != nil {
 		if err := s.setRegistrar(&st, *in.Registrar); err != nil {
+			return Settings{}, err
+		}
+	}
+	if in.TLDRegistrars != nil {
+		if err := s.setTLDRegistrars(&st, *in.TLDRegistrars); err != nil {
 			return Settings{}, err
 		}
 	}

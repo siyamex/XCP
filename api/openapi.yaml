@@ -12155,6 +12155,13 @@ components:
             client_ip: { type: string }
             key_set: { type: boolean }
             sandbox: { type: boolean }
+        tld_registrars:
+          type: array
+          description: "ADR-0224. Registrar bridges that take the domains of some TLDs instead of the main registrar."
+          items:
+            type: object
+            required: [name, url, tlds, secret_set]
+            properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret_set: { type: boolean } }
     StoreFraud:
       type: object
       additionalProperties: false
@@ -12317,6 +12324,15 @@ components:
             client_ip: { type: string }
             api_key: { type: string }
             sandbox: { type: boolean }
+        tld_registrars:
+          type: array
+          maxItems: 10
+          description: "ADR-0224. Replaces the per-TLD registrar bridges; left out keeps them. Each TLD to one bridge only. An empty secret keeps the saved one of the same name. Its domains are recorded at registrar bridge:<name>."
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, url, tlds]
+            properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret: { type: string } }
     BillingPriceInput:
       type: object
       additionalProperties: false

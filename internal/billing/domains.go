@@ -304,7 +304,7 @@ func (s *Service) PlaceDomain(ctx context.Context, c auth.Client, in DomainOrder
 			return OrderResult{}, err
 		}
 	}
-	reg, _, err := s.registrar(ctx)
+	reg, _, err := s.registrarFor(ctx, in.Domain)
 	if err != nil {
 		return OrderResult{}, err
 	}
@@ -403,7 +403,7 @@ func (s *Service) MarkRegistered(ctx context.Context, c auth.Client, p *auth.Pri
 
 // domainPaid registers or renews a paid domain at the registrar; with none, it waits for the admin.
 func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email string, r jobs.Reporter) (any, error) {
-	reg, name, err := s.registrar(ctx)
+	reg, name, err := s.registrarFor(ctx, domain)
 	if err != nil {
 		return nil, err
 	}
@@ -463,7 +463,7 @@ func (s *Service) domainDone(ctx context.Context, c auth.Client, p *auth.Princip
 		return err
 	}
 	if transfer && sent && registrar == "" { // sent to the registrar, which finished it: the domain is there now
-		if _, registrar, err = s.registrar(ctx); err != nil {
+		if _, registrar, err = s.registrarFor(ctx, domain); err != nil {
 			return err
 		}
 	}

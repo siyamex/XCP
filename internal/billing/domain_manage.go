@@ -141,11 +141,11 @@ func (s *Service) managedDomain(ctx context.Context, p *auth.Principal, domain s
 			return nil, store.ErrNotFound
 		}
 	}
-	reg, name, err := s.registrar(ctx)
+	reg, err := s.registrarNamed(ctx, at)
 	if err != nil {
 		return nil, err
 	}
-	if reg == nil || at == "" || at != name {
+	if reg == nil {
 		return nil, apperr.NewConflict("by_hand", "this domain's name servers are changed by hand here: ask us to change them")
 	}
 	return reg, nil

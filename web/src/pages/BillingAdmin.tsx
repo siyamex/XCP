@@ -30,13 +30,14 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
   const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
+  const [tr, setTR] = useState<{ name: string; url: string; tlds: string[]; secret: string }[]>();
   const [rg, setRG] = useState<{ kind: string; url: string; nameservers: string[]; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, affiliates: af } }));
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
@@ -47,6 +48,8 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const setGate = (i: number, x: Partial<(typeof gws)[number]>) => setGW(gws.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
   const g = rg ?? { kind: s.registrar?.kind ?? "", url: s.registrar?.url ?? "", nameservers: s.registrar?.nameservers ?? [], api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
+  const trs = tr ?? (s.tld_registrars ?? []).map((x) => ({ name: x.name, url: x.url, tlds: x.tlds, secret: "" }));
+  const setTld = (i: number, x: Partial<(typeof trs)[number]>) => setTR(trs.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const rules = tx.rules ?? [];
   const setRule = (i: number, r: Partial<(typeof rules)[number]>) => setTax({ ...tx, rules: rules.map((x, j) => (j === i ? { ...x, ...r } : x)) });
   const num = (v: string) => Math.max(0, parseInt(v || "0", 10) || 0);
@@ -136,6 +139,20 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
             <Field id="rg-key" label={t("registrar.apiKey")}><Input id="rg-key" type="password" autoComplete="new-password" placeholder={s.registrar?.key_set ? t("billing.keep") : ""} value={g.api_key} onChange={(e) => setRG({ ...g, api_key: e.target.value })} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.sandbox} onChange={(e) => setRG({ ...g, sandbox: e.target.checked })} />{t("registrar.sandbox")}</label>
           </>}
+        </fieldset>
+        <fieldset className="space-y-3">
+          <legend className="mb-1 font-medium">{t("tldRegs.title")}</legend>
+          <p className="text-sm text-slate-500">{t("tldRegs.help")}</p>
+          {trs.map((x, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-5 sm:items-end">
+              <Field id={`tr-name-${i}`} label={t("tldRegs.name")}><Input id={`tr-name-${i}`} autoComplete="off" placeholder="mvnic" value={x.name} onChange={(e) => setTld(i, { name: e.target.value })} /></Field>
+              <Field id={`tr-tlds-${i}`} label={t("tldRegs.tlds")}><Input id={`tr-tlds-${i}`} placeholder="mv, com.mv" value={x.tlds.join(", ")} onChange={(e) => setTld(i, { tlds: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></Field>
+              <Field id={`tr-url-${i}`} label={t("gateways.url")}><Input id={`tr-url-${i}`} autoComplete="off" placeholder="https://registrar-bridge.example.com/xcp" value={x.url} onChange={(e) => setTld(i, { url: e.target.value })} /></Field>
+              <Field id={`tr-secret-${i}`} label={t("gateways.secret")}><Input id={`tr-secret-${i}`} type="password" autoComplete="new-password" placeholder={s.tld_registrars?.some((y) => y.name === x.name && y.secret_set) ? t("billing.keep") : ""} value={x.secret} onChange={(e) => setTld(i, { secret: e.target.value })} /></Field>
+              <Button type="button" variant="ghost" onClick={() => setTR(trs.filter((_, j) => j !== i))}>{t("billing.remove")}</Button>
+            </div>
+          ))}
+          <Button type="button" variant="secondary" onClick={() => setTR([...trs, { name: "", url: "", tlds: [], secret: "" }])}>{t("tldRegs.add")}</Button>
         </fieldset>
         <fieldset className="flex flex-wrap items-end gap-3">
           <legend className="mb-1 font-medium">{t("affiliate.adminTitle")}</legend>

@@ -156,10 +156,24 @@ func (b *bridgeRegistrar) SetContact(ctx context.Context, domain string, p Profi
 // domainSync asks the registrar about the domains registered there that were not checked for a day: their end date (renewed or
 // transferred away elsewhere), status, lock and privacy. One domain failing is noted on it and the others go on.
 func (s *Service) domainSync(ctx context.Context, r jobs.Reporter) error {
-	reg, name, err := s.registrar(ctx)
-	if err != nil || reg == nil {
+	names, err := s.registrarNames(ctx)
+	if err != nil {
 		return err
 	}
+	for _, name := range names {
+		reg, err := s.registrarNamed(ctx, name)
+		if err != nil {
+			return err
+		}
+		if err := s.syncAt(ctx, r, reg, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// syncAt checks the domains recorded at one registrar.
+func (s *Service) syncAt(ctx context.Context, r jobs.Reporter, reg Registrar, name string) error {
 	now := s.now()
 	list, err := s.strings(ctx, `SELECT domain FROM domain_registrations WHERE registrar = ? AND (synced_at IS NULL OR synced_at < ?)
 		ORDER BY synced_at IS NOT NULL, synced_at LIMIT 200`, name, store.FormatTime(now.Add(-20*time.Hour)))

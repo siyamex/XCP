@@ -11409,6 +11409,13 @@ export interface components {
                 key_set: boolean;
                 sandbox: boolean;
             };
+            /** @description ADR-0224. Registrar bridges that take the domains of some TLDs instead of the main registrar. */
+            tld_registrars?: {
+                name: string;
+                url: string;
+                tlds: string[];
+                secret_set: boolean;
+            }[];
         };
         /** @description ADR-0215. Orders from blocked emails, @domains, IP addresses or networks are refused; the others listed wait for a person to approve them once paid. */
         StoreFraud: {
@@ -11557,6 +11564,13 @@ export interface components {
                 api_key?: string;
                 sandbox?: boolean;
             };
+            /** @description ADR-0224. Replaces the per-TLD registrar bridges; left out keeps them. Each TLD to one bridge only. An empty secret keeps the saved one of the same name. Its domains are recorded at registrar bridge:<name>. */
+            tld_registrars?: {
+                name: string;
+                url: string;
+                tlds: string[];
+                secret?: string;
+            }[];
         };
         BillingPriceInput: {
             /** Format: int64 */
