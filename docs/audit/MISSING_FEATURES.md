@@ -112,34 +112,34 @@ Broken behaviour is described in detail in BROKEN_FUNCTIONALITY.md; how to build
 
 | Module | Feature | Status | What is missing |
 |---|---|---|---|
-| M1 Customer and CRM | Multiple addresses | NOT IMPLEMENTED | One address per account. |
-| M1 Customer and CRM | Customer groups | NOT IMPLEMENTED | No groups, no group pricing or discounts. |
-| M1 Customer and CRM | Custom customer fields | NOT IMPLEMENTED | - |
-| M1 Customer and CRM | Duplicate customer detection | NOT IMPLEMENTED | Only username and domain uniqueness. |
-| M11 Automation | Currency rate synchronisation | NOT IMPLEMENTED | - |
-| M11 Automation | Configurable schedules | PARTIALLY IMPLEMENTED | Run times are fixed. |
-| M12 Email and Notifications | Other channels | PARTIALLY IMPLEMENTED | Signed webhooks can feed Telegram, SMS and so on; no built-in channel. |
-| M14 Reports | Daily and weekly revenue | NOT IMPLEMENTED | - |
-| M14 Reports | Revenue by customer | NOT IMPLEMENTED | - |
-| M14 Reports | Customer retention | NOT IMPLEMENTED | - |
-| M14 Reports | Domain and ticket reports | NOT IMPLEMENTED | - |
-| M14 Reports | PDF export | NOT IMPLEMENTED | - |
-| M14 Reports | Revenue by payment gateway | PARTIALLY IMPLEMENTED | - |
-| M2 Products and Services | Trial products | NOT IMPLEMENTED | - |
-| M2 Products and Services | Ordering restrictions | NOT IMPLEMENTED | No stock, one-per-customer or required-domain rules. |
-| M2 Products and Services | Product bundles | NOT IMPLEMENTED | - |
-| M2 Products and Services | Custom product fields | NOT IMPLEMENTED | - |
-| M2 Products and Services | Custom pricing per customer | PARTIALLY IMPLEMENTED | No per-customer price override. |
-| M3 Orders and Checkout | Order modification | NOT IMPLEMENTED | - |
-| M4 Billing and Invoicing | Exchange rate management | NOT IMPLEMENTED | - |
-| M4 Billing and Invoicing | Late payment fees | NOT IMPLEMENTED | - |
-| M4 Billing and Invoicing | Invoice customisation | PARTIALLY IMPLEMENTED | No template editor. |
-| M4 Billing and Invoicing | Billing cycle change | NEEDS VERIFICATION | Not traced end to end from the client area. |
-| M5 Payment Gateways | Local payment gateways | NOT IMPLEMENTED | - |
-| M6 Hosting and Servers | Server-specific product configuration | NOT IMPLEMENTED | - |
-| M8 Support Tickets | Predefined replies | NOT IMPLEMENTED | - |
-| M8 Support Tickets | Ticket reporting | NOT IMPLEMENTED | - |
-| M8 Support Tickets | Search and filtering | NEEDS VERIFICATION | Not reviewed in detail. |
-| M9 Customer Portal | Downloads | NOT IMPLEMENTED | - |
-| M9 Customer Portal | Quotes | NOT IMPLEMENTED | POST /store/quote is a price preview, not a sales quote. |
-| M9 Customer Portal | Notification preferences | PARTIALLY IMPLEMENTED | Panel preferences; billing emails cannot be switched. |
+| M1 Customer and CRM | Multiple addresses | DONE | ADR-0231: up to 5 saved addresses per customer. |
+| M1 Customer and CRM | Customer groups | DONE | ADR-0231: groups with a discount on renewals and add-ons. |
+| M1 Customer and CRM | Custom customer fields | DONE | ADR-0231: up to 10 store-defined fields on the customer record. |
+| M1 Customer and CRM | Duplicate customer detection | DONE | ADR-0231: same email, phone, tax ID, or name and postcode. |
+| M11 Automation | Currency rate synchronisation | DONE | ADR-0228: nightly ECB sync. |
+| M11 Automation | Configurable schedules | DONE | ADR-0232: the admin moves or stops any scheduled job. |
+| M12 Email and Notifications | Other channels | DONE | ADR-0233: Slack, Discord and Telegram messages. No SMS. |
+| M14 Reports | Daily and weekly revenue | DONE | ADR-0220. |
+| M14 Reports | Revenue by customer | DONE | ADR-0220. |
+| M14 Reports | Customer retention | DONE | ADR-0220. |
+| M14 Reports | Domain and ticket reports | DONE | ADR-0220. |
+| M14 Reports | PDF export | DONE | ADR-0220. |
+| M14 Reports | Revenue by payment gateway | DONE | ADR-0220. |
+| M2 Products and Services | Trial products | DONE | ADR-0215. |
+| M2 Products and Services | Ordering restrictions | DONE | ADR-0215: stock, one per customer, required domain. |
+| M2 Products and Services | Product bundles | DONE | ADR-0238: a package with add-ons and a hidden coupon. |
+| M2 Products and Services | Custom product fields | DONE | ADR-0215. |
+| M2 Products and Services | Custom pricing per customer | DONE | ADR-0231: an own renewal price per subscription. |
+| M3 Orders and Checkout | Order modification | DONE | ADR-0236: package, cycle or price of an unpaid hosting order. |
+| M4 Billing and Invoicing | Exchange rate management | DONE | ADR-0228. |
+| M4 Billing and Invoicing | Late payment fees | DONE | ADR-0216. |
+| M4 Billing and Invoicing | Invoice customisation | DONE | ADR-0237: titles, number prefix, header and footer. No layout editor. |
+| M4 Billing and Invoicing | Billing cycle change | DONE | ADR-0231: the customer picks another cycle from the next renewal. |
+| M5 Payment Gateways | Local payment gateways | DONE | ADR-0210: signed gateway bridge; guide in docs/guides/modules.md. |
+| M6 Hosting and Servers | Server-specific product configuration | DONE | ADR-0227: a package's server group. |
+| M8 Support Tickets | Predefined replies | DONE | ADR-0213. |
+| M8 Support Tickets | Ticket reporting | DONE | ADR-0213. |
+| M8 Support Tickets | Search and filtering | DONE | ADR-0213. |
+| M9 Customer Portal | Downloads | DONE | ADR-0234: files for every customer, a package's or an add-on's. |
+| M9 Customer Portal | Quotes | DONE | ADR-0235: staff quote, the customer accepts and it becomes an invoice. |
+| M9 Customer Portal | Notification preferences | DONE | ADR-0214: customers switch optional billing emails off. |
