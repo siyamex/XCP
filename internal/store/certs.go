@@ -155,6 +155,34 @@ func (db *DB) ListCertificates(ctx context.Context, accountID string) ([]CertSum
 	return out, rows.Err()
 }
 
+// CertExpiry is when the certificate a name is served with ends.
+type CertExpiry struct {
+	Domain   string // "" for the server's own certificate
+	NotAfter time.Time
+}
+
+// CertificateExpiries returns every certificate's end, without its PEM or key.
+func (db *DB) CertificateExpiries(ctx context.Context) ([]CertExpiry, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT COALESCE(d.name, ''), c.not_after FROM certificates c LEFT JOIN domains d ON d.id = c.domain_id ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []CertExpiry
+	for rows.Next() {
+		var c CertExpiry
+		var na string
+		if err := rows.Scan(&c.Domain, &na); err != nil {
+			return nil, err
+		}
+		if c.NotAfter, err = ParseTime(na); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // PutPendingKey keeps the key of a domain's certificate request.
 func PutPendingKey(ctx context.Context, q querier, domainID string, keyEnc []byte, at time.Time) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO ssl_pending_keys (domain_id, key_enc, created_at) VALUES (?, ?, ?)

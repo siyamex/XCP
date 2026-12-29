@@ -181,3 +181,41 @@ func mustText(t *testing.T, e *env) string {
 	}
 	return text
 }
+
+func TestMetricsPerAccountQueueAndCertificates(t *testing.T) {
+	e := newEnv(t)
+	fake := agentrpc.NewFake()
+	fake.SetResources(
+		&agentv1.AccountResources{Username: "alice", CpuUsec: 2_500_000, MemBytes: 1 << 20, MemLimitBytes: 1 << 30, Pids: 7, MemHits: 3, OomKills: 1},
+		&agentv1.AccountResources{Username: "bob", CpuUsec: -1, MemBytes: -1, Pids: -1, MemHits: -1, OomKills: -1, PidHits: -1},
+	)
+	end := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error {
+		return store.PutCertificate(ctx, tx, &store.Certificate{ID: "C", Source: "upload", Names: []string{"panel.example"}, NotBefore: end.AddDate(0, -3, 0), NotAfter: end, CertPEM: "x", KeyEnc: []byte("x"), CreatedAt: end})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc := serverinfo.NewService(e.db, e.rec, e.q, fake)
+	text, err := svc.Metrics(ctx, e.admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := parseMetrics(t, text)
+	for key, want := range map[string]string{
+		`xcp_account_cpu_seconds_total{account="alice"}`:                      "2.5",
+		`xcp_account_memory_bytes{account="alice"}`:                           "1.048576e+06",
+		`xcp_account_memory_limit_bytes{account="alice"}`:                     "1.073741824e+09",
+		`xcp_account_processes{account="alice"}`:                              "7",
+		`xcp_account_limit_hits_total{account="alice",limit="memory"}`:        "3",
+		`xcp_account_limit_hits_total{account="alice",limit="out_of_memory"}`: "1",
+		`xcp_mail_queue_messages`:                                             "0",
+		`xcp_certificate_expiry_timestamp_seconds{domain=""}`:                 "1.8038592e+09",
+	} {
+		if s[key] != want {
+			t.Errorf("%s = %q, want %q", key, s[key], want)
+		}
+	}
+	if strings.Contains(text, `account="bob"`) {
+		t.Error("what was not measured has a series")
+	}
+}

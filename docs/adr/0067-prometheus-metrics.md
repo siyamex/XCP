@@ -61,5 +61,5 @@ scrape_configs:
   tokens refused (as for the rest of the API). Scrapes fail until it has.
 - Alert rules are the admin's. Sensible ones: `xcp_agent_up == 0`,
   `xcp_service_up == 0`, a file system above 90 %, `xcp_jobs_recent{status="failed"}`.
-- Not done: per-account CPU and memory (needs reading the cgroups per
-  scrape), mail queue and certificate expiry series.
+- Per-account CPU and memory, the mail queue and certificate expiry were
+  added by ADR-0242.

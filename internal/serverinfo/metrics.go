@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/store"
 )
@@ -31,6 +32,8 @@ var MetricFamilies = []string{
 	"xcp_filesystem_size_bytes", "xcp_filesystem_used_bytes", "xcp_filesystem_inodes", "xcp_filesystem_inodes_used",
 	"xcp_network_receive_bytes_total", "xcp_network_transmit_bytes_total",
 	"xcp_account_disk_bytes", "xcp_service_up", "xcp_jobs_active", "xcp_jobs_recent", "xcp_accounts",
+	"xcp_account_cpu_seconds_total", "xcp_account_memory_bytes", "xcp_account_memory_limit_bytes", "xcp_account_processes", "xcp_account_limit_hits_total",
+	"xcp_mail_queue_messages", "xcp_certificate_expiry_timestamp_seconds",
 }
 
 type metricSample struct {
@@ -136,6 +139,22 @@ func (s *Service) Metrics(ctx context.Context, p *auth.Principal) (string, error
 			e.add("xcp_service_up", "gauge", "1 when the service's unit is active.", bool01(v.State == "active"), "service", id)
 		}
 	}
+	if up {
+		// No mail server, or no cgroups to read: no series.
+		if q, err := s.agent.MailQueueList(actx, &agentv1.MailQueueListRequest{}); err == nil {
+			e.add("xcp_mail_queue_messages", "gauge", "Messages in the mail queue, counted up to 500.", float64(len(q.GetMessages())))
+		}
+		if r, err := s.agent.ResourceSample(actx, &agentv1.ResourceSampleRequest{}); err == nil && r.GetAvailable() {
+			accountMetrics(&e, r.GetAccounts())
+		}
+	}
+	certs, err := s.db.CertificateExpiries(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range certs { // domain "" is the server's own
+		e.add("xcp_certificate_expiry_timestamp_seconds", "gauge", "When a certificate ends, in Unix time. An empty domain is the server's own.", float64(c.NotAfter.Unix()), "domain", c.Domain)
+	}
 	raw, err := s.jobs.Counts(ctx, s.Now().Add(-24*time.Hour))
 	if err != nil {
 		return "", err
@@ -176,6 +195,34 @@ func sortedKeys(m map[string]int) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+// accountMetrics adds what each account's slice has used. A counter starts
+// again when the slice is made anew, as rate() expects; -1 is not measured.
+func accountMetrics(e *exposition, accounts []*agentv1.AccountResources) {
+	for _, a := range accounts {
+		l := []string{"account", a.GetUsername()}
+		if v := a.GetCpuUsec(); v >= 0 {
+			e.add("xcp_account_cpu_seconds_total", "counter", "CPU time an account's processes used.", float64(v)/1e6, l...)
+		}
+		if v := a.GetMemBytes(); v >= 0 {
+			e.add("xcp_account_memory_bytes", "gauge", "Memory an account uses, its file cache included.", float64(v), l...)
+		}
+		if v := a.GetMemLimitBytes(); v > 0 {
+			e.add("xcp_account_memory_limit_bytes", "gauge", "An account's memory limit; no series without one.", float64(v), l...)
+		}
+		if v := a.GetPids(); v >= 0 {
+			e.add("xcp_account_processes", "gauge", "Processes and threads of an account.", float64(v), l...)
+		}
+		for _, h := range []struct {
+			limit string
+			n     int64
+		}{{"memory", a.GetMemHits()}, {"out_of_memory", a.GetOomKills()}, {"processes", a.GetPidHits()}} {
+			if h.n >= 0 {
+				e.add("xcp_account_limit_hits_total", "counter", "Times an account ran into a limit. out_of_memory: processes killed for it.", float64(h.n), "account", a.GetUsername(), "limit", h.limit)
+			}
+		}
+	}
 }
 
 func hostMetrics(e *exposition, st Status) {
