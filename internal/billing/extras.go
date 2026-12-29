@@ -336,6 +336,11 @@ type Addon struct {
 	Cycle       string           `json:"cycle"`
 	Limits      map[string]int64 `json:"limits"` // what it adds: {"disk_mb": 10240}
 	ForSale     bool             `json:"for_sale"`
+	// ADR-0230: a product delivered by hand ("manual") or by a module (a signed HTTP bridge); "" adds only its limits.
+	Fulfil       string `json:"fulfil"`
+	ModuleURL    string `json:"module_url,omitempty"`
+	ModuleSecret string `json:"module_secret,omitempty"` // in only; empty keeps the saved one
+	SecretSet    bool   `json:"module_secret_set"`
 }
 
 func cleanAddon(a Addon) (Addon, error) {
@@ -349,7 +354,7 @@ func cleanAddon(a Addon) (Addon, error) {
 		return a, bad("currency", "a three-letter code with cents, such as usd or eur (currencies without cents, such as jpy, are not sold yet)")
 	case cycleMonths[a.Cycle] == 0:
 		return a, bad("cycle", "monthly, quarterly, semiannually, yearly, biennially or triennially")
-	case len(a.Limits) == 0:
+	case len(a.Limits) == 0 && a.Fulfil == FulfilLimits: // a product delivered by hand or by a module may add none (ADR-0230)
 		return a, bad("limits", "say what it adds, such as disk_mb")
 	}
 	for k, v := range a.Limits {
@@ -361,7 +366,7 @@ func cleanAddon(a Addon) (Addon, error) {
 }
 
 func (s *Service) addons(ctx context.Context, onlyForSale bool, id string) ([]Addon, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT id, name, description, price_minor, currency, cycle, limits, for_sale FROM store_addons
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, name, description, price_minor, currency, cycle, limits, for_sale, fulfil, module_url, module_secret IS NOT NULL FROM store_addons
 		WHERE (? = '' OR id = ?) AND (? = 0 OR for_sale = 1) ORDER BY name`, id, id, onlyForSale)
 	if err != nil {
 		return nil, err
@@ -371,8 +376,11 @@ func (s *Service) addons(ctx context.Context, onlyForSale bool, id string) ([]Ad
 	for rows.Next() {
 		var a Addon
 		var lim string
-		if err := rows.Scan(&a.ID, &a.Name, &a.Description, &a.PriceMinor, &a.Currency, &a.Cycle, &lim, &a.ForSale); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Description, &a.PriceMinor, &a.Currency, &a.Cycle, &lim, &a.ForSale, &a.Fulfil, &a.ModuleURL, &a.SecretSet); err != nil {
 			return nil, err
+		}
+		if onlyForSale { // buyers do not see where a product's module is
+			a.ModuleURL, a.SecretSet = "", false
 		}
 		_ = json.Unmarshal([]byte(lim), &a.Limits)
 		out = append(out, a)
@@ -397,14 +405,33 @@ func (s *Service) SaveAddon(ctx context.Context, c auth.Client, p *auth.Principa
 	if err != nil {
 		return Addon{}, err
 	}
+	var had []byte
+	if a.ID != "" {
+		_ = s.db.R.QueryRowContext(ctx, `SELECT module_secret FROM store_addons WHERE id = ?`, a.ID).Scan(&had)
+	}
+	if err := checkFulfil(&a, len(had) > 0); err != nil {
+		return Addon{}, err
+	}
+	secret := had
+	if a.ModuleSecret != "" {
+		secret = s.box.Seal([]byte(a.ModuleSecret), []byte(moduleAD))
+	}
+	if a.Fulfil != FulfilModule {
+		secret = nil
+	}
+	a.ModuleSecret, a.SecretSet = "", secret != nil
 	if a.ID == "" {
 		a.ID = ids.New()
 	}
+	if a.Limits == nil {
+		a.Limits = map[string]int64{}
+	}
 	lim, _ := json.Marshal(a.Limits)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO store_addons (id, name, description, price_minor, currency, cycle, limits, for_sale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO store_addons (id, name, description, price_minor, currency, cycle, limits, for_sale, created_at, fulfil, module_url, module_secret) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description, price_minor = excluded.price_minor, currency = excluded.currency,
-			cycle = excluded.cycle, limits = excluded.limits, for_sale = excluded.for_sale`, a.ID, a.Name, a.Description, a.PriceMinor, a.Currency, a.Cycle, string(lim), a.ForSale, store.FormatTime(s.now())); err != nil {
+			cycle = excluded.cycle, limits = excluded.limits, for_sale = excluded.for_sale, fulfil = excluded.fulfil, module_url = excluded.module_url, module_secret = excluded.module_secret`,
+			a.ID, a.Name, a.Description, a.PriceMinor, a.Currency, a.Cycle, string(lim), a.ForSale, store.FormatTime(s.now()), a.Fulfil, a.ModuleURL, secret); err != nil {
 			return err
 		}
 		e := event(c, p, "store.addon", a.ID, map[string]any{"name": a.Name, "price_minor": a.PriceMinor})
@@ -445,10 +472,14 @@ type AccountAddon struct {
 	PaidUntil   time.Time        `json:"paid_until"`
 	State       string           `json:"state"` // active, cancelled, lapsed
 	Cancelled   bool             `json:"cancelled"`
+	// ADR-0230: how it is delivered, where that stands (pending, done, failed; "" nothing to deliver) and what the customer was given.
+	Fulfil      string `json:"fulfil"`
+	FulfilState string `json:"fulfil_state"`
+	Detail      string `json:"detail"`
 }
 
 func (s *Service) accountAddons(ctx context.Context, accountID string) ([]AccountAddon, error) {
-	rows, err := s.db.R.QueryContext(ctx, `SELECT id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, cancelled FROM account_addons
+	rows, err := s.db.R.QueryContext(ctx, `SELECT id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, cancelled, fulfil, fulfil_state, detail FROM account_addons
 		WHERE account_id = ? ORDER BY state, created_at`, accountID)
 	if err != nil {
 		return nil, err
@@ -458,7 +489,7 @@ func (s *Service) accountAddons(ctx context.Context, accountID string) ([]Accoun
 	for rows.Next() {
 		var a AccountAddon
 		var lim, until string
-		if err := rows.Scan(&a.ID, &a.AddonID, &a.Name, &lim, &a.AmountMinor, &a.Currency, &a.Cycle, &until, &a.State, &a.Cancelled); err != nil {
+		if err := rows.Scan(&a.ID, &a.AddonID, &a.Name, &lim, &a.AmountMinor, &a.Currency, &a.Cycle, &until, &a.State, &a.Cancelled, &a.Fulfil, &a.FulfilState, &a.Detail); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(lim), &a.Limits)
@@ -601,6 +632,9 @@ func (s *Service) addonPaid(ctx context.Context, orderID, accountID, addonID, ac
 			if _, err := tx.ExecContext(ctx, `UPDATE account_addons SET paid_until = ?, state = 'active', cancelled = 0 WHERE id = ?`, store.FormatTime(addCycle(from, cycle)), accountAddonID); err != nil {
 				return err
 			}
+			if err := s.startFulfil(ctx, tx, accountAddonID, "renew"); err != nil {
+				return err
+			}
 		} else {
 			var name, lim, cur string
 			var price int64
@@ -612,8 +646,12 @@ func (s *Service) addonPaid(ctx context.Context, orderID, accountID, addonID, ac
 			} else if err != nil {
 				return err
 			}
+			row := ids.New()
 			if _, err := tx.ExecContext(ctx, `INSERT INTO account_addons (id, account_id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`, ids.New(), accountID, addonID, name, lim, price, cur, cycle, store.FormatTime(addCycle(s.now(), cycle)), store.FormatTime(s.now())); err != nil {
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`, row, accountID, addonID, name, lim, price, cur, cycle, store.FormatTime(addCycle(s.now(), cycle)), store.FormatTime(s.now())); err != nil {
+				return err
+			}
+			if err := s.startFulfil(ctx, tx, row, "create"); err != nil {
 				return err
 			}
 		}
@@ -725,6 +763,9 @@ func (s *Service) addonRun(ctx context.Context, inv Invoicing) (int, error) {
 		}
 		if err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 			if _, err := tx.ExecContext(ctx, `UPDATE account_addons SET state = ? WHERE id = ?`, state, e.id); err != nil {
+				return err
+			}
+			if err := s.startFulfil(ctx, tx, e.id, "terminate"); err != nil {
 				return err
 			}
 			rows, err := tx.QueryContext(ctx, `SELECT id FROM orders WHERE kind = 'addon' AND domain = ? AND status = ?`, e.id, AwaitingPayment)

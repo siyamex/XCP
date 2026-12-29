@@ -10,7 +10,7 @@ import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
 import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
-import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
+import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -45,7 +45,7 @@ export function BillingPage() {
           </button>
         ))}
       </div>
-      {tab === "orders" && <><SummaryCard /><OrdersCard /></>}
+      {tab === "orders" && <><SummaryCard />{admin && <DeliveriesCard />}<OrdersCard /></>}
       {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><CouponsCard /><AffiliatesAdminCard /></>}</>}
       {tab === "customers" && <SubscriptionsCard />}
       {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}

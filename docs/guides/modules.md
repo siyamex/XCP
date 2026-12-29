@@ -4,12 +4,13 @@ XCP is one Go binary, and it loads no code into itself: no PHP files in a folder
 service of your own, in any language, that XCP talks to over signed HTTPS. It can run on the same server (on
 `http://127.0.0.1`) or anywhere else. A module that crashes or misbehaves cannot take the panel down or read its database.
 
-There are four kinds:
+There are five kinds:
 
 | Kind | XCP calls it to | Set up under | Decision |
 |---|---|---|---|
 | Payment gateway bridge | take a payment, refund one | Billing, settings, Payment gateways | ADR-0210 |
 | Registrar bridge | register, renew, transfer and manage domains | Billing, settings, Domain registrar (or Registrars for some TLDs) | ADR-0211, ADR-0223, ADR-0224 |
+| Product module | set up, renew and end a product that is not hosting (a licence, a VPS, an SSL certificate) | Billing, products, Add-ons, "Delivered: by a module" | ADR-0230 |
 | Webhook receiver | hear about events (an order paid, an account made, ...) | Webhooks | ADR-0105, ADR-0190 |
 | Server hook | run a program on the server before or after an account is made, suspended or removed; a pre-hook can refuse | `/etc/xcp/hooks/<event>.pre.d/` and `.post.d/`, listed under Settings, Hooks | ADR-0094 |
 
@@ -80,6 +81,21 @@ transfer codes`: the customer then sees it and asks you.
 
 The main registrar takes every TLD. Under **Registrars for some TLDs** you can add up to ten more bridges, each with the
 TLDs it takes (`mv`, `com.mv`); their domains are recorded as `bridge:<name>`.
+
+## A product module
+
+An add-on delivered "by a module" has its own address and secret, and is signed the same way. XCP posts:
+
+| action | when | answer |
+|---|---|---|
+| `create` | the customer paid for it the first time | `{"detail": "..."}`: what the customer is shown (a licence key, login details); may be empty |
+| `renew` | a renewal was paid | `{}`, or a new `detail` |
+| `terminate` | it was stopped by the customer, or not paid after the grace days | `{}` |
+
+Every request has `id` (the customer's copy of the product, stable across renewals), `product` (the add-on's id),
+`name`, `account_id`, `username` and `email`. A failed `create` shows the product as delayed to the customer and lists it
+under **Billing, orders, To deliver**, where staff call the module again. A product "delivered by hand" is listed there
+too, and staff type what the customer is given. Webhooks get `service.pending` for each of those.
 
 ## A minimal registrar bridge in Python
 

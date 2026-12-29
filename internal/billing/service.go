@@ -183,6 +183,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobRenewals, 1, s.renewalsJob)
 	w.Register(JobMail, 2, s.mailJob)
 	w.Register(JobPayPalSweep, 1, s.paypalSweepJob)
+	w.Register(JobFulfil, 2, s.fulfilJob)
 }
 
 var system = &auth.Principal{Login: &store.Login{ID: "system", Role: store.RoleAdmin}, Session: &store.Session{}}

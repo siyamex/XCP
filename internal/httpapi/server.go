@@ -252,6 +252,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/billing/addons", access: authed, roles: adminOnly, h: s.saveAddon},
 		{method: "PUT", path: "/api/v1/billing/addons/{id}", access: authed, roles: adminOnly, h: s.saveAddon},
 		{method: "DELETE", path: "/api/v1/billing/addons/{id}", access: authed, roles: adminOnly, h: s.deleteAddon},
+		{method: "GET", path: "/api/v1/billing/deliveries", access: authed, roles: adminOnly, h: s.listDeliveries},
+		{method: "POST", path: "/api/v1/billing/deliveries/{id}", access: authed, roles: adminOnly, h: s.deliver},
 		{method: "GET", path: "/api/v1/billing/accounts/{id}/addons", access: authed, roles: adminOnly, h: s.accountAddons},
 		{method: "POST", path: "/api/v1/store/quote", access: public, h: s.storeQuote},
 		{method: "POST", path: "/api/v1/me/billing/upgrade", access: authed, roles: []string{store.RoleUser}, h: s.upgradeMine},

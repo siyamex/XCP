@@ -239,6 +239,9 @@ func (s *Service) orderExtras(ctx context.Context, tx *sql.Tx, orderID, accountI
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`, orderID+"-"+id, accountID, id, name, lim, price, cur, cycle, store.FormatTime(addCycle(s.now(), cycle)), store.FormatTime(s.now())); err != nil {
 			return err
 		}
+		if err := s.startFulfil(ctx, tx, orderID+"-"+id, "create"); err != nil {
+			return err
+		}
 	}
 	return nil
 }

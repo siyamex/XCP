@@ -121,6 +121,8 @@ var staffRoutes = map[string]string{
 	"POST /api/v1/billing/privacy/erase":                            StaffBillingStore,
 	"GET /api/v1/billing/prices":                                    StaffBilling,
 	"GET /api/v1/billing/addons":                                    StaffBilling,
+	"GET /api/v1/billing/deliveries":                                StaffBilling,
+	"POST /api/v1/billing/deliveries/{id}":                          StaffBilling,
 	"GET /api/v1/billing/coupons":                                   StaffBilling,
 	"GET /api/v1/billing/domain-prices":                             StaffBilling,
 	"POST /api/v1/billing/orders/{id}/refund":                       StaffBillingRefunds,

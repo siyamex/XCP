@@ -269,12 +269,12 @@ export function AddonsAdminCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["billing-addons"], queryFn: () => unwrap(api.GET("/billing/addons")), retry: false });
-  const blank = { id: "", name: "", description: "", price: "5.00", currency: "usd", cycle: "monthly" as Addon["cycle"], limit: "disk_mb", amount: "10240", for_sale: true };
+  const blank = { id: "", name: "", description: "", price: "5.00", currency: "usd", cycle: "monthly" as Addon["cycle"], limit: "disk_mb", amount: "10240", for_sale: true, fulfil: "" as NonNullable<Addon["fulfil"]>, module_url: "", module_secret: "" };
   const [f, setF] = useState(blank);
   const done = () => void qc.invalidateQueries({ queryKey: ["billing-addons"] });
   const save = useMutation({
     mutationFn: (a: Addon & { id?: string }) => {
-      const body = { name: a.name, description: a.description, price_minor: a.price_minor, currency: a.currency, cycle: a.cycle, limits: a.limits, for_sale: a.for_sale };
+      const body = { name: a.name, description: a.description, price_minor: a.price_minor, currency: a.currency, cycle: a.cycle, limits: a.limits, for_sale: a.for_sale, fulfil: a.fulfil, module_url: a.module_url, module_secret: a.module_secret || undefined };
       return unwrap(a.id ? api.PUT("/billing/addons/{id}", { params: { path: { id: a.id } }, body }) : api.POST("/billing/addons", { body }));
     },
     onSuccess: () => { setF(blank); done(); },
@@ -291,7 +291,7 @@ export function AddonsAdminCard() {
           <tbody>
             {q.data.items.map((a) => (
               <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="py-2 font-medium">{a.name}<div className="text-xs font-normal text-slate-500">{Object.entries(a.limits).map(([k, v]) => `+${v} ${t(`addons.keys.${k}`, { defaultValue: k })}`).join(", ")}</div></td>
+                <td className="py-2 font-medium">{a.name}<div className="text-xs font-normal text-slate-500">{a.fulfil ? t(`products.by.${a.fulfil}`) : Object.entries(a.limits).map(([k, v]) => `+${v} ${t(`addons.keys.${k}`, { defaultValue: k })}`).join(", ")}</div></td>
                 <td className="py-2">{money(a.price_minor, a.currency)} {t(`store.per.${a.cycle}`)}</td>
                 <td className="py-2"><label className="flex items-center gap-2"><input type="checkbox" checked={a.for_sale} onChange={(e) => save.mutate({ ...a, for_sale: e.target.checked })} />{t("billing.forSale")}</label></td>
                 <td className="py-2 text-right"><Button variant="ghost" disabled={del.isPending} onClick={() => window.confirm(t("addons.confirmDelete", { name: a.name })) && del.mutate(a.id ?? "")}>{t("billing.remove")}</Button></td>
@@ -301,14 +301,23 @@ export function AddonsAdminCard() {
           </tbody>
         </table>
       )}
-      <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ name: f.name, description: f.description, price_minor: toMinor(f.price), currency: f.currency, cycle: f.cycle, limits: { [f.limit]: parseInt(f.amount || "0", 10) || 0 }, for_sale: f.for_sale }); }}>
+      <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ name: f.name, description: f.description, price_minor: toMinor(f.price), currency: f.currency, cycle: f.cycle, limits: f.fulfil ? {} : { [f.limit]: parseInt(f.amount || "0", 10) || 0 }, for_sale: f.for_sale, fulfil: f.fulfil, module_url: f.module_url, module_secret: f.module_secret }); }}>
         <Field id="ad-name" label={t("addons.name")}><Input id="ad-name" required maxLength={80} placeholder="10 GB more disk" value={f.name} onChange={set("name")} /></Field>
-        <Field id="ad-limit" label={t("addons.raises")}>
+        <Field id="ad-fulfil" label={t("products.kind")}>
+          <select id="ad-fulfil" className={selectClass + " w-full"} value={f.fulfil} onChange={(e) => setF({ ...f, fulfil: e.target.value as typeof f.fulfil })}>
+            {(["", "manual", "module"] as const).map((k) => <option key={k} value={k}>{t(`products.kinds.${k || "limits"}`)}</option>)}
+          </select>
+        </Field>
+        {f.fulfil === "module" && <>
+          <Field id="ad-murl" label={t("gateways.url")}><Input id="ad-murl" required placeholder="https://licences.example.com/xcp" value={f.module_url} onChange={set("module_url")} /></Field>
+          <Field id="ad-msecret" label={t("gateways.secret")}><Input id="ad-msecret" type="password" required minLength={16} autoComplete="new-password" value={f.module_secret} onChange={set("module_secret")} /></Field>
+        </>}
+        {!f.fulfil && <><Field id="ad-limit" label={t("addons.raises")}>
           <select id="ad-limit" className={selectClass + " w-full"} value={f.limit} onChange={set("limit")}>
             {ADDON_KEYS.map((k) => <option key={k} value={k}>{t(`addons.keys.${k}`, { defaultValue: k })}</option>)}
           </select>
         </Field>
-        <Field id="ad-amount" label={t("addons.by")}><Input id="ad-amount" inputMode="numeric" value={f.amount} onChange={set("amount")} /></Field>
+        <Field id="ad-amount" label={t("addons.by")}><Input id="ad-amount" inputMode="numeric" value={f.amount} onChange={set("amount")} /></Field></>}
         <Field id="ad-cycle" label={t("billing.cycle")}>
           <select id="ad-cycle" className={selectClass + " w-full"} value={f.cycle} onChange={(e) => setF({ ...f, cycle: e.target.value as Addon["cycle"] })}>
             {RECURRING.map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}
@@ -319,6 +328,38 @@ export function AddonsAdminCard() {
         <div className="sm:col-span-2"><Field id="ad-desc" label={t("billing.blurb")}><Input id="ad-desc" maxLength={300} value={f.description} onChange={set("description")} /></Field></div>
         <div><Button type="submit" disabled={save.isPending}>{t("addons.add")}</Button></div>
       </form>
+    </Card>
+  );
+}
+
+/** Products waiting to be delivered by hand, and failed module calls (ADR-0230). */
+export function DeliveriesCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-deliveries"], queryFn: () => unwrap(api.GET("/billing/deliveries")), retry: false });
+  const [detail, setDetail] = useState<Record<string, string>>({});
+  const act = useMutation({
+    mutationFn: (id: string) => unwrap(api.POST("/billing/deliveries/{id}", { params: { path: { id } }, body: { detail: detail[id] ?? "" } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["billing-deliveries"] }),
+  });
+  if (!q.data?.items.length) return null;
+  return (
+    <Card className="space-y-3">
+      <CardTitle>{t("products.deliverTitle")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("products.deliverHelp")}</p>
+      <ErrorAlert error={act.error} />
+      <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        {q.data.items.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-end gap-2 py-2">
+            <div className="min-w-48 flex-1">
+              <div className="font-medium">{d.product} · {d.username || d.account_id}</div>
+              <div className="text-xs text-slate-500">{d.email}{d.error && <span className="text-red-700 dark:text-red-400"> · {d.error}</span>}</div>
+            </div>
+            {d.fulfil === "manual" && <Input aria-label={t("products.detail")} className="min-w-64 flex-1" maxLength={2000} placeholder={t("products.detail")} value={detail[d.id] ?? ""} onChange={(e) => setDetail({ ...detail, [d.id]: e.target.value })} />}
+            <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate(d.id)}>{t(d.fulfil === "manual" ? "products.markDone" : "products.retry")}</Button>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

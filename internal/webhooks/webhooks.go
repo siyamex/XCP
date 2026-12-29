@@ -47,11 +47,12 @@ const (
 	EventQuotaTraffic = "quota.traffic"
 	EventOrderPaid    = "order.paid"      // an order or invoice of the owner's store was paid (ADR-0190)
 	EventOverdue      = "invoice.overdue" // an invoice of the owner's store is 1, 3 or 7 days past due
+	EventPending      = "service.pending" // a product of the owner's store waits to be delivered by hand (ADR-0230)
 	eventTest         = "test"
 )
 
 // Events lists them in display order.
-var Events = []string{EventCreated, EventSuspended, EventUnsuspended, EventTerminated, EventQuotaDisk, EventQuotaTraffic, EventOrderPaid, EventOverdue}
+var Events = []string{EventCreated, EventSuspended, EventUnsuspended, EventTerminated, EventQuotaDisk, EventQuotaTraffic, EventOrderPaid, EventOverdue, EventPending}
 
 // Limits and timings.
 const (

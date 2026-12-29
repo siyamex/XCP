@@ -3000,6 +3000,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products to deliver by hand, and failed module calls (admin only)
+         * @description ADR-0230. Active add-ons whose delivery is pending or failed.
+         */
+        get: operations["listDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deliver a product by hand, or call its module again (admin only)
+         * @description ADR-0230. A manual product turns delivered with detail (what the customer is given, shown on their plan page); a module product is called again. 409 delivered.
+         */
+        post: operations["deliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/quote": {
         parameters: {
             query?: never;
@@ -10816,7 +10856,7 @@ export interface components {
         WebhookInput: {
             /** @example https://billing.example.com/xcp-hook */
             url?: string;
-            events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic" | "order.paid" | "invoice.overdue")[];
+            events?: ("account.created" | "account.suspended" | "account.unsuspended" | "account.terminated" | "quota.disk" | "quota.traffic" | "order.paid" | "invoice.overdue" | "service.pending")[];
             enabled?: boolean;
             rotate_secret?: boolean;
         };
@@ -11281,6 +11321,27 @@ export interface components {
                 [key: string]: number;
             };
             for_sale?: boolean;
+            /**
+             * @description ADR-0230. How it is delivered: its limits only, by a person, or by a module (a signed POST: create, renew, terminate; it may answer {detail}).
+             * @enum {string}
+             */
+            fulfil?: "" | "manual" | "module";
+            /** @description ADR-0230. https address of the module; admin only. */
+            module_url?: string;
+            /** @description ADR-0230. Signs the module calls like the gateway bridges; empty keeps the saved one. */
+            module_secret?: string;
+            readonly module_secret_set?: boolean;
+        };
+        StoreDelivery: {
+            id: string;
+            account_id: string;
+            username: string;
+            email: string;
+            product: string;
+            fulfil: string;
+            /** @enum {string} */
+            state: "pending" | "failed";
+            error: string;
         };
         StoreAccountAddon: {
             id: string;
@@ -11299,6 +11360,12 @@ export interface components {
             state: "active" | "cancelled" | "lapsed";
             /** @description Stopped by the customer: it ends with its paid time. */
             cancelled: boolean;
+            /** @description ADR-0230 */
+            fulfil?: string;
+            /** @description ADR-0230. pending, done or failed; empty when nothing is delivered. */
+            fulfil_state?: string;
+            /** @description ADR-0230. What the customer was given: a licence key, login details. */
+            detail?: string;
         };
         StoreInvoice: components["schemas"]["StoreReceipt"] & {
             id: string;
@@ -19703,6 +19770,59 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    listDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StoreDelivery"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    deliver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    detail?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     storeQuote: {

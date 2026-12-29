@@ -823,6 +823,27 @@ func (s *Server) listAddons(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) listDeliveries(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Deliveries(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) deliver(w http.ResponseWriter, r *http.Request) error {
+	var in billing.DeliverInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.Billing.Deliver(r.Context(), client(r), principal(r), r.PathValue("id"), in); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) saveAddon(w http.ResponseWriter, r *http.Request) error {
 	var in billing.Addon
 	if err := decodeJSON(w, r, &in); err != nil {

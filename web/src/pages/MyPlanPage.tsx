@@ -212,7 +212,10 @@ function AddonsCard() {
           {q.data.mine.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div>
-                <div className="font-medium">{a.name} <span className="text-xs font-normal text-slate-500">({adds(a.limits)})</span></div>
+                <div className="font-medium">{a.name} {Object.keys(a.limits).length > 0 && <span className="text-xs font-normal text-slate-500">({adds(a.limits)})</span>}</div>
+                {a.fulfil_state === "pending" && <div className="text-xs text-amber-700 dark:text-amber-300">{t("products.settingUp")}</div>}
+                {a.fulfil_state === "failed" && <div className="text-xs text-amber-700 dark:text-amber-300">{t("products.delayed")}</div>}
+                {a.detail && <div className="whitespace-pre-wrap break-all rounded bg-slate-50 px-2 py-1 font-mono text-xs dark:bg-slate-900">{a.detail}</div>}
                 <div className="text-xs text-slate-500">
                   {a.state === "active" ? (a.cancelled ? t("addons.ends", { date: fmtDate(a.paid_until) }) : t("addons.renews", { price: money(a.amount_minor, a.currency), cycle: t(`billing.cycles.${a.cycle}`).toLowerCase(), date: fmtDate(a.paid_until) })) : t(`addons.states.${a.state}`)}
                 </div>

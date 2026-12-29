@@ -3005,6 +3005,31 @@ paths:
       responses:
         "200": { description: The add-ons., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreAccountAddon" } } } } } } }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/deliveries:
+    get:
+      tags: [server]
+      summary: Products to deliver by hand, and failed module calls (admin only)
+      description: "ADR-0230. Active add-ons whose delivery is pending or failed."
+      operationId: listDeliveries
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The list., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/StoreDelivery" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /billing/deliveries/{id}:
+    post:
+      tags: [server]
+      summary: Deliver a product by hand, or call its module again (admin only)
+      description: "ADR-0230. A manual product turns delivered with detail (what the customer is given, shown on their plan page); a module product is called again. 409 delivered."
+      operationId: deliver
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { detail: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        "204": { description: Done. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /store/quote:
     post:
       tags: [server]
@@ -11693,7 +11718,7 @@ components:
       additionalProperties: false
       properties:
         url: { type: string, example: "https://billing.example.com/xcp-hook" }
-        events: { type: array, items: { type: string, enum: [account.created, account.suspended, account.unsuspended, account.terminated, quota.disk, quota.traffic, order.paid, invoice.overdue] } }
+        events: { type: array, items: { type: string, enum: [account.created, account.suspended, account.unsuspended, account.terminated, quota.disk, quota.traffic, order.paid, invoice.overdue, service.pending] } }
         enabled: { type: boolean }
         rotate_secret: { type: boolean }
     Webhook:
@@ -12036,6 +12061,22 @@ components:
         cycle: { type: string, enum: [monthly, quarterly, semiannually, yearly, biennially, triennially] }
         limits: { type: object, additionalProperties: { type: integer, format: int64 }, description: "What it adds: {\"disk_mb\": 10240}." }
         for_sale: { type: boolean }
+        fulfil: { type: string, enum: ["", manual, module], description: "ADR-0230. How it is delivered: its limits only, by a person, or by a module (a signed POST: create, renew, terminate; it may answer {detail})." }
+        module_url: { type: string, description: "ADR-0230. https address of the module; admin only." }
+        module_secret: { type: string, writeOnly: true, minLength: 16, description: "ADR-0230. Signs the module calls like the gateway bridges; empty keeps the saved one." }
+        module_secret_set: { type: boolean, readOnly: true }
+    StoreDelivery:
+      type: object
+      required: [id, account_id, username, email, product, fulfil, state, error]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        product: { type: string }
+        fulfil: { type: string }
+        state: { type: string, enum: [pending, failed] }
+        error: { type: string }
     StoreAccountAddon:
       type: object
       required: [id, addon_id, name, limits, amount_minor, currency, cycle, paid_until, state, cancelled]
@@ -12050,6 +12091,9 @@ components:
         paid_until: { type: string, format: date-time }
         state: { type: string, enum: [active, cancelled, lapsed] }
         cancelled: { type: boolean, description: "Stopped by the customer: it ends with its paid time." }
+        fulfil: { type: string, description: "ADR-0230" }
+        fulfil_state: { type: string, description: "ADR-0230. pending, done or failed; empty when nothing is delivered." }
+        detail: { type: string, description: "ADR-0230. What the customer was given: a licence key, login details." }
     StoreInvoice:
       allOf:
         - { $ref: "#/components/schemas/StoreReceipt" }

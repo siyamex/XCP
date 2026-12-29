@@ -2536,6 +2536,18 @@
     "years": "Years",
     "authCode": "Transfer (EPP) code from its current registrar"
   },
+  "products": {
+    "kind": "Delivered",
+    "kinds": { "limits": "Adds to the package's limits", "manual": "By hand, by staff", "module": "By a module" },
+    "by": { "manual": "Delivered by hand", "module": "Delivered by a module" },
+    "deliverTitle": "To deliver",
+    "deliverHelp": "Products bought and paid for that wait for a person, and module calls that failed. What you write is shown to the customer on their plan page.",
+    "detail": "What the customer is given (licence key, login details, a note)",
+    "markDone": "Mark delivered",
+    "retry": "Call the module again",
+    "settingUp": "Being set up: you will see the details here when it is ready.",
+    "delayed": "Setting this up is taking longer than it should; we are on it."
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",
