@@ -179,9 +179,13 @@ func (p *pdfPage) render(title string) []byte {
 // InvoicePDF is an invoice as a PDF file: a numbered invoice once paid, a proforma before.
 func InvoicePDF(x Invoice) []byte {
 	var p pdfPage
-	title := "Proforma invoice"
-	if x.Number > 0 {
+	title := x.Title
+	switch {
+	case title != "":
+	case x.Number > 0:
 		title = "Invoice " + strconv.FormatInt(x.Number, 10)
+	default:
+		title = "Proforma invoice"
 	}
 	p.need(0)
 	p.text(title, 18, true)
@@ -194,6 +198,10 @@ func InvoicePDF(x Invoice) []byte {
 	}
 	if x.Seller.TaxID != "" {
 		p.text(firstNonEmpty(x.Seller.TaxName, "Tax")+" number: "+x.Seller.TaxID, 10, false)
+	}
+	if x.Header != "" {
+		p.gap(6)
+		p.text(x.Header, 9, false)
 	}
 	p.gap(10)
 	p.text("Bill to", 10, true)
@@ -269,6 +277,10 @@ func InvoicePDF(x Invoice) []byte {
 			}
 			p.row(strings.TrimSpace(at+" "+py.Kind+" "+py.Method+" "+py.Reference), money(amount, py.Currency), false)
 		}
+	}
+	if x.Footer != "" {
+		p.gap(12)
+		p.text(x.Footer, 9, false)
 	}
 	return p.render(title)
 }

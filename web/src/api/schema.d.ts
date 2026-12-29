@@ -11713,6 +11713,10 @@ export interface components {
             /** @description How it can be paid now: stripe, paypal, bank or a gateway's id; empty unless awaiting payment. */
             methods: string[];
             bank_instructions?: string;
+            /** @description ADR-0237. The store's title with the number, or the unpaid title. */
+            title?: string;
+            header?: string;
+            footer?: string;
             /** @description The store's own gateways among the methods, with the names to show (ADR-0210). */
             gateways?: {
                 id: string;
@@ -11763,6 +11767,16 @@ export interface components {
             late_fee_days?: number;
             /** @description ADR-0222. Stripe checkouts save the card, and the account's invoices are charged to it on the due date, then 3 and 7 days later. */
             auto_charge?: boolean;
+            /** @description ADR-0237. The word for a paid invoice, before its number; empty: Invoice. */
+            invoice_title?: string;
+            /** @description The title of an unpaid one; empty: Proforma invoice. */
+            proforma_title?: string;
+            /** @description Put before the number, such as INV-. */
+            number_prefix?: string;
+            /** @description Plain text above the lines, such as the company number. */
+            header?: string;
+            /** @description Plain text at the end, such as payment terms. */
+            footer?: string;
         };
         StoreSeller: {
             name: string;

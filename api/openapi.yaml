@@ -12381,6 +12381,9 @@ components:
             lines: { type: array, items: { type: object, required: [description, amount_minor], properties: { description: { type: string }, amount_minor: { type: integer, format: int64 } } } }
             methods: { type: array, items: { type: string }, description: "How it can be paid now: stripe, paypal, bank or a gateway's id; empty unless awaiting payment." }
             bank_instructions: { type: string }
+            title: { type: string, description: "ADR-0237. The store's title with the number, or the unpaid title." }
+            header: { type: string }
+            footer: { type: string }
             gateways: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }, description: "The store's own gateways among the methods, with the names to show (ADR-0210)." }
             refunded_minor: { type: integer, format: int64 }
             payments: { type: array, items: { $ref: "#/components/schemas/StorePayment" }, description: "How it was paid, and each refund, the oldest first." }
@@ -12425,6 +12428,11 @@ components:
         late_fee_bp: { type: integer, minimum: 0, maximum: 5000, description: "ADR-0216. A fee of this part of the invoice (500 = 5%), added once when it is late_fee_days past due; 0 none." }
         late_fee_days: { type: integer, minimum: 0, maximum: 90 }
         auto_charge: { type: boolean, description: "ADR-0222. Stripe checkouts save the card, and the account's invoices are charged to it on the due date, then 3 and 7 days later." }
+        invoice_title: { type: string, maxLength: 40, description: "ADR-0237. The word for a paid invoice, before its number; empty: Invoice." }
+        proforma_title: { type: string, maxLength: 40, description: "The title of an unpaid one; empty: Proforma invoice." }
+        number_prefix: { type: string, maxLength: 12, pattern: "^[A-Za-z0-9/_.-]*$", description: "Put before the number, such as INV-." }
+        header: { type: string, maxLength: 1000, description: "Plain text above the lines, such as the company number." }
+        footer: { type: string, maxLength: 2000, description: "Plain text at the end, such as payment terms." }
     StoreSeller:
       type: object
       additionalProperties: false

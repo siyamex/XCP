@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,11 +30,27 @@ type Invoicing struct {
 	LateFeeBP     int    `json:"late_fee_bp"`    // a fee of this part of the invoice (basis points) added once when it is late (ADR-0216); 0: none
 	LateFeeDays   int    `json:"late_fee_days"`  // added this many days after the due date
 	AutoCharge    bool   `json:"auto_charge"`    // Stripe checkouts save the card, and account invoices are charged to it (ADR-0222)
+	// What invoices say (ADR-0237): the words for an invoice and an unpaid one, a prefix to the number, and text above and below.
+	Title    string `json:"invoice_title"`
+	Proforma string `json:"proforma_title"`
+	Prefix   string `json:"number_prefix"`
+	Header   string `json:"header"`
+	Footer   string `json:"footer"`
 }
+
+var invoicePrefix = regexp.MustCompile(`^[A-Za-z0-9/_.-]{0,12}$`)
 
 func cleanInvoicing(in Invoicing) (Invoicing, error) {
 	in.Bank = strings.TrimSpace(in.Bank)
+	in.Title, in.Proforma, in.Prefix = strings.TrimSpace(in.Title), strings.TrimSpace(in.Proforma), strings.TrimSpace(in.Prefix)
+	in.Header, in.Footer = strings.TrimSpace(in.Header), strings.TrimSpace(in.Footer)
 	switch {
+	case !plainText(in.Title, 40) || !plainText(in.Proforma, 40) || strings.Contains(in.Title+in.Proforma, "\n"):
+		return in, bad("invoicing", "the invoice titles are one line of up to 40 characters, without < or >")
+	case !invoicePrefix.MatchString(in.Prefix):
+		return in, bad("invoicing", "the number prefix is up to 12 letters, digits and / _ . -")
+	case !plainText(in.Header, 1000) || !plainText(in.Footer, 2000):
+		return in, bad("invoicing", "the header is up to 1000 and the footer up to 2000 characters, without < or >")
 	case in.DaysBefore < 0 || in.DaysBefore > 60:
 		return in, bad("invoicing", "raise invoices 0 to 60 days before")
 	case in.GraceDays < 0 || in.GraceDays > 60:
@@ -82,6 +100,9 @@ type Invoice struct {
 	Lines            []Line          `json:"lines"`
 	Methods          []string        `json:"methods"` // how it can be paid now: stripe, paypal, bank
 	BankInstructions string          `json:"bank_instructions,omitempty"`
+	Title            string          `json:"title"`              // the store's words with the number: "Tax invoice INV-12", or the unpaid one's; empty: not set (ADR-0237)
+	Header           string          `json:"header"`             // the store's text above the lines
+	Footer           string          `json:"footer"`             // and below them
 	Gateways         []GatewayOption `json:"gateways,omitempty"` // the store's own gateways among the methods, with their names
 	RefundedMinor    int64           `json:"refunded_minor"`
 	Payments         []Payment       `json:"payments"` // how it was paid, and each refund (ADR-0203)
@@ -177,6 +198,15 @@ func (s *Service) Invoice(ctx context.Context, id string) (Invoice, error) {
 		if b := s.invoicing(ctx).Bank; b != "" {
 			x.Methods = append(x.Methods, "bank")
 			x.BankInstructions = b
+		}
+	}
+	iv := s.invoicing(ctx)
+	x.Header, x.Footer = iv.Header, iv.Footer
+	x.Title = iv.Proforma // empty: the reader's own words (the PDF's, the page's translation)
+	if x.Number > 0 {
+		x.Title = ""
+		if iv.Title != "" || iv.Prefix != "" {
+			x.Title = firstNonEmpty(iv.Title, "Invoice") + " " + iv.Prefix + strconv.FormatInt(x.Number, 10)
 		}
 	}
 	return x, nil

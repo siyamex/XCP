@@ -77,3 +77,35 @@ func TestInvoiceMailsCarryThePDF(t *testing.T) {
 		t.Fatal("no email with the PDF")
 	}
 }
+
+// The store's own words on invoices: titles, a number prefix, a header and a footer (ADR-0237).
+func TestInvoiceText(t *testing.T) {
+	r := newRig(t)
+	r.configure()
+	ctx, c := context.Background(), auth.Client{}
+	for _, bad := range []Invoicing{{GraceDays: 3, Prefix: "IN V"}, {GraceDays: 3, Title: "<b>x</b>"}, {GraceDays: 3, Proforma: "two\nlines"}} {
+		if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &bad}); err == nil {
+			t.Errorf("%+v was saved", bad)
+		}
+	}
+	iv := Invoicing{GraceDays: 3, Title: "Tax invoice", Proforma: "Bill", Prefix: "INV-", Header: "Company no. 123", Footer: "Thank you for your business."}
+	if _, err := r.s.SaveSettings(ctx, c, r.admin, SettingsInput{SiteURL: "https://panel.example.com", Invoicing: &iv}); err != nil {
+		t.Fatal(err)
+	}
+	o := r.order("PBIG", "tina")
+	inv, err := r.s.Invoice(ctx, o.ID)
+	if err != nil || inv.Title != "Bill" || inv.Header != "Company no. 123" || inv.Footer != "Thank you for your business." {
+		t.Fatalf("unpaid: %+v %v", inv, err)
+	}
+	if err := r.hook(completed("evt_tina", o.ID, "cs_"+strconv.Itoa(len(r.forms)), 500, "usd")); err != nil {
+		t.Fatal(err)
+	}
+	r.waitStatus(o.ID, Active)
+	inv, _ = r.s.Invoice(ctx, o.ID)
+	s := string(InvoicePDF(inv))
+	for _, want := range []string{"(Tax invoice INV-1)", "(Company no. 123)", "(Thank you for your business.)"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("PDF lacks %q", want)
+		}
+	}
+}

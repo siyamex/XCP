@@ -95,6 +95,15 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <Field id="iv-feedays" label={t("invoiceEdit.lateFeeDays")}><Input id="iv-feedays" inputMode="numeric" value={iv.late_fee_days ?? 0} onChange={(e) => setInv({ ...iv, late_fee_days: num(e.target.value) })} /></Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={!!iv.auto_charge} onChange={(e) => setInv({ ...iv, auto_charge: e.target.checked })} />{t("cards.autoCharge")}</label>
           <p className="text-sm text-slate-500 sm:col-span-3">{t("billing2.invoicingHelp")}</p>
+          <Field id="iv-title" label={t("invoiceText.title")}><Input id="iv-title" maxLength={40} placeholder={t("invoiceText.titlePlaceholder")} value={iv.invoice_title ?? ""} onChange={(e) => setInv({ ...iv, invoice_title: e.target.value })} /></Field>
+          <Field id="iv-proforma" label={t("invoiceText.proforma")}><Input id="iv-proforma" maxLength={40} placeholder={t("invoiceText.proformaPlaceholder")} value={iv.proforma_title ?? ""} onChange={(e) => setInv({ ...iv, proforma_title: e.target.value })} /></Field>
+          <Field id="iv-prefix" label={t("invoiceText.prefix")}><Input id="iv-prefix" maxLength={12} placeholder="INV-" value={iv.number_prefix ?? ""} onChange={(e) => setInv({ ...iv, number_prefix: e.target.value })} /></Field>
+          <div className="sm:col-span-3"><Field id="iv-header" label={t("invoiceText.header")}>
+            <textarea id="iv-header" rows={2} maxLength={1000} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t("invoiceText.headerPlaceholder")} value={iv.header ?? ""} onChange={(e) => setInv({ ...iv, header: e.target.value })} />
+          </Field></div>
+          <div className="sm:col-span-3"><Field id="iv-footer" label={t("invoiceText.footer")}>
+            <textarea id="iv-footer" rows={3} maxLength={2000} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t("invoiceText.footerPlaceholder")} value={iv.footer ?? ""} onChange={(e) => setInv({ ...iv, footer: e.target.value })} />
+          </Field></div>
           <div className="sm:col-span-3">
             <Field id="iv-bank" label={t("billing2.bank")}>
               <textarea id="iv-bank" rows={3} maxLength={1000} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" placeholder={t("billing2.bankPlaceholder")} value={iv.bank} onChange={(e) => setInv({ ...iv, bank: e.target.value })} />

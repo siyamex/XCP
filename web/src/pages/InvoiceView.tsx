@@ -42,7 +42,7 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
     <Card className="space-y-4 print:border-0 print:shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <CardTitle>{v.number ? t("invoice.numbered", { n: v.number }) : t("invoice.title")}</CardTitle>
+          <CardTitle>{v.title || (v.number ? t("invoice.numbered", { n: v.number }) : t("invoice.title"))}</CardTitle>
           <div className="text-sm text-slate-500">{t("invoice.made", { date: fmtDate(v.created_at) })}{open && v.due_at ? ` · ${t("invoice.due", { date: fmtDate(v.due_at) })}` : ""}</div>
         </div>
         <span className={statusClass(v.status)}>{t(`invoice.status.${v.status}`)}{v.refunded ? ` · ${t("billing.refunded")}` : ""}</span>
@@ -55,6 +55,7 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
         <Party title={t("invoice.from")} lines={[v.seller.name, v.seller.address, v.seller.tax_id && `${t("billing.taxId")}: ${v.seller.tax_id}`]} />
         <Party title={t("invoice.to")} lines={buyerLines(v.buyer, v.email, t("billing.taxId"))} />
       </div>
+      {v.header && <p className="whitespace-pre-line text-xs text-slate-500">{v.header}</p>}
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
           <tr><th className="py-2 font-medium">{t("invoice.item")}</th><th className="py-2 text-right font-medium">{t("myPlan.amount")}</th></tr>
@@ -75,6 +76,7 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
         </tfoot>
       </table>
       {v.reverse_charge && <p className="text-xs text-slate-500">{t("invoice.reverseCharge")}</p>}
+      {v.footer && <p className="whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{v.footer}</p>}
       {!open && v.method && !v.payments?.length && <p className="text-sm text-slate-500">{t("invoice.paidBy", { method: t(`invoice.methods.${v.method}`, { defaultValue: v.method }) })}</p>}
       {!!v.payments?.length && (
         <div className="text-sm">
