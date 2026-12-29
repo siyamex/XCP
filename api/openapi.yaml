@@ -8308,14 +8308,15 @@ paths:
         or tabs may separate the columns. Every row is checked with the rules of the single forms, and the
         rows are made all together or not at all: any error in the answer means nothing was made. A mailbox
         without a password gets one, which the answer shows once. With dry_run nothing is made. At most
-        200 rows and 100 mailboxes.
+        200 rows and 100 mailboxes. With update, a row of an address that exists changes it (ADR-0243): a
+        forwarder is replaced, and a mailbox gets the password and quota given and keeps what is left empty.
       operationId: importMail
       security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [csv], properties: { csv: { type: string }, dry_run: { type: boolean } } }
+            schema: { type: object, additionalProperties: false, required: [csv], properties: { csv: { type: string }, dry_run: { type: boolean }, update: { type: boolean } } }
       responses:
         "200": { description: What was checked and, when applied is true, made., content: { application/json: { schema: { $ref: "#/components/schemas/MailImport" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -14507,12 +14508,13 @@ components:
 
     MailImport:
       type: object
-      required: [applied, dry_run, mailboxes, forwarders, errors, rows]
+      required: [applied, dry_run, mailboxes, forwarders, updated, errors, rows]
       properties:
         applied: { type: boolean, description: The rows were made }
         dry_run: { type: boolean }
         mailboxes: { type: integer, description: How many mailboxes the rows make }
         forwarders: { type: integer }
+        updated: { type: integer, description: "Mailboxes and forwarders that exist and are changed; not counted in the two above" }
         errors: { type: integer, description: "Rows with an error; when there are any, nothing was made" }
         job_id: { type: string }
         rows:
@@ -14524,7 +14526,8 @@ components:
               line: { type: integer, description: "In the text, the header being line 1" }
               type: { type: string }
               address: { type: string }
-              status: { type: string, enum: [ok, created, error] }
+              status: { type: string, enum: [ok, created, updated, error] }
+              update: { type: boolean, description: "The address exists: the row changes it" }
               error: { type: string }
               password: { type: string, description: "The password made for a mailbox that had none; shown once" }
 

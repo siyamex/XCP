@@ -8025,7 +8025,7 @@ export interface paths {
         put?: never;
         /**
          * Make many mailboxes and forwarders from a CSV text
-         * @description USR-MAIL-15, ADR-0072. The first line names the columns: address (or email), and type (mailbox or forwarder; by default a forwarder when it has to or reject), password and quota_mb for mailboxes, to (addresses separated by semicolons) or reject (a message) for forwarders. Commas, semicolons or tabs may separate the columns. Every row is checked with the rules of the single forms, and the rows are made all together or not at all: any error in the answer means nothing was made. A mailbox without a password gets one, which the answer shows once. With dry_run nothing is made. At most 200 rows and 100 mailboxes.
+         * @description USR-MAIL-15, ADR-0072. The first line names the columns: address (or email), and type (mailbox or forwarder; by default a forwarder when it has to or reject), password and quota_mb for mailboxes, to (addresses separated by semicolons) or reject (a message) for forwarders. Commas, semicolons or tabs may separate the columns. Every row is checked with the rules of the single forms, and the rows are made all together or not at all: any error in the answer means nothing was made. A mailbox without a password gets one, which the answer shows once. With dry_run nothing is made. At most 200 rows and 100 mailboxes. With update, a row of an address that exists changes it (ADR-0243): a forwarder is replaced, and a mailbox gets the password and quota given and keeps what is left empty.
          */
         post: operations["importMail"];
         delete?: never;
@@ -13849,6 +13849,8 @@ export interface components {
             /** @description How many mailboxes the rows make */
             mailboxes: number;
             forwarders: number;
+            /** @description Mailboxes and forwarders that exist and are changed; not counted in the two above */
+            updated: number;
             /** @description Rows with an error; when there are any, nothing was made */
             errors: number;
             job_id?: string;
@@ -13858,7 +13860,9 @@ export interface components {
                 type: string;
                 address: string;
                 /** @enum {string} */
-                status: "ok" | "created" | "error";
+                status: "ok" | "created" | "updated" | "error";
+                /** @description The address exists: the row changes it */
+                update?: boolean;
                 error?: string;
                 /** @description The password made for a mailbox that had none; shown once */
                 password?: string;
@@ -28850,6 +28854,7 @@ export interface operations {
                 "application/json": {
                     csv: string;
                     dry_run?: boolean;
+                    update?: boolean;
                 };
             };
         };

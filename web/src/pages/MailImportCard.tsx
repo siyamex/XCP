@@ -17,10 +17,11 @@ const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
 export function MailImportCard({ accountId, onStarted }: { accountId: string; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
+  const [update, setUpdate] = useState(false);
   const [result, setResult] = useState<Result>();
   const file = useRef<HTMLInputElement>(null);
   const run = useMutation({
-    mutationFn: (dry: boolean) => unwrap(api.POST("/accounts/{id}/mail/import", { params: { path: { id: accountId } }, body: { csv: text, dry_run: dry } })),
+    mutationFn: (dry: boolean) => unwrap(api.POST("/accounts/{id}/mail/import", { params: { path: { id: accountId } }, body: { csv: text, dry_run: dry, update } })),
     onSuccess: (r) => {
       setResult(r);
       if (r.applied) {
@@ -53,6 +54,10 @@ export function MailImportCard({ accountId, onStarted }: { accountId: string; on
         value={text} placeholder={template} spellCheck={false}
         onChange={(e) => { setText(e.target.value); setResult(undefined); }}
       />
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={update} onChange={(e) => { setUpdate(e.target.checked); setResult(undefined); }} />
+        <span>{t("email.import.update")}</span>
+      </label>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" disabled={run.isPending || !text.trim()} onClick={() => run.mutate(true)}>{t("email.import.check")}</Button>
         <Button type="button" disabled={run.isPending || !text.trim() || (result?.errors ?? 0) > 0} onClick={() => run.mutate(false)}>{t("email.import.apply")}</Button>
@@ -84,6 +89,7 @@ function Report({ result }: { result: Result }) {
         {result.applied ? t("email.import.done", { mailboxes: result.mailboxes, forwarders: result.forwarders })
           : bad ? t("email.import.errors", { count: result.errors })
             : t("email.import.ready", { mailboxes: result.mailboxes, forwarders: result.forwarders })}
+        {!bad && result.updated > 0 && ` ${t(result.applied ? "email.import.updatedCount" : "email.import.willUpdate", { count: result.updated })}`}
       </Alert>
       <div className="max-h-72 overflow-auto">
         <table className="w-full text-left text-sm">
@@ -97,7 +103,7 @@ function Report({ result }: { result: Result }) {
                 <td className="py-1 pr-3">{t(`email.import.types.${r.type === "forwarder" ? "forwarder" : "mailbox"}`)}</td>
                 <td className="break-all py-1 pr-3 font-mono text-xs">{r.address}</td>
                 <td className={r.status === "error" ? "py-1 text-red-700 dark:text-red-400" : "py-1 text-emerald-700 dark:text-emerald-400"}>
-                  {r.status === "error" ? r.error : r.status === "created" ? t("email.import.created") : t("email.import.ok")}
+                  {r.status === "error" ? r.error : r.status === "created" ? t("email.import.created") : r.status === "updated" ? t("email.import.updated") : r.update ? t("email.import.okUpdate") : t("email.import.ok")}
                 </td>
               </tr>
             ))}

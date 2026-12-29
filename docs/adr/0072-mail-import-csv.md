@@ -51,6 +51,6 @@ leaves half of them made.
   is made.
 - The made passwords are in the browser until the page is left; a customer who
   loses them sets new ones as for any mailbox.
-- Not done: updating existing mailboxes from a file (an import only makes),
-  importing the password hashes of another server (the importers of ADR-0062
+- Updating existing mailboxes and forwarders from a file: ADR-0243.
+- Not done: importing the password hashes of another server (the importers of ADR-0062
   do that), catch-all and autoresponders.

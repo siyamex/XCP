@@ -3850,7 +3850,12 @@
       "done": "Made {{mailboxes}} mailboxes and {{forwarders}} forwarders. They work within a few seconds.",
       "madePasswords": "Passwords made for {{count}} mailboxes",
       "once": "This is the only time they are shown. Save them now and hand them out; each person can change theirs in webmail.",
-      "savePasswords": "Download as CSV"
+      "savePasswords": "Download as CSV",
+      "update": "Change addresses that exist already. A mailbox gets the password and quota in the file and keeps what is left empty; a forwarder is replaced.",
+      "okUpdate": "will be changed",
+      "updated": "changed",
+      "willUpdate": "{{count}} existing addresses are changed.",
+      "updatedCount": "{{count}} existing addresses were changed."
     },
     "holds": {
       "title": "Held outgoing mail",

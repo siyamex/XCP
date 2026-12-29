@@ -38,6 +38,7 @@ const (
 type ImportInput struct {
 	CSV    string `json:"csv"`
 	DryRun bool   `json:"dry_run"` // check and report, change nothing
+	Update bool   `json:"update"`  // change addresses that exist already instead of refusing them (ADR-0243)
 }
 
 // ImportRow is what became of one row.
@@ -45,7 +46,8 @@ type ImportRow struct {
 	Line    int    `json:"line"` // in the text, the header being line 1
 	Type    string `json:"type"` // mailbox or forwarder
 	Address string `json:"address"`
-	Status  string `json:"status"` // ok (would be made), created, error
+	Status  string `json:"status"`           // ok (would be made or changed), created, updated, error
+	Update  bool   `json:"update,omitempty"` // the address exists: the row changes it
 	Error   string `json:"error,omitempty"`
 	// Password is the one made for a mailbox that had none. It is shown once,
 	// in the answer to the import that made it.
@@ -58,6 +60,7 @@ type ImportResult struct {
 	DryRun     bool        `json:"dry_run"`
 	Mailboxes  int         `json:"mailboxes"`
 	Forwarders int         `json:"forwarders"`
+	Updated    int         `json:"updated"` // of both kinds, not counted in the two above
 	Errors     int         `json:"errors"`
 	Rows       []ImportRow `json:"rows"`
 	JobID      string      `json:"job_id,omitempty"`
@@ -76,6 +79,8 @@ type planned struct {
 	mailbox   *store.Mailbox
 	forwarder *store.Forwarder
 	password  string // to hash
+	update    bool   // the mailbox or forwarder exists
+	setQuota  bool   // of an existing mailbox
 }
 
 func importError(rows []ImportRow, i int, format string, args ...any) {
@@ -140,7 +145,9 @@ func generatePassword() (string, error) {
 // (mailbox or forwarder; by default a forwarder when it forwards or rejects),
 // address, and for mailboxes password (empty: one is made and shown once)
 // and quota_mb, and for forwarders to (addresses separated by semicolons)
-// or reject (a message).
+// or reject (a message). With Update, a row of an address that exists
+// changes it: a forwarder's targets are replaced, and a mailbox gets the
+// password and quota that are given, and keeps what is left empty.
 func (s *Service) ImportCSV(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in ImportInput) (ImportResult, error) {
 	a, lim, err := s.forChange(ctx, p, accountID)
 	if err != nil {
@@ -175,16 +182,23 @@ func (s *Service) ImportCSV(ctx context.Context, c auth.Client, p *auth.Principa
 	}
 	type key struct{ domain, local string }
 	haveBox, haveFwd, rejects := map[key]bool{}, map[key]bool{}, map[key]bool{}
+	oldBox, oldFwd := map[key]string{}, map[key]string{} // IDs of what a row may still change
 	for _, m := range boxes {
 		haveBox[key{m.DomainID, m.LocalPart}] = true
+		if in.Update {
+			oldBox[key{m.DomainID, m.LocalPart}] = m.ID
+		}
 	}
 	for _, f := range fwds {
 		haveFwd[key{f.DomainID, f.LocalPart}] = true
+		if in.Update {
+			oldFwd[key{f.DomainID, f.LocalPart}] = f.ID
+		}
 		if f.FailMessage != "" {
 			rejects[key{f.DomainID, f.LocalPart}] = true
 		}
 	}
-	newBox, newFwd := 0, 0
+	newBox, newFwd, hashes := 0, 0, 0
 	var plan []planned
 	for i, rec := range records {
 		row := &res.Rows[i]
@@ -238,11 +252,16 @@ func (s *Service) ImportCSV(ctx context.Context, c auth.Client, p *auth.Principa
 					importError(res.Rows, i, "the quota is a whole number of MB")
 					continue
 				}
-				m.QuotaMB = n
+				m.QuotaMB, pl.setQuota = n, true
 			}
-			if m.QuotaMB, err = quota(m.QuotaMB, lim); err != nil {
-				importError(res.Rows, i, "%v", err)
-				continue
+			if id := oldBox[k]; id != "" {
+				m.ID, pl.update = id, true
+			}
+			if !pl.update || pl.setQuota {
+				if m.QuotaMB, err = quota(m.QuotaMB, lim); err != nil {
+					importError(res.Rows, i, "%v", err)
+					continue
+				}
 			}
 			if pw := cell("password"); pw != "" {
 				if err := validate.Password(pw); err != nil {
@@ -252,21 +271,27 @@ func (s *Service) ImportCSV(ctx context.Context, c auth.Client, p *auth.Principa
 				pl.password = pw
 			}
 			switch {
-			case haveBox[k]:
+			case haveBox[k] && !pl.update:
 				importError(res.Rows, i, "%s exists already", address)
 				continue
 			case rejects[k]:
 				importError(res.Rows, i, "this address rejects its mail; remove that forwarder first")
 				continue
-			case lim.Mailboxes != nil && int64(len(boxes)+newBox) >= *lim.Mailboxes:
+			case !pl.update && lim.Mailboxes != nil && int64(len(boxes)+newBox) >= *lim.Mailboxes:
 				importError(res.Rows, i, "the package allows no more mailboxes")
 				continue
-			case newBox >= MaxImportMailboxes:
-				importError(res.Rows, i, "an import makes at most %d mailboxes: do the rest in another", MaxImportMailboxes)
+			case hashes >= MaxImportMailboxes && (!pl.update || pl.password != ""):
+				importError(res.Rows, i, "an import makes at most %d mailboxes or passwords: do the rest in another", MaxImportMailboxes)
 				continue
 			}
 			haveBox[k] = true
-			newBox++
+			delete(oldBox, k) // a second row for it is a repeat
+			if !pl.update {
+				newBox++
+			}
+			if !pl.update || pl.password != "" {
+				hashes++
+			}
 			pl.mailbox = m
 		case "forwarder":
 			if cell("password") != "" || cell("quota_mb") != "" {
@@ -291,23 +316,31 @@ func (s *Service) ImportCSV(ctx context.Context, c auth.Client, p *auth.Principa
 					continue
 				}
 			}
+			if id := oldFwd[k]; id != "" {
+				f.ID, pl.update = id, true
+			}
 			switch {
-			case haveFwd[k]:
+			case haveFwd[k] && !pl.update:
 				importError(res.Rows, i, "%s has a forwarder already", address)
 				continue
 			case f.FailMessage != "" && haveBox[k]:
 				importError(res.Rows, i, "a mailbox has this address; it cannot also reject its mail")
 				continue
-			case lim.Forwarders != nil && int64(len(fwds)+newFwd) >= *lim.Forwarders:
+			case !pl.update && lim.Forwarders != nil && int64(len(fwds)+newFwd) >= *lim.Forwarders:
 				importError(res.Rows, i, "the package allows no more forwarders")
 				continue
 			}
 			haveFwd[k] = true
-			if f.FailMessage != "" {
-				rejects[k] = true
+			delete(oldFwd, k)
+			rejects[k] = f.FailMessage != ""
+			if !pl.update {
+				newFwd++
 			}
-			newFwd++
 			pl.forwarder = f
+		}
+		if pl.update {
+			row.Update = true
+			res.Updated++
 		}
 		plan = append(plan, pl)
 	}
@@ -334,8 +367,8 @@ func (s *Service) applyImport(ctx context.Context, c auth.Client, p *auth.Princi
 	var mu sync.Mutex
 	for i := range plan {
 		pl := &plan[i]
-		if pl.mailbox == nil {
-			continue
+		if pl.mailbox == nil || (pl.update && pl.password == "") {
+			continue // nothing to hash: an existing mailbox keeps its password
 		}
 		generated := pl.password == ""
 		if generated {
@@ -360,8 +393,42 @@ func (s *Service) applyImport(ctx context.Context, c auth.Client, p *auth.Princi
 	wg.Wait()
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		doms := map[string]*store.Domain{}
+		current := map[string]store.Mailbox{} // as they are now: only what the file gives changes
+		if res.Updated > 0 {
+			boxes, err := store.AccountMailboxes(ctx, tx, a.ID)
+			if err != nil {
+				return err
+			}
+			for _, m := range boxes {
+				current[m.ID] = m
+			}
+		}
 		for _, pl := range plan {
 			switch {
+			case pl.mailbox != nil && pl.update:
+				m, ok := current[pl.mailbox.ID]
+				if !ok {
+					return apperr.NewConflict("address_gone", pl.row.Address+" was removed meanwhile: nothing was imported")
+				}
+				if pl.setQuota {
+					m.QuotaMB = pl.mailbox.QuotaMB
+				}
+				if pl.password != "" {
+					m.PasswordHash = pl.mailbox.PasswordHash
+				}
+				if err := store.UpdateMailbox(ctx, tx, &m); err != nil {
+					return err
+				}
+			case pl.forwarder != nil && pl.update:
+				if err := store.DeleteForwarder(ctx, tx, pl.forwarder.ID); err != nil {
+					if errors.Is(err, store.ErrNotFound) {
+						return apperr.NewConflict("address_gone", pl.row.Address+" was removed meanwhile: nothing was imported")
+					}
+					return err
+				}
+				if err := store.InsertForwarder(ctx, tx, pl.forwarder); err != nil {
+					return err
+				}
 			case pl.mailbox != nil:
 				if err := store.InsertMailbox(ctx, tx, pl.mailbox); err != nil {
 					if errors.Is(err, store.ErrConflict) {
@@ -389,7 +456,7 @@ func (s *Service) applyImport(ctx context.Context, c auth.Client, p *auth.Princi
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(c, p, "mail.import", a.ID, "account", a.ID, map[string]any{
-			"mailboxes": res.Mailboxes, "forwarders": res.Forwarders, // never the passwords
+			"mailboxes": res.Mailboxes, "forwarders": res.Forwarders, "updated": res.Updated, // never the passwords
 		}))
 	})
 	if err != nil {
@@ -402,6 +469,9 @@ func (s *Service) applyImport(ctx context.Context, c auth.Client, p *auth.Princi
 	for i := range res.Rows {
 		if res.Rows[i].Status == "ok" {
 			res.Rows[i].Status = "created"
+			if res.Rows[i].Update {
+				res.Rows[i].Status = "updated"
+			}
 		}
 	}
 	return res, nil

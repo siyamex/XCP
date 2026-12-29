@@ -284,3 +284,64 @@ func TestImportCSVAccessAndLimits(t *testing.T) {
 		t.Errorf("%+v %v", res, err)
 	}
 }
+
+func TestImportCSVUpdates(t *testing.T) {
+	e := newEnv(t)
+	a, user := e.account(t, "alice")
+	run := func(text string, dry bool) mail.ImportResult {
+		t.Helper()
+		res, err := e.svc.ImportCSV(ctx, client, user, a.ID, mail.ImportInput{CSV: text, DryRun: dry, Update: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	hash := func(local string) (h string, quota int64) {
+		t.Helper()
+		if err := e.db.R.QueryRowContext(ctx, `SELECT password_hash, quota_mb FROM mailboxes WHERE local_part = ?`, local).Scan(&h, &quota); err != nil {
+			t.Fatal(err)
+		}
+		return h, quota
+	}
+	const head = "type,address,password,quota_mb,to,reject\n"
+	run(head+"mailbox,anna@alice.example,a long enough password,500,,\nmailbox,bob@alice.example,another long password,200,,\nforwarder,sales@alice.example,,,anna@alice.example,", false)
+	annaHash, _ := hash("anna")
+	bobHash, _ := hash("bob")
+
+	text := head + "mailbox,anna@alice.example,,700,,\nmailbox,bob@alice.example,a brand new password,,,\n" +
+		"forwarder,sales@alice.example,,,bob@alice.example;ceo@elsewhere.example,\nmailbox,carl@alice.example,yet another password,,,"
+	if dry := run(text, true); dry.Errors != 0 || dry.Updated != 3 || dry.Mailboxes != 1 || dry.Forwarders != 0 || !dry.Rows[0].Update || dry.Rows[3].Update {
+		t.Fatalf("dry run: %+v", dry)
+	}
+	res := run(text, false)
+	if !res.Applied || res.Rows[0].Status != "updated" || res.Rows[3].Status != "created" {
+		t.Fatalf("%+v", res)
+	}
+	for _, r := range res.Rows {
+		if r.Password != "" {
+			t.Errorf("a password was made for %s", r.Address)
+		}
+	}
+	// What the file leaves empty stays.
+	if h, q := hash("anna"); h != annaHash || q != 700 {
+		t.Errorf("anna: password changed %v, quota %d", h != annaHash, q)
+	}
+	if h, q := hash("bob"); h == bobHash || q != 200 {
+		t.Errorf("bob: password changed %v, quota %d", h != bobHash, q)
+	}
+	o, _ := e.svc.Overview(ctx, user, a.ID)
+	if len(o.Mailboxes) != 3 || len(o.Forwarders) != 1 || strings.Join(o.Forwarders[0].To, ",") != "bob@alice.example,ceo@elsewhere.example" {
+		t.Errorf("%+v", o)
+	}
+
+	// The same address twice, and a mailbox's address that would reject its mail, are still mistakes.
+	if r := run(head+"mailbox,anna@alice.example,,800,,\nmailbox,anna@alice.example,,900,,", false); r.Applied || r.Errors != 1 {
+		t.Errorf("twice: %+v", r)
+	}
+	if r := run(head+"forwarder,anna@alice.example,,,,gone", false); r.Applied || r.Errors != 1 {
+		t.Errorf("reject on a mailbox: %+v", r)
+	}
+	if _, q := hash("anna"); q != 700 {
+		t.Errorf("a refused file changed the quota to %d", q)
+	}
+}
