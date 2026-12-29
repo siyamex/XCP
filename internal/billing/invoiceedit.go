@@ -20,6 +20,10 @@ import (
 type EditInvoiceInput struct {
 	Lines *[]Line    `json:"lines"`  // manual and renewal invoices only
 	DueAt *time.Time `json:"due_at"` // any unpaid invoice
+	// A new hosting order of one line (ADR-0236): another package or cycle, priced from the store, or its own price.
+	PackageID  string `json:"package_id"`
+	Cycle      string `json:"cycle"`
+	PriceMinor *int64 `json:"price_minor"`
 }
 
 // editableLines are the kinds whose lines may be rewritten: the others are priced by what they set up.
@@ -137,6 +141,11 @@ func (s *Service) EditInvoice(ctx context.Context, c auth.Client, p *auth.Princi
 			return Invoice{}, err
 		}
 	}
+	if in.PackageID != "" || in.Cycle != "" || in.PriceMinor != nil {
+		if err := s.modifyOrder(ctx, c, p, id, u, in); err != nil {
+			return Invoice{}, err
+		}
+	}
 	if in.Lines != nil {
 		if !slices.Contains(editableLines, u.kind) {
 			return Invoice{}, apperr.NewConflict("not_editable", "only the lines of a manual or renewal invoice can be changed")
@@ -232,4 +241,66 @@ func (s *Service) lateFees(ctx context.Context, inv Invoicing) (int, error) {
 		n++
 	}
 	return n, nil
+}
+
+// modifyOrder moves an unpaid new hosting order to another package or cycle, or gives it its own price, and prices it again.
+// Its Stripe page is dropped: one opened before would ask the old amount, so it is opened again when the customer pays.
+func (s *Service) modifyOrder(ctx context.Context, c auth.Client, p *auth.Principal, id string, u unpaid, in EditInvoiceInput) error {
+	var pkgID, cycle string
+	if err := s.db.R.QueryRowContext(ctx, `SELECT package_id, cycle FROM orders WHERE id = ?`, id).Scan(&pkgID, &cycle); err != nil {
+		return err
+	}
+	if u.kind != "new" || u.lines != "" {
+		return apperr.NewConflict("not_modifiable", "only a new hosting order of one line can be changed; cancel an order with add-ons, a trial or a domain and place it again")
+	}
+	if in.PackageID == "" {
+		in.PackageID = pkgID
+	}
+	if in.Cycle == "" {
+		in.Cycle = cycle
+	}
+	pl, err := s.plans(ctx, false, in.PackageID)
+	if err != nil {
+		return err
+	}
+	if len(pl) == 0 {
+		return bad("package_id", "a package with a price in this store")
+	}
+	plan := firstPlan(pl)
+	if !strings.EqualFold(plan.Currency, u.cur) {
+		return bad("package_id", "a package priced in "+strings.ToUpper(u.cur)+", the order's currency")
+	}
+	price, ok := priceFor(plan, in.Cycle)
+	if !ok {
+		return bad("cycle", "a billing cycle the package is sold on")
+	}
+	if in.PriceMinor != nil {
+		if *in.PriceMinor < 0 || *in.PriceMinor > 100_000_000 {
+			return bad("price_minor", "0 to 1000000.00")
+		}
+		price = *in.PriceMinor
+	}
+	var buyer Profile
+	if u.buyer != "" {
+		_ = json.Unmarshal([]byte(u.buyer), &buyer)
+	}
+	ch, err := s.chargeFor(ctx, price, min(u.discount, price), buyer)
+	if err != nil {
+		return err
+	}
+	if ch.TotalMinor < u.paid {
+		return bad("price_minor", "the order cannot come to less than what was already paid towards it ("+money(u.paid, u.cur)+")")
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := execOne(ctx, tx, `UPDATE orders SET package_id = ?, package_name = ?, cycle = ?, recurring_minor = ?, stripe_session = '' WHERE id = ? AND status = ? AND kind = 'new' AND seller_id = ?`,
+			plan.PackageID, plan.Name, in.Cycle, price, id, AwaitingPayment, sellerOf(ctx)); errors.Is(err, store.ErrNotFound) {
+			return apperr.NewConflict("not_awaiting_payment", "only an unpaid order can be changed")
+		} else if err != nil {
+			return err
+		}
+		if err := setCharge(ctx, tx, id, ch); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "store.order_modify", id, map[string]any{"package_id": plan.PackageID, "cycle": in.Cycle, "price_minor": price, "amount_minor": ch.TotalMinor}))
+	})
 }

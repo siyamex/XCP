@@ -2623,6 +2623,14 @@
     "decline": "Decline",
     "confirmDecline": "Decline this quote?"
   },
+  "orderEdit": {
+    "package": "Package",
+    "cycle": "Billing cycle",
+    "price": "Own price ({{cur}})",
+    "keep": "Keep: {{now}}",
+    "fromStore": "Store price",
+    "help": "The order is priced again with its discount and the buyer's tax, and renews at the new price. A payment page opened before is dropped; the customer pays the new amount from the invoice."
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

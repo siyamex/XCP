@@ -7,6 +7,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 import { money } from "./BillingPage";
+import { RECURRING } from "./BillingAdmin";
 
 type Fraud = components["schemas"]["StoreFraud"];
 
@@ -57,10 +58,16 @@ export function EditInvoiceForm({ order: o, onDone }: { order: Order; onDone: ()
   const inv = useQuery({ queryKey: ["store-invoice", o.id], queryFn: () => unwrap(api.GET("/store/orders/{id}/invoice", { params: { path: { id: o.id } } })) });
   const [lines, setLines] = useState<{ description: string; amount: string }[]>();
   const [due, setDue] = useState<string>();
+  const [mv, setMv] = useState({ package_id: "", cycle: "", price: "" }); // ADR-0236: a new hosting order
+  const isNew = o.kind === "new";
+  const prices = useQuery({ queryKey: ["billing-prices"], enabled: isNew, queryFn: () => unwrap(api.GET("/billing/prices")), retry: false });
   const editable = o.kind === "manual" || o.kind === "renewal";
   const save = useMutation({
     mutationFn: () => {
-      const body: { lines?: Line[]; due_at?: string } = {};
+      const body: { lines?: Line[]; due_at?: string; package_id?: string; cycle?: string; price_minor?: number } = {};
+      if (mv.package_id) body.package_id = mv.package_id;
+      if (mv.cycle) body.cycle = mv.cycle;
+      if (mv.price) body.price_minor = Math.round(parseFloat(mv.price) * 100);
       if (lines) body.lines = lines.filter((l) => l.description.trim()).map((l) => ({ description: l.description, amount_minor: Math.round(parseFloat(l.amount || "0") * 100) }));
       if (due) body.due_at = new Date(due + "T12:00:00Z").toISOString();
       return unwrap(api.POST("/billing/orders/{id}/edit", { params: { path: { id: o.id } }, body }));
@@ -81,11 +88,31 @@ export function EditInvoiceForm({ order: o, onDone }: { order: Order; onDone: ()
         </div>
       ))}
       {editable && shown.length < 50 && <Button type="button" variant="ghost" onClick={() => setLines([...shown, { description: "", amount: "" }])}>{t("invoiceEdit.addLine")}</Button>}
+      {isNew && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{t("orderEdit.package")}
+            <select className="mt-1 block rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={mv.package_id} onChange={(e) => setMv({ ...mv, package_id: e.target.value })}>
+              <option value="">{t("orderEdit.keep", { now: inv.data.package })}</option>
+              {prices.data?.items.filter((p) => p.currency.toLowerCase() === o.currency.toLowerCase()).map((p) => <option key={p.package_id} value={p.package_id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t("orderEdit.cycle")}
+            <select className="mt-1 block rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={mv.cycle} onChange={(e) => setMv({ ...mv, cycle: e.target.value })}>
+              <option value="">{t("orderEdit.keep", { now: inv.data.cycle ? t(`billing.cycles.${inv.data.cycle}`) : "-" })}</option>
+              {RECURRING.map((c) => <option key={c} value={c}>{t(`billing.cycles.${c}`)}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t("orderEdit.price", { cur: o.currency.toUpperCase() })}
+            <Input className="mt-1 w-28" inputMode="decimal" placeholder={t("orderEdit.fromStore")} value={mv.price} onChange={(e) => setMv({ ...mv, price: e.target.value })} />
+          </label>
+          <p className="w-full text-xs text-slate-500">{t("orderEdit.help")}</p>
+        </div>
+      )}
       <label className="block text-sm">{t("invoiceEdit.dueAt")}
         <Input className="mt-1 w-44" type="date" value={due ?? inv.data.due_at?.slice(0, 10) ?? ""} onChange={(e) => setDue(e.target.value)} />
       </label>
       <ErrorAlert error={save.error} />
-      <Button type="submit" disabled={save.isPending || (!lines && !due)}>{t("billing.save")}</Button>
+      <Button type="submit" disabled={save.isPending || (!lines && !due && !mv.package_id && !mv.cycle && !mv.price)}>{t("billing.save")}</Button>
     </form>
   );
 }

@@ -2673,7 +2673,7 @@ export interface paths {
         put?: never;
         /**
          * Change an unpaid invoice
-         * @description ADR-0216. lines (manual and renewal invoices) are priced again with the invoice's discount and the buyer's tax; due_at (any unpaid invoice) starts the reminders again. Left out: unchanged. 409 not_awaiting_payment, not_editable.
+         * @description ADR-0216. lines (manual and renewal invoices) are priced again with the invoice's discount and the buyer's tax; due_at (any unpaid invoice) starts the reminders again. Left out: unchanged. 409 not_awaiting_payment, not_editable, not_modifiable.
          */
         post: operations["editInvoice"];
         delete?: never;
@@ -19603,6 +19603,15 @@ export interface operations {
                     }[];
                     /** Format: date-time */
                     due_at?: string;
+                    /** @description ADR-0236. A new hosting order of one line: another package of the store, in the order's currency. */
+                    package_id?: string;
+                    /** @description ADR-0236. Another cycle the package is sold on. */
+                    cycle?: string;
+                    /**
+                     * Format: int64
+                     * @description ADR-0236. Its own price, which it also renews at; left out, the package's price for the cycle.
+                     */
+                    price_minor?: number;
                 };
             };
         };
