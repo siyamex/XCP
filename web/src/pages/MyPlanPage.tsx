@@ -10,7 +10,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
 import { MyCardCard, MyDataCard } from "./BillingCatalogue";
-import { MyAddressesCard } from "./CustomersCards";
+import { MyAddressesCard, MyDownloadsCard } from "./CustomersCards";
 
 /** The end of a store address for the store that bills the customer: a reseller's (ADR-0182) or "" for the admins'. */
 function useStoreTail() {
@@ -74,6 +74,7 @@ export function MyPlanPage() {
       {s && !store && <AddonsCard />}
       {(s || receipts.length > 0) && <ProfileCard />}
       {(s || receipts.length > 0) && <MyAddressesCard />}
+      <MyDownloadsCard />
       {!store && <MyDomainsCard />}
       {!store && <AffiliateCard />}
       <MailPrefsCard />

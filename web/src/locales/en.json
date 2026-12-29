@@ -2588,6 +2588,21 @@
     "default": "Built in: {{spec}}",
     "reset": "Use built-in"
   },
+  "downloads": {
+    "title": "Downloads",
+    "help": "Files for your customers, such as guides, installers or licensed software. Each is offered to every customer, to those on one package, or to those with an add-on. Up to 25 MB each.",
+    "everyone": "Every customer",
+    "onPackage": "Customers on {{name}}",
+    "withAddon": "Customers with {{name}}",
+    "confirmDelete": "Stop offering {{title}}? Customers can no longer download it.",
+    "fileTitle": "Title",
+    "file": "File",
+    "description": "Description",
+    "who": "Who may download it",
+    "add": "Upload",
+    "uploading": "Uploading…",
+    "mine": "Downloads"
+  },
   "billingMail": {
     "textsTitle": "Email texts",
     "textsHelp": "Write the store's emails in your own words. Leave a kind empty to send the built-in text. {{body}} is the built-in text, so you can add a greeting and a signature around it.",

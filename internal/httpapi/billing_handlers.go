@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -1108,4 +1109,57 @@ func (s *Server) putMyAddresses(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": l})
 	return nil
+}
+
+func (s *Server) listDownloads(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.Downloads(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+// addDownload takes the file as the raw body and what describes it in the query (ADR-0234).
+func (s *Server) addDownload(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+	d, err := s.Billing.AddDownload(r.Context(), client(r), principal(r), billing.DownloadInput{
+		Title: q.Get("title"), Description: q.Get("description"), FileName: q.Get("file_name"), PackageID: q.Get("package_id"), AddonID: q.Get("addon_id"),
+	}, http.MaxBytesReader(w, r.Body, billing.MaxDownload+1))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, d)
+	return nil
+}
+
+func (s *Server) deleteDownload(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteDownload(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) myDownloads(w http.ResponseWriter, r *http.Request) error {
+	l, err := s.Billing.MyDownloads(r.Context(), principal(r))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": l})
+	return nil
+}
+
+func (s *Server) myDownload(w http.ResponseWriter, r *http.Request) error {
+	name, data, err := s.Billing.MyDownload(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	_, err = w.Write(data) //nolint:gosec // G705: sent as an octet-stream attachment with nosniff, not rendered
+	return err
 }

@@ -3104,6 +3104,66 @@ paths:
         "200": { description: Saved., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } } } } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /billing/downloads:
+    get:
+      tags: [server]
+      summary: The store's downloads
+      description: "ADR-0234. Files the store offers its customers."
+      operationId: listDownloads
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The files., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Download" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Offer a file to customers
+      description: "The body is the file itself, up to 25 MiB. package_id limits it to customers on that package; addon_id (admins' store) to customers with that add-on active."
+      operationId: addDownload
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: title, in: query, required: true, schema: { type: string, maxLength: 100 } }
+        - { name: file_name, in: query, required: true, schema: { type: string } }
+        - { name: description, in: query, schema: { type: string, maxLength: 1000 } }
+        - { name: package_id, in: query, schema: { type: string } }
+        - { name: addon_id, in: query, schema: { type: string } }
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        "201": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/Download" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+  /billing/downloads/{id}:
+    delete:
+      tags: [server]
+      summary: Stop offering a file
+      operationId: deleteDownload
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /me/billing/downloads:
+    get:
+      tags: [server]
+      summary: The files I may download
+      operationId: myDownloads
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The files., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Download" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /me/billing/downloads/{id}:
+    get:
+      tags: [server]
+      summary: Download a file
+      operationId: myDownload
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /billing/deliveries:
     get:
       tags: [server]
@@ -12455,6 +12515,18 @@ components:
             properties: { name: { type: string }, url: { type: string }, tlds: { type: array, items: { type: string } }, secret_set: { type: boolean } }
         currencies: { $ref: "#/components/schemas/StoreCurrencies" }
         customer_fields: { type: array, maxItems: 10, description: "ADR-0231. Fields of the store's own kept about each customer.", items: { type: object, additionalProperties: false, required: [id, label], properties: { id: { type: string, pattern: "^[a-z0-9_]{1,30}$" }, label: { type: string, maxLength: 60 } } } }
+    Download:
+      type: object
+      required: [id, title, description, file_name, size, package_id, addon_id, created_at]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        file_name: { type: string }
+        size: { type: integer, format: int64 }
+        package_id: { type: string }
+        addon_id: { type: string }
+        created_at: { type: string, format: date-time }
     CustomerGroup:
       type: object
       required: [name, discount_bp]
