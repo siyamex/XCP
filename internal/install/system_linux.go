@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/siyamex/XCP/internal/agent"
@@ -48,6 +49,7 @@ func NewLinuxSystem() (*LinuxSystem, error) {
 	if err != nil {
 		return nil, err
 	}
+	syscall.Umask(0o022) // a stricter one of the root shell would hide phpMyAdmin, webmail and wp from Apache and the accounts
 	return &LinuxSystem{run: r, rhel: isRHEL()}, nil
 }
 
