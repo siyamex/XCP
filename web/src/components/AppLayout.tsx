@@ -11,17 +11,17 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../api/client";
 import { usePrefs, useSavePrefs } from "../lib/prefs";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
-import { allTools, matches, navText, toolGroups } from "../nav/tools";
+import { allTools, currentPage, matches, navText, pageGroups } from "../nav/tools";
 import { ToolIcon } from "./ToolIcon";
 import { Button, Spinner } from "./ui";
 
-/** After navigating to page#card, scroll to the card once it is on the page and mark it briefly. */
+/** After navigating to page#card, scroll to the card once it is on the page and mark it briefly. A #tab only opens the tab. */
 function useScrollToHash(path: string, hash: string) {
   useEffect(() => {
     if (!hash) return;
     let tries = 0;
     const timer = window.setInterval(() => {
-      const el = document.getElementById(hash);
+      const el = document.getElementById(`tab-${hash}`) ? null : document.getElementById(hash);
       if (!el && ++tries < 30) return;
       window.clearInterval(timer);
       if (!el) return;
@@ -56,7 +56,9 @@ export function AppLayout() {
   useEffect(() => setMenuOpen(false), [path, hash]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      const el = e.target as HTMLElement;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable || !!el.closest?.(".xterm, .cm-editor");
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing)) {
         e.preventDefault();
         setPalette(true);
       }
@@ -90,23 +92,14 @@ export function AppLayout() {
           className="absolute -right-3.5 top-7 hidden h-7 w-7 items-center justify-center rounded-full bg-nav text-white ring-4 ring-white hover:bg-slate-700 md:flex dark:ring-slate-900">
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <button type="button" onClick={() => setPalette(true)}
-          className="mx-4 mb-4 flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-left text-sm text-slate-400 ring-1 ring-white/10 hover:bg-white/10">
-          <Search className="h-4 w-4 text-sky-300" /><span className="flex-1">{t("tools.searchPages")}</span>
-          <kbd className="rounded-md bg-white/10 px-1.5 text-[11px]">Ctrl K</kbd>
-        </button>
-        <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} features={me.data.features} path={path} hash={hash} />
-        <div className="m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+        <SideNav role={me.data.role} permissions={me.data.sub_user ? me.data.permissions ?? [] : me.data.staff_areas} staff={!!me.data.staff_areas} features={me.data.features} path={path} />
+        <Link to="/account/security" title={t("tools.myAccount")} className="m-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10 hover:bg-white/10">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-sky-300 to-blue-500 text-sm font-semibold uppercase text-white ring-2 ring-white/20">{me.data.username.slice(0, 1)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-white">{me.data.username}</span>
-            <span className="block truncate text-xs text-slate-400">{t(`role.${me.data.role}`)}</span>
+            <span className="block truncate text-xs text-slate-400">{t("tools.myAccount")}</span>
           </span>
-          <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending} title={t("topbar.logout")} aria-label={t("topbar.logout")}
-            className="rounded-full p-2 text-rose-300 hover:bg-white/10 disabled:opacity-50">
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
+        </Link>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -153,15 +146,16 @@ export function AppLayout() {
   );
 }
 
-/** The sidebar: home, then each section of tools; the section of the current page is open. */
-function SideNav({ role, permissions, staff, features, path, hash }: { role: string; permissions?: string[]; staff: boolean; features?: string[]; path: string; hash: string }) {
+/** The sidebar: home, then each section with its pages; the section of the current page is open. */
+function SideNav({ role, permissions, staff, features, path }: { role: string; permissions?: string[]; staff: boolean; features?: string[]; path: string }) {
   const { t } = useTranslation();
-  const groups = toolGroups(role, permissions, staff, features);
+  const groups = pageGroups(role, permissions, staff, features);
+  const page = currentPage(groups.flatMap((g) => g.pages.map((p) => p.to)), path);
   const branding = useBranding().data;
   const links = branding?.links ?? [];
   const plugins = useQuery({ queryKey: ["my-plugins"], queryFn: () => unwrap(api.GET("/me/plugins")), staleTime: 60_000, retry: false }).data?.items ?? [];
   const help = branding?.help_url ? `${branding.help_url}/${path.replace(/^\/+|\/+$/g, "").replace(/\//g, "-") || "index"}` : "";
-  const current = groups.find((g) => g.tools.some((x) => x.to === path))?.key;
+  const current = groups.find((g) => g.pages.some((x) => x.to === page))?.key;
   const [open, setOpen] = useState<string[]>(current ? [current] : []);
   useEffect(() => {
     if (current) setOpen((o) => (o.includes(current) ? o : [...o, current]));
@@ -174,6 +168,16 @@ function SideNav({ role, permissions, staff, features, path, hash }: { role: str
       </Link>
       {groups.map((g) => {
         const isOpen = open.includes(g.key);
+        // A section with one page is that page.
+        if (g.pages.length === 1) {
+          const p = g.pages[0]!;
+          return (
+            <Link key={g.key} to={p.to} aria-current={p.to === page ? "page" : undefined}
+              className={cn("flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium hover:bg-white/5", p.to === page ? "bg-white/10 text-white" : "text-slate-300")}>
+              <ToolIcon icon={g.icon} color={g.color} size="sm" onNav />{t(`tools.groups.${g.key}`)}
+            </Link>
+          );
+        }
         return (
           <div key={g.key}>
             <button type="button" onClick={() => setOpen(isOpen ? open.filter((x) => x !== g.key) : [...open, g.key])} aria-expanded={isOpen}
@@ -184,15 +188,12 @@ function SideNav({ role, permissions, staff, features, path, hash }: { role: str
             </button>
             {isOpen && (
               <div className="mb-1 ml-6 mt-1 space-y-0.5 border-l border-white/10 pl-3">
-                {g.tools.map((x) => {
-                  const active = x.to === path && (x.hash ?? "") === hash;
-                  return (
-                    <Link key={x.key + (x.hash ?? "")} to={x.to} hash={x.hash}
-                      className={cn("flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white", active && "bg-white/10 font-medium text-white")}>
-                      <x.icon className={cn("h-4 w-4 shrink-0", navText[x.color])} strokeWidth={1.9} />{t(`tools.items.${x.key}`)}
-                    </Link>
-                  );
-                })}
+                {g.pages.map((x) => (
+                  <Link key={x.to} to={x.to} aria-current={x.to === page ? "page" : undefined}
+                    className={cn("flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] text-slate-400 hover:bg-white/5 hover:text-white", x.to === page && "bg-white/10 font-medium text-white")}>
+                    <x.icon className={cn("h-4 w-4 shrink-0", navText[x.color])} strokeWidth={1.9} />{t(`tools.items.${x.label}`)}
+                  </Link>
+                ))}
               </div>
             )}
           </div>

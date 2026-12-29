@@ -11,5 +11,6 @@ export function ErrorAlert({ error }: { error: unknown }) {
   const text = fieldErr
     ? `${fieldErr.field}: ${fieldErr.message}`
     : t(`errors.${errorKey(error)}`, { defaultValue: error instanceof ApiError ? error.message : t("errors.unknown") });
-  return <Alert>{text}</Alert>;
+  // Something the plan or login does not have is not a fault.
+  return <Alert kind={errorKey(error) === "forbidden" ? "info" : "error"}>{text}</Alert>;
 }

@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { fmtDateTime } from "../lib/format";
@@ -28,6 +29,10 @@ export function ZonesPage() {
   const me = useMe();
   const [search, setSearch] = useState("");
   const isAdmin = me.data?.role === "admin";
+  const own = useQuery({ queryKey: ["zones", "", ""], queryFn: () => unwrap(api.GET("/dns/zones", { params: { query: {} } })), retry: false, enabled: me.data?.role === "user" });
+  if (me.isPending || own.isLoading) return <Spinner />;
+  const only = own.data?.items.length === 1 ? own.data.items[0] : undefined;
+  if (only) return <ZoneEditor zoneId={only.id} />; // an owner with one zone needs no list
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,9 +78,13 @@ export function ZoneList({ accountId, search = "" }: { accountId?: string; searc
 
 /** The zone editor (USR-DNS-01..03). */
 export function ZonePage() {
+  const { zoneId = "" } = useParams({ strict: false }) as { zoneId?: string };
+  return <ZoneEditor key={zoneId} zoneId={zoneId} back />;
+}
+
+function ZoneEditor({ zoneId, back }: { zoneId: string; back?: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { zoneId = "" } = useParams({ strict: false }) as { zoneId?: string };
   const [jobId, setJobId] = useState<string>();
   const [editing, setEditing] = useState<DNSRecord>();
   const [saves, setSaves] = useState(0); // a new form after each saved change
@@ -95,13 +104,14 @@ export function ZonePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{z.display_name}</h1>
-        <Link to="/dns"><Button variant="secondary">{t("common.back")}</Button></Link>
+        <h1 className="text-2xl font-bold">{t("dns.zoneOf", { domain: z.display_name })}</h1>
+        {back && <Link to="/dns"><Button variant="secondary">{t("common.back")}</Button></Link>}
       </div>
       <JobNotice jobId={jobId} onDone={refresh} />
       {!z.serving && <Alert>{t("dns.notServing")}</Alert>}
       <Alert kind="info">{t("dns.nameserversHint", { names: (z.nameservers ?? []).join(", ") })}</Alert>
-      <DNSCheckCard zoneId={zoneId} />
+      <Tabs tabs={[
+        { id: "records", label: t("tabs.records"), content: <>
       <ErrorAlert error={remove.error} />
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle>{t("dns.records")}</CardTitle></div>
@@ -127,10 +137,12 @@ export function ZonePage() {
         </table>
       </Card>
       <RecordForm key={editing?.id ?? `new-${saves}`} zone={z} record={editing} onStarted={started} onCancel={() => setEditing(undefined)} />
-      <MailRoutingCard zone={z} onSaved={refresh} />
-      <DNSSECCard zone={z} />
-      <ZoneFileCard zone={z} onStarted={started} />
-      <ResetCard zone={z} onStarted={started} />
+        </> },
+        { id: "check", label: t("tabs.dnsCheck"), content: <><DNSCheckCard zoneId={zoneId} /></> },
+        { id: "routing", label: t("tabs.mailRouting"), content: <><MailRoutingCard zone={z} onSaved={refresh} /></> },
+        { id: "dnssec", label: t("tabs.dnssec"), content: <><DNSSECCard zone={z} /></> },
+        { id: "file", label: t("tabs.zoneFile"), content: <><ZoneFileCard zone={z} onStarted={started} /><ResetCard zone={z} onStarted={started} /></> },
+      ]} />
     </div>
   );
 }
@@ -434,6 +446,7 @@ export function DnsSettingsPage() {
   const v = current.data!;
   const setTpl = (i: number, k: "name" | "type" | "content", val: string) =>
     setForm({ ...form, template: form.template.map((r, j) => (j === i ? { ...r, [k]: val } : r)) });
+  const saveButton = <Button type="submit" disabled={save.isPending}>{t("dns.settings.save")}</Button>;
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-6">
@@ -444,6 +457,8 @@ export function DnsSettingsPage() {
       <ErrorAlert error={save.error} />
       {save.isSuccess && <Alert kind="success">{t("dns.settings.saved", { count: save.data.zones_queued })}</Alert>}
 
+      <Tabs tabs={[
+        { id: "nameservers", label: t("tabs.nameservers"), content: <>
       <Card className="space-y-4">
         <CardTitle>{t("dns.settings.nameservers")}</CardTitle>
         <p className="text-sm text-slate-500">{t("dns.settings.nameserversHelp")}</p>
@@ -476,7 +491,9 @@ export function DnsSettingsPage() {
           <Field id="ttl" label={t("dns.settings.ttl")}><Input id="ttl" type="number" min={60} max={604800} value={form.ttl} onChange={(e) => setForm({ ...form, ttl: Number(e.target.value) })} /></Field>
         </div>
       </Card>
-
+          {saveButton}
+        </> },
+        { id: "template", label: t("tabs.dnsTemplate"), content: <>
       <Card className="space-y-3">
         <CardTitle>{t("dns.settings.template")}</CardTitle>
         <p className="text-sm text-slate-500">{t("dns.settings.templateHelp")}</p>
@@ -492,11 +509,11 @@ export function DnsSettingsPage() {
         ))}
         <Button type="button" variant="ghost" onClick={() => setForm({ ...form, template: [...form.template, { name: "", type: "A", content: "" }] })}>{t("dns.settings.addTemplateRecord")}</Button>
       </Card>
-      <Button type="submit" disabled={save.isPending}>{t("dns.settings.save")}</Button>
-      <SyncCheck />
-      <BulkTtl />
-      <BulkMailRouting />
-      <Orphans />
+          {saveButton}
+        </> },
+        { id: "sync", label: t("tabs.dnsSync"), content: <><SyncCheck /><Orphans /></> },
+        { id: "bulk", label: t("tabs.bulk"), content: <><BulkTtl /><BulkMailRouting /></> },
+      ]} />
     </form>
   );
 }

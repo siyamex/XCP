@@ -50,7 +50,7 @@ import { DnsProvidersPage } from "./pages/DnsProvidersPage";
 import { DbServersPage } from "./pages/DbServersPage";
 import { NodesPage } from "./pages/NodesPage";
 import { PluginFramePage } from "./pages/PluginFramePage";
-import { PluginsPage } from "./pages/PluginsPage";
+import { MarketplacePage } from "./pages/PluginsPage";
 import { SsoPage } from "./pages/SsoPage";
 import { StaffPage } from "./pages/StaffPage";
 import { SupportRedeemPage } from "./pages/SupportRedeemPage";
@@ -89,7 +89,7 @@ const zonesRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns", c
 const dnsClusterRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns/cluster", component: DnsClusterPage });
 const dbServersRoute = createRoute({ getParentRoute: () => appRoute, path: "/db-servers", component: DbServersPage });
 const nodesRoute = createRoute({ getParentRoute: () => appRoute, path: "/nodes", component: NodesPage });
-const pluginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/plugins", component: PluginsPage });
+const pluginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/plugins", component: MarketplacePage });
 const pluginFrameRoute = createRoute({ getParentRoute: () => appRoute, path: "/plugin/$pluginId/$index", component: PluginFramePage });
 const dnsProvidersRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns/providers", component: DnsProvidersPage });
 const dnsSettingsRoute = createRoute({ getParentRoute: () => appRoute, path: "/dns/settings", component: DnsSettingsPage });

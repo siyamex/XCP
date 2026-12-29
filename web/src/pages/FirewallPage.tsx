@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDateTime } from "../lib/format";
 
@@ -40,8 +41,10 @@ export function FirewallPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("firewall.title")}</h1>
-      <ConfigCard o={q.data} />
-      <BansCard o={q.data} />
+      <Tabs tabs={[
+        { id: "rules", label: t("tabs.firewallRules"), cards: ["countries", "smtp"], content: <><ConfigCard o={q.data} /></> },
+        { id: "bans", label: t("tabs.bans"), content: <><BansCard o={q.data} /></> },
+      ]} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { SslStorageCard, TLSCard } from "./SslStorage";
@@ -43,12 +44,12 @@ export function SslPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("ssl.title")}</h1>
-      {me.data?.role === "admin" ? <>
-        <SettingsCard />
-        <TLSCard />
-        <SslStorageCard />
-        <CertificateList />
-      </> : me.data?.account_id ? <AccountSSL accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {me.data?.role === "admin" ? <Tabs tabs={[
+        { id: "certificates", label: t("tabs.certificates"), content: <><CertificateList /></> },
+        { id: "auto", label: t("tabs.autossl"), content: <><SettingsCard /></> },
+        { id: "tls", label: t("tabs.tls"), content: <><TLSCard /></> },
+        { id: "storage", label: t("tabs.sslStorage"), content: <><SslStorageCard /></> },
+      ]} /> : me.data?.account_id ? <AccountSSL accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

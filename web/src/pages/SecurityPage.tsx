@@ -7,6 +7,7 @@ import { errorKey, useMe } from "../auth";
 import { PasskeysCard } from "./PasskeysCard";
 import { LinkedAccountsCard } from "../components/AccountSwitcher";
 import { TokensCard } from "./TokensCard";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input } from "../components/ui";
 import { PreferencesCard } from "./PreferencesCard";
 import { fmtDateTime } from "../lib/format";
@@ -232,22 +233,20 @@ export function SecurityPage() {
   const { t } = useTranslation();
   const { data: me } = useMe();
   if (!me) return null;
+  const twofa = { id: "twofa", label: t("tabs.twofa"), cards: ["passkeys"], content: <><TwoFactor enabled={me.totp_enabled} /><PasskeysCard /></> };
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("security.title")}</h1>
       {me.mfa_enrollment_required && !me.must_change_password && <Alert kind="info">{t("security.mfaRequired")}</Alert>}
-      <ChangePassword forced={me.must_change_password} />
-      {!me.must_change_password && (
-        <>
-          <PreferencesCard />
-          <EmailCard />
-          {me.role === "user" && !me.sub_user && <LinkedAccountsCard />}
-          <TwoFactor enabled={me.totp_enabled} />
-          <PasskeysCard />
-          {!me.mfa_enrollment_required && <Sessions />}
-          {!me.mfa_enrollment_required && <TokensCard />}
-        </>
-      )}
+      {me.must_change_password ? <ChangePassword forced /> : <Tabs tabs={[
+        ...(me.mfa_enrollment_required ? [twofa] : []),
+        { id: "password", label: t("tabs.myProfile"), cards: ["preferences"], content: <><ChangePassword forced={false} /><EmailCard /><PreferencesCard />{me.role === "user" && !me.sub_user && <LinkedAccountsCard />}</> },
+        ...(me.mfa_enrollment_required ? [] : [
+          twofa,
+          { id: "sessions", label: t("tabs.sessions"), content: <><Sessions /></> },
+          { id: "tokens", label: t("tabs.apiTokens"), content: <><TokensCard /></> },
+        ]),
+      ]} />}
     </div>
   );
 }

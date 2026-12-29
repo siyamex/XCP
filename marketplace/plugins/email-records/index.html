@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Email record maker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="xcp-sdk.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <h1>Email record maker</h1>
+  <p>Fill this in, then copy the two records to your domain's DNS page in the panel.</p>
+  <form id="f">
+    <label>Your domain <input id="domain" placeholder="example.com"></label>
+    <fieldset>
+      <legend>Who sends mail for this domain?</legend>
+      <label><input type="checkbox" id="here" checked> This server</label>
+      <label><input type="checkbox" value="_spf.google.com"> Google Workspace</label>
+      <label><input type="checkbox" value="spf.protection.outlook.com"> Microsoft 365</label>
+      <label><input type="checkbox" value="amazonses.com"> Amazon SES</label>
+      <label><input type="checkbox" value="mailgun.org"> Mailgun</label>
+      <label><input type="checkbox" value="sendgrid.net"> SendGrid</label>
+    </fieldset>
+    <label>Mail from anyone else should be
+      <select id="policy">
+        <option value="none">delivered, just tell me about it (start here)</option>
+        <option value="quarantine">put in the spam folder</option>
+        <option value="reject">refused</option>
+      </select>
+    </label>
+    <label>Send reports to (optional) <input id="reports" type="email" placeholder="you@example.com"></label>
+  </form>
+  <div id="out"></div>
+</body>
+</html>

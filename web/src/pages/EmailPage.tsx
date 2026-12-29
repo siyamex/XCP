@@ -15,6 +15,7 @@ import { MailStatsCard } from "./MailStatsCard";
 import { MailTraceCard } from "./MailTraceCard";
 import { FiltersCard } from "./FiltersCard";
 import { SpamCard } from "./SpamCard";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { AntivirusStatus } from "./AntivirusStatus";
@@ -42,8 +43,13 @@ export function EmailPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("email.title")}</h1>
-      {me.data?.role === "admin" ? <><SettingsCard /><HoldsCard /><DeliverabilityAllCard /><RepairAllCard /><MailQueueCard /><MailPermissionsCard /><MailStatsCard /><MailTraceCard /><DeliveriesCard /></>
-        : me.data?.account_id ? <><AccountMail accountId={me.data.account_id} /><CalendarCard accountId={me.data.account_id} /><ListsCard accountId={me.data.account_id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {me.data?.role === "admin" ? <Tabs tabs={[
+        { id: "queue", label: t("tabs.mailQueue"), cards: ["holds"], content: <><MailQueueCard /><HoldsCard /></> },
+        { id: "deliveries", label: t("tabs.mailDelivery"), cards: ["mail-stats", "mail-trace"], content: <><MailStatsCard /><MailTraceCard /><DeliveriesCard /></> },
+        { id: "health", label: t("tabs.mailHealth"), cards: ["mail-permissions"], content: <><DeliverabilityAllCard /><RepairAllCard /><MailPermissionsCard /></> },
+        { id: "mail-settings", label: t("tabs.settings"), cards: ["antivirus"], content: <><SettingsCard /></> },
+      ]} />
+        : me.data?.account_id ? <AccountMail accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }
@@ -68,6 +74,7 @@ export function AccountMail({ accountId }: { accountId: string }) {
   if (!overview.data) return <ErrorAlert error={overview.error} />;
   const o = overview.data;
   const own = o.domains.filter((d) => !d.alias_of);
+  const boxes = o.mailboxes.map((m) => ({ id: m.id, address: m.address }));
   return (
     <div className="space-y-6">
       <JobNotice jobId={jobId} onDone={refresh} />
@@ -78,17 +85,21 @@ export function AccountMail({ accountId }: { accountId: string }) {
           {o.send_held > 0 && <> {t("email.sendHeld", { count: o.send_held })}</>}
         </Alert>
       )}
-      <Mailboxes accountId={accountId} o={o} domains={own} onStarted={started} />
-      <Forwarders accountId={accountId} o={o} domains={own} onStarted={started} />
-      <MailImportCard accountId={accountId} onStarted={started} />
-      {o.mailboxes.length > 0 && <SpamCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
-      {o.mailboxes.length > 0 && <FiltersCard mailboxes={o.mailboxes.map((m) => ({ id: m.id, address: m.address }))} onStarted={started} />}
-      <Card className="space-y-4">
-        <CardTitle id="mail-domains" className="scroll-mt-24">{t("email.domains")}</CardTitle>
-        {o.domains.map((d) => <DomainMail key={d.id} d={d} onStarted={started} />)}
-      </Card>
-      <DeliveriesCard accountId={accountId} />
-      <ClientSettings server={o.server} />
+      <Tabs tabs={[
+        { id: "mailboxes", label: t("tabs.mailboxes"), content: <><Mailboxes accountId={accountId} o={o} domains={own} onStarted={started} /></> },
+        { id: "forwarders", label: t("tabs.forwarders"), content: <><Forwarders accountId={accountId} o={o} domains={own} onStarted={started} /></> },
+        { id: "clients", label: t("tabs.mailApps"), content: <><ClientSettings server={o.server} /></> },
+        { id: "spam", label: t("tabs.mailSpam"), cards: ["filters"], content: <>{boxes.length > 0 ? <><SpamCard mailboxes={boxes} onStarted={started} /><FiltersCard mailboxes={boxes} onStarted={started} /></> : <Alert kind="info">{t("email.needMailbox")}</Alert>}</> },
+        { id: "calendar", label: t("tabs.mailCalendar"), cards: ["lists"], content: <><CalendarCard accountId={accountId} /><ListsCard accountId={accountId} /></> },
+        { id: "deliveries", label: t("tabs.mailDelivery"), cards: ["mail-domains"], content: <>
+          <DeliveriesCard accountId={accountId} />
+          <Card className="space-y-4">
+            <CardTitle id="mail-domains" className="scroll-mt-24">{t("email.domains")}</CardTitle>
+            {o.domains.map((d) => <DomainMail key={d.id} d={d} onStarted={started} />)}
+          </Card>
+        </> },
+        { id: "import", label: t("tabs.import"), content: <><MailImportCard accountId={accountId} onStarted={started} /></> },
+      ]} />
     </div>
   );
 }

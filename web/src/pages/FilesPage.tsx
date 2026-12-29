@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { TrashPanel } from "./TrashPanel";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { fmtDateTime } from "../lib/format";
@@ -40,7 +41,10 @@ export function FilesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("files.title")}</h1>
-      {me.data?.account_id ? <><FileManager accountId={me.data.account_id} /><WebDiskCard accountId={me.data.account_id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {me.data?.account_id ? <Tabs tabs={[
+        { id: "files", label: t("tabs.files"), content: <><FileManager accountId={me.data.account_id} /></> },
+        { id: "webdisk", label: t("tabs.webDisk"), content: <><WebDiskCard accountId={me.data.account_id} /></> },
+      ]} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

@@ -1,0 +1,8 @@
+{
+  "id": "email-records",
+  "name": "Email record maker",
+  "version": "1.0.0",
+  "description": "Answers a few questions and writes the SPF and DMARC records that keep your mail out of spam folders.",
+  "author": "XCP",
+  "entries": [{ "label": "Email record maker", "path": "index.html", "roles": ["admin", "reseller", "user"] }]
+}

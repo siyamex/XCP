@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { AnnouncementsCard } from "./AnnouncementsCard";
 import { JobNotice } from "../components/JobNotice";
@@ -19,12 +20,12 @@ export function MessagesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("messages.title")}</h1>
-      {q.isPending && <Spinner />}
-      {q.isError && <ErrorAlert error={q.error} />}
-      {q.data && <Welcome initial={q.data} />}
-      <AnnouncementsCard />
-      <Notices />
-      <Broadcast variables={q.data?.variables ?? []} />
+      <Tabs tabs={[
+        { id: "announcements", label: t("tabs.announcements"), content: <><AnnouncementsCard /></> },
+        { id: "broadcast", label: t("tabs.broadcast"), content: <><Broadcast variables={q.data?.variables ?? []} /></> },
+        { id: "welcome", label: t("tabs.welcome"), content: <>{q.isPending && <Spinner />}<ErrorAlert error={q.error} />{q.data && <Welcome initial={q.data} />}</> },
+        { id: "notices", label: t("tabs.notices"), content: <><Notices /></> },
+      ]} />
     </div>
   );
 }

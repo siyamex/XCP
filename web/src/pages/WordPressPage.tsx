@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
@@ -36,7 +37,13 @@ export function WordPressPanel({ accountId }: { accountId: string }) {
   return (
     <>
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("wordpress.intro")}</p>
-      {sites.data.items.length === 0 && <p className="text-sm text-slate-500">{t("wordpress.none")}</p>}
+      {sites.data.items.length === 0 && (
+        <Card className="space-y-4 py-10 text-center">
+          <p className="font-medium">{t("wordpress.none")}</p>
+          <p className="text-sm text-slate-500">{t("wordpress.noneHelp")}</p>
+          <Link to="/installer" hash="wordpress"><Button>{t("wordpress.installNow")}</Button></Link>
+        </Card>
+      )}
       {sites.data.items.map((s) => (
         <Card key={s.folder} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

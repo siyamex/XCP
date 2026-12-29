@@ -7,10 +7,11 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { ZoneList } from "./DnsPage";
-import { DomainsPanel } from "./DomainsPage";
+import { DomainsPanel, domainAnchors } from "./DomainsPage";
 import { usePackages } from "./PackagesPage";
 import { AccountIPsCard } from "./IpsPage";
 import { AccountSSL } from "./SslPage";
@@ -313,6 +314,7 @@ export function AccountDetailPage() {
   if (account.isPending) return <Spinner />;
   if (!account.data) return <ErrorAlert error={account.error} />;
   const a = account.data;
+  const live = a.status === "active" || a.status === "suspended";
   const error = update.error ?? suspend.error ?? unsuspend.error ?? setPw.error ?? rename.error ?? move.error ?? moveDb.error ?? demo.error ?? terminate.error;
 
   return (
@@ -325,6 +327,8 @@ export function AccountDetailPage() {
       <ErrorAlert error={error} />
       {a.status_detail && <Alert kind={a.status === "error" ? "error" : "info"}>{a.status_detail}</Alert>}
 
+      <Tabs tabs={[
+        { id: "overview", label: t("tabs.overview"), content: <>
       <Card>
         <CardTitle>{t("accounts.details")}</CardTitle>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -334,19 +338,13 @@ export function AccountDetailPage() {
           ))}
         </dl>
       </Card>
-
-      {(a.status === "active" || a.status === "suspended") && <DomainsPanel accountId={a.id} readOnly={!isAdminHere} />}
-      {isAdminHere && (a.status === "active" || a.status === "suspended") && (
-        <div className="space-y-2">
-          <h2 className="text-lg font-semibold">{t("dns.title")}</h2>
-          <ZoneList accountId={a.id} />
-        </div>
-      )}
-      {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountSSL accountId={a.id} />}
-      {isAdminHere && (a.status === "active" || a.status === "suspended") && <AccountIncludeCard accountId={a.id} />}
-
-      <UsageHistoryCard accountId={a.id} />
-
+          <UsageHistoryCard accountId={a.id} />
+          {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
+          <NoteCard id={a.id} onSaved={refresh} />
+        </> },
+        live && { id: "websites", label: t("tabs.websites"), cards: domainAnchors, content: <DomainsPanel accountId={a.id} readOnly={!isAdminHere} /> },
+        live && isAdminHere && { id: "dns", label: t("tabs.dnsSsl"), content: <><ZoneList accountId={a.id} /><AccountSSL accountId={a.id} /><AccountIncludeCard accountId={a.id} /></> },
+        { id: "manage", label: t("tabs.planLogin"), content: <>
       <Card>
         <CardTitle>{t("accounts.change")}</CardTitle>
         <form onSubmit={(e) => { e.preventDefault(); update.mutate(); }} className="grid gap-4 md:grid-cols-2">
@@ -365,7 +363,24 @@ export function AccountDetailPage() {
           <div><Button type="submit" disabled={update.isPending}>{t("accounts.saveChanges")}</Button></div>
         </form>
       </Card>
-
+      <Card>
+        <CardTitle>{t("accounts.resetPassword")}</CardTitle>
+        <form onSubmit={(e) => { e.preventDefault(); setPw.mutate(); }} className="max-w-md space-y-3">
+          <Field id="newpw" label={t("accounts.newPassword")}>
+            <Input id="newpw" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} /> {t("accounts.mustChange")}
+          </label>
+          {setPw.isSuccess && <Alert kind="success">{t("accounts.passwordSet")}</Alert>}
+          <Button type="submit" variant="secondary" disabled={setPw.isPending}>{t("accounts.resetPassword")}</Button>
+        </form>
+      </Card>
+          <SignInCard id={a.id} />
+          <AccountIPsCard accountId={a.id} />
+          <MailHoldCard id={a.id} />
+        </> },
+        { id: "danger", label: t("tabs.suspendMove"), content: <>
       <Card>
         <CardTitle>{a.status === "suspended" ? t("accounts.unsuspend") : t("accounts.suspend")}</CardTitle>
         {a.status === "suspended" ? (
@@ -381,27 +396,6 @@ export function AccountDetailPage() {
           </form>
         )}
       </Card>
-
-      <Card>
-        <CardTitle>{t("accounts.resetPassword")}</CardTitle>
-        <form onSubmit={(e) => { e.preventDefault(); setPw.mutate(); }} className="max-w-md space-y-3">
-          <Field id="newpw" label={t("accounts.newPassword")}>
-            <Input id="newpw" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={mustChange} onChange={(e) => setMustChange(e.target.checked)} /> {t("accounts.mustChange")}
-          </label>
-          {setPw.isSuccess && <Alert kind="success">{t("accounts.passwordSet")}</Alert>}
-          <Button type="submit" variant="secondary" disabled={setPw.isPending}>{t("accounts.resetPassword")}</Button>
-        </form>
-      </Card>
-
-      <SignInCard id={a.id} />
-      {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
-      <NoteCard id={a.id} onSaved={refresh} />
-      <AccountIPsCard accountId={a.id} />
-      <MailHoldCard id={a.id} />
-
       {(a.status === "active" || a.status === "suspended") && (
         <Card>
           <CardTitle>{t("accounts.rename")}</CardTitle>
@@ -416,7 +410,6 @@ export function AccountDetailPage() {
           </form>
         </Card>
       )}
-
       {(a.status === "active" || a.status === "suspended") && nodeList.data && nodeList.data.items.length > 0 && (
         <Card>
           <CardTitle>{t("accounts.moveServer")}</CardTitle>
@@ -443,7 +436,6 @@ export function AccountDetailPage() {
           </form>
         </Card>
       )}
-
       {(a.status === "active" || a.status === "suspended") && !a.node_id && dbServers.data && dbServers.data.items.length > 0 && (
         <Card>
           <CardTitle>{t("accounts.moveDb")}</CardTitle>
@@ -471,13 +463,11 @@ export function AccountDetailPage() {
           </form>
         </Card>
       )}
-
       <Card>
         <CardTitle>{t("accounts.demo")}</CardTitle>
         <p className="mb-3 max-w-2xl text-sm text-slate-500">{t("accounts.demoHelp")}</p>
         <Button variant={a.demo ? "primary" : "secondary"} disabled={demo.isPending} onClick={() => demo.mutate(!a.demo)}>{t(a.demo ? "accounts.demoOff" : "accounts.demoOn")}</Button>
       </Card>
-
       <Card className="border-red-200 dark:border-red-900">
         <CardTitle>{t("accounts.terminate")}</CardTitle>
         <p className="mb-3 text-sm">{t("accounts.terminateHelp")}</p>
@@ -490,6 +480,8 @@ export function AccountDetailPage() {
           <Button type="submit" variant="danger" disabled={confirm !== a.username || terminate.isPending}>{t("accounts.terminate")}</Button>
         </form>
       </Card>
+        </> },
+      ]} />
     </div>
   );
 }

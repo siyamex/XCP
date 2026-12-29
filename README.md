@@ -274,6 +274,7 @@ proto/          the agent's gRPC protocol
 api/            OpenAPI description and the v1 compatibility baseline
 web/            React + TypeScript + Tailwind UI
 integrations/   WHMCS and FOSSBilling server modules
+marketplace/    Plugins that come with the panel
 test/e2e/       end-to-end suites run against a real install
 docs/           plan, status and architecture decision records
 ```
@@ -293,7 +294,10 @@ Live progress, feature by feature: [docs/plan/STATUS.md](docs/plan/STATUS.md).
 ## Contributing
 
 Issues and pull requests are welcome. Please read the [plan](docs/plan/) and the [working rules](MASTER_PROMPT.md) first, keep
-changes covered by tests, and run `go test ./...` and the web build before opening a pull request. Security issues go through the
+changes covered by tests, and run `go test ./...` and the web build before opening a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
+The easiest start is a plugin for the marketplace: plain HTML and JavaScript, see the [plugin guide](docs/guides/plugins.md).
+Payment gateways, registrars and products are modules: see the [module guide](docs/guides/modules.md). Security issues go through the
 [security policy](SECURITY.md), not public issues.
 
 ## License

@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { MyDomainsCard } from "../components/Nameservers";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { money } from "./BillingPage";
@@ -46,6 +47,8 @@ export function MyPlanPage() {
       <h1 className="text-2xl font-bold">{t("myPlan.title")}</h1>
       {!s && receipts.length === 0 && invoices.length === 0 && <Alert kind="info">{t("myPlan.none")}</Alert>}
       {credit.length > 0 && <Alert kind="info">{t("myPlan.credit", { amount: credit.map((c) => money(c.amount_minor, c.currency)).join(" · ") })}</Alert>}
+      <Tabs tabs={[
+        { id: "plan", label: t("tabs.myPlan"), content: <>
       {invoices.length > 0 && <OpenInvoices invoices={invoices} credit={credit} />}
       <MyQuotesCard />
       <Card className="flex flex-wrap items-center gap-3">
@@ -73,14 +76,8 @@ export function MyPlanPage() {
         </Card>
       )}
       {s && !store && <AddonsCard />}
-      {(s || receipts.length > 0) && <ProfileCard />}
-      {(s || receipts.length > 0) && <MyAddressesCard />}
-      <MyDownloadsCard />
-      {!store && <MyDomainsCard />}
-      {!store && <AffiliateCard />}
-      <MailPrefsCard />
-      {s && <MyCardCard />}
-      {(s || receipts.length > 0) && <MyDataCard />}
+        </> },
+        { id: "receipts", label: t("tabs.receipts"), content: <>
       {receipts.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-4"><CardTitle>{t("myPlan.receipts")}</CardTitle></div>
@@ -102,6 +99,11 @@ export function MyPlanPage() {
           </table>
         </Card>
       )}
+          {receipts.length === 0 && <p className="text-sm text-slate-500">{t("myPlan.noReceipts")}</p>}
+        </> },
+        { id: "extras", label: t("tabs.domainsDownloads"), content: <><MyDownloadsCard />{!store && <MyDomainsCard />}{!store && <AffiliateCard />}</> },
+        { id: "details", label: t("tabs.myDetails"), content: <>{(s || receipts.length > 0) && <><ProfileCard /><MyAddressesCard /></>}<MailPrefsCard />{s && <MyCardCard />}{(s || receipts.length > 0) && <MyDataCard />}</> },
+      ]} />
     </div>
   );
 }

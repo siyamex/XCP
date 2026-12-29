@@ -1,0 +1,8 @@
+:root { color-scheme: light; --bg: #fff; --fg: #0f172a; --soft: #64748b; --line: #cbd5e1; }
+[data-theme="dark"] { color-scheme: dark; --bg: #0f172a; --fg: #e2e8f0; --soft: #94a3b8; --line: #334155; }
+body { margin: 0 auto; max-width: 46rem; padding: 1.5rem; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1rem; margin: 1.5rem 0 0; } p { color: var(--soft); margin: .4rem 0 1rem; }
+label { display: block; margin: .6rem 0; } fieldset { border: 1px solid var(--line); border-radius: .75rem; }
+input:not([type=checkbox]), select, textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .25rem; padding: .5rem .75rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: .6rem; }
+select option { color: #0f172a; background: #fff; }
+textarea { font-family: ui-monospace, monospace; font-size: 13px; }

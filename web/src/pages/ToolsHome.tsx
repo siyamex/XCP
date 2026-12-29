@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, LayoutGrid, LayoutDashboard, Lock, Search, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, LayoutGrid, LayoutDashboard, Lock, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
@@ -9,8 +9,7 @@ import { PointingText, useAccountPointing, useDomainPointing } from "../componen
 import { ToolIcon } from "../components/ToolIcon";
 import { Alert, Card, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
-import { getTheme, setTheme, type Theme } from "../lib/theme";
-import { matches, toolGroups, type Tool } from "../nav/tools";
+import { toolGroups, type Tool } from "../nav/tools";
 
 const store = {
   get(k: string) {
@@ -39,27 +38,12 @@ export function ToolTile({ tool, label }: { tool: Tool; label: string }) {
 export function ToolsHome({ overview, notices }: { overview: ReactNode; notices: ReactNode }) {
   const { t } = useTranslation();
   const { data: me } = useMe();
-  const [q, setQ] = useState("");
   const [view, setView] = useState<"tools" | "overview">(() => (window.location.hash === "#overview" || store.get("xcp.home.view") === "overview" ? "overview" : "tools"));
   const [closed, setClosed] = useState<string[]>(() => (store.get("xcp.home.closed") ?? "").split(",").filter(Boolean));
-  const search = useRef<HTMLInputElement>(null);
   const hash = useRouterState({ select: (s) => s.location.hash });
   useEffect(() => {
     if (hash === "overview") setView("overview");
   }, [hash]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable) {
-        e.preventDefault();
-        setView("tools");
-        search.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const choose = (v: "tools" | "overview") => { setView(v); store.set("xcp.home.view", v); };
   const toggle = (g: string) => {
@@ -68,10 +52,7 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
     store.set("xcp.home.closed", next.join(","));
   };
   const sub = me?.sub_user ? me.permissions ?? [] : me?.staff_areas; // a sub-user or a staff login has the tools it was given, not the overview
-  const groups = toolGroups(me?.role, sub, !!me?.staff_areas, me?.features).map((g) => ({
-    ...g,
-    tools: g.tools.filter((tool) => matches(tool, t(`tools.items.${tool.key}`), t(`tools.groups.${g.key}`), q)),
-  })).filter((g) => g.tools.length > 0);
+  const groups = toolGroups(me?.role, sub, !!me?.staff_areas, me?.features);
 
   return (
     <div className="space-y-6">
@@ -81,7 +62,7 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
           <h1 className="text-lg font-semibold">{t("dashboard.welcome", { name: me?.username })}</h1>
           {me && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">{t(`role.${me.role}`)}</span>}
         </div>
-        {!sub && <div className="relative inline-flex rounded-full bg-white/15 p-0.5" role="tablist">
+        {!sub && me?.role !== "user" && <div className="relative inline-flex rounded-full bg-white/15 p-0.5" role="tablist">
           {([["tools", LayoutGrid], ["overview", LayoutDashboard]] as const).map(([v, Icon]) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => choose(v)}
               className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition", view === v ? "bg-white text-sky-700 shadow-sm" : "text-white hover:bg-white/15")}>
@@ -91,20 +72,12 @@ export function ToolsHome({ overview, notices }: { overview: ReactNode; notices:
         </div>}
       </div>
       {notices}
-      {view === "overview" && !sub ? overview : (
+      {view === "overview" && !sub && me?.role !== "user" ? overview : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="space-y-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-500" />
-              <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("tools.search")}
-                placeholder={t("tools.searchHint")}
-                className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-10 pr-12 text-sm shadow-xs focus:border-brand focus:outline-2 focus:outline-brand/30 dark:border-slate-700 dark:bg-slate-900" />
-              <kbd className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-slate-300 px-1.5 text-xs text-slate-500 dark:border-slate-700">/</kbd>
-            </div>
-            {me?.role === "user" && me.account_id && !sub && q === "" && <GettingStarted accountId={me.account_id} features={me.features} />}
-            {groups.length === 0 && <Card><p className="text-center text-sm text-slate-500">{t("tools.noMatch", { q })}</p></Card>}
+            {me?.role === "user" && me.account_id && !sub && <GettingStarted accountId={me.account_id} features={me.features} />}
             {groups.map((g) => {
-              const open = q !== "" || !closed.includes(g.key);
+              const open = !closed.includes(g.key);
               return (
                 <section key={g.key} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                   <button type="button" onClick={() => toggle(g.key)} aria-expanded={open}
@@ -185,7 +158,6 @@ function uptime(s: number) {
 function InfoPanel() {
   const { t } = useTranslation();
   const { data: me } = useMe();
-  const [theme, setThemeState] = useState<Theme>(getTheme());
   const isUser = me?.role === "user" && !!me.account_id;
   const domains = useQuery({
     queryKey: ["accounts", me?.account_id, "domains"],
@@ -238,12 +210,6 @@ function InfoPanel() {
         {secure
           ? <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-4 w-4" />{t("tools.info.secured")}</span>
           : <Link to="/account/security" hash="twofa" className="text-amber-700 hover:underline dark:text-amber-400">{t("tools.info.secure")}</Link>}
-      </Row>
-      <Row label={t("tools.info.theme")}>
-        <select aria-label={t("tools.info.theme")} value={theme} onChange={(e) => { const v = e.target.value as Theme; setTheme(v); setThemeState(v); }}
-          className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-          {(["system", "light", "dark"] as const).map((v) => <option key={v} value={v}>{t(`tools.info.themes.${v}`)}</option>)}
-        </select>
       </Row>
     </aside>
   );

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
-import { Alert, Card } from "../components/ui";
+import { Alert } from "../components/ui";
 import { DashboardAnnouncements } from "./AnnouncementsCard";
 import { ResellerDashboard } from "./ResellerPages";
 import { ServerDashboard } from "./ServerPages";
@@ -11,14 +11,9 @@ import { SecureNotice, ToolsHome } from "./ToolsHome";
 
 /** Home: the tools of the role in sections, and the overview (server or account figures). */
 export function DashboardPage() {
-  const { t } = useTranslation();
   const { data: me } = useMe();
   if (!me) return null;
-  const overview = me.role === "admin" ? <ServerDashboard /> : me.role === "reseller" ? <ResellerDashboard /> : (
-    <Card>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t("dashboard.intro")}</p>
-    </Card>
-  );
+  const overview = me.role === "admin" ? <ServerDashboard /> : me.role === "reseller" ? <ResellerDashboard /> : null; // a customer has the tools only
   const notices = (
     <>
       <SecureNotice />

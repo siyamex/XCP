@@ -8,6 +8,7 @@ import { FtpAnonymousCard } from "./FtpAnonymousCard";
 import { FtpSessionsCard } from "./FtpSessionsCard";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { generatePassword } from "../lib/password";
 
@@ -56,10 +57,8 @@ export function AccountFtp({ accountId }: { accountId: string }) {
     <div className="space-y-6">
       <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">{t("ftp.intro")}</p>
       <JobNotice jobId={jobId} onDone={refresh} />
-      <ConnectCard o={o} />
-      <FtpSessionsCard accountId={accountId} />
-      <FtpAnonymousCard accountId={accountId} />
-      <CreateCard accountId={accountId} o={o} onStarted={started} />
+      <Tabs tabs={[
+        { id: "logins", label: t("tabs.ftpLogins"), content: <>
       <Card className="overflow-x-auto p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
           <CardTitle>{t("ftp.logins")}</CardTitle>
@@ -77,6 +76,11 @@ export function AccountFtp({ accountId }: { accountId: string }) {
           </tbody>
         </table>
       </Card>
+          <CreateCard accountId={accountId} o={o} onStarted={started} />
+        </> },
+        { id: "connect", label: t("tabs.ftpConnect"), content: <><ConnectCard o={o} /></> },
+        { id: "sessions", label: t("tabs.ftpMore"), content: <><FtpSessionsCard accountId={accountId} /><FtpAnonymousCard accountId={accountId} /></> },
+      ]} />
     </div>
   );
 }

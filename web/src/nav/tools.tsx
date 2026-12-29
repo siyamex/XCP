@@ -10,6 +10,7 @@ import {
 /** One tile: a page of the panel, or a card on it (hash). */
 export type Tool = {
   key: string; // label: tools.items.<key>
+  page?: string; // this card stands for its whole page in the sidebar; label: tools.items.<page>
   to: string;
   hash?: string;
   icon: LucideIcon;
@@ -61,22 +62,8 @@ export type Color = keyof typeof colors;
 
 const user: ToolGroup[] = [
   {
-    key: "email", icon: Mails, color: "orange", tools: [
-      { key: "calendar", to: "/email", hash: "calendar", icon: CalendarClock, color: "teal", keywords: "calendar contacts caldav carddav address book events sync phone" },
-      { key: "mailboxes", to: "/email", hash: "mailboxes", icon: Mails, color: "orange", keywords: "email accounts mailbox quota password" },
-      { key: "mailImport", to: "/email", hash: "import", icon: Upload, color: "orange", keywords: "import csv bulk many mailboxes forwarders spreadsheet migrate" },
-      { key: "webmail", to: "/email", hash: "mailboxes", icon: Inbox, color: "amber", keywords: "roundcube read mail" },
-      { key: "forwarders", to: "/email", hash: "forwarders", icon: Forward, color: "cyan", keywords: "alias redirect pipe" },
-      { key: "autoresponders", to: "/email", hash: "mailboxes", icon: Reply, color: "violet", keywords: "vacation away out of office" },
-      { key: "spam", to: "/email", hash: "spam", icon: ShieldAlert, color: "red", keywords: "junk block allow list rspamd" },
-      { key: "filters", to: "/email", hash: "filters", icon: Filter, color: "indigo", keywords: "sieve rules sort folder" },
-      { key: "deliveries", to: "/email", hash: "deliveries", icon: Route, color: "teal", keywords: "track delivery log bounced" },
-      { key: "mailClients", to: "/email", hash: "clients", icon: Smartphone, color: "slate", keywords: "outlook thunderbird iphone imap smtp settings" },
-    ],
-  },
-  {
     key: "domains", icon: Globe, color: "blue", tools: [
-      { key: "domains", to: "/domains", hash: "domains", icon: Globe, color: "blue", keywords: "website site addon" },
+      { key: "domains", page: "domains", to: "/domains", hash: "domains", icon: Globe, color: "blue", keywords: "website site addon" },
       { key: "addDomain", to: "/domains", hash: "add-domain", icon: PlusCircle, color: "green", keywords: "subdomain alias parked addon" },
       { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "website make build site install wordpress cms blog app installer one click softaculous" },
       { key: "wordpress", to: "/wordpress", icon: Globe, color: "indigo", keywords: "wordpress wp plugins themes update maintenance debug password search replace staging" },
@@ -94,6 +81,20 @@ const user: ToolGroup[] = [
     ],
   },
   {
+    key: "email", icon: Mails, color: "orange", tools: [
+      { key: "mailboxes", page: "email", to: "/email", hash: "mailboxes", icon: Mails, color: "orange", keywords: "email accounts mailbox quota password" },
+      { key: "webmail", to: "/email", hash: "mailboxes", icon: Inbox, color: "amber", keywords: "roundcube read mail" },
+      { key: "forwarders", to: "/email", hash: "forwarders", icon: Forward, color: "cyan", keywords: "alias redirect pipe" },
+      { key: "autoresponders", to: "/email", hash: "mailboxes", icon: Reply, color: "violet", keywords: "vacation away out of office" },
+      { key: "spam", to: "/email", hash: "spam", icon: ShieldAlert, color: "red", keywords: "junk block allow list rspamd" },
+      { key: "filters", to: "/email", hash: "filters", icon: Filter, color: "indigo", keywords: "sieve rules sort folder" },
+      { key: "deliveries", to: "/email", hash: "deliveries", icon: Route, color: "teal", keywords: "track delivery log bounced" },
+      { key: "mailClients", to: "/email", hash: "clients", icon: Smartphone, color: "slate", keywords: "outlook thunderbird iphone imap smtp settings" },
+      { key: "calendar", to: "/email", hash: "calendar", icon: CalendarClock, color: "teal", keywords: "calendar contacts caldav carddav address book events sync phone" },
+      { key: "mailImport", to: "/email", hash: "import", icon: Upload, color: "orange", keywords: "import csv bulk many mailboxes forwarders spreadsheet migrate" },
+    ],
+  },
+  {
     key: "files", icon: FolderOpen, color: "amber", tools: [
       { key: "fileManager", to: "/files", icon: FolderOpen, color: "amber", keywords: "upload edit zip extract permissions trash" },
       { key: "webDisk", to: "/files", hash: "webdisk", icon: HardDrive, color: "cyan", keywords: "webdav web disk map network drive finder explorer cyberduck rclone dav" },
@@ -105,7 +106,7 @@ const user: ToolGroup[] = [
   {
     key: "databases", icon: Database, color: "green", tools: [
       { key: "databaseWizard", to: "/databases", hash: "wizard", icon: DatabaseZap, color: "orange", keywords: "create mysql mariadb" },
-      { key: "databases", to: "/databases", hash: "databases", icon: Database, color: "green", keywords: "mysql mariadb phpmyadmin" },
+      { key: "databases", page: "databases", to: "/databases", hash: "databases", icon: Database, color: "green", keywords: "mysql mariadb phpmyadmin" },
       { key: "redis", to: "/redis", icon: DatabaseZap, color: "red", keywords: "redis memcached cache object cache wordpress memory" },
       { key: "databaseUsers", to: "/databases", hash: "users", icon: UserCog, color: "indigo", keywords: "mysql user privileges grant" },
       { key: "remoteDatabases", to: "/databases", hash: "remote", icon: Wifi, color: "cyan", keywords: "remote mysql host access" },
@@ -114,17 +115,16 @@ const user: ToolGroup[] = [
   {
     key: "advanced", icon: Wrench, color: "violet", tools: [
       { key: "cron", to: "/cron", icon: Clock, color: "violet", keywords: "schedule task crontab" },
-      { key: "sshKeys", to: "/ssh", hash: "keys", icon: KeyRound, color: "amber", keywords: "ssh key authorized" },
+      { key: "sshKeys", page: "ssh", to: "/ssh", hash: "keys", icon: KeyRound, color: "amber", keywords: "ssh key authorized" },
       { key: "terminal", to: "/ssh", hash: "terminal", icon: Terminal, color: "slate", keywords: "shell console command line" },
       { key: "devtools", to: "/devtools", icon: Code2, color: "green", keywords: "composer wp-cli wordpress php dependencies update" },
       { key: "git", to: "/git", icon: GitBranch, color: "orange", keywords: "git deploy github gitlab webhook repository push" },
       { key: "apps", to: "/apps", icon: Boxes, color: "green", keywords: "node nodejs npm express python django flask fastapi wsgi asgi gunicorn uvicorn app" },
-      { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],
   },
   {
     key: "stats", icon: BarChart3, color: "cyan", tools: [
-      { key: "bandwidth", to: "/stats", hash: "bandwidth", icon: BarChart3, color: "cyan", keywords: "traffic usage disk" },
+      { key: "bandwidth", page: "stats", to: "/stats", hash: "bandwidth", icon: BarChart3, color: "cyan", keywords: "traffic usage disk" },
       { key: "visitors", to: "/stats", hash: "visitors", icon: Users, color: "pink", keywords: "goaccess analytics visits" },
       { key: "logs", to: "/stats", hash: "logs", icon: ScrollText, color: "slate", keywords: "access error php slow log" },
       { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom" },
@@ -132,14 +132,19 @@ const user: ToolGroup[] = [
   },
   {
     key: "security", icon: ShieldCheck, color: "red", tools: [
-      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp authenticator passkey" },
-      { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red", keywords: "change password" },
-      { key: "sessions", to: "/account/security", hash: "sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in devices logout" },
-      { key: "team", to: "/team", icon: Users, color: "violet", keywords: "sub-users team members staff colleagues limited logins permissions invite" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity firewall owasp crs attack sql injection xss" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected web shell" },
-      { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+    ],
+  },
+  {
+    key: "account", icon: UserCog, color: "blue", tools: [
       { key: "myPlan", to: "/my-plan", icon: CreditCard, color: "green", keywords: "billing plan subscription renew renewal receipts invoice payment paid until" },
+      { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+      { key: "team", to: "/team", icon: Users, color: "violet", keywords: "sub-users team members staff colleagues limited logins permissions invite" },
+      { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red", keywords: "change password" },
+      { key: "twofa", page: "mySignIn", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp authenticator passkey" },
+      { key: "sessions", to: "/account/security", hash: "sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in devices logout" },
+      { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token automation" },
     ],
   },
 ];
@@ -153,12 +158,19 @@ const reseller: ToolGroup[] = [
       { key: "installer", to: "/installer", icon: Download, color: "blue", keywords: "install wordpress cms blog app installer one click softaculous customers" },
       { key: "featureLists", to: "/feature-lists", icon: ListChecks, color: "teal", keywords: "features subset plan own lists" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk" },
-      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announce email customers" },
       { key: "ips", to: "/ips", icon: Network, color: "teal", keywords: "ip address dedicated delegated" },
       { key: "backups", to: "/backups", icon: Archive, color: "green", keywords: "backup customers remote sftp s3 schedule destination restore" },
       { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+    ],
+  },
+  {
+    key: "business", icon: CreditCard, color: "green", tools: [
       { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
+      { key: "billingModules", to: "/plugins", hash: "modules", icon: CreditCard, color: "cyan", keywords: "whmcs fossbilling reseller api module download connect billing system integration" },
+      { key: "marketplace", to: "/plugins", icon: Puzzle, color: "violet", keywords: "marketplace plugin extension add-on addon module store browse install" },
+      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
+      { key: "develop", to: "/plugins", hash: "develop", icon: Code2, color: "green", keywords: "developer guide write plugin module contribute sdk" },
     ],
   },
   {
@@ -169,7 +181,7 @@ const reseller: ToolGroup[] = [
   },
   {
     key: "security", icon: ShieldCheck, color: "red", tools: [
-      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp passkey" },
+      { key: "twofa", page: "mySignIn", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa totp passkey" },
       { key: "password", to: "/account/security", hash: "password", icon: KeyRound, color: "red" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: Code2, color: "indigo", keywords: "api token" },
     ],
@@ -189,9 +201,19 @@ const admin: ToolGroup[] = [
       { key: "resellers", to: "/resellers", icon: Briefcase, color: "violet" },
       { key: "usage", to: "/usage", icon: Gauge, color: "red", keywords: "over quota bandwidth disk traffic" },
       { key: "resourceUse", to: "/resources", icon: Cpu, color: "violet", keywords: "cpu memory ram processes limits graph usage throttled oom busiest accounts" },
-      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
       { key: "messages", to: "/messages", icon: Megaphone, color: "pink", keywords: "announcements notices" },
       { key: "tickets", to: "/tickets", icon: LifeBuoy, color: "orange", keywords: "support tickets help contact messages inbox reseller admin escalate" },
+    ],
+  },
+  {
+    key: "business", icon: CreditCard, color: "green", tools: [
+      { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
+      { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
+      { key: "marketplace", to: "/plugins", icon: Puzzle, color: "violet", keywords: "marketplace plugin extension add-on addon module store browse install" },
+      { key: "billingModules", to: "/plugins", hash: "modules", icon: CreditCard, color: "cyan", keywords: "whmcs fossbilling reseller api module download connect billing system integration" },
+      { key: "uploadPlugin", to: "/plugins", hash: "upload", icon: Upload, color: "violet", keywords: "plugin upload own bundle update enable disable uninstall installed" },
+      { key: "webhooks", to: "/webhooks", icon: Webhook, color: "violet", keywords: "webhook api events notify billing integration callback signed post" },
+      { key: "develop", to: "/plugins", hash: "develop", icon: Code2, color: "green", keywords: "developer guide write plugin module contribute sdk" },
     ],
   },
   {
@@ -218,8 +240,6 @@ const admin: ToolGroup[] = [
   {
     key: "services", icon: Globe, color: "cyan", tools: [
       { key: "dns", to: "/dns", icon: Globe, color: "cyan", keywords: "zones powerdns" },
-      { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
-      { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
       { key: "dnsSettings", to: "/dns/settings", icon: Network, color: "teal", keywords: "nameservers template" },
       { key: "dnsCluster", to: "/dns/cluster", icon: Network, color: "cyan", keywords: "secondary dns cluster axfr notify slave nameserver replicate powerdns bind" },
       { key: "dnsProviders", to: "/dns/providers", icon: Cloud, color: "orange", keywords: "cloudflare external dns provider backend mirror route53 secondary" },
@@ -243,7 +263,6 @@ const admin: ToolGroup[] = [
       { key: "firewall", to: "/firewall", icon: BrickWall, color: "red", keywords: "nftables ban block ports" },
       { key: "waf", to: "/waf", icon: ShieldAlert, color: "amber", keywords: "waf modsecurity owasp crs web application firewall log" },
       { key: "malware", to: "/malware", icon: Bug, color: "red", keywords: "malware virus clamav scan quarantine infected accounts" },
-      { key: "plugins", to: "/plugins", icon: Puzzle, color: "violet", keywords: "plugin extension add-on module install update enable disable bundle" },
       { key: "sso", to: "/sso", icon: KeyRound, color: "indigo", keywords: "sso oidc openid google microsoft keycloak single sign-on login identity provider admin" },
       { key: "staff", to: "/staff", icon: UserCog, color: "violet", keywords: "staff support helpdesk limited admin team permissions areas" },
       { key: "advisor", to: "/advisor", icon: ClipboardCheck, color: "orange", keywords: "security advisor audit weak settings ssh root relay php eol hardening checklist" },
@@ -253,12 +272,12 @@ const admin: ToolGroup[] = [
       { key: "audit", to: "/audit", icon: ScrollText, color: "slate", keywords: "log history who" },
       { key: "rootAccess", to: "/settings", hash: "root", icon: KeyRound, color: "orange", keywords: "root password ssh keys" },
       { key: "allSessions", to: "/sessions", icon: MonitorSmartphone, color: "blue", keywords: "signed in logins" },
-      { key: "twofa", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa passkey my password" },
+      { key: "twofa", page: "mySignIn", to: "/account/security", hash: "twofa", icon: ShieldCheck, color: "green", keywords: "2fa passkey my password" },
     ],
   },
   {
     key: "backups", icon: Archive, color: "green", tools: [
-      { key: "backupReport", to: "/backups", hash: "report", icon: ClipboardCheck, color: "green", keywords: "failed stale" },
+      { key: "backupReport", page: "backups", to: "/backups", hash: "report", icon: ClipboardCheck, color: "green", keywords: "failed stale" },
       { key: "backupSchedule", to: "/backups", hash: "schedule", icon: CalendarClock, color: "blue", keywords: "daily weekly retention" },
       { key: "systemBackups", to: "/backups", hash: "system", icon: HardDrive, color: "indigo", keywords: "panel database configuration" },
       { key: "destinations", to: "/backups", hash: "destinations", icon: CloudUpload, color: "cyan", keywords: "sftp s3 remote" },
@@ -333,6 +352,35 @@ export function toolGroups(role: string | undefined, permissions?: readonly stri
   return groups
     .map((g) => ({ ...g, tools: g.tools.filter((t) => (!permissions || has(permissions, t.to)) && (!features || groups !== user || featureHas(features, t.key))) }))
     .filter((g) => g.tools.length > 0);
+}
+
+/** One entry of the sidebar: a page, under one section only. */
+export type PageLink = Pick<Tool, "to" | "icon" | "color"> & { label: string };
+
+/**
+ * The sidebar: every page once, in the section with most of its tools. A page's cards are tabs
+ * on it, so they are not repeated here; the home page and the search still list each of them.
+ */
+export function pageGroups(role: string | undefined, permissions?: readonly string[], staff = false, features?: readonly string[]): (Omit<ToolGroup, "tools"> & { pages: PageLink[] })[] {
+  const groups = toolGroups(role, permissions, staff, features);
+  const count = (g: ToolGroup, to: string) => g.tools.filter((t) => t.to === to).length;
+  const home = (to: string) => groups.reduce((best, g) => (count(g, to) > count(best, to) ? g : best));
+  const every = toolGroups(role).flatMap((g) => g.tools);
+  return groups
+    .map(({ tools, ...g }) => ({
+      ...g,
+      pages: [...new Set(tools.map((t) => t.to))].filter((to) => to !== "/" && home(to).key === g.key).map((to) => {
+        const same = every.filter((t) => t.to === to);
+        const main = same.find((t) => t.page) ?? same.find((t) => !t.hash) ?? same[0]!;
+        return { to, icon: main.icon, color: main.color, label: main.page ?? main.key };
+      }),
+    }))
+    .filter((g) => g.pages.length > 0);
+}
+
+/** The entry a path belongs to: /dns/<zone> is under /dns. */
+export function currentPage(pages: readonly string[], path: string): string | undefined {
+  return pages.filter((p) => path === p || path.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0];
 }
 
 /** Every tool of a role once (the first section that has it). */

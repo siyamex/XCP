@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice, useJob } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { MariaDBSettingsCard } from "./MariaDBSettings";
 import { MariaDBUpgradeCard } from "./MariaDBUpgradeCard";
@@ -64,7 +65,12 @@ export function DatabasesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("databases.title")}</h1>
-      {me.data?.role === "admin" ? <><ServerCard /><MariaDBSettingsCard /><MariaDBUpgradeCard /><MySQLProcessesCard /><PostgreSQLCard /><DatabaseMap /></>
+      {me.data?.role === "admin" ? <Tabs tabs={[
+        { id: "all", label: t("tabs.allDatabases"), content: <><DatabaseMap /></> },
+        { id: "processes", label: t("tabs.connections"), content: <><MySQLProcessesCard /></> },
+        { id: "server", label: t("tabs.mariadb"), cards: ["tuning", "upgrade"], content: <><ServerCard /><MariaDBSettingsCard /><MariaDBUpgradeCard /></> },
+        { id: "postgresql", label: t("tabs.postgresql"), content: <><PostgreSQLCard /></> },
+      ]} />
         : me.data?.account_id ? <AccountDatabases accountId={me.data.account_id} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
@@ -120,10 +126,11 @@ export function AccountDatabases({ accountId }: { accountId: string }) {
       </div>
       {o.server !== "ok" && <Alert kind="info">{o.server}</Alert>}
       <JobNotice jobId={jobId} onDone={refresh} />
-      <Wizard accountId={accountId} o={o} onStarted={started} />
-      <DatabaseList accountId={accountId} o={o} onStarted={started} />
-      <UserList accountId={accountId} o={o} onStarted={started} />
-      <RemoteCard accountId={accountId} onStarted={started} />
+      <Tabs tabs={[
+        { id: "databases", label: t("tabs.databases"), cards: ["wizard"], content: <><Wizard accountId={accountId} o={o} onStarted={started} /><DatabaseList accountId={accountId} o={o} onStarted={started} /></> },
+        { id: "users", label: t("tabs.dbUsers"), content: <><UserList accountId={accountId} o={o} onStarted={started} /></> },
+        { id: "remote", label: t("tabs.remoteAccess"), content: <><RemoteCard accountId={accountId} onStarted={started} /></> },
+      ]} />
     </div>
   );
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>.htaccess maker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="xcp-sdk.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <h1>.htaccess maker</h1>
+  <p>Tick what you want. Copy the text to a file named .htaccess in your site's folder, above any lines it already has.</p>
+  <form id="f">
+    <label><input type="checkbox" id="https" checked> Always use https</label>
+    <label>Address of the site
+      <select id="www">
+        <option value="">leave it as it is typed</option>
+        <option value="strip">without www (example.com)</option>
+        <option value="add">with www (www.example.com)</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="cache"> Let browsers keep pictures, styles and scripts for a month</label>
+    <label><input type="checkbox" id="list" checked> Do not list the files of a folder</label>
+    <label><input type="checkbox" id="hide" checked> Block hidden files and backups (.env, .git, .sql, .bak)</label>
+    <label>Page to show when something is not found (optional) <input id="notfound" placeholder="/404.html"></label>
+  </form>
+  <h2>Your .htaccess</h2>
+  <textarea id="out" rows="18" readonly aria-label="Your .htaccess"></textarea>
+</body>
+</html>

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
@@ -103,59 +105,88 @@ export function InstallerPanel({ accountId }: { accountId: string }) {
   });
   const refresh = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["app-installs-all"] }); };
   const started = (r: { job_id?: string }) => { setJobId(r.job_id); refresh(); };
-  return (
-    <>
-      <p className="text-sm text-slate-600 dark:text-slate-400">{t("installer.intro")}</p>
-      <JobNotice jobId={jobId} onDone={refresh} />
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full max-w-xs">
-          <Field id="app-search" label={t("installer.search")}>
-            <Input id="app-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("installer.searchHint")} />
-          </Field>
-        </div>
-        <div className="w-full max-w-xs">
-          <Field id="app-category" label={t("installer.category")}>
-            <select id="app-category" className={selectClass} value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">{t("installer.allCategories")}</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Field>
-        </div>
-      </div>
-      {shown.length === 0 && catalog.data && <p className="text-sm text-slate-500">{t("installer.noMatch")}</p>}
-      {categories.filter((c) => shown.some((r) => r.category === c)).map((c) => (
-        <section key={c} className="space-y-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{c}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.filter((r) => r.category === c).map((r) => (
-              <Card key={r.id} className={cn("space-y-2", chosen?.id === r.id && "ring-2 ring-blue-500")}>
-                <CardTitle>{r.name} <span className="text-sm font-normal text-slate-500">{r.version}</span></CardTitle>
-                <p className="text-sm text-slate-500">{r.description}</p>
-                {r.php_min && <p className="text-xs text-slate-500">{t("installer.phpMin", { v: r.php_min })}</p>}
-                {(r.php_ext?.length ?? 0) > 0 && <p className="text-xs text-slate-500">{t("installer.phpExt", { list: r.php_ext?.join(", ") })}</p>}
-                <Button variant="secondary" onClick={() => setChosen(r)}>{t("installer.install")}</Button>
-              </Card>
-            ))}
-          </div>
-        </section>
-      ))}
-      <ErrorAlert error={catalog.error} />
-      {chosen && <InstallForm accountId={accountId} recipe={chosen} onStarted={(r) => { setChosen(undefined); started(r); }} />}
+  const choose = (r: Recipe) => { setChosen(r); window.scrollTo({ top: 0 }); };
+  // A link to /installer#wordpress opens that app's form.
+  const hash = useRouterState({ select: (st) => st.location.hash });
+  const linked = catalog.data?.items.find((r) => r.id === hash);
+  useEffect(() => { if (linked) setChosen(linked); }, [linked]);
+  // Without a search, the best known apps come first then the others.
+  const top = q || category ? [] : POPULAR.flatMap((id) => shown.filter((r) => r.id === id));
+  const sections: [string, Recipe[]][] = [
+    [t("installer.popular"), top] as [string, Recipe[]],
+    [t(top.length ? "installer.moreApps" : "installer.results"), shown.filter((r) => !top.includes(r))] as [string, Recipe[]],
+  ].filter(([, apps]) => apps.length > 0);
+  const installed = (
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle id="installed" className="scroll-mt-24">{t("installer.installed")}</CardTitle></div>
-        {installs.isPending ? <Spinner /> : !installs.data ? <ErrorAlert error={installs.error} /> : (
+        {installs.data && (
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
               <tr>{["installer.app", "installer.where", "installer.database", "installer.status", ""].map((k) => <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>)}</tr>
             </thead>
             <tbody>
               {installs.data.items.map((i) => <InstallRow key={i.id} accountId={accountId} item={i} onStarted={started} />)}
-              {installs.data.items.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-500">{t("installer.none")}</td></tr>}
             </tbody>
           </table>
         )}
       </Card>
+  );
+  return (
+    <>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{t("installer.intro")}</p>
+      <JobNotice jobId={jobId} onDone={refresh} />
+      {chosen ? (
+        <div className="space-y-4">
+          <Button type="button" variant="ghost" onClick={() => setChosen(undefined)}><ChevronLeft className="h-4 w-4" />{t("installer.allApps")}</Button>
+          <InstallForm key={chosen.id} accountId={accountId} recipe={chosen} onStarted={(r) => { setChosen(undefined); started(r); }} />
+        </div>
+      ) : (
+        <>
+          {(installs.data?.items.length ?? 0) > 0 && installed}
+          <div className="flex flex-wrap items-center gap-3">
+            <Input aria-label={t("installer.search")} type="search" className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("installer.searchHint")} />
+            <select aria-label={t("installer.category")} className={selectClass + " sm:w-56"} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">{t("installer.allCategories")}</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          {catalog.isPending && <Spinner />}
+          <ErrorAlert error={catalog.error ?? installs.error} />
+          {shown.length === 0 && catalog.data && <p className="text-sm text-slate-500">{t("installer.noMatch")}</p>}
+          {sections.map(([title, apps]) => (
+            <section key={title} className="space-y-3">
+              <h2 className="font-semibold">{title}</h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {apps.map((r) => <AppCard key={r.id} r={r} onChoose={() => choose(r)} />)}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
     </>
+  );
+}
+
+const POPULAR = ["wordpress", "joomla", "opencart", "nextcloud", "drupal", "mediawiki"];
+
+function AppCard({ r, onChoose }: { r: Recipe; onChoose: () => void }) {
+  const { t } = useTranslation();
+  const needs = [r.php_min && t("installer.phpMin", { v: r.php_min }), r.php_ext?.length && t("installer.phpExt", { list: r.php_ext.join(", ") })].filter(Boolean);
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-lg font-semibold text-sky-600 dark:bg-sky-400/15 dark:text-sky-300">{r.name.slice(0, 1)}</span>
+        <div><h3 className="font-semibold">{r.name}</h3><p className="text-xs text-slate-500">{t("installer.version", { v: r.version })}</p></div>
+      </div>
+      <p className="flex-1 text-sm text-slate-600 dark:text-slate-400">{r.description}</p>
+      {needs.length > 0 && (
+        <details className="text-xs text-slate-500">
+          <summary className="cursor-pointer">{t("installer.requirements")}</summary>
+          {needs.map((n) => <p key={String(n)} className="mt-1">{n}</p>)}
+        </details>
+      )}
+      <Button variant="secondary" className="self-start" aria-label={t("installer.installApp", { name: r.name })} onClick={onChoose}>{t("installer.install")}</Button>
+    </Card>
   );
 }
 

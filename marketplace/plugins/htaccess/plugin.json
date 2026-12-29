@@ -1,0 +1,8 @@
+{
+  "id": "htaccess",
+  "name": ".htaccess maker",
+  "version": "1.0.0",
+  "description": "Tick what you want (HTTPS, www, caching, blocked files) and copy a ready .htaccess file.",
+  "author": "XCP",
+  "entries": [{ "label": ".htaccess maker", "path": "index.html", "roles": ["admin", "reseller", "user"] }]
+}

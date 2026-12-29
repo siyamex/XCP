@@ -7,6 +7,7 @@ import { useFeature, useMe } from "../auth";
 import { DestinationsCard, DestinationSelect, OwnCtx, RemoteBadges } from "./BackupDestinations";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
 import { BackupReportCard, SystemBackupsCard } from "./SystemBackups";
@@ -25,9 +26,18 @@ export function BackupsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("backups.title")}</h1>
-      {me.data?.role === "admin" ? <><BackupReportCard /><ScheduleCard /><SystemBackupsCard /><DestinationsCard /><RemovedAccounts /></>
+      {me.data?.role === "admin" ? <Tabs tabs={[
+        { id: "report", label: t("tabs.overview"), content: <><BackupReportCard /></> },
+        { id: "schedule", label: t("tabs.schedule"), content: <><ScheduleCard /></> },
+        { id: "destinations", label: t("tabs.destinations"), content: <><DestinationsCard /></> },
+        { id: "system", label: t("tabs.systemBackups"), content: <><SystemBackupsCard /></> },
+        { id: "removed", label: t("tabs.removed"), content: <><RemovedAccounts /></> },
+      ]} />
         : me.data?.role === "reseller" ? <OwnCtx.Provider value><ResellerBackups /></OwnCtx.Provider>
-          : me.data?.account_id ? <OwnCtx.Provider value><AccountBackups accountId={me.data.account_id} /><OwnBackupCards optional /></OwnCtx.Provider> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+          : me.data?.account_id ? <OwnCtx.Provider value><Tabs tabs={[
+        { id: "backups", label: t("tabs.backups"), content: <><AccountBackups accountId={me.data.account_id} /></> },
+        { id: "schedule", label: t("tabs.ownBackups"), cards: ["destinations"], content: <><OwnBackupCards optional /></> },
+      ]} /></OwnCtx.Provider> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }
@@ -40,8 +50,8 @@ function ResellerBackups() {
   const items = list.data?.items ?? [];
   const current = items.find((a) => a.id === id) ?? items[0];
   return (
-    <div className="space-y-6">
-      <OwnBackupCards />
+    <Tabs tabs={[
+        { id: "backups", label: t("tabs.customers"), content: <>
       <Card className="space-y-3">
         <CardTitle>{t("backups.customers")}</CardTitle>
         {list.isPending && <Spinner />}
@@ -56,7 +66,9 @@ function ResellerBackups() {
         )}
       </Card>
       {current && <AccountBackups key={current.id} accountId={current.id} />}
-    </div>
+        </> },
+        { id: "schedule", label: t("tabs.ownBackups"), cards: ["destinations"], content: <><OwnBackupCards /></> },
+      ]} />
   );
 }
 

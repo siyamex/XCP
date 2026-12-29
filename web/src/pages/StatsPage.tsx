@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { UptimeCard } from "./UptimeCard";
 
@@ -37,7 +38,12 @@ export function StatsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("stats.title")}</h1>
-      {id ? <><BandwidthCard accountId={id} /><UptimeCard accountId={id} /><VisitorsCard accountId={id} /><LogsCard accountId={id} /></> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
+      {id ? <Tabs tabs={[
+        { id: "bandwidth", label: t("tabs.usage"), content: <><BandwidthCard accountId={id} /></> },
+        { id: "visitors", label: t("tabs.visitors"), content: <><VisitorsCard accountId={id} /></> },
+        { id: "logs", label: t("tabs.logs"), content: <><LogsCard accountId={id} /></> },
+        { id: "uptime", label: t("tabs.uptime"), content: <><UptimeCard accountId={id} /></> },
+      ]} /> : <Alert kind="info">{t("domains.noAccount")}</Alert>}
     </div>
   );
 }

@@ -4,6 +4,7 @@
     "loading": "Loading…"
   },
   "common": {
+    "notInPlan": "Nothing to show here yet. Your plan does not include this, or it is not set up.",
     "save": "Save",
     "close": "Close",
     "cancel": "Cancel",
@@ -20,6 +21,103 @@
     "yes": "Yes",
     "no": "No",
     "none": "None"
+  },
+  "tabs": {
+    "develop": "For developers",
+    "billingModules": "Billing modules and API",
+    "installedPlugins": "Installed",
+    "browsePlugins": "Browse",
+    "mailQueue": "Mail queue",
+    "mailDelivery": "Delivery",
+    "mailHealth": "Health check",
+    "settings": "Settings",
+    "mailboxes": "Email accounts",
+    "forwarders": "Forwarders",
+    "mailApps": "Set up a phone or app",
+    "mailSpam": "Spam and filters",
+    "mailCalendar": "Calendars and lists",
+    "import": "Import",
+    "allDatabases": "All databases",
+    "connections": "Connections",
+    "mariadb": "MariaDB",
+    "postgresql": "PostgreSQL",
+    "databases": "Databases",
+    "dbUsers": "Users",
+    "remoteAccess": "Remote access",
+    "domains": "My domains",
+    "addDomain": "Add a domain",
+    "redirects": "Redirects",
+    "website": "Website settings",
+    "php": "PHP",
+    "siteTools": "Maintenance and preview",
+    "basics": "Basics",
+    "preferences": "Preferences",
+    "network": "Network and root login",
+    "webServer": "Web server",
+    "automation": "Hooks and schedules",
+    "languagesLogs": "Languages and logs",
+    "updates": "Updates and power",
+    "files": "File manager",
+    "webDisk": "Web Disk",
+    "ftpLogins": "FTP accounts",
+    "ftpConnect": "How to connect",
+    "ftpMore": "Connected now",
+    "twofa": "Two-factor and passkeys",
+    "myProfile": "Password and profile",
+    "sessions": "Signed-in devices",
+    "apiTokens": "API tokens",
+    "usage": "Disk and traffic",
+    "visitors": "Visitors",
+    "logs": "Logs",
+    "uptime": "Uptime",
+    "overview": "Overview",
+    "schedule": "Schedule",
+    "destinations": "Destinations",
+    "systemBackups": "Panel backups",
+    "removed": "Removed accounts",
+    "backups": "Backups",
+    "ownBackups": "Automatic backups",
+    "customers": "Customers",
+    "firewallRules": "Rules",
+    "bans": "Blocked addresses",
+    "announcements": "Announcements",
+    "broadcast": "Email everyone",
+    "welcome": "Welcome email",
+    "notices": "Automatic emails",
+    "services": "Services",
+    "restarts": "Automatic restarts",
+    "webStatus": "Web server status",
+    "signedIn": "Signed in now",
+    "loginHistory": "Login history",
+    "certificates": "Certificates",
+    "autossl": "Automatic SSL",
+    "tls": "TLS security",
+    "sslStorage": "Own certificates",
+    "records": "Records",
+    "dnsCheck": "Check",
+    "mailRouting": "Mail routing",
+    "dnssec": "DNSSEC",
+    "zoneFile": "Import, export and reset",
+    "nameservers": "Nameservers",
+    "dnsTemplate": "Template for new domains",
+    "dnsSync": "Problems",
+    "bulk": "Change many zones",
+    "packages": "Packages",
+    "packagesMove": "Import and export",
+    "starterFiles": "Files for new accounts",
+    "alerts": "Alerts",
+    "contacts": "Who is told",
+    "terminal": "Terminal",
+    "sshConnect": "Connect from your computer",
+    "sshKeys": "SSH keys",
+    "myPlan": "Plan",
+    "receipts": "Receipts",
+    "domainsDownloads": "Domains and downloads",
+    "myDetails": "My details",
+    "websites": "Domains and websites",
+    "dnsSsl": "DNS and SSL",
+    "planLogin": "Plan and login",
+    "suspendMove": "Suspend, move or remove"
   },
   "login": {
     "sso": "Sign in with {{label}}",
@@ -223,7 +321,7 @@
     "validation_failed": "Please check the highlighted fields.",
     "network": "Cannot reach the server.",
     "unknown": "Something went wrong.",
-    "forbidden": "You do not have permission for this.",
+    "forbidden": "Your plan or your login does not include this. Ask your hosting provider if you need it.",
     "name_taken": "That name is already used.",
     "in_use": "It is still in use and cannot be deleted.",
     "not_found": "Not found.",
@@ -480,9 +578,6 @@
     "failed": "Failed: {{error}}"
   },
   "domains": {
-    "moreSettings": "More settings: web server, maintenance page, preview, PHP, protected folders",
-    "lessSettings": "Hide the other settings",
-    "moreSettingsHint": "Most websites never need these. They are here when you do.",
     "php": {
       "title": "PHP of a domain",
       "help": "Give a domain another PHP version than the rest of the account, or change some of its php.ini values. Leave a field empty for the default. The server's safety settings (the folders PHP may reach, the upload limit) stay as they are.",
@@ -631,6 +726,7 @@
     }
   },
   "dns": {
+    "zoneOf": "DNS of {{domain}}",
     "dnssec": {
       "help": "Signs the zone so resolvers can check its answers are genuine. Works when the domain's name servers are this server's.",
       "on": "Signed",
@@ -967,6 +1063,8 @@
     "search": "Search settings",
     "noMatch": "No setting matches.",
     "names": {
+      "php_user_extensions": "PHP extensions customers may switch",
+      "web_preview_domain": "Domain for site previews",
       "php_default_version": "Default PHP version",
       "php_upload_max_mb": "Upload limit (MB)",
       "auth_session_idle_minutes": "Panel sign-out after (minutes idle)",
@@ -990,6 +1088,7 @@
       "security_malware_quarantine": "Quarantine what scheduled scans find"
     },
     "hints": {
+      "php_user_extensions": "Names with commas between them, like imagick, redis. Empty: customers cannot switch any.",
       "php_default_version": "Used by accounts that did not choose a PHP version. Empty: the newest installed.",
       "php_upload_max_mb": "The largest file a PHP page can receive (upload_max_filesize; post_max_size is this plus 8). Applied to every account.",
       "auth_session_idle_minutes": "Panel users are signed out after this long without using the panel.",
@@ -1006,7 +1105,7 @@
       "security_password_classes": "0 to 4 of: lower case, upper case, digits, other characters. Existing passwords stay until changed.",
       "notices_enabled": "Suspension and reactivation notices, and warnings when disk space or monthly traffic runs low. Off sends none of them.",
       "notices_percent": "From 50 to 99. Each warning goes out once; a notice follows when the limit is reached.",
-      "web_preview_domain": "A domain with a wildcard DNS record (*.preview.example.com) that points here. Customers can then turn on a temporary name for each of their sites, like shop-example-com-a1b2c3.preview.example.com, to look at it before the real domain points to this server. Over HTTP only, and never indexed by search engines. Empty: no previews.",
+      "web_preview_domain": "Customers can look at a site under this domain before their own domain points here. Its wildcard record (*.preview.example.com) must point to this server. Empty: no previews.",
       "web_userdir": "Every account's public_html at https://<server name>/~username/, to look at a site before its domain points here. Static files only: PHP, other scripts and dot files are refused. Not for suspended accounts, nor for those with password-protected folders or blocked addresses in public_html. Never on customers' own domains.",
       "web_redis_max_mb": "Customers with Redis in their feature list choose their Redis's memory up to this.",
       "web_waf_default": "ModSecurity with the OWASP Core Rule Set for every domain that does not choose for itself: off; detect (logs attacks, blocks nothing); on (attacks get 403).",
@@ -1827,9 +1926,11 @@
     "warningCount_other": "{{count}} warnings"
   },
   "wordpress": {
+    "installNow": "Install WordPress",
+    "noneHelp": "Install one with a few clicks. It shows up here, with updates, passwords and maintenance mode.",
     "title": "WordPress",
     "intro": "Every WordPress site in your home folder, however it was installed. Actions run WP-CLI as you, in the site's folder.",
-    "none": "No WordPress site found.",
+    "none": "You have no WordPress site yet.",
     "installed": "installed here",
     "manage": "Manage",
     "reading": "Reading the site's state…",
@@ -1862,6 +1963,13 @@
     "confirmReplace": "Replace {{from}} with {{to}} everywhere in the site's database? Take a backup first: this cannot be undone."
   },
   "installer": {
+    "results": "Apps",
+    "moreApps": "More apps",
+    "installApp": "Install {{name}}",
+    "requirements": "Requirements",
+    "version": "Version {{v}}",
+    "popular": "Popular",
+    "allApps": "All apps",
     "phpExt": "Needs the PHP extensions: {{list}}",
     "search": "Search apps",
     "searchHint": "WordPress, wiki, webmail...",
@@ -2847,6 +2955,7 @@
     "noOrders": "No orders yet."
   },
   "myPlan": {
+    "noReceipts": "No receipts yet.",
     "orderTitle": "Order something new",
     "orderHelp": "Another hosting plan, a domain, or both on one invoice. What you order while signed in is added to your login, and you switch between your accounts at the top of the panel.",
     "orderNew": "Go to the store",
@@ -3169,6 +3278,50 @@
     "dumpAt": "The dump is {{dir}}/{{name}}.",
     "dumps": "Dumps in {{dir}}"
   },
+  "market": {
+    "title": "Marketplace",
+    "intro": "Add pages to the panel with plugins, connect a billing system, or write your own.",
+    "introReseller": "Connect your billing system to your accounts here, or write your own module.",
+    "by": "Version {{version}} · by {{author}}",
+    "install": "Install",
+    "update": "Update to {{version}}",
+    "inMenu": "On: it is in the menu",
+    "offYet": "Installed. Nobody sees it until you switch it on.",
+    "more": "New plugins arrive with panel updates. You can also upload one yourself under Installed.",
+    "download": "Download",
+    "token": "Make an API token with the scope “write”.",
+    "tokenLink": "Make a token",
+    "whmcs": {
+      "what": "New orders in WHMCS make hosting accounts here. It also suspends, unsuspends, removes them, and changes the package or password.",
+      "copy": "Unpack the file in your WHMCS folder, so that modules/servers/xcp/xcp.php is there.",
+      "server": "In WHMCS, add a server under Setup, Products/Services, Servers. Module: XCP. Hostname: {{host}}. Port: {{port}}. Tick Secure. Put the token in Password, then press Test Connection.",
+      "plan": "In each product, open Module Settings, choose XCP and enter the name of your package here."
+    },
+    "fossbilling": {
+      "what": "New orders in FOSSBilling make hosting accounts here. It also suspends, unsuspends and cancels them, and changes the package or password. It was tested against a stand-in, not yet a real FOSSBilling: try it on a test installation first.",
+      "copy": "Unpack the file in your FOSSBilling folder, so that library/Server/Manager/Xcp.php is there.",
+      "server": "In FOSSBilling, add a server under System, Hosting servers. Manager: XCP. Host name: {{host}}. Port: {{port}}. Put the token in Access hash, then press Test connection.",
+      "plan": "Give each hosting plan the same name as your package here."
+    },
+    "api": {
+      "title": "Any other system: the API",
+      "help": "Almost everything the panel does can be done over its API. Send the token with each request.",
+      "helpReseller": "What you can do in the panel you can also do over its API. Your token reaches only your own customers' accounts.",
+      "docs": "Try the API",
+      "webhooks": "Be told about events (webhooks)"
+    },
+    "develop": {
+      "plugin": "Write a plugin",
+      "pluginHelp": "A plugin adds a page to the menu. It is plain HTML, CSS and JavaScript, needs no build tools, and runs in a closed frame, so it cannot harm the panel.",
+      "pluginGuide": "Plugin guide",
+      "module": "Write a module",
+      "moduleHelp": "A module is a small web service of your own that the panel calls: a payment gateway, a domain registrar or a product to sell. Use any language.",
+      "moduleGuide": "Module guide",
+      "share": "Share it with everyone",
+      "shareHelp": "Send your plugin as a pull request on GitHub. Once it is reviewed, it is in the marketplace of every XCP with the next release.",
+      "shareGuide": "How to contribute"
+    }
+  },
   "plugins": {
     "title": "Plugins",
     "intro": "A plugin adds pages to the menu. It is a bundle of web files shown in a frame that cannot reach the panel's cookies, pages or API, and it runs no code on the server.",
@@ -3300,6 +3453,7 @@
     "bundleDone": "I have it"
   },
   "tools": {
+    "myAccount": "My account",
     "home": "Home",
     "help": "Help for this page",
     "links": "Links",
@@ -3317,6 +3471,8 @@
       "overview": "Overview"
     },
     "groups": {
+      "business": "Billing and marketplace",
+      "account": "My account and help",
       "email": "Email",
       "domains": "Domains and websites",
       "files": "Files",
@@ -3326,11 +3482,19 @@
       "security": "Security",
       "accounts": "Account manager",
       "server": "Server manager",
-      "services": "Web, DNS, mail and databases",
+      "services": "DNS, mail, SSL and databases",
       "backups": "Backups",
       "customization": "Customization"
     },
     "items": {
+      "uploadPlugin": "Installed plugins",
+      "develop": "Write a plugin or module",
+      "billingModules": "WHMCS and FOSSBilling modules",
+      "marketplace": "Marketplace",
+      "mySignIn": "Password and sign-in",
+      "ssh": "SSH and terminal",
+      "stats": "Statistics and logs",
+      "email": "Email",
       "mailboxes": "Email accounts",
       "webmail": "Webmail",
       "forwarders": "Forwarders",
@@ -3393,7 +3557,7 @@
       "git": "Git deployment",
       "installer": "App installer",
       "wordpress": "WordPress",
-      "imports": "Import from cPanel, DirectAdmin, HestiaCP or CyberPanel",
+      "imports": "Import from another panel",
       "transfers": "Transfer from a cPanel server",
       "waf": "Web application firewall",
       "redis": "Redis and Memcached",
@@ -3463,13 +3627,7 @@
       "accounts": "Accounts",
       "security": "Sign-in security",
       "secured": "Two-factor sign-in is on",
-      "secure": "Turn on two-factor sign-in",
-      "theme": "Theme",
-      "themes": {
-        "system": "Like the device",
-        "light": "Light",
-        "dark": "Dark"
-      }
+      "secure": "Turn on two-factor sign-in"
     }
   },
 
@@ -3517,7 +3675,7 @@
   },
   "alerts": {
     "title": "Alerts",
-    "intro": "The server is checked every five minutes; a problem seen twice in a row opens an alert, and the contacts below are told when it opens and when it is resolved.",
+    "intro": "The server is checked every five minutes; a problem seen twice in a row opens an alert, and the people under \"Who is told\" get a message when it opens and when it is resolved.",
     "checkedAt": "Last checked {{when}}.",
     "checkNow": "Check now",
     "open": "Open alerts",
@@ -3831,6 +3989,7 @@
     "setRoot": "Set root password"
   },
   "email": {
+    "needMailbox": "Make an email account first. Its spam settings and filters are then here.",
     "import": {
       "title": "Import from a CSV file",
       "intro": "Make many mailboxes and forwarders at once. The first line names the columns: address, and type (mailbox or forwarder), password and quota_mb for mailboxes, to (addresses separated by semicolons) or reject (a message) for forwarders. A mailbox without a password gets one that is shown once. Everything is checked first, and made together or not at all, so a mistake in one row makes nothing: correct it and try again. At most 200 rows and 100 mailboxes at a time.",

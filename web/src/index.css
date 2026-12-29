@@ -37,3 +37,11 @@ body {
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.12);
 }
+
+/* On a phone, a row that ends in buttons folds, so they are in view and not off to the right. */
+@media (max-width: 40rem) {
+  main table:has(> tbody > tr > td:last-child button) > thead { display: none; }
+  main table > tbody > tr:has(> td:last-child button) { display: flex; flex-wrap: wrap; align-items: baseline; padding-block: 0.5rem; }
+  main table > tbody > tr:has(> td:last-child button) > td { max-width: 100%; padding-block: 0.25rem; white-space: normal; }
+  main table > tbody > tr:has(> td:last-child button) > td:last-child { width: 100%; padding-inline: 0; text-align: left; }
+}

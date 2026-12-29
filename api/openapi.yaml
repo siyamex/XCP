@@ -5266,6 +5266,59 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /server/plugin-catalog:
+    get:
+      tags: [system]
+      summary: The plugins that come with the panel
+      description: "Admins only (ADR-0246). They are part of the release: nothing is fetched from elsewhere."
+      operationId: pluginCatalog
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/PluginCatalogItem" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/plugin-catalog/{id}/install:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [system]
+      summary: Install or update a plugin of the catalog
+      description: "Admins only. As with an uploaded bundle: a new plugin is switched off (201), an installed one is updated when the catalog's is newer (200, 409 not_newer otherwise)."
+      operationId: installCatalogPlugin
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PluginInstall" }
+        "201":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PluginInstall" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /integrations/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, enum: [whmcs, fossbilling] } }
+    get:
+      tags: [system]
+      summary: The module for a billing system
+      description: "Admins and resellers (ADR-0246). A zip laid out as it is copied into the billing system, with a README. The module signs in with an API token of scope write; a reseller's token reaches only that reseller's accounts."
+      operationId: downloadIntegration
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The zip., content: { application/zip: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /server/plugins/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -13398,6 +13451,19 @@ components:
         sha256: { type: string, description: "Of the bundle" }
         installed_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    PluginCatalogItem:
+      type: object
+      required: [id, name, version, description, author, entries, installed, enabled, update]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        description: { type: string }
+        author: { type: string }
+        entries: { type: array, items: { $ref: "#/components/schemas/PluginEntry" } }
+        installed: { type: string, description: "The installed version; empty when it is not installed" }
+        enabled: { type: boolean }
+        update: { type: boolean, description: "The catalog has a newer version than the installed one" }
     PluginInstall:
       type: object
       required: [plugin, action]

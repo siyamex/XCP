@@ -65,7 +65,8 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.08)] dark:border-slate-800 dark:bg-slate-900",
+        !/(^|\s)p-\d/.test(className ?? "") && "p-4 sm:p-6", // a padding of its own replaces this one
+        "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.08)] dark:border-slate-800 dark:bg-slate-900",
         className,
       )}
       {...props}

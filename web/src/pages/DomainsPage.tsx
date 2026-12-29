@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
@@ -17,6 +16,7 @@ import { DomainPHPCard } from "./DomainPHPCard";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { PointingText, useAccountPointing } from "../components/PointDomain";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 
@@ -49,7 +49,11 @@ export function MyDomainsPage() {
 
 /** Domains and redirects of one account: on the account page for admins and on a user's Domains page. */
 /** readOnly: a reseller looking at a customer's account sees the domains only; the rest is done signed in as the customer. */
+/** Every address (#hash) inside the panel below, for a page that shows it in a tab of its own. */
+export const domainAnchors = ["domains", "point", "add-domain", "redirects", "web", "protected", "php", "php-extensions", "maintenance", "preview", "env", "custom-directives"];
+
 export function DomainsPanel({ accountId, readOnly }: { accountId: string; readOnly?: boolean }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [jobId, setJobId] = useState<string>();
   const path = { params: { path: { id: accountId } } };
@@ -71,22 +75,14 @@ export function DomainsPanel({ accountId, readOnly }: { accountId: string; readO
   return (
     <>
       <JobNotice jobId={jobId} onDone={refresh} />
-      <DomainList domains={list} onStarted={started} readOnly={readOnly} />
-      {!readOnly && <>
-      <PointCard accountId={accountId} domain={list.find((d) => d.kind === "primary")?.name} />
-      <AddDomain accountId={accountId} domains={list} onStarted={started} />
-      {redirects.data && <Redirects domains={list} redirects={redirects.data.items} onStarted={started} />}
-      <MoreSettings>
-        <WebSettingsCard domains={list} onStarted={started} />
-        <MaintenanceCard domains={list} onStarted={started} />
-        <PreviewCard domains={list} />
-        <EnvCard domains={list} onStarted={started} />
-        <UserDirectivesCard domains={list} />
-        <DomainPHPCard domains={list} onStarted={started} />
-        <PHPExtensionsCard accountId={accountId} onStarted={started} />
-        <ProtectedDirsCard domains={list} onStarted={started} />
-      </MoreSettings>
-      </>}
+      {readOnly ? <DomainList domains={list} onStarted={started} readOnly /> : <Tabs tabs={[
+        { id: "domains", label: t("tabs.domains"), cards: ["point"], content: <><DomainList domains={list} onStarted={started} /><PointCard accountId={accountId} domain={list.find((d) => d.kind === "primary")?.name} /></> },
+        { id: "add-domain", label: t("tabs.addDomain"), content: <><AddDomain accountId={accountId} domains={list} onStarted={started} /></> },
+        redirects.data && { id: "redirects", label: t("tabs.redirects"), content: <Redirects domains={list} redirects={redirects.data.items} onStarted={started} /> },
+        { id: "web", label: t("tabs.website"), cards: ["protected"], content: <><WebSettingsCard domains={list} onStarted={started} /><ProtectedDirsCard domains={list} onStarted={started} /></> },
+        { id: "php", label: t("tabs.php"), cards: ["php-extensions"], content: <><DomainPHPCard domains={list} onStarted={started} /><PHPExtensionsCard accountId={accountId} onStarted={started} /></> },
+        { id: "maintenance", label: t("tabs.siteTools"), cards: ["preview", "env", "custom-directives"], content: <><MaintenanceCard domains={list} onStarted={started} /><PreviewCard domains={list} /><EnvCard domains={list} onStarted={started} /><UserDirectivesCard domains={list} /></> },
+      ]} />}
     </>
   );
 }
@@ -102,24 +98,6 @@ function PointCard({ accountId, domain }: { accountId: string; domain?: string }
       <p className="text-sm text-slate-500">{t("pointing.help", { domain })}</p>
       <PointingText {...pointing} />
     </Card>
-  );
-}
-
-// The settings most owners never need are folded away; a link to one of them (a tile's #hash) opens the fold.
-const moreHashes = ["web", "maintenance", "preview", "env", "includes", "custom-directives", "overrides", "php", "php-extensions", "protected"];
-
-function MoreSettings({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
-  const hash = useRouterState({ select: (st) => st.location.hash });
-  const [open, setOpen] = useState<boolean>(); // undefined: follow the link
-  useEffect(() => setOpen(undefined), [hash]);
-  const shown = open ?? moreHashes.includes(hash);
-  return (
-    <>
-      <Button type="button" variant="secondary" aria-expanded={shown} onClick={() => setOpen(!shown)}>{t(shown ? "domains.lessSettings" : "domains.moreSettings")}</Button>
-      {!shown && <p className="text-sm text-slate-500">{t("domains.moreSettingsHint")}</p>}
-      {shown && children}
-    </>
   );
 }
 

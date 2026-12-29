@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { fmtDateTime } from "../lib/format";
@@ -40,18 +41,22 @@ export function AlertsPage() {
       <p className="text-sm text-slate-500">
         {t("alerts.intro")} {o.checked_at && t("alerts.checkedAt", { when: fmtDateTime(o.checked_at) })}
       </p>
+      <Tabs tabs={[
+        { id: "open", label: t("tabs.alerts"), content: <>
       <Card className="space-y-3">
         <CardTitle>{t("alerts.open")}</CardTitle>
         {o.open.length === 0 ? <Alert kind="success">{t("alerts.allGood")}</Alert> : o.open.map((a) => <AlertRow key={a.id} a={a} />)}
       </Card>
-      <ContactsCard />
-      <SettingsCard />
       {o.resolved.length > 0 && (
         <Card className="space-y-3">
           <CardTitle>{t("alerts.resolved")}</CardTitle>
           {o.resolved.map((a) => <AlertRow key={a.id} a={a} />)}
         </Card>
       )}
+        </> },
+        { id: "contacts", label: t("tabs.contacts"), content: <><ContactsCard /></> },
+        { id: "settings", label: t("tabs.settings"), cards: ["autorestart"], content: <><SettingsCard /></> },
+      ]} />
     </div>
   );
 }

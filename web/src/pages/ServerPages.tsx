@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 import { formatBytes } from "./StatsPage";
 import { WebStatusCard } from "./WebStatusCard";
@@ -157,6 +158,8 @@ export function ServicesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("server.servicesTitle")}</h1>
+      <Tabs tabs={[
+        { id: "services", label: t("tabs.services"), content: <>
       {q.isPending ? <Spinner /> : !q.data ? <ErrorAlert error={q.error} /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
@@ -165,9 +168,11 @@ export function ServicesPage() {
           </table>
         </Card>
       )}
-      <RestartsCard />
-      <WebStatusCard />
-      {status.data && <Info s={status.data} />}
+          {status.data && <Info s={status.data} />}
+        </> },
+        { id: "restarts", label: t("tabs.restarts"), content: <><RestartsCard /></> },
+        { id: "webstatus", label: t("tabs.webStatus"), content: <><WebStatusCard /></> },
+      ]} />
     </div>
   );
 }
@@ -323,6 +328,8 @@ export function SessionsPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("server.sessionsTitle")}</h1>
       <ErrorAlert error={revoke.error} />
+      <Tabs tabs={[
+        { id: "active", label: t("tabs.signedIn"), content: <>
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle>{t("server.activeSessions")}</CardTitle></div>
         {sessions.isPending ? <Spinner /> : !sessions.data ? <ErrorAlert error={sessions.error} /> : (
@@ -345,6 +352,8 @@ export function SessionsPage() {
           </table>
         )}
       </Card>
+        </> },
+        { id: "history", label: t("tabs.loginHistory"), content: <>
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle>{t("server.loginHistory")}</CardTitle></div>
         {logins.isPending ? <Spinner /> : !logins.data ? <ErrorAlert error={logins.error} /> : (
@@ -367,6 +376,8 @@ export function SessionsPage() {
           </table>
         )}
       </Card>
+        </> },
+      ]} />
       <Alert kind="info">{t("server.sessionsHint")}</Alert>
     </div>
   );

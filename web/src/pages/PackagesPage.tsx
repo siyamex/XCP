@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
 import type { components } from "../api/schema";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { bytes } from "./UsagePage";
@@ -53,6 +54,8 @@ export function PackagesPage() {
           <Button>{t("packages.new")}</Button>
         </Link>
       </div>
+      <Tabs tabs={[
+        { id: "packages", label: t("tabs.packages"), content: <>
       <ErrorAlert error={packages.error} />
       {packages.isPending ? (
         <Spinner />
@@ -90,8 +93,10 @@ export function PackagesPage() {
           </table>
         </Card>
       )}
-      <PackageTransferCard />
-      <SkeletonCard />
+        </> },
+        { id: "transfer", label: t("tabs.packagesMove"), content: <><PackageTransferCard /></> },
+        { id: "starter", label: t("tabs.starterFiles"), content: <><SkeletonCard /></> },
+      ]} />
     </div>
   );
 }

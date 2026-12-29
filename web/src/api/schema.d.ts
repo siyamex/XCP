@@ -5197,6 +5197,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/plugin-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plugins that come with the panel
+         * @description Admins only (ADR-0246). They are part of the release: nothing is fetched from elsewhere.
+         */
+        get: operations["pluginCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/plugin-catalog/{id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install or update a plugin of the catalog
+         * @description Admins only. As with an uploaded bundle: a new plugin is switched off (201), an installed one is updated when the catalog's is newer (200, 409 not_newer otherwise).
+         */
+        post: operations["installCatalogPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: "whmcs" | "fossbilling";
+            };
+            cookie?: never;
+        };
+        /**
+         * The module for a billing system
+         * @description Admins and resellers (ADR-0246). A zip laid out as it is copied into the billing system, with a README. The module signs in with an API token of scope write; a reseller's token reaches only that reseller's accounts.
+         */
+        get: operations["downloadIntegration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/plugins/{id}": {
         parameters: {
             query?: never;
@@ -12741,6 +12805,19 @@ export interface components {
             installed_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        PluginCatalogItem: {
+            id: string;
+            name: string;
+            version: string;
+            description: string;
+            author: string;
+            entries: components["schemas"]["PluginEntry"][];
+            /** @description The installed version; empty when it is not installed */
+            installed: string;
+            enabled: boolean;
+            /** @description The catalog has a newer version than the installed one */
+            update: boolean;
         };
         PluginInstall: {
             plugin: components["schemas"]["Plugin"];
@@ -24152,6 +24229,87 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    pluginCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PluginCatalogItem"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    installCatalogPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstall"];
+                };
+            };
+            /** @description Installed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginInstall"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    downloadIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: "whmcs" | "fossbilling";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     setPluginEnabled: {

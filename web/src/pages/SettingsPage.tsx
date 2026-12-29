@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { GlobalIncludeCard, OverridesCard } from "./CustomDirectives";
 import { HooksCard } from "./HooksCard";
@@ -25,20 +26,16 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
-      <SetupCard />
-      <GlobalSettings />
-      <HostNetCard />
-      <RootAccessCard />
-      <WebServerCard />
-      <GlobalIncludeCard />
-      <OverridesCard />
-      <PHPIniCard />
-      <HooksCard />
-      <LanguagesCard />
-      <LogRotationCard />
-      <SchedulesCard />
-      <UpdatesCard />
-      <PowerCard />
+      <Tabs tabs={[
+        { id: "setup", label: t("tabs.basics"), content: <><SetupCard /></> },
+        { id: "global", label: t("tabs.preferences"), content: <><GlobalSettings /></> },
+        { id: "hostnet", label: t("tabs.network"), cards: ["root"], content: <><HostNetCard /><RootAccessCard /></> },
+        { id: "webserver", label: t("tabs.webServer"), cards: ["front", "includes", "overrides"], content: <><WebServerCard /><GlobalIncludeCard /><OverridesCard /></> },
+        { id: "php", label: t("tabs.php"), content: <><PHPIniCard /></> },
+        { id: "hooks", label: t("tabs.automation"), content: <><HooksCard /><SchedulesCard /></> },
+        { id: "languages", label: t("tabs.languagesLogs"), cards: ["logs"], content: <><LanguagesCard /><LogRotationCard /></> },
+        { id: "updates", label: t("tabs.updates"), content: <><UpdatesCard /><PowerCard /></> },
+      ]} />
     </div>
   );
 }

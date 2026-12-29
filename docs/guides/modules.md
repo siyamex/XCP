@@ -4,6 +4,9 @@ XCP is one Go binary, and it loads no code into itself: no PHP files in a folder
 service of your own, in any language, that XCP talks to over signed HTTPS. It can run on the same server (on
 `http://127.0.0.1`) or anywhere else. A module that crashes or misbehaves cannot take the panel down or read its database.
 
+To add a page to the panel instead, write a [plugin](plugins.md). To drive XCP from outside, use its API with a token (the
+panel, API explorer) or the ready modules for WHMCS and FOSSBilling (the panel, Marketplace, Billing modules).
+
 There are five kinds:
 
 | Kind | XCP calls it to | Set up under | Decision |
@@ -153,3 +156,15 @@ Save it in XCP as a registrar bridge with the address `http://127.0.0.1:8710/` a
 - Billing, logs, Gateway log shows each request XCP made to a payment bridge and what came back.
 - A registrar bridge's errors are on the order (needs attention) or, for the daily check, on the domain in the admin's
   domain list.
+
+## Sharing a module
+
+A module runs on its owner's server, so it is not in the marketplace. Publish it in a repository of your own, with how to
+run it and which actions it supports, and open a pull request that adds a line to the list below.
+
+| Module | Kind | Where |
+|---|---|---|
+| none yet | | |
+
+A module that goes *into* a billing system (as WHMCS and FOSSBilling do) belongs in `integrations/<system>/`; see
+[CONTRIBUTING.md](../../CONTRIBUTING.md).

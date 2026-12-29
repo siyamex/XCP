@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import type { TerminalEnd } from "../components/WebTerminal";
 
@@ -58,12 +59,16 @@ export function AccountSsh({ accountId }: { accountId: string }) {
     <div className="space-y-6">
       <JobNotice jobId={jobId} onDone={refresh} />
       {o.shell === "none" && <Alert kind="info">{t("ssh.noShell")}</Alert>}
+      <Tabs tabs={[
+        o.shell !== "none" && { id: "terminal", label: t("tabs.terminal"), content: <><TerminalCard accountId={accountId} /></> },
+        { id: "connect", label: t("tabs.sshConnect"), content: <>
       <Card>
         <CardTitle>{t("ssh.connect")}</CardTitle>
         <pre className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">{`ssh -p ${o.port} ${o.username}@${o.host}\nsftp -P ${o.port} ${o.username}@${o.host}`}</pre>
         <p className="mt-2 text-sm text-slate-500">{t("ssh.connectHelp", { shell: t(`ssh.shells.${o.shell}`) })}</p>
       </Card>
-      {o.shell !== "none" && <TerminalCard accountId={accountId} />}
+        </> },
+        { id: "keys", label: t("tabs.sshKeys"), content: <>
       <Card className="overflow-x-auto p-0">
         <div className="px-4 pt-4"><CardTitle id="keys" className="scroll-mt-24">{t("ssh.keys")}</CardTitle></div>
         <table className="w-full text-left text-sm">
@@ -114,6 +119,8 @@ export function AccountSsh({ accountId }: { accountId: string }) {
           </div>
         )}
       </Card>
+        </> },
+      ]} />
     </div>
   );
 }
