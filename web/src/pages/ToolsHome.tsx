@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import { useMe } from "../auth";
-import { PointingText, useAccountPointing } from "../components/PointDomain";
+import { PointingText, useAccountPointing, useDomainPointing } from "../components/PointDomain";
 import { ToolIcon } from "../components/ToolIcon";
 import { Alert, Card, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
@@ -136,8 +136,10 @@ function GettingStarted({ accountId, features }: { accountId: string; features?:
   const [hidden, setHidden] = useState(() => store.get("xcp.home.started") === "hidden");
   const has = (f: string) => !features || features.includes(f);
   const domains = useQuery({ queryKey: ["accounts", accountId, "domains"], queryFn: () => unwrap(api.GET("/accounts/{id}/domains", { params: { path: { id: accountId } } })), enabled: !hidden });
-  const primary = domains.data?.items.find((d) => d.kind === "primary")?.name;
+  const main = domains.data?.items.find((d) => d.kind === "primary");
+  const primary = main?.name;
   const pointing = useAccountPointing(hidden ? undefined : accountId, primary);
+  const here = useDomainPointing(hidden ? undefined : main?.id).data?.here ?? false;
   const mail = useQuery({ queryKey: ["mail", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/mail", { params: { path: { id: accountId } } })), enabled: !hidden && has("email"), retry: false });
   const apps = useQuery({ queryKey: ["app-installs", accountId], queryFn: () => unwrap(api.GET("/accounts/{id}/app-installs", { params: { path: { id: accountId } } })), enabled: !hidden && has("apps"), retry: false });
   if (hidden) return null;
@@ -149,7 +151,7 @@ function GettingStarted({ accountId, features }: { accountId: string; features?:
     </li>
   );
   const steps: ReactNode[] = [
-    step(1, t("start.point"), false, pointing ? <><p>{t("pointing.help", { domain: primary })}</p><div className="text-slate-700 dark:text-slate-200"><PointingText {...pointing} /></div></> : <p>{t("start.pointNoZone")}</p>),
+    step(1, t("start.point"), here, pointing ? <><p>{t("pointing.help", { domain: primary })}</p><div className="text-slate-700 dark:text-slate-200"><PointingText {...pointing} /></div></> : <p>{t("start.pointNoZone")}</p>),
     step(2, t("start.site"), (apps.data?.items.length ?? 0) > 0, <p>{has("apps") && <Link to="/installer" className={link}>{t("start.siteApp")}</Link>}{has("apps") && has("file_manager") && " · "}{has("file_manager") && <Link to="/files" className={link}>{t("start.siteFiles")}</Link>}</p>),
   ];
   if (has("email")) steps.push(step(3, t("start.mail"), (mail.data?.mailboxes.length ?? 0) > 0, <p><Link to="/email" hash="mailboxes" className={link}>{t("start.mailMake")}</Link>{" · "}<Link to="/email" hash="clients" className={link}>{t("start.mailRead")}</Link></p>));

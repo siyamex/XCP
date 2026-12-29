@@ -4586,6 +4586,8 @@
   }
 ,
   "pointing": {
+    "notHere": "{{domain}} does not point to this server yet, so its website may not open",
+    "checkAgain": "Check again",
     "title": "Point your domain here",
     "help": "At the company where you registered {{domain}}, set its name servers to these. It can take a few hours before the whole internet sees the change.",
     "nameservers": "Name servers:",

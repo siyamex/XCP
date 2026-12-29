@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { NotPointingAlert } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
 import { generatePassword } from "../lib/password";
@@ -263,7 +264,7 @@ function InstallForm({ accountId, recipe, onStarted }: { accountId: string; reci
             </div>
           </Field>
         ))}
-        <div className="sm:col-span-2"><ErrorAlert error={install.error} /></div>
+        <div className="space-y-3 sm:col-span-2"><NotPointingAlert domainId={domainId || own[0]?.id} /><ErrorAlert error={install.error} /></div>
         <div><Button type="submit" disabled={install.isPending}>{t("installer.install")}</Button></div>
       </form>
     </Card>

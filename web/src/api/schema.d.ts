@@ -5505,6 +5505,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/{id}/pointing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether a domain's DNS sends visitors to this server
+         * @description ADR-0245. Looks the name up now, as AutoSSL does. An app installed on a domain that does not point here cannot be opened.
+         */
+        get: operations["getDomainPointing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{id}/certificate/csr": {
         parameters: {
             query?: never;
@@ -24626,6 +24648,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DomainSSL"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getDomainPointing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        here: boolean;
+                        /** @description Why not; empty when it does */
+                        detail: string;
+                    };
                 };
             };
             403: components["responses"]["Problem"];

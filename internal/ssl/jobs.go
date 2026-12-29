@@ -294,6 +294,34 @@ func (s *Service) reachable(ctx context.Context, name string, ours []string) ([]
 	return names, ""
 }
 
+// Pointing tells whether visitors reach a domain on this server (ADR-0245).
+type Pointing struct {
+	Name   string `json:"name"`
+	Here   bool   `json:"here"`
+	Detail string `json:"detail"` // why not, for the user
+}
+
+// CheckPointing looks a domain up in DNS, as AutoSSL does.
+func (s *Service) CheckPointing(ctx context.Context, p *auth.Principal, domainID string) (Pointing, error) {
+	d, a, err := s.domain(ctx, p, domainID)
+	if err != nil {
+		return Pointing{}, err
+	}
+	ours := s.serverAddresses(ctx)
+	if a.NodeID != "" {
+		n, err := s.db.NodeByID(ctx, a.NodeID)
+		if err != nil {
+			return Pointing{}, err
+		}
+		if n.PublicIP == "" { // nothing to compare with
+			return Pointing{Name: d.Name, Here: true}, nil
+		}
+		ours = []string{n.PublicIP}
+	}
+	names, why := s.reachable(ctx, d.Name, ours)
+	return Pointing{Name: d.Name, Here: len(names) > 0, Detail: why}, nil
+}
+
 // hostname keeps the server's own certificate (ADM-SSL-02) and installs it
 // for the panel; it returns what happened.
 func (s *Service) hostname(ctx context.Context, r jobs.Reporter, set Settings, ours []string, getIssuer func() (issuer, error)) string {

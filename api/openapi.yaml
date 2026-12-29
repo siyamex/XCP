@@ -5603,6 +5603,31 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /domains/{id}/pointing:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [ssl]
+      summary: Whether a domain's DNS sends visitors to this server
+      description: "ADR-0245. Looks the name up now, as AutoSSL does. An app installed on a domain that does not point here cannot be opened."
+      operationId: getDomainPointing
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, here, detail]
+                properties:
+                  name: { type: string }
+                  here: { type: boolean }
+                  detail: { type: string, description: Why not; empty when it does }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /domains/{id}/certificate/csr:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

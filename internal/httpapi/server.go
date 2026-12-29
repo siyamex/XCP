@@ -591,6 +591,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/accounts/{id}/ssl", access: authed, roles: adminOrUser, h: s.accountSSL},
 		{method: "POST", path: "/api/v1/accounts/{id}/ssl/run", access: authed, roles: adminOrUser, h: s.runAutoSSL},
 		{method: "PUT", path: "/api/v1/domains/{id}/ssl", access: authed, roles: adminOrUser, h: s.setDomainSSL},
+		{method: "GET", path: "/api/v1/domains/{id}/pointing", access: authed, roles: adminOrUser, h: s.domainPointing},
 		{method: "PUT", path: "/api/v1/domains/{id}/certificate", access: authed, roles: adminOrUser, h: s.uploadCertificate},
 		{method: "DELETE", path: "/api/v1/domains/{id}/certificate", access: authed, roles: adminOrUser, h: s.deleteCertificate},
 		{method: "POST", path: "/api/v1/domains/{id}/certificate/csr", access: authed, roles: adminOrUser, h: s.makeCSR},

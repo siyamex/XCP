@@ -68,6 +68,15 @@ func (s *Server) setDomainSSL(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) domainPointing(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.SSL.CheckPointing(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, v)
+	return nil
+}
+
 func (s *Server) uploadCertificate(w http.ResponseWriter, r *http.Request) error {
 	var in ssl.UploadInput
 	if err := decodeJSON(w, r, &in); err != nil {

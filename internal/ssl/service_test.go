@@ -572,6 +572,34 @@ func TestAutoSSLOnANode(t *testing.T) {
 	}
 }
 
+func TestCheckPointing(t *testing.T) {
+	e := newEnv(t)
+	a, alice := e.account(t, "alice", "example.com")
+	_, bob := e.account(t, "bob", "bob.example")
+	for _, n := range []string{"other.net", "nowhere.net"} {
+		if _, err := e.doms.Add(ctx, client, e.admin, a.ID, domains.AddInput{Kind: store.DomainAddon, Name: n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := e.db.ListDomains(ctx, a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"example.com": "", "other.net": "198.51.100.99", "nowhere.net": "does not resolve"}
+	for _, d := range list {
+		got, err := e.svc.CheckPointing(ctx, alice, d.ID)
+		if err != nil || got.Here != (want[d.Name] == "") || !strings.Contains(got.Detail, want[d.Name]) {
+			t.Errorf("%s: %+v %v", d.Name, got, err)
+		}
+		if _, err := e.svc.CheckPointing(ctx, bob, d.ID); err == nil {
+			t.Errorf("%s: another customer may not ask", d.Name)
+		}
+	}
+	if len(list) != len(want) {
+		t.Errorf("%d domains", len(list))
+	}
+}
+
 // A node's host name gets its own certificate through the node (ADR-0159); one behind NAT is skipped.
 func TestNodeHostCertificates(t *testing.T) {
 	e := newEnv(t)
