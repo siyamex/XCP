@@ -158,12 +158,15 @@ func TestInstaller(t *testing.T) {
 	}
 	runs := fake.RecipeRuns()
 	first := runs[0]
-	if first.GetFolder() != "public_html/blog" || first.GetArchive().GetSha256() != "053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79" || len(first.GetSteps()) != 2 {
+	if first.GetFolder() != "public_html/blog" || first.GetArchive().GetSha256() != "053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79" || len(first.GetSteps()) != 4 {
 		t.Fatalf("run: %v", first)
 	}
 	argv := strings.Join(first.GetSteps()[1].GetArgv(), " ")
 	if strings.Contains(argv, "a long admin password") || first.GetSteps()[1].GetStdin() != "a long admin password" || !strings.Contains(argv, "--url=http://alice.example/blog") {
 		t.Errorf("install step: %q stdin %q", argv, first.GetSteps()[1].GetStdin())
+	}
+	if h := first.GetSteps()[2].GetWriteContent(); !strings.Contains(h, "RewriteBase /blog/\n") || !strings.Contains(h, "RewriteRule . /blog/index.php [L]\n") {
+		t.Errorf(".htaccess: %q", h)
 	}
 	list, _ := s.List(ctx, alice, "alice")
 	if len(list) != 1 || list[0].Status != "ok" || list[0].Version != "7.1.5" || !list[0].CanUpdate {
@@ -184,7 +187,7 @@ func TestInstaller(t *testing.T) {
 	if j := wait(f.JobID); j.Status != jobs.StatusFailed {
 		t.Errorf("failing install: %+v", j)
 	}
-	if i, _ := store.AppInstallByID(ctx, db.R, f.ID); i.Status != store.InstallFailed || !strings.Contains(i.Detail, "step 2 failed") {
+	if i, _ := store.AppInstallByID(ctx, db.R, f.ID); i.Status != store.InstallFailed || !strings.Contains(i.Detail, "step 4 failed") {
 		t.Errorf("failed install: %+v", i)
 	}
 
@@ -256,7 +259,7 @@ func TestInstaller(t *testing.T) {
 	runs = fake.RecipeRuns()
 	var cloneRun *agentv1.RecipeRunRequest
 	for _, r := range runs {
-		if r.GetFolder() == "copy" && len(r.GetSteps()) == 4 {
+		if r.GetFolder() == "copy" && len(r.GetSteps()) == 5 {
 			cloneRun = r
 		}
 	}
@@ -389,6 +392,30 @@ func TestInstaller(t *testing.T) {
 	}
 	if i, _ := store.AppInstallByID(ctx, db.R, shop2.ID); i.URL != "http://alice.example/shop2" {
 		t.Errorf("stored address: %s", i.URL)
+	}
+
+	// A new app that is the whole site of a domain with a certificate from AutoSSL: http goes to https. Not for a folder, nor an uploaded certificate.
+	sites := &fakeSites{}
+	s.UseSites(sites)
+	force := func(folder, source string) bool {
+		t.Helper()
+		if _, err := db.W.ExecContext(ctx, `UPDATE certificates SET source = ? WHERE id = 'CERT1'`, source); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.forceHTTPS(ctx, "Lalice", &store.AppInstall{AccountID: "alice", DomainID: "D1", Folder: folder, URL: "https://alice.example"}); err != nil {
+			t.Fatal(err)
+		}
+		d, err := db.DomainByID(ctx, "D1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.ForceHTTPS
+	}
+	if force("public_html/x", store.CertACME) || force("public_html", store.CertUpload) || sites.n != 0 {
+		t.Error("https forced where it must not be")
+	}
+	if !force("public_html", store.CertACME) || sites.n != 1 {
+		t.Errorf("https not forced, %d applies", sites.n)
 	}
 
 	// The advisor's count: an old WordPress counts; OpenCart (no update steps) and the current versions do not.
@@ -539,4 +566,11 @@ func TestManagedInstalls(t *testing.T) {
 	if _, err := s.All(ctx, &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser, AccountID: "alice"}, Session: &store.Session{}}); !errors.Is(err, apperr.ErrForbidden) {
 		t.Fatalf("a customer listed every install: %v", err)
 	}
+}
+
+type fakeSites struct{ n int }
+
+func (f *fakeSites) EnqueueSite(context.Context, *sql.Tx, string, string) (string, error) {
+	f.n++
+	return "", nil
 }

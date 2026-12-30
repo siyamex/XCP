@@ -55,6 +55,8 @@ st, inst = u1.call("POST", f"/accounts/{A1}/app-installs", {"recipe": "wordpress
                    "inputs": {"title": "Manager Blog", "admin_user": "boss", "admin_password": ADMIN_PW, "admin_email": "boss@example.com"}})
 job = u1.wait_job(inst["job_id"])
 check(job["status"] == "succeeded", "WordPress is installed for the test", str(job.get("error"))[:300])
+codes = [curl("-o", "/dev/null", "-w", "%{http_code}", f"http://{DOMAIN}{p}") for p in ("/hello-world/", "/wp-json/", "/no-such-page/")]
+check(codes == ["200", "200", "404"], "readable links and /wp-json/ work (ADR-0256)", str(codes))
 
 # A copy put there by hand is found too.
 shutil.copytree(f"{HOME}/public_html", f"{HOME}/manual/site", symlinks=True)

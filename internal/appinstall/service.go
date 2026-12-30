@@ -62,6 +62,7 @@ type Service struct {
 	recipes []*Recipe
 	backup  func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)
 	cron    CronJobs
+	sites   Sites
 	// defaultPHP is the PHP of accounts that chose none; "" is the newest installed.
 	defaultPHP func(ctx context.Context) (version string, uploadMB int)
 }
@@ -71,6 +72,14 @@ type CronJobs interface {
 	ForApp(ctx context.Context, actorID, accountID, schedule, command string) (string, error)
 	RemoveForApp(ctx context.Context, actorID, id string) error
 }
+
+// Sites writes an account's sites to the web server again.
+type Sites interface {
+	EnqueueSite(ctx context.Context, tx *sql.Tx, createdBy, accountID string) (string, error)
+}
+
+// UseSites lets an install at the root of a domain switch the domain to https (ADR-0256).
+func (s *Service) UseSites(d Sites) { s.sites = d }
 
 // UseCron sets the account cron jobs the installer adds to; without it no app gets a cron job.
 func (s *Service) UseCron(c CronJobs) { s.cron = c }

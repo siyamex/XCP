@@ -2,6 +2,7 @@ package appinstall
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -173,7 +175,36 @@ func (s *Service) installJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 			res["cron"] = rc.Cron.Schedule + " " + rc.Cron.command(i.Folder)
 		}
 	}
+	if err := s.forceHTTPS(ctx, j.CreatedBy, i); err != nil {
+		r.Logf("http is not sent to https: %v", err)
+	}
 	return res, nil
+}
+
+// forceHTTPS sends http visitors of a domain to https when a new app is the whole site and was installed with an https address (ADR-0256).
+// Only with a certificate from AutoSSL: an uploaded one may be self-signed, and visitors would see a warning.
+func (s *Service) forceHTTPS(ctx context.Context, by string, i *store.AppInstall) error {
+	if s.sites == nil || !strings.HasPrefix(i.URL, "https://") || i.DomainID == "" {
+		return nil
+	}
+	d, err := s.db.DomainByID(ctx, i.DomainID)
+	if err != nil {
+		return err
+	}
+	c, err := s.db.DomainCertificate(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	if d.ForceHTTPS || strings.Trim(d.DocRoot, "/") != i.Folder || c.Source != store.CertACME || !time.Now().Before(c.NotAfter) {
+		return nil
+	}
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetDomainSSL(ctx, tx, d.ID, d.AutoSSL, true); err != nil {
+			return err
+		}
+		_, err := s.sites.EnqueueSite(ctx, tx, by, i.AccountID)
+		return err
+	})
 }
 
 // backedUp stops a job whose backup, made first, did not work.
