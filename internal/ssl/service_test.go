@@ -271,6 +271,8 @@ func (e *env) served(t *testing.T, user string, cond func(map[string]bool) bool)
 
 func TestAutoSSL(t *testing.T) {
 	e := newEnv(t)
+	// Debian and Ubuntu have the server's own name in /etc/hosts.
+	e.svc.resolver.(zones.StaticHosts)["panel.example.com"] = []string{"127.0.1.1"}
 	a, _ := e.account(t, "alice", "example.com")
 	e.doms.Add(ctx, client, e.admin, a.ID, domains.AddInput{Kind: store.DomainAddon, Name: "shop.net"})
 	e.doms.Add(ctx, client, e.admin, a.ID, domains.AddInput{Kind: store.DomainAddon, Name: "other.net"})

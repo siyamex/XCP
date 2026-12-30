@@ -333,7 +333,8 @@ func (s *Service) hostname(ctx context.Context, r jobs.Reporter, set Settings, o
 		return "failed: " + err.Error()
 	}
 	if cur == nil || !cur.NotAfter.After(time.Now().Add(RenewBefore)) || !slices.Contains(cur.Names, set.Hostname) {
-		names, why := s.reachable(ctx, set.Hostname, ours)
+		// Debian and Ubuntu call themselves 127.0.1.1 in /etc/hosts; the CA asks the public DNS.
+		names, why := s.reachable(ctx, set.Hostname, append(slices.Clone(ours), "127.0.1.1", "127.0.0.1"))
 		if len(names) == 0 {
 			return "skipped: " + why
 		}
