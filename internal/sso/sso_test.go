@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -246,7 +247,7 @@ func code(err error) string {
 
 func TestConfigurationIsCheckedAndTheSecretKept(t *testing.T) {
 	e := newEnv(t)
-	if p := e.svc.Public(ctx); p.Enabled {
+	if p := e.svc.Public(ctx, host); p.Enabled {
 		t.Errorf("enabled before it is set up: %+v", p)
 	}
 	base := sso.Input{Enabled: true, Issuer: "https://idp.example.com", ClientID: clientID, ClientSecret: secret, RedirectURI: redirect}
@@ -285,7 +286,7 @@ func TestConfigurationIsCheckedAndTheSecretKept(t *testing.T) {
 	if b, _ := json.Marshal(v); strings.Contains(string(b), secret) {
 		t.Errorf("the secret is in the view: %s", b)
 	}
-	if p := e.svc.Public(ctx); !p.Enabled || p.Label != "Keycloak" {
+	if p := e.svc.Public(ctx, host); !p.Enabled || p.Label != "Keycloak" {
 		t.Errorf("public: %+v", p)
 	}
 	// An empty secret keeps the saved one; the audit log names the change and not the secret.
@@ -303,7 +304,7 @@ func TestConfigurationIsCheckedAndTheSecretKept(t *testing.T) {
 	}
 	// Off: nothing starts.
 	e.configure(t, func(i *sso.Input) { i.Enabled = false })
-	if p := e.svc.Public(ctx); p.Enabled {
+	if p := e.svc.Public(ctx, host); p.Enabled {
 		t.Error("still offered when off")
 	}
 	if _, _, err := e.svc.Start(ctx); code(err) != "not_enabled" {
@@ -467,6 +468,62 @@ func TestSupportHelpersAndNonAdminsCannotSignIn(t *testing.T) {
 	user, _ := e.au.CreateLogin(ctx, client, nil, auth.NewLogin{Username: "plainuser", Password: pw, Role: store.RoleUser, Email: "plain@example.com"})
 	if _, err := e.au.StartSSOSession(ctx, client, user, "x"); err == nil {
 		t.Error("a session was started for a customer")
+	}
+}
+
+var host = strings.TrimSuffix(strings.TrimPrefix(redirect, "https://"), sso.CallbackPath)
+
+func TestCustomersSignInWhenAllowed(t *testing.T) {
+	e := newEnv(t)
+	mk := func(name, email, role string) *store.Login {
+		l, err := e.au.CreateLogin(ctx, client, nil, auth.NewLogin{Username: name, Password: pw, Role: role, Email: email})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	alice := mk("alice", "alice@example.org", store.RoleUser)
+	mk("res", "res@example.org", store.RoleReseller)
+	mk("two1", "two@example.org", store.RoleUser)
+	mk("two2", "Two@example.org", store.RoleReseller)
+	mk("imposter", "root@example.com", store.RoleUser) // a customer who took the admin's address
+	e.configure(t, func(i *sso.Input) { i.AllowedDomains = []string{"example.com"} })
+	if _, err := e.signIn(t, map[string]any{"email": "alice@example.org"}); code(err) != "domain_not_allowed" {
+		t.Errorf("a customer while not allowed: %v", err)
+	}
+	e.configure(t, func(i *sso.Input) {
+		i.Customers, i.AllowedDomains, i.AllowUnverifiedEmail = true, []string{"example.com"}, true
+	})
+	for _, who := range []string{"alice", "res"} {
+		token, err := e.signIn(t, map[string]any{"email": who + "@example.org"})
+		if err != nil {
+			t.Fatalf("%s: %v", who, err)
+		}
+		if p, err := e.au.Authenticate(ctx, token); err != nil || p.Login.Username != who {
+			t.Errorf("%s got %+v %v", who, p, err)
+		}
+	}
+	token, err := e.signIn(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := e.au.Authenticate(ctx, token); p.Login.Username != "root" {
+		t.Errorf("the admin's address signs in %s", p.Login.Username)
+	}
+	if _, err := e.signIn(t, map[string]any{"email": "two@example.org"}); err == nil {
+		t.Error("an address two logins share")
+	}
+	if _, err := e.signIn(t, map[string]any{"email": "alice@example.org", "email_verified": false}); err == nil {
+		t.Error("an unverified address of a customer")
+	}
+	if err := e.db.Tx(ctx, func(tx *sql.Tx) error { return store.SetLoginTOTP(ctx, tx, alice.ID, []byte("x"), nil) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.signIn(t, map[string]any{"email": "alice@example.org"}); code(err) != "second_factor" {
+		t.Errorf("a second factor was skipped: %v", err)
+	}
+	if !e.svc.Public(ctx, strings.ToUpper(host)).Enabled || e.svc.Public(ctx, "other.example.com").Enabled {
+		t.Error("the button belongs to the redirect address's name only")
 	}
 }
 

@@ -1,6 +1,7 @@
 // Package sso lets admins sign in through an OpenID Connect identity provider such as Google, Microsoft or
 // Keycloak (ADM-SEC-13, ADR-0109). The authorization code flow with PKCE; the ID token is checked against the
-// provider's published keys; the person it names is matched to an existing admin login by email, never made.
+// provider's published keys; the person it names is matched to an existing login by email, never made: an admin's, and when allowed a customer's or
+// reseller's (ADR-0253).
 package sso
 
 import (
@@ -72,6 +73,7 @@ type Config struct {
 	RedirectURI          string   `json:"redirect_uri"`
 	AllowedDomains       []string `json:"allowed_domains"`
 	AllowUnverifiedEmail bool     `json:"allow_unverified_email"`
+	Customers            bool     `json:"customers"` // resellers and customers may sign in too (ADR-0253)
 }
 
 // View is the configuration as the admin sees it: never the client secret.
@@ -84,6 +86,7 @@ type View struct {
 	RedirectURI          string   `json:"redirect_uri"`
 	AllowedDomains       []string `json:"allowed_domains"`
 	AllowUnverifiedEmail bool     `json:"allow_unverified_email"`
+	Customers            bool     `json:"customers"` // resellers and customers may sign in too (ADR-0253)
 	CallbackPath         string   `json:"callback_path"`
 }
 
@@ -97,6 +100,7 @@ type Input struct {
 	RedirectURI          string   `json:"redirect_uri"`
 	AllowedDomains       []string `json:"allowed_domains"`
 	AllowUnverifiedEmail bool     `json:"allow_unverified_email"`
+	Customers            bool     `json:"customers"` // resellers and customers may sign in too (ADR-0253)
 }
 
 // Public is what the login page needs.
@@ -191,13 +195,16 @@ func view(c Config) View {
 	}
 	return View{
 		Enabled: c.Enabled, Issuer: c.Issuer, ClientID: c.ClientID, SecretSet: len(c.SecretSealed) > 0, Label: c.Label, RedirectURI: c.RedirectURI,
-		AllowedDomains: d, AllowUnverifiedEmail: c.AllowUnverifiedEmail, CallbackPath: CallbackPath,
+		AllowedDomains: d, AllowUnverifiedEmail: c.AllowUnverifiedEmail, Customers: c.Customers, CallbackPath: CallbackPath,
 	}
 }
 
-// Public tells the login page whether to offer the button.
-func (s *Service) Public(ctx context.Context) Public {
+// Public tells the login page at host whether to offer the button.
+func (s *Service) Public(ctx context.Context, host string) Public {
 	c, err := s.load(ctx)
+	if u, uerr := url.Parse(c.RedirectURI); uerr != nil || !strings.EqualFold(u.Host, host) { // the provider sends the browser there: under another name the sign-in cannot finish
+		return Public{}
+	}
 	if err != nil || !c.Enabled || c.Issuer == "" || len(c.SecretSealed) == 0 {
 		return Public{}
 	}
@@ -274,7 +281,7 @@ func (in Input) check() (Config, error) {
 	}
 	return Config{
 		Enabled: in.Enabled, Issuer: strings.TrimSpace(in.Issuer), ClientID: id, Label: label, RedirectURI: strings.TrimSpace(in.RedirectURI),
-		AllowedDomains: domains, AllowUnverifiedEmail: in.AllowUnverifiedEmail,
+		AllowedDomains: domains, AllowUnverifiedEmail: in.AllowUnverifiedEmail, Customers: in.Customers,
 	}, nil
 }
 
@@ -313,7 +320,7 @@ func (s *Service) Save(ctx context.Context, cl auth.Client, p *auth.Principal, i
 			return err
 		}
 		return s.audit.RecordTx(ctx, tx, event(cl, p, "sso.configure", map[string]any{
-			"enabled": cfg.Enabled, "issuer": cfg.Issuer, "client_id": cfg.ClientID, "secret_changed": strings.TrimSpace(in.ClientSecret) != "", "domains": cfg.AllowedDomains,
+			"enabled": cfg.Enabled, "issuer": cfg.Issuer, "client_id": cfg.ClientID, "secret_changed": strings.TrimSpace(in.ClientSecret) != "", "domains": cfg.AllowedDomains, "customers": cfg.Customers,
 		}))
 	})
 	if err != nil {
@@ -555,6 +562,17 @@ func (s *Service) callback(ctx context.Context, cl auth.Client, in CallbackInput
 	if cl2.Email == "" {
 		return "", "", fail("no_email", "the provider did not give an email address")
 	}
+	if c.Customers && cl2.emailVerified() {
+		switch l, err := s.auth.SSOCustomerFor(ctx, cl2.Email); {
+		case errors.Is(err, auth.ErrSSOSecondFactor):
+			return "", who, fail("second_factor", "this login uses two-step verification: sign in with the password")
+		case err == nil:
+			token, err = s.auth.StartSSOCustomerSession(ctx, cl, l, c.Issuer)
+			return token, who, err
+		case !errors.Is(err, auth.ErrNoSSOLogin):
+			return "", who, err
+		}
+	}
 	if !cl2.emailVerified() && !c.AllowUnverifiedEmail {
 		return "", who, fail("email_unverified", "the provider has not verified this email address")
 	}
@@ -574,7 +592,7 @@ func (s *Service) callback(ctx context.Context, cl auth.Client, in CallbackInput
 	}
 	l, err := s.auth.SSOLoginFor(ctx, cl2.Email)
 	if errors.Is(err, auth.ErrNoSSOLogin) {
-		return "", who, fail("no_account", "no admin login has this email address")
+		return "", who, fail("no_account", "no login has this email address, or more than one has")
 	}
 	if err != nil {
 		return "", who, err

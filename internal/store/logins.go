@@ -158,7 +158,16 @@ func (db *DB) LoginByUsername(ctx context.Context, username string) (*Login, err
 
 // AdminLoginsByEmail returns the admin logins (staff included) with that email, ignoring case.
 func (db *DB) AdminLoginsByEmail(ctx context.Context, email string) ([]Login, error) {
-	rows, err := db.R.QueryContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE role = 'admin' AND email != '' AND LOWER(email) = LOWER(?)`, email)
+	return db.loginsByEmail(ctx, true, email)
+}
+
+// CustomerLoginsByEmail returns the logins that are not an admin's with that email, ignoring case.
+func (db *DB) CustomerLoginsByEmail(ctx context.Context, email string) ([]Login, error) {
+	return db.loginsByEmail(ctx, false, email)
+}
+
+func (db *DB) loginsByEmail(ctx context.Context, admins bool, email string) ([]Login, error) {
+	rows, err := db.R.QueryContext(ctx, `SELECT `+loginColumns+` FROM logins WHERE (role = 'admin') = ? AND email != '' AND LOWER(email) = LOWER(?)`, admins, email)
 	if err != nil {
 		return nil, err
 	}

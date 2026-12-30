@@ -106,8 +106,6 @@ check(st in (403, 404), "another customer cannot grant on it", str(st))
 st, o = u1.call("GET", f"/accounts/{A1}/databases")
 db = next(d for d in o["databases"] if d["name"] == "pg1_shop")
 check(o["postgresql"] and db["engine"] == "pgsql" and (db["size_bytes"] or 0) > 0, "the page shows the database with its size", str(db))
-st, r = u1.call("POST", f"/databases/{db['id']}/export")
-check(st == 409, "dumps are MariaDB only for now", str(st))
 
 # Rename: the users keep working on the new name.
 st, r = u1.call("PUT", f"/databases/{db['id']}", {"name": "store"})

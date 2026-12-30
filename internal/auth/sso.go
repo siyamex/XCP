@@ -36,6 +36,42 @@ func (s *Service) SSOLoginFor(ctx context.Context, address string) (*store.Login
 	return found[0], nil
 }
 
+// ErrSSOSecondFactor means the customer's login asks for a second factor, which a sign-in at the provider does not replace.
+var ErrSSOSecondFactor = errors.New("auth: this login needs its second factor")
+
+// SSOCustomerFor finds the one active login of a customer or reseller with this email (ADR-0253). An address any admin login has finds
+// none: it can only ever mean that admin.
+func (s *Service) SSOCustomerFor(ctx context.Context, address string) (*store.Login, error) {
+	address = strings.TrimSpace(address)
+	if address == "" {
+		return nil, ErrNoSSOLogin
+	}
+	if admins, err := s.db.AdminLoginsByEmail(ctx, address); err != nil {
+		return nil, err
+	} else if len(admins) > 0 {
+		return nil, ErrNoSSOLogin
+	}
+	ls, err := s.db.CustomerLoginsByEmail(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	if len(ls) != 1 || ls[0].Status != store.LoginActive {
+		return nil, ErrNoSSOLogin
+	}
+	if ls[0].TOTPEnabled() || s.HasPasskeys(ctx, ls[0].ID) {
+		return nil, ErrSSOSecondFactor
+	}
+	return &ls[0], nil
+}
+
+// StartSSOCustomerSession is StartSSOSession for a login SSOCustomerFor found.
+func (s *Service) StartSSOCustomerSession(ctx context.Context, c Client, l *store.Login, provider string) (string, error) {
+	if l.Role == store.RoleAdmin || l.Status != store.LoginActive {
+		return "", ErrNoSSOLogin
+	}
+	return s.startSSO(ctx, c, l, provider)
+}
+
 // StartSSOSession signs in an admin login after its identity provider did (ADR-0109): a session like a password sign-in
 // that needed no second factor. The provider is trusted for it, which is why the admin chooses it and why only
 // an admin login can be reached this way.
@@ -43,6 +79,10 @@ func (s *Service) StartSSOSession(ctx context.Context, c Client, l *store.Login,
 	if l.Role != store.RoleAdmin || l.Status != store.LoginActive || store.IsSupportLogin(l.Username) {
 		return "", ErrNoSSOLogin
 	}
+	return s.startSSO(ctx, c, l, provider)
+}
+
+func (s *Service) startSSO(ctx context.Context, c Client, l *store.Login, provider string) (string, error) {
 	now := s.now()
 	token, idHash := newToken()
 	sess := &store.Session{

@@ -30,11 +30,11 @@ function Form({ v }: { v: View }) {
   const suggested = `${window.location.origin}${v.callback_path}`;
   const [f, setF] = useState({
     enabled: v.enabled, issuer: v.issuer, client_id: v.client_id, client_secret: "", label: v.label || "", redirect_uri: v.redirect_uri || suggested,
-    domains: v.allowed_domains.join(", "), unverified: v.allow_unverified_email,
+    domains: v.allowed_domains.join(", "), unverified: v.allow_unverified_email, customers: v.customers,
   });
   const body = () => ({
     enabled: f.enabled, issuer: f.issuer, client_id: f.client_id, client_secret: f.client_secret, label: f.label, redirect_uri: f.redirect_uri,
-    allowed_domains: f.domains.split(/[\s,]+/).filter(Boolean), allow_unverified_email: f.unverified,
+    allowed_domains: f.domains.split(/[\s,]+/).filter(Boolean), allow_unverified_email: f.unverified, customers: f.customers,
   });
   const save = useMutation({
     mutationFn: () => unwrap(api.PUT("/server/sso", { body: body() })),
@@ -57,6 +57,8 @@ function Form({ v }: { v: View }) {
       </div>
       <p className="text-xs text-slate-500">{t("sso.redirectHelp", { path: v.callback_path })}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.unverified} onChange={(e) => setF({ ...f, unverified: e.target.checked })} />{t("sso.unverified")}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.customers} onChange={(e) => setF({ ...f, customers: e.target.checked })} />{t("sso.customers")}</label>
+      {f.customers && <p className="text-xs text-slate-500">{t("sso.customersHelp")}</p>}
       {f.unverified && <Alert kind="error">{t("sso.unverifiedWarn")}</Alert>}
       <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />{t("sso.enable")}</label>
       <p className="text-xs text-slate-500">{t("sso.match")}</p>

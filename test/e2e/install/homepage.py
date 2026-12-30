@@ -2,7 +2,7 @@
 """End-to-end test of the provider's home page (ADR-0247), run as root on a server where XCP is installed: the server's name leads to
 the panel until a page is published, then shows it over HTTPS with prices and links to the panel; phpMyAdmin and other names are not
 touched; a hosted domain can show it and gets its own files back; no account can take the port behind it."""
-import http.client, ssl, socket, subprocess, time
+import http.client, json, ssl, socket, subprocess, time
 
 from xcpe2e import admin, as_user, check, finish
 
@@ -47,7 +47,7 @@ pk = next(p for p in api("GET", "/packages")[1]["items"] if p["name"] == "Defaul
 st, _ = api("PUT", f"/billing/prices/{pk['id']}", {"price_minor": 450, "currency": "usd", "for_sale": True, "blurb": "E2E plan", "cycle": "monthly"})
 check(st == 200, "the package is on sale", st)
 st, v = api("GET", "/site")
-draft = v["draft"]
+draft, before = v["draft"], json.dumps(v["draft"])
 draft["title"] = "E2E Hosting"
 draft["pages"] = [{"slug": "terms", "title": "Terms", "text": "## Be nice\n<script>alert(1)</script>", "menu": True, "hidden": False}]
 st, _ = api("PUT", "/site", draft)
@@ -86,6 +86,7 @@ check(r.returncode != 0, "an account cannot take a port below 1024")
 caps = subprocess.run("grep CapEff /proc/$(systemctl show -p MainPID --value xcp-api)/status", shell=True, capture_output=True, text=True).stdout.split()[-1]
 check(int(caps, 16) == 1 << 10, "the panel has the one capability it needs", caps)
 
+api("PUT", "/site", json.loads(before))
 st, v = api("PUT", "/site/options", {"enabled": False, "domain_id": ""})
 check(get(HOST)[0] == 302, "switched off, the name leads to the panel again")
 api("PUT", f"/billing/prices/{pk['id']}", {"price_minor": 0, "currency": "usd", "for_sale": False, "blurb": "", "cycle": "monthly"})

@@ -1657,7 +1657,7 @@ paths:
   /auth/oidc:
     get:
       tags: [auth]
-      summary: Whether admins may sign in through an identity provider
+      summary: Whether the login page at this address offers an identity provider
       description: "ADM-SEC-13, ADR-0109. No sign-in needed: the login page shows a button with this label when enabled."
       operationId: ssoPublic
       security: []
@@ -12252,6 +12252,7 @@ components:
         redirect_uri: { type: string, example: "https://panel.example.com:2443/api/v1/auth/oidc/callback" }
         allowed_domains: { type: array, items: { type: string } }
         allow_unverified_email: { type: boolean, description: For providers that do not send email_verified (some Microsoft tenants) }
+        customers: { type: boolean, description: "ADR-0253. Resellers and customers may sign in too" }
     SAMLSettings:
       type: object
       required: [enabled, panel_url, metadata_url, metadata_pasted, label, email_attribute, allowed_domains, entity_id, acs_url, sp_metadata_url]
@@ -12289,7 +12290,7 @@ components:
         certificates: { type: integer }
     SSOSettings:
       type: object
-      required: [enabled, issuer, client_id, secret_set, label, redirect_uri, allowed_domains, allow_unverified_email, callback_path]
+      required: [enabled, issuer, client_id, secret_set, label, redirect_uri, allowed_domains, allow_unverified_email, customers, callback_path]
       properties:
         enabled: { type: boolean }
         issuer: { type: string }
@@ -12299,6 +12300,7 @@ components:
         redirect_uri: { type: string }
         allowed_domains: { type: array, items: { type: string } }
         allow_unverified_email: { type: boolean }
+        customers: { type: boolean }
         callback_path: { type: string }
     SSOTest:
       type: object

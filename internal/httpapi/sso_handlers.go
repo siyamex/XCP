@@ -13,7 +13,7 @@ import (
 const ssoCookie = "xcp_sso"
 
 func (s *Server) ssoPublic(w http.ResponseWriter, r *http.Request) error {
-	writeJSON(w, http.StatusOK, s.SSO.Public(r.Context()))
+	writeJSON(w, http.StatusOK, s.SSO.Public(r.Context(), r.Host))
 	return nil
 }
 

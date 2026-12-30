@@ -1329,7 +1329,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Whether admins may sign in through an identity provider
+         * Whether the login page at this address offers an identity provider
          * @description ADM-SEC-13, ADR-0109. No sign-in needed: the login page shows a button with this label when enabled.
          */
         get: operations["ssoPublic"];
@@ -11458,6 +11458,8 @@ export interface components {
             allowed_domains?: string[];
             /** @description For providers that do not send email_verified (some Microsoft tenants) */
             allow_unverified_email?: boolean;
+            /** @description ADR-0253. Resellers and customers may sign in too */
+            customers?: boolean;
         };
         SAMLSettings: {
             enabled: boolean;
@@ -11500,6 +11502,7 @@ export interface components {
             redirect_uri: string;
             allowed_domains: string[];
             allow_unverified_email: boolean;
+            customers: boolean;
             callback_path: string;
         };
         SSOTest: {
