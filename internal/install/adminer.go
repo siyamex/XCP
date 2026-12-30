@@ -39,8 +39,8 @@ function xcp_page(int $code, string $message): never
 
 header('Referrer-Policy: same-origin');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/adminer/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
-session_name('XCPAdminer');
-session_start(); // Adminer uses a session that is open already
+session_name('adminer_sid'); // Adminer's own name for it
+session_start();
 
 $ticket = $_GET['ticket'] ?? null;
 if ($ticket !== null) {
@@ -80,16 +80,19 @@ if (!isset($_GET['file']) && (($_GET['pgsql'] ?? null) !== '' || ($_GET['usernam
     exit;
 }
 
+session_write_close(); // Adminer opens it again
+
+// The released file has no parameter types, so these have none.
 function adminer_object()
 {
     class XcpAdminer extends \Adminer\Adminer
     {
         public function name(): string { return 'PostgreSQL'; }
         public function credentials(): array { return ['', $_SESSION['xcp']['user'], \Adminer\get_password()]; }
-        public function login(string $login, #[\SensitiveParameter] string $password) { return $login === $_SESSION['xcp']['user']; }
-        public function databases(bool $flush = true): array { return $_SESSION['xcp']['databases']; }
+        public function login($login, #[\SensitiveParameter] $password) { return $login === $_SESSION['xcp']['user']; }
+        public function databases($flush = true): array { return $_SESSION['xcp']['databases']; }
         public function loginForm(): void { echo '<p>Open Adminer from your control panel again.</p>'; }
-        public function permanentLogin(bool $create = false): string { return ''; }
+        public function permanentLogin($create = false): string { return ''; }
         public function verifyVersion(): bool { return false; }
         public function donation(): string { return ''; }
         public function serviceWorker(): void {}
