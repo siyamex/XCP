@@ -204,6 +204,11 @@ func TestPublishAndServe(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `href="https://srv.example.com:2443/login"`) || !strings.Contains(csp, "default-src 'none'") || strings.Contains(csp, "script-src") {
 		t.Errorf("%d %s\n%s", w.Code, csp, w.Body.String())
 	}
+	for _, p := range []string{"/", "/status"} {
+		if b := get(t, pub, "srv.example.com", p).Body.String(); strings.Contains(b, "#plans") || strings.Contains(b, "See plans") {
+			t.Errorf("%s links to prices that are not shown:\n%s", p, b)
+		}
+	}
 	for p, want := range map[string]int{
 		"/p/terms": 200, "/p/draft": 404, "/status": 200, "/nothing": 404, "/robots.txt": 200, "/sitemap.xml": 200,
 		"/site-assets/base.css": 200, "/site-assets/theme/midnight/style.css": 200, "/site-assets/theme/midnight/theme.json": 404, "/site-assets/theme/midnight/../../base.html": 404,

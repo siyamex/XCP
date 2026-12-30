@@ -637,10 +637,12 @@ func apacheConf(hostname string) string {
 		"IncludeOptional /etc/apache2/xcp/vhosts/*.conf\n" +
 		"# After the websites, so 000-default stays the first: http://<this server> leads to its https page once it has a real certificate.\n" +
 		"<IfFile " + HostCertFile + ">\n" +
+		"# Debian's 000-default has no name and would take this server's own.\n" +
+		"ServerName localhost\n" +
 		"<VirtualHost *:80>\n" +
 		"    ServerName " + hostname + "\n" +
 		"    RewriteEngine On\n" +
-		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
+		"    RewriteCond %{REQUEST_URI} \"!^/(\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
 		"    RewriteRule ^ https://" + hostname + "%{REQUEST_URI} [R=302,L]\n" +
 		"</VirtualHost>\n" +
 		"</IfFile>\n" +

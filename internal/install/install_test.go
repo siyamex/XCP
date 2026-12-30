@@ -284,7 +284,7 @@ func TestFirstInstall(t *testing.T) {
 		t.Error("phpMyAdmin pool not written for PHP 8.3")
 	}
 	apache := string(e.read(t, ApacheConf))
-	for _, want := range []string{"Alias /phpmyadmin " + PMADir, "<IfFile " + HostCertFile + ">", `RequestHeader edit* Cookie "(^|;\s*)(__Host-)?xcp_session=[^;]*" ""`} {
+	for _, want := range []string{"Alias /phpmyadmin " + PMADir, "<IfFile " + HostCertFile + ">", "\nServerName localhost\n<VirtualHost *:80>\n", `RequestHeader edit* Cookie "(^|;\s*)(__Host-)?xcp_session=[^;]*" ""`} {
 		if !strings.Contains(apache, want) {
 			t.Errorf("Apache site lacks %q:\n%s", want, apache)
 		}

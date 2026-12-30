@@ -246,7 +246,27 @@ func (s *Service) page(ctx context.Context, ownerID string, c *Content, t *theme
 		}
 		v.FooterLinks = append(v.FooterLinks, k)
 	}
+	secs, err := s.sections(ctx, c, ownerID, seller, l, words)
+	if err != nil {
+		return nil, err
+	}
+	// gone: a link to a section visitors do not see, such as the prices while nothing is for sale.
+	gone := func(u string) bool {
+		id, ok := strings.CutPrefix(u, "#")
+		return ok && l.preview == "" && slices.Contains(sectionTypes, id) && !slices.ContainsFunc(secs, func(x sectionView) bool { return x.ID == id })
+	}
+	for i := range secs {
+		if gone(secs[i].ButtonURL) {
+			secs[i].Button = ""
+		}
+		if gone(secs[i].Button2URL) {
+			secs[i].Button2 = ""
+		}
+	}
 	for _, k := range c.Links {
+		if gone(k.URL) {
+			continue
+		}
 		if path != "" && strings.HasPrefix(k.URL, "#") {
 			k.URL = "/" + k.URL
 		}
@@ -254,10 +274,7 @@ func (s *Service) page(ctx context.Context, ownerID string, c *Content, t *theme
 	}
 	switch path {
 	case "":
-		v.Kind = "home"
-		if v.Sections, err = s.sections(ctx, c, ownerID, seller, l, words); err != nil {
-			return nil, err
-		}
+		v.Kind, v.Sections = "home", secs
 	case "status":
 		v.Kind, v.Heading = "status", words["status"]
 		v.Title = words["status"] + " · " + v.Name
