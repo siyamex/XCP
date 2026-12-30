@@ -163,7 +163,7 @@ st, r = u1.call("POST", f"/accounts/{accts['pg1']}/adminer")
 check(st == 200 and "/adminer/?ticket=" in r.get("url", ""), "the customer opens Adminer", f"{st} {r}")
 ticket = base + "?" + r["url"].split("?", 1)[1]
 _, code, home = web(ticket)
-page, code2, _ = web(home)
+page, code2, _ = web(home, "-L")  # to the schema
 check(code == "302" and code2 == "200" and "items" in page and "pg2" not in page, "it lists the account's tables and no other account", f"{code} {home} {code2} {page[:600]}")
 check(web(ticket)[1] == "403", "the link works once")
 sql = home + "&ns=public&sql="
