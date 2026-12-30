@@ -209,8 +209,9 @@ func TestRemoteClientFlags(t *testing.T) {
 	if b, err := os.ReadFile(caFile); err != nil || !strings.Contains(string(b), "BEGIN CERTIFICATE") {
 		t.Errorf("the CA file: %v", err)
 	}
-	if fi, _ := os.Stat(caFile); fi != nil && runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
-		t.Errorf("the CA file is not private: %v", fi.Mode())
+	// A dump runs as the account (ADR-0244), so the account must be able to read it.
+	if fi, _ := os.Stat(caFile); fi != nil && runtime.GOOS != "windows" && fi.Mode().Perm() != 0o644 {
+		t.Errorf("the CA file's mode: %v", fi.Mode())
 	}
 	done()
 	if _, err := os.Stat(caFile); err == nil {

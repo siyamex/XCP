@@ -102,8 +102,8 @@ func TestFTPFoldersAreMadeInsideTheHome(t *testing.T) {
 }
 
 func TestFTPAnonymousLinks(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("symlinks need Linux")
+	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+		t.Skip("needs Linux and root: the settings file belongs to root")
 	}
 	dir := t.TempDir()
 	frag, vhost, homes := filepath.Join(dir, "frag"), filepath.Join(dir, "vhost"), filepath.Join(dir, "home")
