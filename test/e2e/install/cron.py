@@ -51,6 +51,9 @@ def wait_until(cond, seconds):
 
 st, o = user.call("GET", f"/accounts/{acct}/cron")
 check(st == 200 and o["jobs"] == [] and o["time_zone"] != "", "the user sees the cron page", f"{st} {o}")
+# All four must be there before the same minute starts: made across it, only the first one runs in it.
+if time.localtime().tm_sec > 35:
+    time.sleep(61 - time.localtime().tm_sec)
 good = create('echo "user=$(id -un) cg=$(cat /proc/self/cgroup) home=$PWD" >> ~/cron.txt; echo hello-from-cron', email="ops@cron1.xcp.test")
 bad = create("echo failing >&2; exit 3")
 slow = create("sleep 100")
