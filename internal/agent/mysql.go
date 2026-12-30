@@ -797,9 +797,36 @@ func randomString(n int, alphabet string) string {
 
 // signonTicket is what phpMyAdmin's xcp-signon.php reads.
 type signonTicket struct {
-	User     string `json:"user"`
-	Password string `json:"password"`
-	Expires  int64  `json:"expires"`
+	User      string   `json:"user"`
+	Password  string   `json:"password"`
+	Expires   int64    `json:"expires"`
+	Databases []string `json:"databases,omitempty"` // for Adminer's list
+}
+
+// writeTicket stores a one-time ticket that only the user the database tools run as can read, and returns its ID.
+func writeTicket(dir, owner string, t signonTicket) (string, error) {
+	u, err := user.Lookup(owner)
+	if err != nil {
+		return "", fmt.Errorf("phpMyAdmin's user: %w", err)
+	}
+	uid, _ := strconv.Atoi(u.Uid)
+	gid, _ := strconv.Atoi(u.Gid)
+	// The ticket's job is to carry the password to the tool, readable by it alone.
+	data, _ := json.Marshal(t) //nolint:gosec // G117: see above
+	root, err := fsx.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	id := randomString(64, "0123456789abcdef")
+	if err := root.WriteFileAtomic(id, data, 0o600); err != nil {
+		return "", err
+	}
+	if err := root.Chown(id, uid, gid); err != nil {
+		_ = root.Remove(id)
+		return "", err
+	}
+	return id, nil
 }
 
 var ticketRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -822,12 +849,6 @@ func (m *MySQL) Signon(ctx context.Context, username string, databases []string)
 	if fi, err := os.Stat(m.TicketDir); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("phpMyAdmin is not installed: %w", ErrNotInstalled)
 	}
-	u, err := user.Lookup(m.TicketUser)
-	if err != nil {
-		return "", fmt.Errorf("phpMyAdmin's user: %w", err)
-	}
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, err := m.conn(ctx)
@@ -849,22 +870,7 @@ func (m *MySQL) Signon(ctx context.Context, username string, databases []string)
 		_ = exec(ctx, c, "DROP USER IF EXISTS "+userAt(name, "localhost"))
 		return "", err
 	}
-	id := randomString(64, "0123456789abcdef")
-	// The ticket's job is to carry the password to phpMyAdmin, readable by it alone.
-	data, _ := json.Marshal(signonTicket{User: name, Password: password, Expires: now.Add(ticketTTL).Unix()}) //nolint:gosec // G117: see above
-	root, err := fsx.OpenRoot(m.TicketDir)
-	if err != nil {
-		return "", err
-	}
-	defer root.Close()
-	if err := root.WriteFileAtomic(id, data, 0o600); err != nil {
-		return "", err
-	}
-	if err := root.Chown(id, uid, gid); err != nil {
-		_ = root.Remove(id)
-		return "", err
-	}
-	return id, nil
+	return writeTicket(m.TicketDir, m.TicketUser, signonTicket{User: name, Password: password, Expires: now.Add(ticketTTL).Unix()})
 }
 
 // ExpireSignons drops the sign-on users that have expired and removes

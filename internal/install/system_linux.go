@@ -376,6 +376,9 @@ func (s *LinuxSystem) InstallBase(ctx context.Context) (bool, error) {
 	if m, _ := filepath.Glob("/etc/php/*/mods-available/memcached.ini"); len(m) == 0 {
 		pkgs = append(pkgs, "php-memcached")
 	}
+	if m, _ := filepath.Glob("/etc/php/*/mods-available/pgsql.ini"); len(m) == 0 {
+		pkgs = append(pkgs, "php-pgsql") // for the accounts' sites and Adminer
+	}
 	newPG := false
 	if _, err := os.Stat(agent.PsqlPath); err != nil {
 		pkgs = append(pkgs, "postgresql") // PostgreSQL, off until the admin turns it on (ADR-0058)

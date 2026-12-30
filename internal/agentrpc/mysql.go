@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -183,9 +184,11 @@ func (s *Server) MySQLSignon(ctx context.Context, req *agentv1.MySQLSignonReques
 // MySQLSignonExpire implements agentv1.AgentServiceServer.
 func (s *Server) MySQLSignonExpire(ctx context.Context, _ *agentv1.MySQLSignonExpireRequest) (*agentv1.MySQLSignonExpireResponse, error) {
 	n, err := s.MySQL.ExpireSignons(ctx)
-	if err != nil {
+	pg, pgErr := s.PostgreSQL.ExpireSignons(ctx)
+	if err = errors.Join(err, pgErr); err != nil {
 		return nil, s.toStatus(err)
 	}
+	n += pg
 	return &agentv1.MySQLSignonExpireResponse{Dropped: uint32(n)}, nil //nolint:gosec // G115: a count
 }
 

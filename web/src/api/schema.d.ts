@@ -7466,6 +7466,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/adminer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in to Adminer for the account's PostgreSQL databases
+         * @description Returns a one-time URL (valid 2 minutes) on the host the request came to, port 443 (ADR-0257). Needs the `postgresql` and `phpmyadmin` features.
+         */
+        post: operations["adminerSignon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/mysql": {
         parameters: {
             query?: never;
@@ -14345,6 +14367,8 @@ export interface components {
             host: string;
             /** @description The caller may open phpMyAdmin */
             phpmyadmin: boolean;
+            /** @description The caller may open Adminer for PostgreSQL databases */
+            adminer: boolean;
             /** @description The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on */
             postgresql: boolean;
             /** @description What applications on this server connect to for PostgreSQL */
@@ -28687,6 +28711,33 @@ export interface operations {
         };
     };
     phpMyAdminSignon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    adminerSignon: {
         parameters: {
             query?: never;
             header?: never;

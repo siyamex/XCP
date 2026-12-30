@@ -461,7 +461,7 @@ func TestDatabaseLifecycle(t *testing.T) {
 	}
 
 	// Sign-on gets a ticket for the account's databases.
-	ticket, _, err := e.svc.Signon(ctx, client, user, a.ID)
+	ticket, _, err := e.svc.Signon(ctx, client, user, a.ID, store.EngineMySQL)
 	if err != nil || len(ticket) != 64 || !slices.Equal(e.fake.MySQLSignons(), []string{"alice"}) {
 		t.Fatalf("signon: %q %v %v", ticket, err, e.fake.MySQLSignons())
 	}
@@ -471,7 +471,7 @@ func TestDatabaseLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { _, _, l := e.fake.MySQLAccount("alice"); return l })
-	if _, _, err := e.svc.Signon(ctx, client, e.admin, a.ID); !conflict(err, "bad_status") {
+	if _, _, err := e.svc.Signon(ctx, client, e.admin, a.ID, store.EngineMySQL); !conflict(err, "bad_status") {
 		t.Errorf("signon while suspended: %v", err)
 	}
 	if _, err := e.accts.Terminate(ctx, client, e.admin, a.ID, "alice"); err != nil {
@@ -588,7 +588,7 @@ func TestAccountOnAnExternalServer(t *testing.T) {
 	if lo, err := e.svc.Overview(ctx, mustLogin(t, e, local.ID), local.ID); err != nil || lo.Host != "localhost" || lo.External != "" {
 		t.Errorf("a local account: %+v %v", lo, err)
 	}
-	if _, _, err := e.svc.Signon(ctx, client, e.admin, a.ID); err == nil || !strings.Contains(err.Error(), "external database server") {
+	if _, _, err := e.svc.Signon(ctx, client, e.admin, a.ID, store.EngineMySQL); err == nil || !strings.Contains(err.Error(), "external database server") {
 		t.Errorf("phpMyAdmin for an external database: %v", err)
 	}
 	dj, err := e.svc.DeleteDatabase(ctx, client, alice, d.ID)
@@ -637,14 +637,14 @@ func TestSignonOnANode(t *testing.T) {
 	if err := store.SetAccountNode(ctx, e.db.W, a.ID, "N1"); err != nil {
 		t.Fatal(err)
 	}
-	ticket, host, err := e.svc.Signon(ctx, client, alice, a.ID)
+	ticket, host, err := e.svc.Signon(ctx, client, alice, a.ID, store.EngineMySQL)
 	if err != nil || ticket == "" || host != "n1.example.net" {
 		t.Fatalf("signon on a node: %q %q %v", ticket, host, err)
 	}
 	if err := store.SetAccountNode(ctx, e.db.W, a.ID, "N2"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := e.svc.Signon(ctx, client, alice, a.ID); !conflict(err, "node_unreachable") {
+	if _, _, err := e.svc.Signon(ctx, client, alice, a.ID, store.EngineMySQL); !conflict(err, "node_unreachable") {
 		t.Fatalf("a node behind NAT: %v", err)
 	}
 }

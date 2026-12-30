@@ -102,7 +102,9 @@ func useRelease(t *testing.T, data []byte) {
 	savedRC := roundcube
 	phpMyAdmin.Version, phpMyAdmin.URL, phpMyAdmin.SHA256 = "test", "https://files.example/pma.tar.gz", hex.EncodeToString(sum[:])
 	roundcube.Version, roundcube.URL, roundcube.SHA256 = "test", "https://files.example/rc.tar.gz", hex.EncodeToString(sum[:])
-	t.Cleanup(func() { phpMyAdmin, roundcube = saved, savedRC })
+	savedAdminer := adminerRelease
+	adminerRelease.SHA256 = hex.EncodeToString(sum[:])
+	t.Cleanup(func() { phpMyAdmin, roundcube, adminerRelease = saved, savedRC, savedAdminer })
 }
 
 func (f *fakeSys) EnsureSystemUser(_ context.Context, name, _ string) (bool, error) {
@@ -283,6 +285,13 @@ func TestFirstInstall(t *testing.T) {
 	if !strings.Contains(string(e.read(t, "/etc/php/8.3/fpm/pool.d/xcp_phpmyadmin.conf")), "user = xcp-pma") {
 		t.Error("phpMyAdmin pool not written for PHP 8.3")
 	}
+	// Adminer: the pinned file is outside the folder Apache serves.
+	if !strings.Contains(string(e.read(t, AdminerDir+"/public/index.php")), "require '"+AdminerDir+"/adminer.php'") || len(e.read(t, AdminerDir+"/adminer.php")) == 0 {
+		t.Error("Adminer not installed")
+	}
+	if site := string(e.read(t, ApacheConf)); !strings.Contains(site, "Alias /adminer "+AdminerDir+"/public\n") {
+		t.Error("Apache does not serve Adminer")
+	}
 	apache := string(e.read(t, ApacheConf))
 	for _, want := range []string{"Alias /phpmyadmin " + PMADir, "<IfFile " + HostCertFile + ">", "\nServerName localhost\n<VirtualHost *:80>\n", `RequestHeader edit* Cookie "(^|;\s*)(__Host-)?xcp_session=[^;]*" ""`} {
 		if !strings.Contains(apache, want) {
@@ -352,7 +361,7 @@ func TestFirstInstall(t *testing.T) {
 		"useradd xcp", "base install", "systemctl daemon-reload", "systemctl enable --now xcp-agent.service xcp-api.service xcp-logd.service xcp-firewall.service",
 		"systemctl restart xcp-agent.service xcp-api.service xcp-logd.service", "health", "web install", "a2ensite xcp",
 		"dns install", "systemctl enable --now pdns.service", "systemctl restart pdns.service",
-		"db install", "systemctl restart mariadb.service", "useradd xcp-pma", "download https://files.example/pma.tar.gz",
+		"db install", "systemctl restart mariadb.service", "useradd xcp-pma", "download " + adminerRelease.URL, "download https://files.example/pma.tar.gz",
 		"systemctl reload-or-restart php8.3-fpm.service", "systemctl reload-or-restart apache2.service",
 		"mail install", "systemctl daemon-reload", "systemctl enable --now redis-server.service rspamd.service dovecot.service xcp-mailpolicy.service postfix.service radicale.service",
 		"systemctl restart rspamd.service", "systemctl restart dovecot.service", "systemctl restart xcp-mailpolicy.service", "systemctl restart postfix.service", "systemctl restart radicale.service",

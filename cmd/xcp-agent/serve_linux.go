@@ -80,7 +80,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		HomesRoot: cfg.Paths.HomesRoot, Log: log,
 	}
 	go crons.Loop(ctx)
-	pg := &agent.PostgreSQL{Run: runner, Services: agent.Systemctl{Run: runner}}
+	pg := &agent.PostgreSQL{
+		Run: runner, Services: agent.Systemctl{Run: runner},
+		Adminer: agent.AdminerFile, TicketDir: agent.PMATicketDir, TicketUser: agent.PMAUser,
+	}
 	my := &agent.MySQL{
 		Server: agent.MariaDBServer, Socket: agent.MySQLSocket,
 		TicketDir: agent.PMATicketDir, TicketUser: agent.PMAUser, VersionFile: agent.PMAVersionFile,

@@ -114,6 +114,14 @@ func TestPostgreSQL(t *testing.T) {
 		t.Errorf("maintain: %v", err)
 	}
 
+	// Adminer signs in with the account's PostgreSQL databases alone (ADR-0257).
+	if tk, _, err := e.svc.Signon(ctx, client, user, a.ID, store.EnginePG); err != nil || len(tk) != 64 || !o.Adminer {
+		t.Fatalf("adminer: %q %v %v", tk, err, o.Adminer)
+	}
+	if calls := e.fake.Calls(); !slices.Contains(calls, "PGSignon alice alice_shop") {
+		t.Errorf("signon calls: %v", calls)
+	}
+
 	// Rename and delete go to PostgreSQL.
 	rn, err := e.svc.RenameDatabase(ctx, client, user, res.Database.ID, "store")
 	if err != nil {

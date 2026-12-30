@@ -4071,6 +4071,7 @@
     },
     "title": "Databases",
     "intro": "Database and user names start with {{prefix}}. Applications on this server connect to {{host}}.",
+    "adminer": "Open PostgreSQL (Adminer)",
     "phpmyadmin": "phpMyAdmin",
     "wizard": "New database and user",
     "wizardHint": "Creates a database and a user with all privileges on it, for an application such as WordPress.",

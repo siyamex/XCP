@@ -7693,6 +7693,29 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/adminer:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [databases]
+      summary: Sign in to Adminer for the account's PostgreSQL databases
+      description: Returns a one-time URL (valid 2 minutes) on the host the request came to, port 443 (ADR-0257). Needs the `postgresql` and `phpmyadmin` features.
+      operationId: adminerSignon
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        "200":
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /server/mysql:
     get:
       tags: [databases]
@@ -14928,7 +14951,7 @@ components:
 
     DatabaseOverview:
       type: object
-      required: [prefix, databases, users, privileges, max_databases, max_users, server, host, phpmyadmin, postgresql, pg_host]
+      required: [prefix, databases, users, privileges, max_databases, max_users, server, host, phpmyadmin, postgresql, pg_host, adminer]
       properties:
         prefix: { type: string }
         databases: { type: array, items: { $ref: "#/components/schemas/Database" } }
@@ -14939,6 +14962,7 @@ components:
         server: { type: string, description: ok, or why sizes are missing }
         host: { type: string }
         phpmyadmin: { type: boolean, description: The caller may open phpMyAdmin }
+        adminer: { type: boolean, description: The caller may open Adminer for PostgreSQL databases }
         postgresql: { type: boolean, description: "The account may make PostgreSQL databases: the feature is in its list and the admin turned PostgreSQL on" }
         pg_host: { type: string, description: What applications on this server connect to for PostgreSQL }
         port: { type: integer, description: "The port of host when the databases are on an external server (0: the default)" }

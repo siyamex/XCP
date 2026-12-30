@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -75,6 +76,15 @@ func (s *Server) PGDatabaseSizes(ctx context.Context, req *agentv1.PGDatabaseSiz
 		return nil, s.toStatus(err)
 	}
 	return &agentv1.MySQLDatabaseSizesResponse{Sizes: sizes}, nil
+}
+
+// PGSignon implements agentv1.AgentServiceServer.
+func (s *Server) PGSignon(ctx context.Context, req *agentv1.PGSignonRequest) (*agentv1.MySQLSignonResponse, error) {
+	ticket, err := s.PostgreSQL.Signon(ctx, req.GetUsername(), req.GetDatabases())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.MySQLSignonResponse{Ticket: ticket}, nil
 }
 
 // PGDatabaseDrop implements agentv1.AgentServiceServer.
@@ -185,6 +195,17 @@ func (f *Fake) PGDatabaseSizes(_ context.Context, req *agentv1.PGDatabaseSizesRe
 		sizes[d] = 0
 	}
 	return &agentv1.MySQLDatabaseSizesResponse{Sizes: sizes}, nil
+}
+
+// PGSignon implements Client.
+func (f *Fake) PGSignon(_ context.Context, req *agentv1.PGSignonRequest, _ ...grpc.CallOption) (*agentv1.MySQLSignonResponse, error) {
+	f.recordf("PGSignon %s %s", req.GetUsername(), strings.Join(req.GetDatabases(), ","))
+	f.pg.mu.Lock()
+	defer f.pg.mu.Unlock()
+	if !f.pg.on {
+		return nil, errPGOff
+	}
+	return &agentv1.MySQLSignonResponse{Ticket: strings.Repeat("a", 64)}, nil
 }
 
 // PGDatabaseDrop implements Client.

@@ -627,6 +627,7 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/database-users/{id}/grants/{database_id}", access: authed, roles: adminOrUser, h: s.setDBGrant},
 		{method: "DELETE", path: "/api/v1/database-users/{id}/grants/{database_id}", access: authed, roles: adminOrUser, h: s.revokeDBGrant},
 		{method: "POST", path: "/api/v1/accounts/{id}/phpmyadmin", access: authed, roles: adminOrUser, h: s.phpMyAdminSignon},
+		{method: "POST", path: "/api/v1/accounts/{id}/adminer", access: authed, roles: adminOrUser, h: s.adminerSignon},
 		{method: "GET", path: "/api/v1/server/mysql", access: authed, roles: adminOnly, h: s.mysqlStatus},
 		{method: "PUT", path: "/api/v1/server/mysql/root-password", access: authed, roles: adminOnly, h: s.setMySQLRootPassword},
 		{method: "PUT", path: "/api/v1/server/mysql/remote", access: authed, roles: adminOnly, h: s.setMySQLRemote},

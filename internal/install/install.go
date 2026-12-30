@@ -573,6 +573,14 @@ func apacheConf(hostname string) string {
 		"        SetHandler \"proxy:unix:" + PMASocket + "|fcgi://" + pmaPool + "\"\n" +
 		"    </FilesMatch>\n" +
 		"</Directory>\n" +
+		"<Directory " + AdminerDir + "/public>\n" +
+		"    Options None\n" +
+		"    AllowOverride None\n" +
+		"    DirectoryIndex index.php\n" +
+		"    <FilesMatch \"\\.php$\">\n" +
+		"        SetHandler \"proxy:unix:" + PMASocket + "|fcgi://" + pmaPool + "\"\n" +
+		"    </FilesMatch>\n" +
+		"</Directory>\n" +
 		"<Directory " + RCDir + "/public_html>\n" +
 		"    Options None\n" +
 		"    AllowOverride None\n" +
@@ -601,7 +609,7 @@ func apacheConf(hostname string) string {
 		"    ProxyPreserveHost On\n" +
 		"    RewriteEngine On\n" +
 		"    RewriteCond %{SERVER_NAME} =" + strings.ToLower(hostname) + " [NC]\n" +
-		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
+		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|adminer|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
 		"    RewriteRule \"^/(.*)$\" \"http://" + HomePageAddr + "/$1\" [P,L]\n" +
 		"    # Cookies ignore ports: the panel's session is not for these pages.\n" +
 		"    RequestHeader edit* Cookie \"(^|;\\s*)(__Host-)?xcp_session=[^;]*\" \"\"\n" +
@@ -621,6 +629,16 @@ func apacheConf(hostname string) string {
 		"        <LocationMatch \"^/phpmyadmin/(libraries|templates|vendor|sql|locale|\\.)\">\n" +
 		"            Require all denied\n" +
 		"        </LocationMatch>\n" +
+		"    </IfFile>\n" +
+		"    <IfFile " + AdminerDir + "/public/index.php>\n" +
+		"        Alias /adminer " + AdminerDir + "/public\n" +
+		"        <Location /adminer>\n" +
+		"            Require all granted\n" +
+		"            <If \"%{SERVER_NAME} != '" + hostname + "' && %{SERVER_NAME} != 'localhost' && %{SERVER_NAME} !~ /^[0-9.]+$|:/\">\n" +
+		"                Require all denied\n" +
+		"            </If>\n" +
+		"            RequestHeader edit* Cookie \"(^|;\\s*)(__Host-)?xcp_session=[^;]*\" \"\"\n" +
+		"        </Location>\n" +
 		"    </IfFile>\n" +
 		"    <IfFile " + RCDir + "/public_html/index.php>\n" +
 		"        Alias /webmail " + RCDir + "/public_html\n" +

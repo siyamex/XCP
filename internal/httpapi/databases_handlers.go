@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/siyamex/XCP/internal/databases"
+	"github.com/siyamex/XCP/internal/store"
 )
 
 type nameInput struct {
@@ -255,13 +256,27 @@ func phpMyAdminURL(r *http.Request, ticket string) string {
 }
 
 func (s *Server) phpMyAdminSignon(w http.ResponseWriter, r *http.Request) error {
-	ticket, host, err := s.Databases.Signon(r.Context(), client(r), principal(r), r.PathValue("id"))
+	ticket, host, err := s.Databases.Signon(r.Context(), client(r), principal(r), r.PathValue("id"), store.EngineMySQL)
 	if err != nil {
 		return err
 	}
 	u := phpMyAdminURL(r, ticket)
 	if host != "" { // an account on a node: its phpMyAdmin is on the node's host name (ADR-0159)
 		u = "https://" + host + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": u})
+	return nil
+}
+
+// adminerSignon opens Adminer for an account's PostgreSQL databases (ADR-0257).
+func (s *Server) adminerSignon(w http.ResponseWriter, r *http.Request) error {
+	ticket, host, err := s.Databases.Signon(r.Context(), client(r), principal(r), r.PathValue("id"), store.EnginePG)
+	if err != nil {
+		return err
+	}
+	u := strings.Replace(phpMyAdminURL(r, ticket), "/phpmyadmin/xcp-signon.php?", "/adminer/?", 1)
+	if host != "" {
+		u = "https://" + host + "/adminer/?ticket=" + url.QueryEscape(ticket)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil

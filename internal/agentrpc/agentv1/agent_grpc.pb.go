@@ -70,6 +70,7 @@ const (
 	AgentService_PGAccountApply_FullMethodName         = "/xcp.agent.v1.AgentService/PGAccountApply"
 	AgentService_PGAccountRemove_FullMethodName        = "/xcp.agent.v1.AgentService/PGAccountRemove"
 	AgentService_PGDatabaseSizes_FullMethodName        = "/xcp.agent.v1.AgentService/PGDatabaseSizes"
+	AgentService_PGSignon_FullMethodName               = "/xcp.agent.v1.AgentService/PGSignon"
 	AgentService_PGDatabaseDrop_FullMethodName         = "/xcp.agent.v1.AgentService/PGDatabaseDrop"
 	AgentService_PGDatabaseRename_FullMethodName       = "/xcp.agent.v1.AgentService/PGDatabaseRename"
 	AgentService_AppsApply_FullMethodName              = "/xcp.agent.v1.AgentService/AppsApply"
@@ -307,6 +308,8 @@ type AgentServiceClient interface {
 	PGAccountApply(ctx context.Context, in *PGAccountApplyRequest, opts ...grpc.CallOption) (*PGAccountApplyResponse, error)
 	PGAccountRemove(ctx context.Context, in *PGAccountRemoveRequest, opts ...grpc.CallOption) (*MySQLAccountRemoveResponse, error)
 	PGDatabaseSizes(ctx context.Context, in *PGDatabaseSizesRequest, opts ...grpc.CallOption) (*MySQLDatabaseSizesResponse, error)
+	// PGSignon creates a temporary role with everything on the given databases, for Adminer (ADR-0257).
+	PGSignon(ctx context.Context, in *PGSignonRequest, opts ...grpc.CallOption) (*MySQLSignonResponse, error)
 	PGDatabaseDrop(ctx context.Context, in *PGDatabaseDropRequest, opts ...grpc.CallOption) (*MySQLDatabaseDropResponse, error)
 	PGDatabaseRename(ctx context.Context, in *PGDatabaseRenameRequest, opts ...grpc.CallOption) (*MySQLDatabaseRenameResponse, error)
 	// Node.js and Python apps (USR-APP-03, 04; ADR-0059).
@@ -426,7 +429,7 @@ type AgentServiceClient interface {
 	// MySQLSignon creates a temporary user for phpMyAdmin with all privileges
 	// on the given databases and a one-time ticket to sign in with it.
 	MySQLSignon(ctx context.Context, in *MySQLSignonRequest, opts ...grpc.CallOption) (*MySQLSignonResponse, error)
-	// MySQLSignonExpire drops expired sign-on users and unused tickets.
+	// MySQLSignonExpire drops expired sign-on users, PostgreSQL's too, and unused tickets.
 	MySQLSignonExpire(ctx context.Context, in *MySQLSignonExpireRequest, opts ...grpc.CallOption) (*MySQLSignonExpireResponse, error)
 	// MySQLRootPassword lets root in with a password too (next to the socket).
 	MySQLRootPassword(ctx context.Context, in *MySQLRootPasswordRequest, opts ...grpc.CallOption) (*MySQLRootPasswordResponse, error)
@@ -1022,6 +1025,16 @@ func (c *agentServiceClient) PGDatabaseSizes(ctx context.Context, in *PGDatabase
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MySQLDatabaseSizesResponse)
 	err := c.cc.Invoke(ctx, AgentService_PGDatabaseSizes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PGSignon(ctx context.Context, in *PGSignonRequest, opts ...grpc.CallOption) (*MySQLSignonResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MySQLSignonResponse)
+	err := c.cc.Invoke(ctx, AgentService_PGSignon_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2424,6 +2437,8 @@ type AgentServiceServer interface {
 	PGAccountApply(context.Context, *PGAccountApplyRequest) (*PGAccountApplyResponse, error)
 	PGAccountRemove(context.Context, *PGAccountRemoveRequest) (*MySQLAccountRemoveResponse, error)
 	PGDatabaseSizes(context.Context, *PGDatabaseSizesRequest) (*MySQLDatabaseSizesResponse, error)
+	// PGSignon creates a temporary role with everything on the given databases, for Adminer (ADR-0257).
+	PGSignon(context.Context, *PGSignonRequest) (*MySQLSignonResponse, error)
 	PGDatabaseDrop(context.Context, *PGDatabaseDropRequest) (*MySQLDatabaseDropResponse, error)
 	PGDatabaseRename(context.Context, *PGDatabaseRenameRequest) (*MySQLDatabaseRenameResponse, error)
 	// Node.js and Python apps (USR-APP-03, 04; ADR-0059).
@@ -2543,7 +2558,7 @@ type AgentServiceServer interface {
 	// MySQLSignon creates a temporary user for phpMyAdmin with all privileges
 	// on the given databases and a one-time ticket to sign in with it.
 	MySQLSignon(context.Context, *MySQLSignonRequest) (*MySQLSignonResponse, error)
-	// MySQLSignonExpire drops expired sign-on users and unused tickets.
+	// MySQLSignonExpire drops expired sign-on users, PostgreSQL's too, and unused tickets.
 	MySQLSignonExpire(context.Context, *MySQLSignonExpireRequest) (*MySQLSignonExpireResponse, error)
 	// MySQLRootPassword lets root in with a password too (next to the socket).
 	MySQLRootPassword(context.Context, *MySQLRootPasswordRequest) (*MySQLRootPasswordResponse, error)
@@ -2847,6 +2862,9 @@ func (UnimplementedAgentServiceServer) PGAccountRemove(context.Context, *PGAccou
 }
 func (UnimplementedAgentServiceServer) PGDatabaseSizes(context.Context, *PGDatabaseSizesRequest) (*MySQLDatabaseSizesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PGDatabaseSizes not implemented")
+}
+func (UnimplementedAgentServiceServer) PGSignon(context.Context, *PGSignonRequest) (*MySQLSignonResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PGSignon not implemented")
 }
 func (UnimplementedAgentServiceServer) PGDatabaseDrop(context.Context, *PGDatabaseDropRequest) (*MySQLDatabaseDropResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PGDatabaseDrop not implemented")
@@ -3997,6 +4015,24 @@ func _AgentService_PGDatabaseSizes_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).PGDatabaseSizes(ctx, req.(*PGDatabaseSizesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PGSignon_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PGSignonRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PGSignon(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PGSignon_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PGSignon(ctx, req.(*PGSignonRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6493,6 +6529,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PGDatabaseSizes",
 			Handler:    _AgentService_PGDatabaseSizes_Handler,
+		},
+		{
+			MethodName: "PGSignon",
+			Handler:    _AgentService_PGSignon_Handler,
 		},
 		{
 			MethodName: "PGDatabaseDrop",

@@ -148,7 +148,7 @@ func pmaPoolConf() string {
 		"pm.max_children = 8\n" +
 		"pm.process_idle_timeout = 30s\n" +
 		"pm.max_requests = 500\n" +
-		"php_admin_value[open_basedir] = " + PMADir + "/:" + PMAStateDir + "/:" + PMAConfigDir + "/\n" +
+		"php_admin_value[open_basedir] = " + PMADir + "/:" + AdminerDir + "/:" + PMAStateDir + "/:" + PMAConfigDir + "/\n" +
 		"php_admin_value[session.save_path] = " + PMAStateDir + "/sessions\n" +
 		"php_admin_value[session.gc_probability] = 1\n" +
 		"php_admin_value[session.gc_divisor] = 100\n" +
@@ -261,6 +261,9 @@ func (in *installer) phpMyAdmin(ctx context.Context) error {
 		{PMAConfigDir, 0o750, rootPMA},
 	}); err != nil {
 		return err
+	}
+	if err := in.adminer(ctx); err != nil {
+		return fmt.Errorf("installing Adminer %s: %w", adminerRelease.Version, err)
 	}
 	tree, err := in.pmaTree(ctx)
 	if err != nil {

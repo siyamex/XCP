@@ -6,8 +6,10 @@ import (
 	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestScramVerifier(t *testing.T) {
@@ -62,6 +64,9 @@ type fakePG struct {
 func (f *fakePG) run(_ context.Context, db, script string) (string, error) {
 	if strings.HasPrefix(script, "SELECT 'u', rolname") {
 		return f.state, nil
+	}
+	if strings.HasPrefix(script, "SELECT r.rolname") { // sign-on roles: none
+		return "", nil
 	}
 	f.scripts = append(f.scripts, db+": "+script)
 	return "", nil
@@ -220,5 +225,45 @@ func TestDumpEntry(t *testing.T) {
 		if _, _, _, ok := dumpEntry(name); ok {
 			t.Errorf("%s taken for a dump", name)
 		}
+	}
+}
+
+func TestPGSignon(t *testing.T) {
+	now := time.Now()
+	s := pgSignonScript("xcp_sso_alice_x_y", "secret", now, []string{"alice_shop"})
+	for _, want := range []string{
+		`CREATE ROLE "xcp_sso_alice_x_y" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`,
+		`VALID UNTIL '` + now.UTC().Format(time.RFC3339) + `'`,
+		`GRANT "xcp:alice_shop" TO "xcp_sso_alice_x_y";`,
+		`ALTER ROLE "xcp_sso_alice_x_y" IN DATABASE "alice_shop" SET role = 'xcp:alice_shop';`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("script lacks %s\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "secret") {
+		t.Error("the script has the password in the clear")
+	}
+	p := &PostgreSQL{SQL: (&fakePG{}).run}
+	if _, err := p.Signon(context.Background(), "alice", []string{"bob_shop"}); !errors.Is(err, ErrInvalidRequest) {
+		t.Errorf("another account's database: %v", err)
+	}
+
+	// Expired roles go, what they own goes to the owner role; one still valid and one XCP did not make stay.
+	old, fresh := signonName("alice", now.Add(-time.Minute), "aaaaaa"), signonName("bob", now.Add(time.Hour), "bbbbbb")
+	var scripts []string
+	p.SQL = func(_ context.Context, db, script string) (string, error) {
+		if strings.HasPrefix(script, "SELECT r.rolname") {
+			return old + "\talice_a\n" + old + "\talice_b\n" + fresh + "\tbob_x\nxcp_sso_other\t\n", nil
+		}
+		scripts = append(scripts, db+": "+script)
+		return "", nil
+	}
+	n, err := p.ExpireSignons(context.Background())
+	all := strings.Join(scripts, "")
+	if err != nil || n != 1 || len(scripts) != 4 || strings.Contains(all, "bob") || strings.Contains(all, "other") ||
+		scripts[1] != `alice_a: REASSIGN OWNED BY "`+old+`" TO "xcp:alice_a";`+"\n"+`DROP OWNED BY "`+old+`";`+"\n" ||
+		scripts[3] != `postgres: DROP ROLE "`+old+`";`+"\n" {
+		t.Errorf("expire: %d %v\n%s", n, err, all)
 	}
 }

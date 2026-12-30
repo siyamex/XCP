@@ -76,11 +76,11 @@ export function DatabasesPage() {
   );
 }
 
-/** Opens phpMyAdmin in a new tab with a one-time sign-on URL. */
-function PhpMyAdminButton({ accountId }: { accountId: string }) {
+/** Opens phpMyAdmin, or Adminer for PostgreSQL, in a new tab with a one-time sign-on URL. */
+function DatabaseToolButton({ accountId, tool }: { accountId: string; tool: "phpmyadmin" | "adminer" }) {
   const { t } = useTranslation();
   const signon = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts/{id}/phpmyadmin", { params: { path: { id: accountId } } })),
+    mutationFn: () => unwrap(api.POST(`/accounts/{id}/${tool}`, { params: { path: { id: accountId } } })),
   });
   const open = () => {
     // Open the tab while the click still counts, then send it to the URL.
@@ -93,7 +93,7 @@ function PhpMyAdminButton({ accountId }: { accountId: string }) {
   };
   return (
     <div className="space-y-2">
-      <Button variant="secondary" disabled={signon.isPending} onClick={open}>{t("databases.phpmyadmin")}</Button>
+      <Button variant="secondary" disabled={signon.isPending} onClick={open}>{t(`databases.${tool}`)}</Button>
       <ErrorAlert error={signon.error} />
     </div>
   );
@@ -122,7 +122,10 @@ export function AccountDatabases({ accountId }: { accountId: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <p className="max-w-xl text-sm text-slate-600 dark:text-slate-400">{t("databases.intro", { prefix: o.prefix, host: o.host })}</p>
-        {o.phpmyadmin && <PhpMyAdminButton accountId={accountId} />}
+        <div className="flex flex-wrap gap-2">
+          {o.phpmyadmin && <DatabaseToolButton accountId={accountId} tool="phpmyadmin" />}
+          {o.adminer && o.databases.some((d) => d.engine === "pgsql") && <DatabaseToolButton accountId={accountId} tool="adminer" />}
+        </div>
       </div>
       {o.server !== "ok" && <Alert kind="info">{o.server}</Alert>}
       <JobNotice jobId={jobId} onDone={refresh} />

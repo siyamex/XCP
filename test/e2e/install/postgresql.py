@@ -6,7 +6,7 @@ database and users then work with passwords from this server, users with
 everything share the tables, a read-only user only reads, another account
 cannot get in, suspension locks the users, and deleting and terminating
 remove everything."""
-import os, subprocess, time
+import os, re, subprocess, time
 
 from xcpe2e import Session, admin, check, finish
 
@@ -147,6 +147,35 @@ check(su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'xcp:restore:%'") == 
 st, r = u1.call("POST", f"/backups/{b['id']}/restore-files", {"databases": ["pgsql:pg1_nothere"]})
 check(st == 400, "a database the account does not have is refused", str(st))
 
+# Adminer (ADR-0257): one click signs in once, only to this account's databases; what is made there belongs to the customer's database.
+def web(url, *args):
+    out = subprocess.run(["curl", "-sk", "-m", "20", "-b", "/tmp/adm.jar", "-c", "/tmp/adm.jar", "-w", "\n%{http_code} %{redirect_url}", *args, url], capture_output=True, text=True).stdout
+    body, _, tail = out.rpartition("\n")
+    return body, *tail.split(" ", 1)
+
+
+if os.path.exists("/tmp/adm.jar"):
+    os.remove("/tmp/adm.jar")
+base = "https://127.0.0.1/adminer/"
+body, code, _ = web(base + "?pgsql=&username=postgres")
+check(code == "200" and "control panel" in body and "<form" not in body, "without a ticket Adminer shows no sign-in form", f"{code} {body[:200]}")
+st, r = u1.call("POST", f"/accounts/{accts['pg1']}/adminer")
+check(st == 200 and "/adminer/?ticket=" in r.get("url", ""), "the customer opens Adminer", f"{st} {r}")
+ticket = base + "?" + r["url"].split("?", 1)[1]
+_, code, home = web(ticket)
+page, code2, _ = web(home)
+check(code == "302" and code2 == "200" and "items" in page and "pg2" not in page, "it lists the account's tables and no other account", f"{code} {home} {code2} {page[:600]}")
+check(web(ticket)[1] == "403", "the link works once")
+sql = home + "&ns=public&sql="
+token = re.search(r"name=['\"]?token['\"]? value=['\"]([^'\"]+)", web(sql)[0])
+out, code, _ = web(sql, "--form-string", "query=CREATE TABLE from_adminer (id int); INSERT INTO from_adminer VALUES (42);", "--form-string", f"token={token and token.group(1)}")
+check(psql("pg1_app", "pg1_store", "INSERT INTO from_adminer VALUES (43) RETURNING id;") == (0, "43"), "a table made in Adminer is the customer's own", out[-600:])
+codes = [web(base + q)[1] for q in ("?server=127.0.0.1&username=root", "?sqlite=&username=x&db=/etc/passwd", "adminer.php")]
+_, code, to = web(base + "?pgsql=evil.example&username=postgres")
+check(codes == ["400", "400", "404"] and code == "302" and "evil" not in to, "no other server or role can be reached", f"{codes} {code} {to}")
+role = su("SELECT rolname FROM pg_roles WHERE rolname LIKE 'xcp\\_sso\\_pg1\\_%' AND rolvaliduntil < now() + interval '5 hours'")
+check(role.count("xcp_sso_pg1_") == 1, "the role is temporary", role)
+
 # Export into the home and import again: what came after the export and is in the dump is replaced; a dump cannot leave its database.
 st, r = u1.call("POST", f"/databases/{db['id']}/export")
 job = u1.wait_job(r["job_id"]) if st == 202 else {"status": st, "r": r}
@@ -176,7 +205,7 @@ check(su("SELECT count(*) FROM pg_database WHERE datname = 'pg1_store'") == "0" 
 for user, aid in accts.items():
     st, t = api("POST", f"/accounts/{aid}/terminate", {"confirm": user})
     wait_job(t["job_id"])
-left = su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'pg1\\_%' OR rolname LIKE 'pg2\\_%' OR rolname LIKE 'xcp:pg_\\_%'") + "/" + \
+left = su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'pg1\\_%' OR rolname LIKE 'pg2\\_%' OR rolname LIKE 'xcp:pg_\\_%' OR rolname LIKE 'xcp\\_sso\\_pg1\\_%'") + "/" + \
     su("SELECT count(*) FROM pg_database WHERE datname LIKE 'pg2\\_%'")
 check(left == "0/0", "terminating removes the accounts' databases and roles", left)
 st, r = api("GET", "/audit?action=postgresql.set&limit=5")

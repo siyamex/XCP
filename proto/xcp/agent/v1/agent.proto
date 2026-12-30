@@ -147,6 +147,8 @@ service AgentService {
   rpc PGAccountApply(PGAccountApplyRequest) returns (PGAccountApplyResponse);
   rpc PGAccountRemove(PGAccountRemoveRequest) returns (MySQLAccountRemoveResponse);
   rpc PGDatabaseSizes(PGDatabaseSizesRequest) returns (MySQLDatabaseSizesResponse);
+  // PGSignon creates a temporary role with everything on the given databases, for Adminer (ADR-0257).
+  rpc PGSignon(PGSignonRequest) returns (MySQLSignonResponse);
   rpc PGDatabaseDrop(PGDatabaseDropRequest) returns (MySQLDatabaseDropResponse);
   rpc PGDatabaseRename(PGDatabaseRenameRequest) returns (MySQLDatabaseRenameResponse);
 
@@ -302,7 +304,7 @@ service AgentService {
   // on the given databases and a one-time ticket to sign in with it.
   rpc MySQLSignon(MySQLSignonRequest) returns (MySQLSignonResponse);
 
-  // MySQLSignonExpire drops expired sign-on users and unused tickets.
+  // MySQLSignonExpire drops expired sign-on users, PostgreSQL's too, and unused tickets.
   rpc MySQLSignonExpire(MySQLSignonExpireRequest) returns (MySQLSignonExpireResponse);
 
   // MySQLRootPassword lets root in with a password too (next to the socket).
@@ -1383,7 +1385,12 @@ message MySQLSignonRequest {
 }
 
 message MySQLSignonResponse {
-  string ticket = 1;  // for /phpmyadmin/xcp-signon.php?ticket=
+  string ticket = 1;  // for /phpmyadmin/xcp-signon.php?ticket= or /adminer/?ticket=
+}
+
+message PGSignonRequest {
+  string username = 1;
+  repeated string databases = 2;
 }
 
 message MySQLSignonExpireRequest {}

@@ -86,6 +86,7 @@ type Overview struct {
 	PHPMyAdmin bool       `json:"phpmyadmin"`
 	PostgreSQL bool       `json:"postgresql"` // the account may make PostgreSQL databases
 	PGHost     string     `json:"pg_host"`
+	Adminer    bool       `json:"adminer"` // the caller may open Adminer, for PostgreSQL databases
 }
 
 // GrantInput sets a user's privileges on a database.
@@ -337,19 +338,22 @@ func (s *Service) Overview(ctx context.Context, p *auth.Principal, accountID str
 		Prefix: a.Username + "_", Privileges: agent.MySQLPrivileges(), MaxDBs: lim.Databases, MaxUsers: lim.DBUsers,
 		Host: ConnectHost, PGHost: PGConnectHost, Server: "ok",
 	}
-	pgFeature := true
-	if p.Login.Role == store.RoleAdmin {
-		o.PHPMyAdmin = true
-	} else if _, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err == nil {
-		o.PHPMyAdmin = slices.Contains(features, FeaturePHPMyAdmin)
-		pgFeature = slices.Contains(features, FeaturePostgreSQL)
+	pgFeature, tools := true, true
+	if p.Login.Role != store.RoleAdmin {
+		if _, features, err := s.plans.EntitlementsOf(ctx, a.PackageID, a.ID); err != nil {
+			tools = false
+		} else {
+			tools, pgFeature = slices.Contains(features, FeaturePHPMyAdmin), slices.Contains(features, FeaturePostgreSQL)
+		}
 	}
+	o.PHPMyAdmin = tools
 	if a.DBServerID != "" { // on an external MariaDB server: applications connect there, and phpMyAdmin does not reach it
 		if d, err := s.db.DBServerByID(ctx, a.DBServerID); err == nil {
 			o.Host, o.Port, o.External, o.PHPMyAdmin = d.Host, d.Port, d.Name, false
 		}
 	}
 	o.PostgreSQL = pgFeature && s.pgOn(ctx)
+	o.Adminer = o.PostgreSQL && tools
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
 	if err != nil {
 		return o, err
@@ -810,20 +814,24 @@ func (s *Service) Wizard(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}, nil
 }
 
-// Signon opens phpMyAdmin for an account's databases (USR-DB-04): the
+// Signon opens phpMyAdmin (USR-DB-04), or Adminer for PostgreSQL (ADR-0257), for an account's databases: the
 // agent makes a temporary user and a one-time ticket, whose ID it returns.
-func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (ticket, host string, err error) {
+func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, accountID, engine string) (ticket, host string, err error) {
+	tool, feature := "phpMyAdmin", FeatureMySQL
+	if engine == store.EnginePG {
+		tool, feature = "Adminer", FeaturePostgreSQL
+	}
 	a, _, err := s.access(ctx, p, accountID, FeaturePHPMyAdmin)
 	if err != nil {
 		return "", "", err
 	}
 	if p.Login.Role == store.RoleUser {
-		if _, _, err := s.access(ctx, p, accountID, FeatureMySQL); err != nil {
+		if _, _, err := s.access(ctx, p, accountID, feature); err != nil {
 			return "", "", err
 		}
 	}
 	if a.Status != store.AccountActive {
-		return "", "", apperr.NewConflict("bad_status", "phpMyAdmin opens only for an active account")
+		return "", "", apperr.NewConflict("bad_status", tool+" opens only for an active account")
 	}
 	if a.NodeID != "" {
 		// The node serves its own phpMyAdmin on its host name (ADR-0159); the ticket is made there, since the call names the account.
@@ -833,13 +841,13 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 		}
 		switch {
 		case n.Outbound:
-			return "", "", apperr.NewConflict("node_unreachable", "phpMyAdmin is not available for an account on a node behind NAT: browsers cannot reach the node")
+			return "", "", apperr.NewConflict("node_unreachable", tool+" is not available for an account on a node behind NAT: browsers cannot reach the node")
 		case n.Hostname == "":
 			return "", "", apperr.NewConflict("node_unreachable", "the node has not told its host name yet; try again in a minute")
 		}
 		host = n.Hostname
 	}
-	if a.DBServerID != "" {
+	if a.DBServerID != "" && engine == store.EngineMySQL {
 		return "", "", apperr.NewConflict("external_server", "phpMyAdmin does not reach databases on an external database server: connect with a MariaDB client")
 	}
 	dbs, err := s.db.ListDatabases(ctx, a.ID)
@@ -848,18 +856,26 @@ func (s *Service) Signon(ctx context.Context, c auth.Client, p *auth.Principal, 
 	}
 	names := make([]string, 0, len(dbs))
 	for _, d := range dbs {
-		if d.Engine == store.EngineMySQL {
+		if d.Engine == engine {
 			names = append(names, d.Name)
 		}
 	}
-	res, err := s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, MysqlServer: a.DBServerID, Databases: names})
+	var res *agentv1.MySQLSignonResponse
+	if engine == store.EnginePG {
+		if len(names) == 0 {
+			return "", "", apperr.NewConflict("no_databases", "make a PostgreSQL database first")
+		}
+		res, err = s.agent.PGSignon(ctx, &agentv1.PGSignonRequest{Username: a.Username, Databases: names})
+	} else {
+		res, err = s.agent.MySQLSignon(ctx, &agentv1.MySQLSignonRequest{Username: a.Username, MysqlServer: a.DBServerID, Databases: names})
+	}
 	if status.Code(err) == codes.NotFound {
 		return "", "", apperr.NewConflict("not_installed", status.Convert(err).Message())
 	}
 	if err != nil {
 		return "", "", err
 	}
-	_ = s.audit.Record(ctx, event(c, p, "mysql.signon", a.ID, "account", a.ID, map[string]any{"databases": len(names)}))
+	_ = s.audit.Record(ctx, event(c, p, engine+".signon", a.ID, "account", a.ID, map[string]any{"databases": len(names)}))
 	return res.GetTicket(), host, nil
 }
 

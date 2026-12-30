@@ -48,6 +48,9 @@ type PostgreSQL struct {
 	StateFile string
 	Run       *execx.Runner
 	Services  ServiceManager
+	Adminer   string // AdminerFile; missing means Adminer is not installed
+	// TicketDir and TicketUser are phpMyAdmin's: Adminer runs in the same PHP pool.
+	TicketDir, TicketUser string
 	// SQL runs a script in a database as postgres and returns its rows,
 	// tab-separated; nil runs psql. Tests set it.
 	SQL func(ctx context.Context, db, script string) (string, error)
@@ -430,7 +433,10 @@ func (p *PostgreSQL) ApplyAccount(ctx context.Context, a PGAccount) error {
 			return err
 		}
 	}
-	return nil
+	if a.Locked { // a suspended account signs in nowhere, Adminer included
+		_, err = p.dropSignons(ctx, ssoPrefix+a.Username+"_", func(string) bool { return false })
+	}
+	return err
 }
 
 // DatabaseSizes returns the size in bytes of each database of an account.
@@ -519,6 +525,9 @@ func (p *PostgreSQL) RemoveAccount(ctx context.Context, username string) (dbs, u
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if _, err := p.dropSignons(ctx, ssoPrefix+username+"_", func(string) bool { return false }); err != nil {
+		return 0, 0, err
+	}
 	have, err := p.state(ctx, username)
 	if err != nil {
 		return 0, 0, err
