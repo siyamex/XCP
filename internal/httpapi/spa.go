@@ -20,6 +20,9 @@ func (s *Server) spa() http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		if s.showSite(w, r) {
+			return
+		}
 		if s.UI == nil {
 			http.Error(w, "web UI not built: run `npm ci && npm run build` in web/, then rebuild xcp-api", http.StatusServiceUnavailable)
 			return

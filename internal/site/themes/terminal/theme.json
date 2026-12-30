@@ -1,0 +1,10 @@
+{
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Typewriter letters and thin lines. For technical customers.",
+  "primary": "#0f7b3e",
+  "accent": "#c2410c",
+  "hero": "center"
+}

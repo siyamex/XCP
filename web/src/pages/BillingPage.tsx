@@ -193,7 +193,7 @@ function PriceRow({ plan }: { plan: Plan }) {
   );
 }
 
-function PricesCard() {
+export function PricesCard() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["billing-prices"], queryFn: () => unwrap(api.GET("/billing/prices")), retry: false });
   return (

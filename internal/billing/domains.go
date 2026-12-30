@@ -138,7 +138,16 @@ func (s *Service) DomainPrices(ctx context.Context, p *auth.Principal) ([]Domain
 	if err := admin(p); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.R.QueryContext(ctx, `SELECT tld, price_minor, currency, enabled FROM domain_prices ORDER BY tld`)
+	return s.domainPrices(ctx, false)
+}
+
+// DomainsForSale are the endings on sale with their prices, for the public home page.
+func (s *Service) DomainsForSale(ctx context.Context) ([]DomainPrice, error) {
+	return s.domainPrices(ctx, true)
+}
+
+func (s *Service) domainPrices(ctx context.Context, onSale bool) ([]DomainPrice, error) {
+	rows, err := s.db.R.QueryContext(ctx, `SELECT tld, price_minor, currency, enabled FROM domain_prices WHERE enabled = 1 OR NOT ? ORDER BY tld`, onSale)
 	if err != nil {
 		return nil, err
 	}

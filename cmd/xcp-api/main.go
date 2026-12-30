@@ -70,6 +70,7 @@ import (
 	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
+	"github.com/siyamex/XCP/internal/site"
 	"github.com/siyamex/XCP/internal/skeletons"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
@@ -541,7 +542,29 @@ func serve(args []string) error {
 		a.Log.Error("queue the DNS sync", "err", err)
 	}
 
+	home, err := site.NewService(a.DB, a.Audit, storefront, brand, a.Log)
+	if err != nil {
+		return err
+	}
+	home.Hostname = func(ctx context.Context) string { return hostnameOf(ctx, certs) }
+	home.Panel = func(ctx context.Context, host string) string {
+		if host == "" {
+			host = hostnameOf(ctx, certs)
+		}
+		return "https://" + host + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+	}
+	home.Apply = func(ctx context.Context, tx *sql.Tx, createdBy, accountID string) error {
+		_, err := doms.EnqueueSite(ctx, tx, createdBy, accountID)
+		return err
+	}
+	go func() { // the provider's home page, behind Apache (ADR-0247)
+		if err := home.ListenAndServe(ctx); err != nil {
+			a.Log.Error("home page listener", "err", err)
+		}
+	}()
+
 	handler := httpapi.New(httpapi.Deps{
+		Site: home,
 		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Billing: storefront, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, SAML: samls, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),

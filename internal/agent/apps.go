@@ -28,6 +28,7 @@ const (
 	AppEnvDir      = "/etc/xcp/apps"
 	AppPortMin     = 20000
 	AppPortMax     = 29999
+	HomePagePort   = 880 // the panel shows a provider's home page there (ADR-0247)
 	AppKindNode    = "node"
 	AppKindPython  = "python"
 	AppKindRuby    = "ruby"

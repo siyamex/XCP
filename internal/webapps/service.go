@@ -334,6 +334,13 @@ func (s *Service) Create(ctx context.Context, c auth.Client, p *auth.Principal, 
 		if err != nil {
 			return err
 		}
+		var home int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM provider_sites WHERE domain_id = ?`, d.ID).Scan(&home); err != nil {
+			return err
+		}
+		if home > 0 {
+			return apperr.NewConflict("domain_taken", d.Name+" shows a hosting provider's home page")
+		}
 		if len(apps) >= MaxApps {
 			return apperr.NewConflict("limit_reached", fmt.Sprintf("an account has at most %d apps", MaxApps))
 		}

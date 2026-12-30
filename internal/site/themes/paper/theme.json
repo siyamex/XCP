@@ -1,0 +1,10 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Like a printed page: serif headings, no boxes.",
+  "primary": "#1f3a34",
+  "accent": "#b4552d",
+  "hero": "center"
+}

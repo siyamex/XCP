@@ -1,0 +1,10 @@
+{
+  "id": "coral",
+  "name": "Coral",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Warm and round. For small businesses and shops.",
+  "primary": "#d9442f",
+  "accent": "#f6b73c",
+  "hero": "split"
+}

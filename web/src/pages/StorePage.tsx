@@ -147,7 +147,8 @@ function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan
   const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const cycles = plan.cycles?.length ? plan.cycles : [{ cycle: plan.cycle, price_minor: plan.price_minor }];
-  const [cycle, setCycle] = useState((bundle?.cycle ?? plan.cycle) as Plan["cycle"]); // a bundle fixes the cycle, add-ons and coupon (ADR-0238)
+  const linked = new URLSearchParams(window.location.search).get("cycle"); // from a price on the home page (ADR-0247)
+  const [cycle, setCycle] = useState((bundle?.cycle ?? cycles.find((c) => c.cycle === linked)?.cycle ?? plan.cycle) as Plan["cycle"]); // a bundle fixes the cycle, add-ons and coupon (ADR-0238)
   const [code, setCode] = useState("");
   const [coupon, setCoupon] = useState(""); // the code last applied
   const [profile, setProfile] = useState<Profile>({});
@@ -292,7 +293,7 @@ const LIMIT_ORDER = ["disk_mb", "bandwidth_mb", "mailboxes", "databases", "addon
 /** Domain search: asks the public registries, and sells the endings the admin priced (ADR-0141). */
 function DomainCard() {
   const { t } = useTranslation();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(new URLSearchParams(window.location.search).get("domain") ?? "");
   const [email, setEmail] = useState("");
   const [years, setYears] = useState(1);
   const [holder, setHolder] = useState<Profile>({});

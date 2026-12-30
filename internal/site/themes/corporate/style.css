@@ -1,0 +1,18 @@
+:root{--radius:4px;--ink:#16202e;--muted:#52606f;--line:#d5dce4;--tint:#eef2f6;--font:"Segoe UI",Calibri,"Helvetica Neue",Arial,sans-serif;--weight:650;--shadow:0 2px 0 var(--line)}
+.top{background:#101b2b;border:0;backdrop-filter:none}
+.top .brand,.top .links a,.top .menu summary{color:#fff}
+.top .links a:hover{background:rgb(255 255 255/.12)}
+.hero{background:#101b2b;color:#fff;--ink:#fff;--muted:#b9c6d6;border-bottom:6px solid var(--primary)}
+.hero h1{font-size:clamp(2rem,1.4rem + 2.6vw,3.2rem)}
+.browser{--ink:#16202e;--muted:#52606f}
+.domains{background:var(--tint);padding-block:44px}
+.cards{gap:36px 48px}
+.cards li{border-top:3px solid var(--primary);padding-top:20px}
+.ico{background:transparent;width:auto;justify-self:start}
+.prices{gap:0}
+.prices>li{border-radius:0}
+.prices>li+li{margin-inline-start:-1px}
+.prices>li.featured{z-index:1}
+.logins{background:var(--tint)}
+.bottom{background:#101b2b;color:#b9c6d6;border:0}
+@media (max-width:640px){.prices{gap:16px}.prices>li+li{margin-inline-start:0}}

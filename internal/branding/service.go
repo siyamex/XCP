@@ -455,6 +455,19 @@ func (s *Service) Effective(ctx context.Context, p *auth.Principal) (View, error
 			resellerID = a.OwnerID
 		}
 	}
+	return s.over(ctx, admin, resellerID)
+}
+
+// Of is the branding of an owner's own pages: the admin's (""), or a reseller's over it.
+func (s *Service) Of(ctx context.Context, ownerID string) (View, error) {
+	admin, err := s.get(ctx, "")
+	if err != nil {
+		return View{}, err
+	}
+	return s.over(ctx, admin, ownerID)
+}
+
+func (s *Service) over(ctx context.Context, admin *store.Branding, resellerID string) (View, error) {
 	if resellerID == "" {
 		return view(admin), nil
 	}

@@ -115,9 +115,13 @@ func DeleteWebApp(ctx context.Context, q querier, id string) error {
 	return execOne(ctx, q, `DELETE FROM web_apps WHERE id = ?`, id)
 }
 
-// AccountAppPorts maps an account's domains that have an app to its port.
+// HomePagePort is where the panel answers with a provider's home page (site.Addr, ADR-0247).
+const HomePagePort = 880
+
+// AccountAppPorts maps an account's domains that have an app, or show a provider's home page, to the port that answers.
 func AccountAppPorts(ctx context.Context, q querier, accountID string) (map[string]int, error) {
-	rows, err := q.QueryContext(ctx, `SELECT domain_id, port FROM web_apps WHERE account_id = ?`, accountID)
+	rows, err := q.QueryContext(ctx, `SELECT domain_id, port FROM web_apps WHERE account_id = ?1
+		UNION ALL SELECT d.id, ?2 FROM provider_sites s JOIN domains d ON d.id = s.domain_id WHERE d.account_id = ?1 AND s.enabled = 1`, accountID, HomePagePort)
 	if err != nil {
 		return nil, err
 	}

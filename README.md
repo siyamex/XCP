@@ -297,6 +297,7 @@ Issues and pull requests are welcome. Please read the [plan](docs/plan/) and the
 changes covered by tests, and run `go test ./...` and the web build before opening a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
 
 The easiest start is a plugin for the marketplace: plain HTML and JavaScript, see the [plugin guide](docs/guides/plugins.md).
+A theme for the providers' home page is a stylesheet and a small manifest: see the [theme guide](docs/guides/themes.md).
 Payment gateways, registrars and products are modules: see the [module guide](docs/guides/modules.md). Security issues go through the
 [security policy](SECURITY.md), not public issues.
 

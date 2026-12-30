@@ -56,6 +56,7 @@ import (
 	"github.com/siyamex/XCP/internal/search"
 	"github.com/siyamex/XCP/internal/serverinfo"
 	"github.com/siyamex/XCP/internal/serversettings"
+	"github.com/siyamex/XCP/internal/site"
 	"github.com/siyamex/XCP/internal/skeletons"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/ssl"
@@ -128,6 +129,7 @@ type Deps struct {
 	Languages     *languages.Service
 	Hooks         *hooks.Service
 	Branding      *branding.Service
+	Site          *site.Service
 	Skeletons     *skeletons.Service
 	Audit         *audit.Recorder
 	Stats         *stats.Service
@@ -674,6 +676,22 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.getSkeleton},
 		{method: "PUT", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.putSkeleton},
 		{method: "DELETE", path: "/api/v1/skeleton", access: authed, roles: adminOrReseller, h: s.deleteSkeleton},
+		{method: "GET", path: "/api/v1/site", access: authed, roles: adminOrReseller, h: s.getSite},
+		{method: "PUT", path: "/api/v1/site", access: authed, roles: adminOrReseller, h: s.putSite},
+		{method: "POST", path: "/api/v1/site/publish", access: authed, roles: adminOrReseller, h: s.publishSite},
+		{method: "POST", path: "/api/v1/site/revert", access: authed, roles: adminOrReseller, h: s.revertSite},
+		{method: "PUT", path: "/api/v1/site/options", access: authed, roles: adminOrReseller, h: s.putSiteOptions},
+		{method: "GET", path: "/api/v1/site/preview", access: authed, roles: adminOrReseller, h: s.previewSite},
+		{method: "GET", path: "/api/v1/site/themes", access: authed, roles: adminOrReseller, h: s.listSiteThemes},
+		{method: "POST", path: "/api/v1/site/themes", access: authed, roles: adminOnly, h: s.uploadSiteTheme},
+		{method: "DELETE", path: "/api/v1/site/themes/{id}", access: authed, roles: adminOnly, h: s.deleteSiteTheme},
+		{method: "GET", path: "/api/v1/site/themes/{id}/download", access: authed, roles: adminOrReseller, h: s.downloadSiteTheme},
+		{method: "POST", path: "/api/v1/site/images", access: authed, roles: adminOrReseller, h: s.uploadSiteImage},
+		{method: "DELETE", path: "/api/v1/site/images/{id}", access: authed, roles: adminOrReseller, h: s.deleteSiteImage},
+		{method: "GET", path: "/api/v1/site/incidents", access: authed, roles: adminOrReseller, h: s.listIncidents},
+		{method: "POST", path: "/api/v1/site/incidents", access: authed, roles: adminOrReseller, h: s.saveIncident},
+		{method: "PUT", path: "/api/v1/site/incidents/{id}", access: authed, roles: adminOrReseller, h: s.saveIncident},
+		{method: "DELETE", path: "/api/v1/site/incidents/{id}", access: authed, roles: adminOrReseller, h: s.deleteIncident},
 		{method: "GET", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.getBrandingSettings},
 		{method: "PUT", path: "/api/v1/branding/settings", access: authed, roles: adminOrReseller, h: s.putBrandingSettings},
 		{method: "PUT", path: "/api/v1/branding/settings/{image}", access: authed, roles: adminOrReseller, h: s.putBrandingImage},

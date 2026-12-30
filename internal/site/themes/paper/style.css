@@ -1,0 +1,19 @@
+:root{--bg:#fbfaf6;--tint:#f2efe6;--surface:#fbfaf6;--ink:#1d1c19;--muted:#5d5a52;--line:#d6d1c4;--radius:2px;--width:980px;--head:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--weight:500;--shadow:none}
+h1{font-size:clamp(2.5rem,1.4rem + 5vw,5rem);letter-spacing:-.035em}
+.brand{font-size:1.5rem}
+.top{position:static}
+section+section .wrap{border-top:1px solid var(--ink);padding-top:32px}
+section{padding-block:clamp(28px,4vw,52px)}
+.hero{padding-block:clamp(56px,9vw,120px)}
+@media (min-width:860px){.features .wrap,.faq .wrap,.text .wrap,.domains .wrap{display:grid;grid-template-columns:16rem 1fr;gap:0 56px}.features .wrap>*+*,.faq .wrap>*+*{margin-top:0}.domains .wrap>*+*{margin-top:0}.domains .endings{grid-column:2}.text .intro{grid-column:1/-1}}
+.features h2,.faq h2,.domains h2{font-size:1.6rem}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:32px 40px}
+.ico{display:none}
+.cards h3{font-size:1.35rem;margin:0}
+.prices{gap:0 40px}
+.prices>li,.prices>li.featured{background:none;border:0;border-top:1px solid var(--line);padding:22px 0;box-shadow:none}
+.prices>li.featured{border-top:3px solid var(--accent)}
+.price strong{font-size:3rem}
+.banner .wrap{border:0!important;padding:clamp(28px,5vw,60px)!important}
+.doors li,.quotes li{background:none;border:0;padding:0}
+.quotes blockquote{font:italic 1.35rem/1.45 var(--head)}

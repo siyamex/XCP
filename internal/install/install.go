@@ -525,6 +525,9 @@ const ApacheConf = "/etc/apache2/sites-available/xcp.conf"
 // MailAutoconfigAddr is where xcp-api answers mail apps (mail.AutoconfigAddr).
 const MailAutoconfigAddr = "127.0.0.1:2444"
 
+// HomePageAddr is where xcp-api answers with the provider's home page (site.Addr).
+const HomePageAddr = "127.0.0.1:880"
+
 // ChallengeDir holds the ACME HTTP-01 answers xcp-api writes; Apache
 // serves it for every host name (ADR-0005).
 const ChallengeDir = "/var/www/xcp-acme"
@@ -591,9 +594,17 @@ func apacheConf(hostname string) string {
 		"        SSLCertificateFile " + CertFile + "\n" +
 		"        SSLCertificateKeyFile " + KeyFile + "\n" +
 		"    </IfFile>\n" +
+		"    # The server's own name shows the provider's home page, or leads to the panel (ADR-0247); other names get nothing.\n" +
 		"    <Location />\n" +
-		"        Require all denied\n" +
+		"        Require expr \"tolower(%{SERVER_NAME}) == '" + strings.ToLower(hostname) + "'\"\n" +
 		"    </Location>\n" +
+		"    ProxyPreserveHost On\n" +
+		"    RewriteEngine On\n" +
+		"    RewriteCond %{SERVER_NAME} =" + strings.ToLower(hostname) + " [NC]\n" +
+		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
+		"    RewriteRule \"^/(.*)$\" \"http://" + HomePageAddr + "/$1\" [P,L]\n" +
+		"    # Cookies ignore ports: the panel's session is not for these pages.\n" +
+		"    RequestHeader edit* Cookie \"(^|;\\s*)(__Host-)?xcp_session=[^;]*\" \"\"\n" +
 		"    IncludeOptional /etc/apache2/xcp/userdir-host.conf\n" +
 		"    <IfFile " + PMADir + "/index.php>\n" +
 		"        Alias /phpmyadmin " + PMADir + "\n" +
@@ -624,6 +635,15 @@ func apacheConf(hostname string) string {
 		"</VirtualHost>\n" +
 		"</IfModule>\n" +
 		"IncludeOptional /etc/apache2/xcp/vhosts/*.conf\n" +
+		"# After the websites, so 000-default stays the first: http://<this server> leads to its https page once it has a real certificate.\n" +
+		"<IfFile " + HostCertFile + ">\n" +
+		"<VirtualHost *:80>\n" +
+		"    ServerName " + hostname + "\n" +
+		"    RewriteEngine On\n" +
+		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
+		"    RewriteRule ^ https://" + hostname + "%{REQUEST_URI} [R=302,L]\n" +
+		"</VirtualHost>\n" +
+		"</IfFile>\n" +
 		"# Wildcard subdomains last, so they never catch a name another virtual host serves.\n" +
 		"IncludeOptional /etc/apache2/xcp/wildcards/*.conf\n"
 }

@@ -1,0 +1,10 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Dark, with bright prices. For game servers and developers.",
+  "primary": "#22d3ee",
+  "accent": "#f59e0b",
+  "hero": "center"
+}

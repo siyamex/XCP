@@ -1,0 +1,19 @@
+:root{--bg:#fffaf5;--tint:#fdeee3;--surface:#fff;--ink:#33201b;--muted:#75594f;--line:#f0dccf;--radius:26px;--font:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;--weight:800}
+.btn{border-radius:99px}
+.hero{background:var(--tint);border-end-start-radius:60px;border-end-end-radius:60px}
+.top{background:var(--tint);backdrop-filter:none;border:0}
+.browser{border:8px solid var(--surface);box-shadow:18px 18px 0 color-mix(in oklab,var(--accent) 60%,var(--bg))}
+[dir=rtl] .browser{box-shadow:-18px 18px 0 color-mix(in oklab,var(--accent) 60%,var(--bg))}
+.ico{border-radius:50%;background:color-mix(in oklab,var(--accent) 34%,var(--bg))}
+.prices>li,.prices>li.featured{border-width:2px;padding:27px}
+.prices>li.featured{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.featured .price,.featured .blurb,.featured .extra{color:#e9d3c8}
+.featured .price strong{color:#fff}
+.featured .has svg{color:var(--accent)}
+.featured .tag{background:var(--accent);color:var(--on-accent)}
+.faq,.logins{background:var(--tint)}
+.asks details{border:0;background:var(--surface);border-radius:var(--radius);padding-inline:24px;margin-bottom:12px}
+.asks{border:0}
+.cycles{border-radius:99px}.cycles span{border-radius:99px}
+.find{border-radius:99px}
+@media (max-width:480px){.find{border-radius:var(--radius)}}

@@ -1,0 +1,8 @@
+:root{--radius:16px;--tint:#f4f5fd;--line:#e2e4f1;--ink:#15172b;--muted:#565b78}
+.hero{background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in oklab,var(--accent) 26%,transparent),transparent 70%),radial-gradient(50rem 28rem at 5% 0%,color-mix(in oklab,var(--primary) 18%,transparent),transparent 70%),var(--bg)}
+.top{border-bottom-color:transparent}
+.browser{transform:perspective(1400px) rotateY(-7deg) rotateX(2deg)}
+[dir=rtl] .browser{transform:perspective(1400px) rotateY(7deg) rotateX(2deg)}
+.plans,.logins{background:var(--tint)}
+.cards li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+@media (max-width:899px){.browser,[dir=rtl] .browser{transform:none}}

@@ -1,0 +1,10 @@
+{
+  "id": "aurora",
+  "name": "Aurora",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Light and friendly, with a soft wash of colour at the top.",
+  "primary": "#4338ca",
+  "accent": "#0ea5a4",
+  "hero": "split"
+}

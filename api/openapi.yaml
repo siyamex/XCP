@@ -7820,6 +7820,218 @@ paths:
         "204": { description: Removed. }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /site:
+    get:
+      tags: [branding]
+      summary: The caller's home page
+      description: "The public home page of the admins or of a reseller (ADR-0247): its draft, where it is shown and its pictures. Before anything is saved, a page to start from."
+      operationId: getSite
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The home page., content: { application/json: { schema: { $ref: "#/components/schemas/ProviderSite" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [branding]
+      summary: Save the draft
+      description: "Visitors see it after it is published."
+      operationId: putSite
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SiteContent" } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/ProviderSite" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /site/publish:
+    post:
+      tags: [branding]
+      summary: Show the draft to visitors
+      description: "Also turns the page on."
+      operationId: publishSite
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Published., content: { application/json: { schema: { $ref: "#/components/schemas/ProviderSite" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /site/revert:
+    post:
+      tags: [branding]
+      summary: Throw the changes away
+      description: "The draft becomes what visitors see."
+      operationId: revertSite
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: Done., content: { application/json: { schema: { $ref: "#/components/schemas/ProviderSite" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /site/options:
+    put:
+      tags: [branding]
+      summary: Turn the page on or off and choose its domain
+      description: "The domain is a website on this server (a reseller's: of one of their accounts) that shows the page in place of its files; empty for none."
+      operationId: putSiteOptions
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [enabled, domain_id], properties: { enabled: { type: boolean }, domain_id: { type: string } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/ProviderSite" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /site/preview:
+    get:
+      tags: [branding]
+      summary: The draft as a page
+      description: "HTML for the editor."
+      operationId: previewSite
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: theme, in: query, schema: { type: string }, description: Another theme than the chosen one. }
+        - { name: page, in: query, schema: { type: string }, description: "Empty for the home page, status, or p/<address>." }
+      responses:
+        "200": { description: The page., content: { text/html: { schema: { type: string } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /site/themes:
+    get:
+      tags: [branding]
+      summary: Themes to choose from
+      description: "The panel's, then those the admins uploaded; with the fixed words an owner may put in another language and the icon names."
+      operationId: listSiteThemes
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The themes., content: { application/json: { schema: { type: object, required: [items, words, icons], properties: { items: { type: array, items: { $ref: "#/components/schemas/SiteTheme" } }, words: { type: object, additionalProperties: { type: string } }, icons: { type: array, items: { type: string } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [branding]
+      summary: Add or replace a theme
+      description: "Admins only. The body is the zip itself, of at most 5 MB: theme.json, style.css and perhaps home.html, pictures and fonts. Scripts are refused."
+      operationId: uploadSiteTheme
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/zip: { schema: { type: string, format: binary } } }
+      responses:
+        "200": { description: Added., content: { application/json: { schema: { $ref: "#/components/schemas/SiteTheme" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /site/themes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [branding]
+      summary: Delete an uploaded theme
+      description: "Admins only. Refused while a home page uses it."
+      operationId: deleteSiteTheme
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /site/themes/{id}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [branding]
+      summary: A theme as a zip, to start from
+      operationId: downloadSiteTheme
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The theme., content: { application/zip: { schema: { type: string, format: binary } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /site/images:
+    post:
+      tags: [branding]
+      summary: Upload a picture
+      description: "The body is the PNG, JPEG, WebP or GIF itself, of at most 1 MB."
+      operationId: uploadSiteImage
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: name, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        "200": { description: Uploaded., content: { application/json: { schema: { $ref: "#/components/schemas/SiteImage" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /site/images/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [branding]
+      summary: Delete a picture
+      operationId: deleteSiteImage
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /site/incidents:
+    get:
+      tags: [branding]
+      summary: Problems and planned work on the status page
+      operationId: listIncidents
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: All incidents., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/SiteIncident" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [branding]
+      summary: Tell visitors about a problem or planned work
+      operationId: addIncident
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SiteIncidentInput" } } }
+      responses:
+        "200": { description: All incidents., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/SiteIncident" } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /site/incidents/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [branding]
+      summary: Change it, and add an update
+      description: "A body adds an update; the status resolved ends it."
+      operationId: putIncident
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SiteIncidentInput" } } }
+      responses:
+        "200": { description: All incidents., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/SiteIncident" } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [branding]
+      summary: Delete it
+      operationId: deleteIncident
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /branding/settings:
     get:
       tags: [branding]
@@ -13714,6 +13926,132 @@ components:
         favicon_url: { type: string }
         css_urls: { type: array, items: { type: string } }
         help_url: { type: string, description: "Where the help links of the pages point (<address>/<page>); empty for none (USR-SUP-01, ADR-0113)" }
+    ProviderSite:
+      type: object
+      required: [enabled, domain_id, domain, draft, changed, published_at, url, images]
+      properties:
+        enabled: { type: boolean }
+        domain_id: { type: string }
+        domain: { type: string }
+        draft: { $ref: "#/components/schemas/SiteContent" }
+        changed: { type: boolean, description: The draft differs from what visitors see. }
+        published_at: { type: string }
+        url: { type: string, description: "Where visitors find it; empty when there is no address yet." }
+        images: { type: array, items: { $ref: "#/components/schemas/SiteImage" } }
+    SiteImage:
+      type: object
+      required: [id, name, size]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        size: { type: integer }
+    SiteTheme:
+      type: object
+      required: [id, name, version, author, description, primary, accent, hero, custom]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        author: { type: string }
+        description: { type: string }
+        primary: { type: string }
+        accent: { type: string }
+        hero: { type: string, enum: [center, split] }
+        custom: { type: boolean }
+    SiteLink:
+      type: object
+      additionalProperties: false
+      required: [label, url]
+      properties:
+        label: { type: string }
+        url: { type: string }
+    SiteItem:
+      type: object
+      additionalProperties: false
+      required: [icon, title, text, url]
+      properties:
+        icon: { type: string }
+        title: { type: string }
+        text: { type: string }
+        url: { type: string }
+    SiteSection:
+      type: object
+      additionalProperties: false
+      required: [type, hidden, title, text, button, button_url, button2, button2_url, image, featured, items]
+      properties:
+        type: { type: string, enum: [hero, domains, plans, features, stats, logins, testimonials, faq, text, banner, contact] }
+        hidden: { type: boolean }
+        title: { type: string }
+        text: { type: string }
+        button: { type: string }
+        button_url: { type: string }
+        button2: { type: string }
+        button2_url: { type: string }
+        image: { type: string, description: The id of an uploaded picture. }
+        featured: { type: string, description: "Plans: the package that stands out." }
+        items: { type: array, items: { $ref: "#/components/schemas/SiteItem" } }
+    SitePage:
+      type: object
+      additionalProperties: false
+      required: [slug, title, text, menu, hidden]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        text: { type: string }
+        menu: { type: boolean }
+        hidden: { type: boolean }
+    SiteContent:
+      type: object
+      additionalProperties: false
+      description: "What an owner writes (ADR-0247). Texts are plain, with ## headings, - lists, **bold** and [links](https://…)."
+      required: [theme, lang, primary, accent, title, description, notice, sections, pages, links, footer, words, css]
+      properties:
+        theme: { type: string }
+        lang: { type: string }
+        primary: { type: string, description: "#rrggbb, or empty for the theme's" }
+        accent: { type: string }
+        title: { type: string }
+        description: { type: string }
+        notice: { type: string }
+        sections: { type: array, maxItems: 24, items: { $ref: "#/components/schemas/SiteSection" } }
+        pages: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/SitePage" } }
+        links: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/SiteLink" } }
+        footer: { type: string }
+        words: { type: object, additionalProperties: { type: string } }
+        css: { type: string, maxLength: 20000 }
+    SiteIncidentInput:
+      type: object
+      additionalProperties: false
+      required: [title, kind, impact, status]
+      properties:
+        title: { type: string, maxLength: 160 }
+        kind: { type: string, enum: [incident, maintenance] }
+        impact: { type: string, enum: [minor, major, critical] }
+        status: { type: string, enum: [scheduled, investigating, identified, monitoring, resolved] }
+        affects: { type: string, maxLength: 160 }
+        starts_at: { type: [string, "null"], format: date-time }
+        body: { type: string, maxLength: 5000, description: Added as an update. }
+    SiteIncident:
+      type: object
+      required: [id, title, kind, impact, status, affects, starts_at, ended_at, updates]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        kind: { type: string, enum: [incident, maintenance] }
+        impact: { type: string, enum: [minor, major, critical] }
+        status: { type: string, enum: [scheduled, investigating, identified, monitoring, resolved] }
+        affects: { type: string }
+        starts_at: { type: string, format: date-time }
+        ended_at: { type: [string, "null"], format: date-time }
+        updates:
+          type: array
+          items:
+            type: object
+            required: [status, body, at]
+            properties:
+              status: { type: string }
+              body: { type: string }
+              at: { type: string, format: date-time }
     BrandingSettings:
       type: object
       additionalProperties: false

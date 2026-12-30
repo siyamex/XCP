@@ -7619,6 +7619,255 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's home page
+         * @description The public home page of the admins or of a reseller (ADR-0247): its draft, where it is shown and its pictures. Before anything is saved, a page to start from.
+         */
+        get: operations["getSite"];
+        /**
+         * Save the draft
+         * @description Visitors see it after it is published.
+         */
+        put: operations["putSite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show the draft to visitors
+         * @description Also turns the page on.
+         */
+        post: operations["publishSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Throw the changes away
+         * @description The draft becomes what visitors see.
+         */
+        post: operations["revertSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn the page on or off and choose its domain
+         * @description The domain is a website on this server (a reseller's: of one of their accounts) that shows the page in place of its files; empty for none.
+         */
+        put: operations["putSiteOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The draft as a page
+         * @description HTML for the editor.
+         */
+        get: operations["previewSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Themes to choose from
+         * @description The panel's, then those the admins uploaded; with the fixed words an owner may put in another language and the icon names.
+         */
+        get: operations["listSiteThemes"];
+        put?: never;
+        /**
+         * Add or replace a theme
+         * @description Admins only. The body is the zip itself, of at most 5 MB: theme.json, style.css and perhaps home.html, pictures and fonts. Scripts are refused.
+         */
+        post: operations["uploadSiteTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/themes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an uploaded theme
+         * @description Admins only. Refused while a home page uses it.
+         */
+        delete: operations["deleteSiteTheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/themes/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A theme as a zip, to start from */
+        get: operations["downloadSiteTheme"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a picture
+         * @description The body is the PNG, JPEG, WebP or GIF itself, of at most 1 MB.
+         */
+        post: operations["uploadSiteImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/images/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a picture */
+        delete: operations["deleteSiteImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Problems and planned work on the status page */
+        get: operations["listIncidents"];
+        put?: never;
+        /** Tell visitors about a problem or planned work */
+        post: operations["addIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change it, and add an update
+         * @description A body adds an update; the status resolved ends it.
+         */
+        put: operations["putIncident"];
+        post?: never;
+        /** Delete it */
+        delete: operations["deleteIncident"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/branding/settings": {
         parameters: {
             query?: never;
@@ -13073,6 +13322,122 @@ export interface components {
             css_urls: string[];
             /** @description Where the help links of the pages point (<address>/<page>); empty for none (USR-SUP-01, ADR-0113) */
             help_url?: string;
+        };
+        ProviderSite: {
+            enabled: boolean;
+            domain_id: string;
+            domain: string;
+            draft: components["schemas"]["SiteContent"];
+            /** @description The draft differs from what visitors see. */
+            changed: boolean;
+            published_at: string;
+            /** @description Where visitors find it; empty when there is no address yet. */
+            url: string;
+            images: components["schemas"]["SiteImage"][];
+        };
+        SiteImage: {
+            id: string;
+            name: string;
+            size: number;
+        };
+        SiteTheme: {
+            id: string;
+            name: string;
+            version: string;
+            author: string;
+            description: string;
+            primary: string;
+            accent: string;
+            /** @enum {string} */
+            hero: "center" | "split";
+            custom: boolean;
+        };
+        SiteLink: {
+            label: string;
+            url: string;
+        };
+        SiteItem: {
+            icon: string;
+            title: string;
+            text: string;
+            url: string;
+        };
+        SiteSection: {
+            /** @enum {string} */
+            type: "hero" | "domains" | "plans" | "features" | "stats" | "logins" | "testimonials" | "faq" | "text" | "banner" | "contact";
+            hidden: boolean;
+            title: string;
+            text: string;
+            button: string;
+            button_url: string;
+            button2: string;
+            button2_url: string;
+            /** @description The id of an uploaded picture. */
+            image: string;
+            /** @description Plans: the package that stands out. */
+            featured: string;
+            items: components["schemas"]["SiteItem"][];
+        };
+        SitePage: {
+            slug: string;
+            title: string;
+            text: string;
+            menu: boolean;
+            hidden: boolean;
+        };
+        /** @description What an owner writes (ADR-0247). Texts are plain, with ## headings, - lists, **bold** and [links](https://…). */
+        SiteContent: {
+            theme: string;
+            lang: string;
+            /** @description #rrggbb, or empty for the theme's */
+            primary: string;
+            accent: string;
+            title: string;
+            description: string;
+            notice: string;
+            sections: components["schemas"]["SiteSection"][];
+            pages: components["schemas"]["SitePage"][];
+            links: components["schemas"]["SiteLink"][];
+            footer: string;
+            words: {
+                [key: string]: string;
+            };
+            css: string;
+        };
+        SiteIncidentInput: {
+            title: string;
+            /** @enum {string} */
+            kind: "incident" | "maintenance";
+            /** @enum {string} */
+            impact: "minor" | "major" | "critical";
+            /** @enum {string} */
+            status: "scheduled" | "investigating" | "identified" | "monitoring" | "resolved";
+            affects?: string;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** @description Added as an update. */
+            body?: string;
+        };
+        SiteIncident: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            kind: "incident" | "maintenance";
+            /** @enum {string} */
+            impact: "minor" | "major" | "critical";
+            /** @enum {string} */
+            status: "scheduled" | "investigating" | "identified" | "monitoring" | "resolved";
+            affects: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+            updates: {
+                status: string;
+                body: string;
+                /** Format: date-time */
+                at: string;
+            }[];
         };
         BrandingSettings: {
             product_name: string;
@@ -28211,6 +28576,410 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    getSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The home page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSite"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteContent"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSite"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    publishSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSite"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    revertSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSite"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSiteOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    domain_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSite"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    previewSite: {
+        parameters: {
+            query?: {
+                /** @description Another theme than the chosen one. */
+                theme?: string;
+                /** @description Empty for the home page, status, or p/<address>. */
+                page?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listSiteThemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The themes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteTheme"][];
+                        words: {
+                            [key: string]: string;
+                        };
+                        icons: string[];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    uploadSiteTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Added. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteTheme"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteSiteTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    downloadSiteTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The theme. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    uploadSiteImage: {
+        parameters: {
+            query?: {
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Uploaded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteImage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteSiteImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All incidents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteIncident"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    addIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteIncidentInput"];
+            };
+        };
+        responses: {
+            /** @description All incidents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteIncident"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    putIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteIncidentInput"];
+            };
+        };
+        responses: {
+            /** @description All incidents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteIncident"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getBrandingSettings: {

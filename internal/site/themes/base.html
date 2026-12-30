@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="kind-{{.Kind}}">
+<a class="skip" href="#main">{{.W.skip}}</a>
+{{template "header" .}}
+<main id="main">
+{{if eq .Kind "home"}}{{template "home" .}}{{else if eq .Kind "status"}}{{template "status" .}}{{else}}{{template "page" .}}{{end}}
+</main>
+{{template "footer" .}}
+</body>
+</html>
+
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+{{with .Description}}<meta name="description" content="{{.}}">
+<meta property="og:description" content="{{.}}">
+{{end}}<meta property="og:title" content="{{.Title}}">
+{{with .Canonical}}<link rel="canonical" href="{{.}}">
+{{end}}{{with .Favicon}}<link rel="icon" href="{{.}}">
+{{end}}<link rel="stylesheet" href="{{.BaseCSS}}">
+<link rel="stylesheet" href="{{.ThemeCSS}}">
+<style nonce="{{.Nonce}}">{{.Vars}}
+{{.CSS}}</style>{{end}}
+
+{{define "header"}}{{with .Notice}}<p class="notice">{{.}}</p>{{end}}
+<header class="top"><div class="wrap">
+<a class="brand" href="{{.Home}}">{{if .Logo}}<img src="{{.Logo}}" alt="{{.Name}}">{{else}}{{.Name}}{{end}}</a>
+{{if .Menu}}<details class="menu"><summary>{{.W.menu}}</summary><nav>{{range .Menu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</nav></details>
+<nav class="links" aria-label="{{.W.menu}}">{{range .Menu}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</nav>{{end}}
+<a class="btn small" href="{{.Login}}">{{.W.sign_in}}</a>
+</div></header>{{end}}
+
+{{define "footer"}}<footer class="bottom"><div class="wrap">
+<p>{{.Footer}}</p>
+<nav aria-label="{{.W.pages}}">{{range .FooterLinks}}<a href="{{.URL}}">{{.Label}}</a>{{end}}<a href="{{.StatusURL}}">{{.W.status}}</a><a href="{{.Login}}">{{.W.sign_in}}</a></nav>
+</div></footer>{{end}}
+
+{{define "home"}}{{$top := .}}{{range .Sections}}
+{{if eq .Type "hero"}}<section id="{{.ID}}" class="hero {{$top.Hero}}"><div class="wrap"><div class="say"><h1>{{.Title}}</h1><div class="lead">{{.Text}}</div>{{template "buttons" .}}</div>
+{{if .Image}}<img class="art" src="{{.Image}}" alt="">{{else if eq $top.Hero "split"}}{{template "art" $top}}{{end}}</div></section>
+{{else}}<section id="{{.ID}}" class="{{.Type}}"><div class="wrap">
+{{if or .Title .Text}}<div class="intro">{{with .Title}}<h2>{{.}}</h2>{{end}}{{.Text}}</div>{{end}}
+{{if eq .Type "plans"}}{{template "plans" args . $top.W}}
+{{else if eq .Type "domains"}}{{template "domains" args . $top.W}}
+{{else if eq .Type "features"}}<ul class="grid cards">{{range .Items}}<li><span class="ico">{{icon .Icon}}</span><h3>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{.Text}}</li>{{end}}</ul>
+{{else if eq .Type "stats"}}<dl class="figures">{{range .Items}}<div><dt>{{.Text}}</dt><dd>{{.Title}}</dd></div>{{end}}</dl>
+{{else if eq .Type "logins"}}<ul class="grid doors">{{range .Items}}<li><a href="{{.URL}}"><span class="ico">{{icon .Icon}}</span><strong>{{.Title}}</strong></a>{{.Text}}</li>{{end}}</ul>
+{{else if eq .Type "testimonials"}}<ul class="grid quotes">{{range .Items}}<li><blockquote>{{.Text}}</blockquote><cite>{{.Title}}</cite></li>{{end}}</ul>
+{{else if eq .Type "faq"}}<div class="asks">{{range .Items}}<details><summary>{{.Title}}</summary>{{.Text}}</details>{{end}}</div>
+{{else if eq .Type "contact"}}{{if .Items}}<ul class="grid reach">{{range .Items}}<li><span class="ico">{{icon .Icon}}</span><h3>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{.Text}}</li>{{end}}</ul>{{end}}{{end}}
+{{if .Image}}<img class="wide" src="{{.Image}}" alt="" loading="lazy">{{end}}
+{{template "buttons" .}}</div></section>{{end}}{{end}}{{end}}
+
+{{define "buttons"}}{{if or .Button .Button2}}<p class="buttons">{{if .Button}}<a class="btn" href="{{.ButtonURL}}">{{.Button}}</a>{{end}}{{if .Button2}}<a class="btn quiet" href="{{.Button2URL}}">{{.Button2}}</a>{{end}}</p>{{end}}{{end}}
+
+{{define "art"}}<div class="art browser" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>{{icon "lock"}} {{.W.domain_placeholder}}</span></div><div class="screen"><b></b><p></p><p></p><em></em><div><u></u><u></u><u></u></div></div></div>{{end}}
+
+{{define "plans"}}{{$w := .W}}{{$id := .S.ID}}{{with .S}}
+{{if .Cycles}}<fieldset class="cycles"><legend class="sr">{{$w.order}}</legend>{{range .Cycles}}<label><input class="pick-{{.ID}}" type="radio" name="{{$id}}-cycle"{{if .Checked}} checked{{end}}><span>{{.Name}}</span></label>{{end}}</fieldset>{{end}}
+{{range .Groups}}{{with .Name}}<h3 class="group">{{.}}</h3>{{end}}<ul class="grid prices">{{range .Plans}}<li{{if .Featured}} class="featured"{{end}}>
+{{if .Featured}}<span class="tag">{{$w.popular}}</span>{{end}}<h3>{{.Name}}</h3>{{with .Text}}<p class="blurb">{{.}}</p>{{end}}
+{{range .Prices}}<p class="price c-{{.Cycle}}"><strong>{{.Amount}}</strong> {{.Per}}</p>{{end}}
+{{if .Trial}}<p class="extra">{{.Trial}} {{$w.trial}}</p>{{end}}{{with .Setup}}<p class="extra">+ {{.}} {{$w.setup}}</p>{{end}}
+<ul class="has">{{range .Limits}}<li>{{icon "check"}}<span><strong>{{.Value}}</strong> {{.Name}}</span></li>{{end}}</ul>
+{{range .Prices}}<a class="btn c-{{.Cycle}}" href="{{.URL}}">{{$w.order}}</a>{{end}}</li>{{end}}</ul>{{end}}{{end}}{{end}}
+
+{{define "domains"}}<form class="find" action="{{.S.Search}}" method="get" role="search"><label class="sr" for="{{.S.ID}}-q">{{.W.domain_placeholder}}</label><input id="{{.S.ID}}-q" name="domain" required placeholder="{{.W.domain_placeholder}}" autocapitalize="none" autocomplete="off" spellcheck="false"><button class="btn">{{.W.search}}</button></form>
+{{if .S.Endings}}<ul class="endings">{{range .S.Endings}}<li><strong>{{.Name}}</strong> {{.Price}}</li>{{end}}</ul>{{end}}{{end}}
+
+{{define "page"}}<article class="wrap prose"><h1>{{.Heading}}</h1>{{.Body}}{{if eq .Kind "missing"}}<p><a class="btn" href="{{.Home}}">{{.W.home}}</a></p>{{end}}</article>{{end}}
+
+{{define "status"}}{{$w := .W}}<div class="wrap state"><h1>{{.Heading}}</h1>{{with .Status}}
+<p class="overall {{if .OK}}ok{{else}}down{{end}}">{{if .OK}}{{$w.all_ok}}{{else}}{{$w.some_down}}{{end}}</p>
+<ul class="services">{{range .Services}}<li><span>{{.Name}}</span><strong class="{{if .OK}}ok{{else}}down{{end}}">{{if .OK}}{{$w.ok}}{{else}}{{$w.down}}{{end}}</strong></li>{{end}}</ul>
+{{if .Current}}<h2>{{$w.current}}</h2>{{range .Current}}{{template "incident" args . $w}}{{end}}{{end}}
+{{if .Planned}}<h2>{{$w.planned}}</h2>{{range .Planned}}{{template "incident" args . $w}}{{end}}{{end}}
+<h2>{{$w.past}}</h2>{{range .Past}}{{template "incident" args . $w}}{{else}}<p>{{$w.no_incidents}}</p>{{end}}{{end}}</div>{{end}}
+
+{{define "incident"}}<article class="incident {{.S.Impact}}"><h3>{{.S.Title}} <span class="tag">{{.S.Status}}</span></h3><p class="when">{{.S.When}}{{with .S.Affects}} · {{$.W.affects}}: {{.}}{{end}}</p>
+{{range .S.Updates}}<div class="update"><p class="when"><strong>{{.Status}}</strong> · {{.When}}</p>{{.Text}}</div>{{end}}</article>{{end}}

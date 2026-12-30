@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, Cloud, CreditCard, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
+  Archive, House, Cloud, CreditCard, LifeBuoy, Webhook, Languages, BarChart3, Boxes, Bug, Bell, Download, BrickWall, Briefcase, CalendarClock, ClipboardCheck, Clock, CloudUpload, Code2, Cpu, Database,
   DatabaseZap, FileCode2, Filter, FolderLock, FolderOpen, Forward, Gauge, GitBranch, Globe, HardDrive, History, Inbox, KeyRound,
   ListChecks, ListTodo, Lock, Mails, Megaphone, MonitorSmartphone, SquareTerminal, Network, Package, Palette, PlusCircle, Puzzle, RefreshCw,
   Reply, Route, ScrollText, Server, ServerCog, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Smartphone,
@@ -175,6 +175,7 @@ const reseller: ToolGroup[] = [
   },
   {
     key: "customization", icon: Palette, color: "pink", tools: [
+      { key: "homePage", to: "/site", icon: House, color: "teal", keywords: "home page website landing theme prices status page builder front" },
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo colour white label" },
       { key: "dnsTemplate", to: "/dns-template", icon: Route, color: "cyan", keywords: "dns zone template default records spf mx new domains customers" },
     ],
@@ -286,6 +287,7 @@ const admin: ToolGroup[] = [
   },
   {
     key: "customization", icon: Palette, color: "pink", tools: [
+      { key: "homePage", to: "/site", icon: House, color: "teal", keywords: "home page website landing theme prices status page builder front" },
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo white label css email templates" },
       { key: "apiDocs", to: "/api-docs", icon: Code2, color: "indigo", keywords: "openapi rest endpoints" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: KeyRound, color: "amber", keywords: "token automation" },

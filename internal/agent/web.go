@@ -104,7 +104,7 @@ type Vhost struct {
 	PHPVersion  string            // "" = the site's
 	PHPIni      map[string]string // php.ini values (PHPIniKeys)
 	Include     string            // the admin's custom directives for this domain (ADM-WEB-03)
-	AppPort     int               // an app answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
+	AppPort     int               // an app or the provider's home page (HomePagePort) answers the domain on 127.0.0.1:AppPort (ADR-0059); 0: none
 	WAF         string            // ModSecurity for this site (ADR-0064): WAFOn, WAFDetect or "" (off)
 	WAFOff      []int             // CRS rules switched off for it
 	PreviewHost string            // a temporary name that shows the site as well (USR-DOM-08); "": none
@@ -255,7 +255,7 @@ func checkVhost(v Vhost) error {
 			return invalid("firewall rule %d of %s", id, v.Name)
 		}
 	}
-	if v.AppPort != 0 && (v.AppPort < AppPortMin || v.AppPort > AppPortMax) {
+	if v.AppPort != 0 && v.AppPort != HomePagePort && (v.AppPort < AppPortMin || v.AppPort > AppPortMax) {
 		return invalid("app port %d of %s: %d to %d", v.AppPort, v.Name, AppPortMin, AppPortMax)
 	}
 	if len(v.Redirects) > MaxVhostRedirects {

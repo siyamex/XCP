@@ -1,0 +1,10 @@
+{
+  "id": "corporate",
+  "name": "Corporate",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Calm and square, with a dark top. For companies and agencies.",
+  "primary": "#0b5cab",
+  "accent": "#e0a100",
+  "hero": "split"
+}
