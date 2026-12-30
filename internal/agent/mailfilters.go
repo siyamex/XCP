@@ -57,7 +57,8 @@ const (
 
 // Bounds of a mailbox's filters.
 const (
-	MaxFilterRules      = 50
+	MaxFilterRules      = 50 // of a mailbox
+	MaxAccountRules     = 20 // for every mailbox of an account, before its own (ADR-0252)
 	MaxFilterConditions = 10
 	MaxFilterValue      = 200
 	MaxFilterRaw        = 64 << 10
@@ -91,8 +92,8 @@ func CheckFilters(f MailFilters) error {
 		}
 		return nil
 	}
-	if len(f.Rules) > MaxFilterRules {
-		return invalid("at most %d rules", MaxFilterRules)
+	if len(f.Rules) > MaxFilterRules+MaxAccountRules {
+		return invalid("at most %d rules", MaxFilterRules+MaxAccountRules)
 	}
 	for i, r := range f.Rules {
 		at := fmt.Sprintf("rule %d", i+1)

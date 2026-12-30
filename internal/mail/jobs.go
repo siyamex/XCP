@@ -84,6 +84,11 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 	if err != nil {
 		return nil, err
 	}
+	wide, err := store.AccountWideFilters(ctx, s.db.R, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	forAll := decodeFilters(wide)
 	byID := map[string]store.Domain{}
 	for _, d := range ds {
 		byID[d.ID] = d
@@ -139,10 +144,8 @@ func (s *Service) AccountRequest(ctx context.Context, a *store.Account) (*agentv
 						md.Mailboxes[len(md.Mailboxes)-1].Spam = &agentv1.MailSpamFilter{
 							Enabled: sp.Enabled, Threshold: int32(sp.Threshold), Action: sp.Action, Allow: sp.Allow, Block: sp.Block, //nolint:gosec // G115: 1..50
 						}
-						if f, ok := filters[b.ID]; ok {
-							if mf := decodeFilters(f); !mf.empty() {
-								md.Mailboxes[len(md.Mailboxes)-1].Filters = mf.proto()
-							}
+						if mf := decodeFilters(filters[b.ID]).withAccountRules(forAll.Rules); !mf.empty() {
+							md.Mailboxes[len(md.Mailboxes)-1].Filters = mf.proto()
 						}
 						if r, ok := replies[b.ID]; ok {
 							md.Mailboxes[len(md.Mailboxes)-1].Autoresponder = &agentv1.MailAutoresponder{

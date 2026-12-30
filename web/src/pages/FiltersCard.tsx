@@ -11,6 +11,7 @@ type Filters = components["schemas"]["MailFilters"];
 type Rule = Filters["rules"][number];
 type Cond = Rule["conditions"][number];
 type Mailbox = { id: string; address: string };
+const ALL = "*"; // the account's rules for every mailbox (ADR-0252)
 
 const sel = "rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 const FIELDS: Cond["field"][] = ["from", "to", "subject", "header", "body", "size"];
@@ -22,13 +23,16 @@ const newCond = (): Cond => ({ field: "from", header: "", op: "contains", value:
 const newRule = (): Rule => ({ name: "", any: false, conditions: [newCond()], action: "move", folder: "", stop: true });
 
 /** A mailbox's own filters: rules made here, or a Sieve script written by hand (USR-MAIL-07). */
-export function FiltersCard({ mailboxes, onStarted }: { mailboxes: Mailbox[]; onStarted: (r: { job_id?: string }) => void }) {
+export function FiltersCard({ accountId, mailboxes, onStarted }: { accountId: string; mailboxes: Mailbox[]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [id, setId] = useState("");
+  const all = id === ALL;
   const box = mailboxes.find((m) => m.id === id) ?? mailboxes[0];
   const q = useQuery({
-    queryKey: ["mailbox-filters", box?.id],
-    queryFn: () => unwrap(api.GET("/mailboxes/{id}/filters", { params: { path: { id: box!.id } } })),
+    queryKey: ["mailbox-filters", all ? accountId : box?.id],
+    queryFn: () => all
+      ? unwrap(api.GET("/accounts/{id}/mail/filters", { params: { path: { id: accountId } } }))
+      : unwrap(api.GET("/mailboxes/{id}/filters", { params: { path: { id: box!.id } } })),
     enabled: !!box,
     retry: false,
   });
@@ -38,27 +42,31 @@ export function FiltersCard({ mailboxes, onStarted }: { mailboxes: Mailbox[]; on
       <CardTitle id="filters" className="scroll-mt-24">{t("email.filters.title")}</CardTitle>
       <p className="mb-3 text-sm text-slate-500">{t("email.filters.hint")}</p>
       <Field id="fl-box" label={t("email.spam.mailbox")}>
-        <select id="fl-box" className={sel} value={box.id} onChange={(e) => setId(e.target.value)}>
+        <select id="fl-box" className={sel} value={all ? ALL : box.id} onChange={(e) => setId(e.target.value)}>
+          <option value={ALL}>{t("email.filters.allBoxes")}</option>
           {mailboxes.map((m) => <option key={m.id} value={m.id}>{m.address}</option>)}
         </select>
       </Field>
+      {all && <p className="mt-2 text-sm text-slate-500">{t("email.filters.allHint")}</p>}
       <ErrorAlert error={q.error} />
       {q.isPending && <Spinner />}
-      {q.data && <FiltersForm key={box.id} mailboxId={box.id} initial={q.data} onStarted={onStarted} />}
+      {q.data && <FiltersForm key={all ? ALL : box.id} target={all ? { account: accountId } : { mailbox: box.id }} initial={q.data} onStarted={onStarted} />}
     </Card>
   );
 }
 
-function FiltersForm({ mailboxId, initial, onStarted }: { mailboxId: string; initial: Filters; onStarted: (r: { job_id?: string }) => void }) {
+function FiltersForm({ target, initial, onStarted }: { target: { account: string } | { mailbox: string }; initial: Filters; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"rules" | "raw">(initial.raw ? "raw" : "rules");
   const [rules, setRules] = useState<Rule[]>(initial.rules);
   const [raw, setRaw] = useState(initial.raw);
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/mailboxes/{id}/filters", {
-      params: { path: { id: mailboxId } },
-      body: mode === "raw" ? { rules: [], raw } : { rules, raw: "" },
-    })),
+    mutationFn: () => {
+      const body = mode === "raw" ? { rules: [], raw } : { rules, raw: "" };
+      return "account" in target
+        ? unwrap(api.PUT("/accounts/{id}/mail/filters", { params: { path: { id: target.account } }, body }))
+        : unwrap(api.PUT("/mailboxes/{id}/filters", { params: { path: { id: target.mailbox } }, body }));
+    },
     onSuccess: onStarted,
   });
   const setRule = (i: number, r: Partial<Rule>) => setRules(rules.map((x, j) => (j === i ? { ...x, ...r } : x)));
@@ -71,14 +79,14 @@ function FiltersForm({ mailboxId, initial, onStarted }: { mailboxId: string; ini
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mt-4 space-y-4">
-      <div className="flex gap-1" role="radiogroup" aria-label={t("email.filters.mode")}>
+      {"mailbox" in target && <div className="flex gap-1" role="radiogroup" aria-label={t("email.filters.mode")}>
         {(["rules", "raw"] as const).map((m) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
             className={cn("rounded-xl border px-3 py-1.5 text-sm", mode === m ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300 dark:border-slate-700")}>
             {t(`email.filters.${m}`)}
           </button>
         ))}
-      </div>
+      </div>}
       {mode === "raw" ? (
         <div className="space-y-2">
           <textarea aria-label={t("email.filters.raw")} rows={14} spellCheck={false} value={raw} onChange={(e) => setRaw(e.target.value)}
@@ -135,7 +143,7 @@ function FiltersForm({ mailboxId, initial, onStarted }: { mailboxId: string; ini
               </div>
             </div>
           ))}
-          <Button type="button" variant="secondary" disabled={rules.length >= 50} onClick={() => setRules([...rules, newRule()])}>{t("email.filters.add")}</Button>
+          <Button type="button" variant="secondary" disabled={rules.length >= ("account" in target ? 20 : 50)} onClick={() => setRules([...rules, newRule()])}>{t("email.filters.add")}</Button>
         </div>
       )}
       <ErrorAlert error={save.error} />

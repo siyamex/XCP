@@ -89,7 +89,7 @@ export function AccountMail({ accountId }: { accountId: string }) {
         { id: "mailboxes", label: t("tabs.mailboxes"), content: <><Mailboxes accountId={accountId} o={o} domains={own} onStarted={started} /></> },
         { id: "forwarders", label: t("tabs.forwarders"), content: <><Forwarders accountId={accountId} o={o} domains={own} onStarted={started} /></> },
         { id: "clients", label: t("tabs.mailApps"), content: <><ClientSettings server={o.server} /></> },
-        { id: "spam", label: t("tabs.mailSpam"), cards: ["filters"], content: <>{boxes.length > 0 ? <><SpamCard mailboxes={boxes} onStarted={started} /><FiltersCard mailboxes={boxes} onStarted={started} /></> : <Alert kind="info">{t("email.needMailbox")}</Alert>}</> },
+        { id: "spam", label: t("tabs.mailSpam"), cards: ["filters"], content: <>{boxes.length > 0 ? <><SpamCard mailboxes={boxes} onStarted={started} /><FiltersCard accountId={accountId} mailboxes={boxes} onStarted={started} /></> : <Alert kind="info">{t("email.needMailbox")}</Alert>}</> },
         { id: "calendar", label: t("tabs.mailCalendar"), cards: ["lists"], content: <><CalendarCard accountId={accountId} /><ListsCard accountId={accountId} /></> },
         { id: "deliveries", label: t("tabs.mailDelivery"), cards: ["mail-domains"], content: <>
           <DeliveriesCard accountId={accountId} />

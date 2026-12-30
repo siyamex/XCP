@@ -4330,6 +4330,8 @@
     "filters": {
       "title": "Mail filters",
       "hint": "Sort a mailbox's incoming mail: move it to a folder, mark it read, or delete it. Filters run after the spam filter and the autoresponder. Saving replaces a filter script the mailbox already had.",
+      "allBoxes": "All mailboxes",
+      "allHint": "These rules run for every mailbox of the account, also new ones, before the mailbox's own rules. A mailbox with its own Sieve script does not get them.",
       "mode": "Kind of filters",
       "rules": "Rules",
       "raw": "Sieve script",

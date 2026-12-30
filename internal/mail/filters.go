@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,33 +107,10 @@ func (s *Service) SetFilters(ctx context.Context, c auth.Client, p *auth.Princip
 	if err != nil {
 		return Filters{}, err
 	}
-	in.JobID = ""
-	in.Raw = strings.ReplaceAll(in.Raw, "\r\n", "\n")
-	if strings.TrimSpace(in.Raw) == "" {
-		in.Raw = ""
-	}
-	for i := range in.Rules {
-		in.Rules[i].Name, in.Rules[i].Folder = strings.TrimSpace(in.Rules[i].Name), strings.TrimSpace(in.Rules[i].Folder)
-	}
-	if err := agent.CheckFilters(in.agent()); err != nil {
-		return Filters{}, filterErr(err.Error())
-	}
 	address := m.LocalPart + "@" + domain
-	if !in.empty() {
-		if _, err := s.agent.MailFiltersCheck(ctx, &agentv1.MailFiltersCheckRequest{Address: address, Filters: in.proto()}); err != nil {
-			if status.Code(err) == codes.InvalidArgument {
-				return Filters{}, filterErr(status.Convert(err).Message())
-			}
-			return Filters{}, err
-		}
-	}
-	data := ""
-	if !in.empty() {
-		b, err := json.Marshal(Filters{Rules: in.Rules, Raw: in.Raw})
-		if err != nil {
-			return Filters{}, err
-		}
-		data = string(b)
+	in, data, err := s.checkFilters(ctx, address, in, agent.MaxFilterRules)
+	if err != nil {
+		return Filters{}, err
 	}
 	var jobID string
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -151,6 +130,85 @@ func (s *Service) SetFilters(ctx context.Context, c auth.Client, p *auth.Princip
 	out := decodeFilters(data)
 	out.JobID = jobID
 	return out, nil
+}
+
+// checkFilters tidies filters, compiles them on the server as address's, and returns them with what to store.
+func (s *Service) checkFilters(ctx context.Context, address string, in Filters, most int) (Filters, string, error) {
+	in.JobID = ""
+	in.Raw = strings.ReplaceAll(in.Raw, "\r\n", "\n")
+	if strings.TrimSpace(in.Raw) == "" {
+		in.Raw = ""
+	}
+	for i := range in.Rules {
+		in.Rules[i].Name, in.Rules[i].Folder = strings.TrimSpace(in.Rules[i].Name), strings.TrimSpace(in.Rules[i].Folder)
+	}
+	if len(in.Rules) > most {
+		return in, "", filterErr("at most " + strconv.Itoa(most) + " rules")
+	}
+	if err := agent.CheckFilters(in.agent()); err != nil {
+		return in, "", filterErr(err.Error())
+	}
+	if in.empty() {
+		return in, "", nil
+	}
+	if _, err := s.agent.MailFiltersCheck(ctx, &agentv1.MailFiltersCheckRequest{Address: address, Filters: in.proto()}); err != nil {
+		if status.Code(err) == codes.InvalidArgument {
+			return in, "", filterErr(status.Convert(err).Message())
+		}
+		return in, "", err
+	}
+	b, err := json.Marshal(Filters{Rules: in.Rules, Raw: in.Raw})
+	return in, string(b), err
+}
+
+// AccountFilters returns the rules for every mailbox of an account (ADR-0252).
+func (s *Service) AccountFilters(ctx context.Context, p *auth.Principal, accountID string) (Filters, error) {
+	a, _, err := s.access(ctx, p, accountID)
+	if err != nil {
+		return Filters{}, err
+	}
+	data, err := store.AccountWideFilters(ctx, s.db.R, a.ID)
+	return decodeFilters(data), err
+}
+
+// SetAccountFilters checks, saves and applies the rules for every mailbox of an account: they run before each mailbox's own rules. A
+// mailbox with a script of its own does not get them.
+func (s *Service) SetAccountFilters(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in Filters) (Filters, error) {
+	a, _, err := s.forChange(ctx, p, accountID)
+	if err != nil {
+		return Filters{}, err
+	}
+	if strings.TrimSpace(in.Raw) != "" {
+		return Filters{}, filterErr("rules only: a script belongs to one mailbox")
+	}
+	in, data, err := s.checkFilters(ctx, "all@"+a.PrimaryDomain, in, agent.MaxAccountRules)
+	if err != nil {
+		return Filters{}, err
+	}
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if err := store.SetAccountWideFilters(ctx, tx, a.ID, data, time.Now().UTC()); err != nil {
+			return err
+		}
+		if jobID, err = s.EnqueueApply(ctx, tx, p.Login.ID, a.ID); err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "mail.filters.set", a.ID, "account", a.ID, map[string]any{"rules": len(in.Rules)}))
+	})
+	if err != nil {
+		return Filters{}, err
+	}
+	out := decodeFilters(data)
+	out.JobID = jobID
+	return out, nil
+}
+
+// withAccountRules puts the account's rules before a mailbox's own.
+func (f Filters) withAccountRules(rules []FilterRule) Filters {
+	if f.Raw == "" {
+		f.Rules = append(slices.Clone(rules), f.Rules...)
+	}
+	return f
 }
 
 func filterErr(msg string) error {

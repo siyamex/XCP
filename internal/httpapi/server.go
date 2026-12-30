@@ -633,6 +633,8 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/mailboxes/{id}/spam", access: authed, roles: adminOrUser, h: s.getSpam},
 		{method: "PUT", path: "/api/v1/mailboxes/{id}/spam", access: authed, roles: adminOrUser, h: s.putSpam},
 		{method: "GET", path: "/api/v1/accounts/{id}/mail", access: authed, roles: adminOrUser, h: s.mailOverview},
+		{method: "GET", path: "/api/v1/accounts/{id}/mail/filters", access: authed, roles: adminOrUser, h: s.getAccountFilters},
+		{method: "PUT", path: "/api/v1/accounts/{id}/mail/filters", access: authed, roles: adminOrUser, h: s.putAccountFilters},
 		{method: "GET", path: "/api/v1/accounts/{id}/mail/deliveries", access: authed, roles: adminOrUser, h: s.mailDeliveries},
 		{method: "POST", path: "/api/v1/accounts/{id}/mailboxes", access: authed, roles: adminOrUser, h: s.createMailbox},
 		{method: "POST", path: "/api/v1/accounts/{id}/mail/import", access: authed, roles: adminOrUser, h: s.importMail},

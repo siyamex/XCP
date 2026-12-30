@@ -8800,6 +8800,35 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /accounts/{id}/mail/filters:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [mail]
+      summary: The filter rules for every mailbox of an account
+      description: "ADR-0252. They run before each mailbox's own rules."
+      operationId: getAccountMailFilters
+      responses:
+        "200": { description: The filters., content: { application/json: { schema: { $ref: "#/components/schemas/MailFilters" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [mail]
+      summary: Change the filter rules for every mailbox of an account
+      description: "At most 20 rules, checked like a mailbox's; raw must be empty. A mailbox with a script of its own does not get them."
+      operationId: putAccountMailFilters
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailFilters" }
+      responses:
+        "202": { description: Saved; the job applies them., content: { application/json: { schema: { $ref: "#/components/schemas/MailFilters" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /mailboxes/{id}/filters:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

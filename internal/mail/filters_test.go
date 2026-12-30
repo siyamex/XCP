@@ -47,6 +47,31 @@ func TestMailboxFilters(t *testing.T) {
 		t.Fatalf("the agent got %+v", got)
 	}
 
+	// Rules for every mailbox go before the mailbox's own (ADR-0252).
+	wide := mail.Filters{Rules: []mail.FilterRule{{Name: "All", Conditions: []mail.FilterCondition{{Field: "subject", Op: "contains", Value: "casino"}}, Action: "delete", Stop: true}}}
+	if _, err := e.svc.SetAccountFilters(ctx, client, bob, a.ID, wide); err == nil {
+		t.Error("bob changes alice's account filters")
+	}
+	if _, err := e.svc.SetAccountFilters(ctx, client, user, a.ID, mail.Filters{Raw: "keep;"}); err == nil {
+		t.Error("a script for all mailboxes")
+	}
+	out, err = e.svc.SetAccountFilters(ctx, client, user, a.ID, wide)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, out.JobID)
+	acct, _ = e.fake.MailAccount("alice")
+	if got := acct.Domains[0].Mailboxes[0].Filters; len(got.Rules) != 2 || got.Rules[0].Name != "All" || got.Rules[1].Name != "Invoices" {
+		t.Fatalf("with the account's rules: %+v", got)
+	}
+	if f, err := e.svc.AccountFilters(ctx, user, a.ID); err != nil || len(f.Rules) != 1 {
+		t.Errorf("read back: %+v %v", f, err)
+	}
+	if out, err = e.svc.SetAccountFilters(ctx, client, user, a.ID, mail.Filters{}); err != nil {
+		t.Fatal(err)
+	}
+	e.waitJob(t, out.JobID)
+
 	var ve *validate.Error
 	for name, bad := range map[string]mail.Filters{
 		"forward":          {Rules: []mail.FilterRule{{Conditions: []mail.FilterCondition{{Field: "from", Op: "is", Value: "x"}}, Action: "redirect"}}},

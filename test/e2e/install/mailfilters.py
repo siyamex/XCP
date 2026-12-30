@@ -103,6 +103,19 @@ check(where("Weekly news") == {"INBOX": True}, "a list header: kept, marked read
 check(where("Hello") == {"INBOX": False, "Archive": False}, "the body: a copy in Archive", str(where("Hello")))
 check(where("lottery") == {}, "a subject word: deleted", str(where("lottery")))
 
+# Rules for all mailboxes of the account run first (ADR-0252).
+wide = {"raw": "", "rules": [{"name": "All", "any": False, "action": "move", "folder": "Archive", "stop": True, "conditions": [{"field": "subject", "header": "", "op": "contains", "value": "Invoice 77"}]}]}
+st, f = user.call("PUT", f"/accounts/{a['id']}/mail/filters", wide)
+check(st == 202 and wait_job(f["job_id"])["status"] == "succeeded", "a rule for all mailboxes", f"{st} {f}")
+deliver("Invoice 77", sender="billing@shop.example")
+deliver("Invoice 78", sender="billing@shop.example")
+time.sleep(2)
+check(where("Invoice 77") == {"Archive": False} and where("Invoice 78") == {"Work/Invoices": False}, "it runs before the mailbox's own, which still work", f"{where('Invoice 77')} {where('Invoice 78')}")
+st, r = user.call("POST", f"/accounts/{a['id']}/mailboxes", {"domain_id": o["domains"][0]["id"], "local": "second", "password": PW})
+user.wait_job(r["job_id"])
+check("Invoice 77" in open(SCRIPT.replace("/info/", "/second/")).read(), "a new mailbox gets it too")
+wait_job(user.call("PUT", f"/accounts/{a['id']}/mail/filters", {"raw": "", "rules": []})[1]["job_id"])
+
 st, f = user.call("PUT", f"/mailboxes/{mbx}/filters", {"raw": "require [\"fileinto\"];\nif header :contains \"subject\" \"x\" { nope; }\n", "rules": []})
 check(st == 400 and "compile" in str(f) and "nope" in str(f), "a script that does not compile is refused with the reason", f"{st} {f}")
 st, f = user.call("PUT", f"/mailboxes/{mbx}/filters", {"raw": "x" * (70 << 10), "rules": []})

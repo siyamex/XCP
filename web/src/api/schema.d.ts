@@ -8539,6 +8539,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{id}/mail/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filter rules for every mailbox of an account
+         * @description ADR-0252. They run before each mailbox's own rules.
+         */
+        get: operations["getAccountMailFilters"];
+        /**
+         * Change the filter rules for every mailbox of an account
+         * @description At most 20 rules, checked like a mailbox's; raw must be empty. A mailbox with a script of its own does not get them.
+         */
+        put: operations["putAccountMailFilters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailboxes/{id}/filters": {
         parameters: {
             query?: never;
@@ -30323,6 +30349,59 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getAccountMailFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailFilters"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putAccountMailFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailFilters"];
+            };
+        };
+        responses: {
+            /** @description Saved; the job applies them. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailFilters"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getMailboxFilters: {
