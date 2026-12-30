@@ -2260,6 +2260,38 @@ paths:
         "200": { description: Closed., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/merge:
+    post:
+      tags: [server]
+      summary: Merge a ticket into another
+      description: "ADR-0250. The answering side of both, for tickets of the same customer. The messages and files move into the other ticket, which is answered with; this one is closed and points at it (merged_into)."
+      operationId: mergeTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [into], properties: { into: { type: string, description: The other ticket's id } } } } } }
+      responses:
+        "200": { description: The ticket., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /tickets/{id}/rating:
+    post:
+      tags: [server]
+      summary: Rate the help
+      description: "ADR-0250. The opener, once the ticket was answered; rating again replaces it."
+      operationId: rateTicket
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        "200": { description: The ticket., content: { application/json: { schema: { $ref: "#/components/schemas/TicketThread" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /tickets/{id}/escalate:
     post:
       tags: [server]
@@ -2674,6 +2706,19 @@ paths:
       operationId: storeInvoicePdf
       security: []
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The PDF., content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/credit-notes/{number}:
+    get:
+      tags: [server]
+      summary: The credit note of a refund as a PDF file (public)
+      description: "ADR-0249. The order id is the secret. Every refund of an invoice has a credit note, numbered in a series of its own (credit_no of the invoice's payments)."
+      operationId: storeCreditNotePdf
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: number, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
         "200": { description: The PDF., content: { application/pdf: { schema: { type: string, format: binary } } } }
         "404": { $ref: "#/components/responses/Problem" }
@@ -5801,11 +5846,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, default]
                 properties:
                   items:
                     type: array
                     items: { type: string, examples: ["8.3"] }
+                  default: { type: string, description: "The version of accounts that chose none.", examples: ["8.3"] }
         "403": { $ref: "#/components/responses/Problem" }
 
   /server/root/keys:
@@ -6130,6 +6176,32 @@ paths:
         content: { application/json: { schema: { type: object, additionalProperties: false, properties: { backup: { type: boolean } } } } }
       responses:
         "202": { description: Queued., content: { application/json: { schema: { $ref: "#/components/schemas/JobRef" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /app-installs/{id}/push:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [apps]
+      summary: Push a copy of an app back to the app it was copied from
+      description: "ADR-0251. The copy's files are copied over the original's; files only the original has stay, and so do its settings files. With database, the original's database is replaced and its own address is put back: what was written there since the copy is lost. 409 no_push when the app is not a copy or the original is gone."
+      operationId: pushAppInstall
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                database: { type: boolean, default: false }
+                backup: { type: boolean, default: false, description: Back up the account first; nothing is pushed when that fails }
+      responses:
+        "202": { description: The job that pushes it., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -7093,6 +7165,43 @@ paths:
         "200": { description: The state., content: { application/json: { schema: { $ref: "#/components/schemas/TimeSync" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+
+  /server/php:
+    get:
+      tags: [system]
+      summary: PHP versions, installed and installable
+      description: "Admins only (ADR-0248). Each version with how long it gets security fixes and how many accounts and domains chose it, and the last installation or removal. installable is false where the panel does not manage PHP packages (the RHEL family)."
+      operationId: getPHP
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The versions., content: { application/json: { schema: { $ref: "#/components/schemas/PHPOverview" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /server/php/{version}:
+    parameters:
+      - { name: version, in: path, required: true, schema: { type: string, examples: ["8.4"] } }
+    post:
+      tags: [system]
+      summary: Install a PHP version
+      description: "Admins only. Starts a job that installs PHP-FPM of this version and the usual extensions, from the server's package sources or, when they lack it, from packages.sury.org, which is then added (signing key checked) and from then on updates the other PHP packages too. Sites on the server's default keep the version they have. 409: installed already, another change runs, or not possible on this system."
+      operationId: installPHP
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Started; follow the job., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [system]
+      summary: Remove a PHP version
+      description: "Admins only. 409: it is the server's default, or accounts or domains use it. The job fails when phpMyAdmin, webmail or other software on the server needs the version."
+      operationId: removePHP
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      responses:
+        "202": { description: Started; follow the job., content: { application/json: { schema: { type: object, required: [job_id], properties: { job_id: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
   /server/php/{version}/ini:
     parameters:
@@ -12276,6 +12385,9 @@ components:
         escalated: { type: boolean }
         mine: { type: boolean, description: The caller opened it }
         waiting: { type: boolean, description: It waits for the caller }
+        merged_into: { type: string, description: The ticket that has its messages now }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        rating_note: { type: string }
         messages: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -12333,7 +12445,7 @@ components:
         inbound: { type: boolean }
     TicketReport:
       type: object
-      required: [by_status, by_priority, by_department, opened, first_answer_minutes, answered]
+      required: [by_status, by_priority, by_department, opened, first_answer_minutes, answered, rating, rated]
       properties:
         by_status: { type: object, additionalProperties: { type: integer } }
         by_priority: { type: object, additionalProperties: { type: integer } }
@@ -12341,6 +12453,8 @@ components:
         opened: { type: array, items: { type: object, required: [day, count], properties: { day: { type: string }, count: { type: integer } } } }
         first_answer_minutes: { type: integer }
         answered: { type: integer }
+        rating: { type: number, description: Average of the last 30 days' ratings }
+        rated: { type: integer }
     TicketList:
       type: object
       required: [items, waiting]
@@ -12765,6 +12879,7 @@ components:
         reference: { type: string }
         note: { type: string }
         created_at: { type: string }
+        credit_no: { type: integer, format: int64, description: "The number of a refund's credit note" }
     StoreCredit:
       type: object
       required: [balance, entries]
@@ -13691,6 +13806,33 @@ components:
         plugin: { type: string }
         index: { type: integer }
         label: { type: string }
+    PHPOverview:
+      type: object
+      required: [items, installable, running]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [version, installed, default, support, accounts, domains]
+            properties:
+              version: { type: string }
+              installed: { type: boolean }
+              default: { type: boolean }
+              support: { type: string, enum: [ok, ending, ended, unknown], description: "Whether PHP still gets security fixes; ending: within 60 days." }
+              accounts: { type: integer }
+              domains: { type: integer }
+        installable: { type: boolean }
+        running: { type: boolean }
+        last:
+          type: object
+          required: [job_id, action, version, status]
+          properties:
+            job_id: { type: string }
+            action: { type: string, enum: [install, remove] }
+            version: { type: string }
+            status: { type: string }
+            error: { type: string }
     DBUpgradePlan:
       type: object
       required: [installed, candidate, available, data_mb, free_mb, ready, backup_dir, dumps, running]
@@ -14815,6 +14957,7 @@ components:
         detail: { type: string }
         can_update: { type: boolean }
         can_clone: { type: boolean }
+        push_to: { type: string, description: "A copy that can be pushed back: the address of the original" }
         created_at: { type: string, format: date-time }
         job_id: { type: string }
 

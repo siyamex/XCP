@@ -17,6 +17,7 @@ type Payment struct {
 	Reference   string `json:"reference"`
 	Note        string `json:"note"`
 	CreatedAt   string `json:"created_at"`
+	CreditNo    int64  `json:"credit_no,omitempty"` // a refund's credit note (ADR-0249)
 }
 
 // ManualMethods are the ways an admin may say an invoice was paid.
@@ -32,8 +33,8 @@ func recordPayment(ctx context.Context, tx *sql.Tx, orderID, seller, kind, metho
 	if amount <= 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO payments (id, order_id, seller_id, kind, method, amount_minor, currency, reference, note, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ids.New(), orderID, seller, kind, method, amount, cur, ref, note, by, at)
+	_, err := tx.ExecContext(ctx, `INSERT INTO payments (id, order_id, seller_id, kind, method, amount_minor, currency, reference, note, created_by, created_at, credit_no)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, CASE WHEN ?4 = 'refund' THEN (SELECT COALESCE(MAX(credit_no), 0) + 1 FROM payments WHERE seller_id = ?3) END)`, ids.New(), orderID, seller, kind, method, amount, cur, ref, note, by, at)
 	return err
 }
 
@@ -42,7 +43,7 @@ func paymentsOf(ctx context.Context, q interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, orderID string,
 ) ([]Payment, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, kind, method, amount_minor, currency, reference, note, created_at FROM payments WHERE order_id = ? ORDER BY created_at, rowid`, orderID)
+	rows, err := q.QueryContext(ctx, `SELECT id, kind, method, amount_minor, currency, reference, note, created_at, COALESCE(credit_no, 0) FROM payments WHERE order_id = ? ORDER BY created_at, rowid`, orderID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +51,7 @@ func paymentsOf(ctx context.Context, q interface {
 	out := []Payment{}
 	for rows.Next() {
 		var p Payment
-		if err := rows.Scan(&p.ID, &p.Kind, &p.Method, &p.AmountMinor, &p.Currency, &p.Reference, &p.Note, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Kind, &p.Method, &p.AmountMinor, &p.Currency, &p.Reference, &p.Note, &p.CreatedAt, &p.CreditNo); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

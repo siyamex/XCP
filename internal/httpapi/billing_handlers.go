@@ -667,6 +667,23 @@ func (s *Server) storeInvoicePDF(w http.ResponseWriter, r *http.Request) error {
 	return err
 }
 
+func (s *Server) storeCreditNotePDF(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Invoice(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	no, _ := strconv.ParseInt(r.PathValue("number"), 10, 64)
+	b, ok := billing.CreditNotePDF(v, no)
+	if no <= 0 || !ok {
+		return store.ErrNotFound
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="credit-note-`+strconv.FormatInt(no, 10)+`.pdf"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, err = w.Write(b) //nolint:gosec // G705: a PDF sent as application/pdf with nosniff, not HTML
+	return err
+}
+
 func (s *Server) storePay(w http.ResponseWriter, r *http.Request) error {
 	var in billing.PayInput
 	if err := decodeJSON(w, r, &in); err != nil {

@@ -134,6 +134,20 @@ func TestTreeCopyRefusesWhatIsNotAHomeFolder(t *testing.T) {
 	if _, err := c.Copy(context.Background(), "alice", "alice", uid, "public_html/wp", "domains/copy.example"); err == nil || !strings.Contains(err.Error(), "not empty") {
 		t.Errorf("a clone into a folder with files: %v", err)
 	}
+	// Back over the original (ADR-0251): changed files come along, settings and what only the original has stay.
+	for f, s := range map[string]string{"domains/copy.example/index.php": "new", "domains/copy.example/wp-config.php": "copy", "public_html/wp/wp-config.php": "live", "public_html/wp/upload.jpg": "live"} {
+		if err := os.WriteFile(filepath.Join(root, "alice", f), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if res, err := c.Overwrite(context.Background(), "alice", uid, "domains/copy.example", "public_html/wp", []string{"wp-config.php"}); err != nil || res.Files != 1 || res.Skipped != 1 {
+		t.Errorf("overwrite: %+v %v", res, err)
+	}
+	for f, want := range map[string]string{"index.php": "new", "wp-config.php": "live", "upload.jpg": "live"} {
+		if b, err := os.ReadFile(filepath.Join(root, "alice/public_html/wp", f)); err != nil || string(b) != want {
+			t.Errorf("%s after overwrite: %q %v", f, b, err)
+		}
+	}
 	// A cancelled context stops it.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

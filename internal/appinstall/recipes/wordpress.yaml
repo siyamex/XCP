@@ -45,6 +45,13 @@ clone:
   - argv: [php, -r, 'umask(077); $p = trim(fgets(STDIN)); $c = file_get_contents("wp-config.php"); $c = preg_replace_callback("/define\(\s*([\x27\"])DB_PASSWORD\\1\s*,\s*([\x27\"])(?:\\\\.|(?!\\2).)*\\2\s*\)/", fn($m) => "define( \x27DB_PASSWORD\x27, " . var_export($p, true) . " )", $c, 1, $n); if ($n !== 1) { fwrite(STDERR, "no DB_PASSWORD in wp-config.php\n"); exit(1); } file_put_contents("wp-config.php", $c);']
     stdin: "{{db.password}}"
   - argv: [wp, search-replace, "{{from.url}}", "{{url}}", --skip-columns=guid]
+# From a copy back to the original (ADR-0251). wp-config.php has the original's database, .htaccess its folder.
+address:
+  - argv: [wp, option, get, home]
+readdress:
+  - argv: [wp, search-replace, "{{from.url}}", "{{url}}", --skip-columns=guid]
+  - argv: [wp, cache, flush]
+push_skip: [wp-config.php, .htaccess]
 update:
   - argv: [wp, core, update]
   - argv: [wp, core, update-db]

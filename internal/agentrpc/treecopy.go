@@ -11,7 +11,16 @@ import (
 
 // AccountTreeCopy implements agentv1.AgentServiceServer.
 func (s *Server) AccountTreeCopy(ctx context.Context, req *agentv1.AccountTreeCopyRequest) (*agentv1.AccountTreeCopyResponse, error) {
-	res, err := s.Trees.Copy(ctx, req.GetFromUsername(), req.GetToUsername(), int(req.GetToUid()), req.GetFromPath(), req.GetToPath())
+	var res agent.TreeCopy
+	var err error
+	if req.GetOverwrite() {
+		if req.GetFromUsername() != req.GetToUsername() {
+			return nil, s.toStatus(agent.ErrInvalidRequest)
+		}
+		res, err = s.Trees.Overwrite(ctx, req.GetToUsername(), int(req.GetToUid()), req.GetFromPath(), req.GetToPath(), req.GetSkip())
+	} else {
+		res, err = s.Trees.Copy(ctx, req.GetFromUsername(), req.GetToUsername(), int(req.GetToUid()), req.GetFromPath(), req.GetToPath())
+	}
 	if err != nil {
 		return nil, s.toStatus(err)
 	}

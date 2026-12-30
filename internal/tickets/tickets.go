@@ -71,6 +71,9 @@ type Ticket struct {
 	Mine         bool      `json:"mine"`    // the reader opened it (else it is in the reader's inbox)
 	Waiting      bool      `json:"waiting"` // it waits for the reader
 	Messages     int       `json:"messages,omitempty"`
+	MergedInto   string    `json:"merged_into,omitempty"` // the ticket that has its messages now (ADR-0250)
+	Rating       int       `json:"rating,omitempty"`      // the opener's, 1 to 5
+	RatingNote   string    `json:"rating_note,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -104,6 +107,8 @@ type List struct {
 	// Waiting counts the tickets that wait for the reader.
 	Waiting int `json:"waiting"`
 }
+
+var errMerged = apperr.NewConflict("merged", "this ticket was merged into another: write there")
 
 type side int
 
@@ -162,6 +167,7 @@ func (s *Service) view(ctx context.Context, p *auth.Principal, t *store.Ticket) 
 	v := Ticket{
 		ID: t.ID, Subject: t.Subject, Status: t.Status, OpenerName: t.OpenerName, OpenerRole: t.OpenerRole, Handler: handlerName(t), Escalated: t.Escalated,
 		Priority: t.Priority, Mine: t.OpenerID == p.Login.ID || (p.Login.Role == store.RoleUser && sd == sideOpener), Waiting: waiting, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		MergedInto: t.MergedInto, Rating: t.Rating, RatingNote: t.RatingNote,
 	}
 	if t.DepartmentID != "" {
 		_ = s.db.R.QueryRowContext(ctx, `SELECT name FROM ticket_departments WHERE id = ?`, t.DepartmentID).Scan(&v.Department)
@@ -419,6 +425,12 @@ func (s *Service) reply(ctx context.Context, c auth.Client, p *auth.Principal, i
 	if err != nil {
 		return nil, err
 	}
+	if t.MergedInto != "" {
+		if via == "email" { // an answer to an old mail
+			return s.reply(ctx, c, p, t.MergedInto, body, note, files, via)
+		}
+		return nil, errMerged
+	}
 	if note && sd != sideHandler {
 		return nil, bad("note", "only the side that answers may leave notes")
 	}
@@ -494,6 +506,9 @@ func (s *Service) Escalate(ctx context.Context, c auth.Client, p *auth.Principal
 	t, sd, err := s.load(ctx, p, id)
 	if err != nil {
 		return nil, err
+	}
+	if t.MergedInto != "" {
+		return nil, errMerged
 	}
 	if sd != sideHandler || p.Login.Role != store.RoleReseller || t.HandlerID != p.Login.ID || t.OpenerRole != store.RoleUser {
 		return nil, apperr.NewConflict("not_escalatable", "only a reseller can hand a customer's ticket to the admin")

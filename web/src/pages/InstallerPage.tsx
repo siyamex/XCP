@@ -195,6 +195,7 @@ function InstallRow({ accountId, item, onStarted }: { accountId: string; item: c
   const path = { params: { path: { id: item.id } } };
   const [backup, setBackup] = useState(true);
   const [copying, setCopying] = useState(false);
+  const [pushing, setPushing] = useState(false);
   const update = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/update", { ...path, body: { backup } })), onSuccess: onStarted });
   const remove = useMutation({ mutationFn: () => unwrap(api.DELETE("/app-installs/{id}", path)), onSuccess: onStarted });
   const busy = item.status === "installing" || item.status === "removing";
@@ -215,12 +216,32 @@ function InstallRow({ accountId, item, onStarted }: { accountId: string; item: c
           <Button variant="ghost" disabled={busy || update.isPending} onClick={() => update.mutate()}>{t("installer.update")}</Button>
         </>}
         {item.can_clone && item.status === "ok" && <Button variant="ghost" onClick={() => setCopying(!copying)}>{t("installer.copy")}</Button>}
+        {item.push_to && item.status === "ok" && <Button variant="ghost" onClick={() => setPushing(!pushing)}>{t("installer.push")}</Button>}
         <Button variant="ghost" disabled={item.status === "removing" || remove.isPending}
           onClick={() => window.confirm(t("installer.confirmRemove", { name: item.name, folder: item.folder })) && remove.mutate()}>{t("installer.remove")}</Button>
       </td>
     </tr>
     {copying && <tr><td colSpan={5} className="px-4 pb-4"><CloneForm accountId={accountId} item={item} onStarted={(r) => { setCopying(false); onStarted(r); }} /></td></tr>}
+    {pushing && item.push_to && <tr><td colSpan={5} className="px-4 pb-4"><PushForm id={item.id} url={item.push_to} onStarted={(r) => { setPushing(false); onStarted(r); }} /></td></tr>}
     </>
+  );
+}
+
+/** Brings a copy's files, and its database when asked, back to the original (ADR-0251). */
+function PushForm({ id, url, onStarted }: { id: string; url: string; onStarted: (r: { job_id?: string }) => void }) {
+  const { t } = useTranslation();
+  const [database, setDatabase] = useState(false);
+  const [backup, setBackup] = useState(true);
+  const push = useMutation({ mutationFn: () => unwrap(api.POST("/app-installs/{id}/push", { params: { path: { id } }, body: { database, backup } })), onSuccess: onStarted });
+  return (
+    <form className="space-y-3 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" onSubmit={(e) => { e.preventDefault(); push.mutate(); }}>
+      <p className="text-slate-500">{t("installer.pushHelp", { url })}</p>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />{t("installer.backupFirst")}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={database} onChange={(e) => setDatabase(e.target.checked)} />{t("installer.pushDatabase")}</label>
+      {database && <p role="alert" className="text-amber-700 dark:text-amber-400">{t("installer.pushDatabaseHelp", { url })}</p>}
+      <Button type="submit" disabled={push.isPending}>{t("installer.pushStart", { url })}</Button>
+      <ErrorAlert error={push.error} />
+    </form>
   );
 }
 

@@ -53,6 +53,8 @@ const (
 	AgentService_WebIncludeSet_FullMethodName          = "/xcp.agent.v1.AgentService/WebIncludeSet"
 	AgentService_LogRotationSet_FullMethodName         = "/xcp.agent.v1.AgentService/LogRotationSet"
 	AgentService_PHPVersions_FullMethodName            = "/xcp.agent.v1.AgentService/PHPVersions"
+	AgentService_PHPInstall_FullMethodName             = "/xcp.agent.v1.AgentService/PHPInstall"
+	AgentService_PHPRemove_FullMethodName              = "/xcp.agent.v1.AgentService/PHPRemove"
 	AgentService_PHPGlobalIniGet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniGet"
 	AgentService_PHPGlobalIniSet_FullMethodName        = "/xcp.agent.v1.AgentService/PHPGlobalIniSet"
 	AgentService_DNSZoneApply_FullMethodName           = "/xcp.agent.v1.AgentService/DNSZoneApply"
@@ -265,6 +267,10 @@ type AgentServiceClient interface {
 	LogRotationSet(ctx context.Context, in *LogRotationSetRequest, opts ...grpc.CallOption) (*LogRotationSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(ctx context.Context, in *PHPVersionsRequest, opts ...grpc.CallOption) (*PHPVersionsResponse, error)
+	// PHPInstall installs a PHP version with its extensions, from the server's package sources or from packages.sury.org, which it adds when
+	// needed (ADR-0248). PHPRemove removes a version that no site uses; it refuses the last one and one other software needs.
+	PHPInstall(ctx context.Context, in *PHPInstallRequest, opts ...grpc.CallOption) (*PHPInstallResponse, error)
+	PHPRemove(ctx context.Context, in *PHPRemoveRequest, opts ...grpc.CallOption) (*PHPRemoveResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
 	// PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
 	// FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
@@ -846,6 +852,26 @@ func (c *agentServiceClient) PHPVersions(ctx context.Context, in *PHPVersionsReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PHPVersionsResponse)
 	err := c.cc.Invoke(ctx, AgentService_PHPVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PHPInstall(ctx context.Context, in *PHPInstallRequest, opts ...grpc.CallOption) (*PHPInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PHPInstallResponse)
+	err := c.cc.Invoke(ctx, AgentService_PHPInstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) PHPRemove(ctx context.Context, in *PHPRemoveRequest, opts ...grpc.CallOption) (*PHPRemoveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PHPRemoveResponse)
+	err := c.cc.Invoke(ctx, AgentService_PHPRemove_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2358,6 +2384,10 @@ type AgentServiceServer interface {
 	LogRotationSet(context.Context, *LogRotationSetRequest) (*LogRotationSetResponse, error)
 	// PHPVersions lists the installed PHP-FPM versions, oldest first.
 	PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error)
+	// PHPInstall installs a PHP version with its extensions, from the server's package sources or from packages.sury.org, which it adds when
+	// needed (ADR-0248). PHPRemove removes a version that no site uses; it refuses the last one and one other software needs.
+	PHPInstall(context.Context, *PHPInstallRequest) (*PHPInstallResponse, error)
+	PHPRemove(context.Context, *PHPRemoveRequest) (*PHPRemoveResponse, error)
 	// PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
 	// PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
 	// FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
@@ -2766,6 +2796,12 @@ func (UnimplementedAgentServiceServer) LogRotationSet(context.Context, *LogRotat
 }
 func (UnimplementedAgentServiceServer) PHPVersions(context.Context, *PHPVersionsRequest) (*PHPVersionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPVersions not implemented")
+}
+func (UnimplementedAgentServiceServer) PHPInstall(context.Context, *PHPInstallRequest) (*PHPInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PHPInstall not implemented")
+}
+func (UnimplementedAgentServiceServer) PHPRemove(context.Context, *PHPRemoveRequest) (*PHPRemoveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PHPRemove not implemented")
 }
 func (UnimplementedAgentServiceServer) PHPGlobalIniGet(context.Context, *PHPGlobalIniGetRequest) (*PHPGlobalIniGetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PHPGlobalIniGet not implemented")
@@ -3655,6 +3691,42 @@ func _AgentService_PHPVersions_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AgentServiceServer).PHPVersions(ctx, req.(*PHPVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PHPInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PHPInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PHPInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PHPInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PHPInstall(ctx, req.(*PHPInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_PHPRemove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PHPRemoveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PHPRemove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PHPRemove_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PHPRemove(ctx, req.(*PHPRemoveRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -6353,6 +6425,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PHPVersions",
 			Handler:    _AgentService_PHPVersions_Handler,
+		},
+		{
+			MethodName: "PHPInstall",
+			Handler:    _AgentService_PHPInstall_Handler,
+		},
+		{
+			MethodName: "PHPRemove",
+			Handler:    _AgentService_PHPRemove_Handler,
 		},
 		{
 			MethodName: "PHPGlobalIniGet",

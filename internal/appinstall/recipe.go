@@ -45,6 +45,11 @@ type Recipe struct {
 	// the copy, point it at the new database and address. An app with a database needs clone steps.
 	Cloneable bool   `yaml:"cloneable" json:"can_clone"`
 	Clone     []Step `yaml:"clone" json:"-"`
+	// Address prints the address in the app's own data and Readdress replaces {{from.url}} by {{url}} there. An app with them can
+	// be pushed from a copy back to the original (ADR-0251), all but the files PushSkip names.
+	Address   []Step   `yaml:"address" json:"-"`
+	Readdress []Step   `yaml:"readdress" json:"-"`
+	PushSkip  []string `yaml:"push_skip" json:"-"`
 	// Cron is a job the app needs, made in the account's cron jobs after the install and removed with it (ADR-0187).
 	Cron *Cron `yaml:"cron" json:"-"`
 	// AutoInstall: a package may install the app on new accounts (ADR-0189). Every input has a default, is a secret (made at random)
@@ -221,7 +226,7 @@ func (r *Recipe) check() error {
 	if len(r.Clone) > 0 && !r.Cloneable || r.Cloneable && r.Database != "" && len(r.Clone) == 0 {
 		return fmt.Errorf("recipe %s: clone steps go with cloneable, and an app with a database needs them", r.ID)
 	}
-	for what, steps := range map[string][]Step{"install": r.Install, "update": r.Update, "version": r.VersionCmd, "clone": r.Clone} {
+	for what, steps := range map[string][]Step{"install": r.Install, "update": r.Update, "version": r.VersionCmd, "clone": r.Clone, "address": r.Address, "readdress": r.Readdress} {
 		if err := r.checkSteps(what, steps); err != nil {
 			return fmt.Errorf("recipe %s: %w", r.ID, err)
 		}
@@ -240,6 +245,12 @@ func (r *Recipe) check() error {
 			slices.ContainsFunc(r.Cron.Argv, func(a string) bool { return !cronArgRe.MatchString(a) }) {
 			return fmt.Errorf("recipe %s: cron argv: php and up to 7 plain arguments", r.ID)
 		}
+	}
+	if len(r.Address) > 1 || (len(r.Address) == 0) != (len(r.Readdress) == 0) || len(r.Address) > 0 && (!r.Cloneable || r.Database == "") {
+		return fmt.Errorf("recipe %s: one address step goes with readdress, in a cloneable app with a database", r.ID)
+	}
+	if slices.ContainsFunc(r.PushSkip, func(f string) bool { return f == "" || strings.Contains(f, "/") }) {
+		return fmt.Errorf("recipe %s: push_skip names files directly in the app's folder", r.ID)
 	}
 	if len(r.VersionCmd) > 1 {
 		return fmt.Errorf("recipe %s: one version step", r.ID)

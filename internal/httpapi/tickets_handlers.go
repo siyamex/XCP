@@ -89,6 +89,37 @@ func (s *Server) escalateTicket(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) mergeTicket(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Into string `json:"into"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	t, err := s.Tickets.Merge(r.Context(), client(r), principal(r), r.PathValue("id"), in.Into)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
+func (s *Server) rateTicket(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Rating int    `json:"rating"`
+		Note   string `json:"note"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	t, err := s.Tickets.Rate(r.Context(), client(r), principal(r), r.PathValue("id"), in.Rating, in.Note)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, t)
+	return nil
+}
+
 // maxTicketBody fits three files of 2 MiB in base64 (ADR-0213).
 const maxTicketBody = 9 << 20
 

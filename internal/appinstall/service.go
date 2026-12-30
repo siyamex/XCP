@@ -40,6 +40,7 @@ const (
 	JobUpdate  = "appinstall.update"
 	JobRemove  = "appinstall.remove"
 	JobClone   = "appinstall.clone"
+	JobPush    = "appinstall.push"
 )
 
 // Databases is what the installer needs of the databases service.
@@ -61,6 +62,8 @@ type Service struct {
 	recipes []*Recipe
 	backup  func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)
 	cron    CronJobs
+	// defaultPHP is the PHP of accounts that chose none; "" is the newest installed.
+	defaultPHP func(ctx context.Context) (version string, uploadMB int)
 }
 
 // CronJobs makes and removes the cron job an app needs (ADR-0187); actorID is the login that asked for the install or removal.
@@ -71,6 +74,11 @@ type CronJobs interface {
 
 // UseCron sets the account cron jobs the installer adds to; without it no app gets a cron job.
 func (s *Service) UseCron(c CronJobs) { s.cron = c }
+
+// UseDefaultPHP sets where the server's default PHP version comes from.
+func (s *Service) UseDefaultPHP(f func(ctx context.Context) (version string, uploadMB int)) {
+	s.defaultPHP = f
+}
 
 // UseBackup sets how a backup of an account's files and databases is started before an update; it returns the backup's id.
 func (s *Service) UseBackup(f func(ctx context.Context, c auth.Client, p *auth.Principal, accountID string) (string, error)) {
@@ -96,6 +104,7 @@ func (s *Service) RegisterJobs(w *jobs.Worker) {
 	w.Register(JobUpdate, 2, s.updateJob)
 	w.Register(JobRemove, 2, s.removeJob)
 	w.Register(JobClone, 2, s.cloneJob)
+	w.Register(JobPush, 2, s.pushJob)
 }
 
 // Install is an install as the panel shows it.
@@ -113,6 +122,7 @@ type Install struct {
 	Detail    string    `json:"detail"`
 	CanUpdate bool      `json:"can_update"`
 	CanClone  bool      `json:"can_clone"`
+	PushTo    string    `json:"push_to,omitempty"` // a copy that can be pushed back: the address of the original
 	CreatedAt time.Time `json:"created_at"`
 	JobID     string    `json:"job_id,omitempty"`
 }
@@ -230,7 +240,11 @@ func (s *Service) List(ctx context.Context, p *auth.Principal, accountID string)
 				name = d.Name
 			}
 		}
-		out = append(out, s.view(s.secured(ctx, i), name))
+		v := s.view(s.secured(ctx, i), name)
+		if o := slices.IndexFunc(is, func(o store.AppInstall) bool { return o.ID == i.CloneOf }); o >= 0 && s.pushable(i.Recipe) {
+			v.PushTo = s.secured(ctx, is[o]).URL
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }
@@ -351,10 +365,14 @@ func (s *Service) Install(ctx context.Context, c auth.Client, p *auth.Principal,
 	if r == nil {
 		return Install{}, badField("recipe", "no such app")
 	}
-	if !phpAtLeast(a.PHPVersion, r.PHPMin) {
-		return Install{}, apperr.NewConflict("php_too_old", r.Name+" needs PHP "+r.PHPMin+" or newer: the account uses PHP "+a.PHPVersion)
+	php := a.PHPVersion
+	if php == "" && s.defaultPHP != nil {
+		php, _ = s.defaultPHP(ctx)
 	}
-	if err := s.needExtensions(ctx, a.PHPVersion, r); err != nil {
+	if !phpAtLeast(php, r.PHPMin) {
+		return Install{}, apperr.NewConflict("php_too_old", r.Name+" needs PHP "+r.PHPMin+" or newer: the account uses PHP "+php)
+	}
+	if err := s.needExtensions(ctx, php, r); err != nil {
 		return Install{}, err
 	}
 	if r.Database == "mysql" && a.DBServerID != "" {
@@ -538,9 +556,72 @@ func (s *Service) Clone(ctx context.Context, c auth.Client, p *auth.Principal, i
 	if err != nil {
 		return Install{}, err
 	}
-	i.Recipe, i.Version = r.ID, src.Version
+	i.Recipe, i.Version, i.CloneOf = r.ID, src.Version, src.ID
 	return s.start(ctx, c, p, a, r, i, r.Clone, values, JobClone, pl,
 		map[string]any{"recipe": r.ID, "from": src.Folder, "folder": i.Folder})
+}
+
+func (s *Service) pushable(recipe string) bool {
+	r := s.recipe(recipe)
+	return r != nil && len(r.Address) > 0
+}
+
+// PushInput says what goes from a copy back to the original besides the files.
+type PushInput struct {
+	Database bool `json:"database"` // replaces the original's database: what was written there since the copy is lost
+	Backup   bool `json:"backup"`   // back up the account first, and push only if that worked
+}
+
+// Push brings a copy's files, and its database when asked, back to the install it was copied from (ADR-0251).
+func (s *Service) Push(ctx context.Context, c auth.Client, p *auth.Principal, id string, in PushInput) (string, error) {
+	i, a, err := s.own(ctx, p, id)
+	if err != nil {
+		return "", err
+	}
+	if i.CloneOf == "" || !s.pushable(i.Recipe) {
+		return "", apperr.NewConflict("no_push", "only a copy made here can be pushed back")
+	}
+	live, err := store.AppInstallByID(ctx, s.db.R, i.CloneOf)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", apperr.NewConflict("no_push", "the app this copy was made from is gone")
+	} else if err != nil {
+		return "", err
+	}
+	if live.AccountID != a.ID {
+		return "", apperr.NewConflict("no_push", "the app this copy was made from is in another account")
+	}
+	if i.Status != store.InstallOK || live.Status == store.InstallInstalling || live.Status == store.InstallRemoving {
+		return "", apperr.NewConflict("busy", "the copy must be working and the original not be busy")
+	}
+	pl := stepsPayload{InstallID: i.ID}
+	if in.Database {
+		from, ferr := s.db.DatabaseByID(ctx, i.DatabaseID)
+		to, terr := s.db.DatabaseByID(ctx, live.DatabaseID)
+		if ferr != nil || terr != nil || a.DBServerID != "" {
+			return "", apperr.NewConflict("no_database", "the database of the copy or of the original is not on this server any more")
+		}
+		pl.FromDB, pl.ToDB = from.Name, to.Name
+	}
+	if in.Backup {
+		if s.backup == nil {
+			return "", apperr.NewConflict("no_backup", "backups are not available here")
+		}
+		if pl.BackupID, err = s.backup(ctx, c, p, a.ID); err != nil {
+			return "", err
+		}
+	}
+	var jobID string
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		var err error
+		jobID, err = s.jobs.EnqueueTx(ctx, tx, JobPush, pl, jobs.EnqueueOptions{
+			AccountID: a.ID, LockKey: "account:" + a.ID, MaxAttempts: 1, CreatedBy: p.Login.ID, // the backup job holds the lock key too: the push runs after it
+		})
+		if err != nil {
+			return err
+		}
+		return s.audit.RecordTx(ctx, tx, event(c, p, "app.push", a.ID, live.ID, map[string]any{"recipe": i.Recipe, "from": i.Folder, "folder": live.Folder, "database": in.Database, "backup": pl.BackupID}))
+	})
+	return jobID, err
 }
 
 func (s *Service) own(ctx context.Context, p *auth.Principal, id string) (*store.AppInstall, *store.Account, error) {

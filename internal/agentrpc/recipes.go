@@ -70,6 +70,9 @@ func (f *Fake) RecipeRun(_ context.Context, req *agentv1.RecipeRunRequest, _ ...
 	if len(req.GetSteps()) == 1 && strings.Join(req.GetSteps()[0].GetArgv(), " ") == "wp core version" {
 		out = "7.1.5\n"
 	}
+	if len(req.GetSteps()) == 1 && strings.Join(req.GetSteps()[0].GetArgv(), " ") == "wp option get home" { // the address in the app's own data
+		out = "https://" + strings.ReplaceAll(req.GetFolder(), "/", ".") + ".example\n"
+	}
 	return &agentv1.RecipeRunResponse{FailedStep: -1, Output: out}, nil
 }
 

@@ -109,3 +109,35 @@ func TestInvoiceText(t *testing.T) {
 		}
 	}
 }
+
+func TestCreditNotePDF(t *testing.T) {
+	inv := Invoice{
+		Receipt: Receipt{Number: 42, Date: time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), AmountMinor: 1000, Currency: "eur", NetMinor: 840, TaxMinor: 160, TaxName: "VAT", TaxBP: 1900, Seller: Seller{Name: "Hosting GmbH"}},
+		ID:      "ORD1", Lines: []Line{{Description: "Basic hosting", AmountMinor: 1000}},
+		Payments: []Payment{
+			{Kind: payIn, Method: "stripe", AmountMinor: 1000, Currency: "eur"},
+			{Kind: payOut, Method: "stripe", AmountMinor: 333, Currency: "eur", CreditNo: 7, CreatedAt: "2027-02-03T10:00:00Z", Note: "Too much"},
+			{Kind: payOut, Method: "credit", AmountMinor: 667, Currency: "eur", CreditNo: 9},
+		},
+	}
+	for no, want := range map[int64][]string{
+		7: {"(Credit note 7)", "(For invoice 42 of 1 February 2027)", "(Reason: Too much)", "(-3.33 EUR)", "(-0.53 EUR)", "(Issued: 3 February 2027)"},
+		9: {"(Credit note 9)", "(-6.67 EUR)", "(-1.07 EUR)", "(Added to the credit of the account.)"}, // 0.53 + 1.07 is the invoice's 1.60
+	} {
+		b, ok := CreditNotePDF(inv, no)
+		if !ok {
+			t.Fatal(no)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("credit note %d lacks %q", no, w)
+			}
+		}
+	}
+	if _, ok := CreditNotePDF(inv, 0); ok {
+		t.Error("the payment has a credit note")
+	}
+	if _, ok := CreditNotePDF(inv, 8); ok {
+		t.Error("a credit note of another invoice")
+	}
+}

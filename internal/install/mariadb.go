@@ -161,6 +161,18 @@ func pmaPoolConf() string {
 		"php_admin_flag[display_errors] = off\n"
 }
 
+// poolPHP is the PHP version for one of XCP's own pools: the one that has it, so a version added later (ADR-0248) does not get a second
+// pool on the same socket; else pmaPHP's choice.
+func (in *installer) poolPHP(pool string) string {
+	versions := in.o.Sys.PHPFPMVersions()
+	for _, v := range versions {
+		if _, err := os.Stat(in.path("/etc/php/" + v + "/fpm/pool.d/" + pool + ".conf")); err == nil {
+			return v
+		}
+	}
+	return pmaPHP(versions)
+}
+
 // pmaPHP picks the PHP version for phpMyAdmin: the newest one it
 // supports, or the newest installed if none is old enough.
 func pmaPHP(versions []string) string {
@@ -267,7 +279,7 @@ func (in *installer) phpMyAdmin(ctx context.Context) error {
 	if _, err := in.writeFile(PMADir+"/"+signonScript, []byte(pmaSignon), 0o644, rootRoot, false); err != nil {
 		return err
 	}
-	ver := pmaPHP(in.o.Sys.PHPFPMVersions())
+	ver := in.poolPHP(pmaPool)
 	if ver == "" {
 		return errors.New("no PHP-FPM installed for phpMyAdmin")
 	}

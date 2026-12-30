@@ -271,6 +271,48 @@ func TestInstaller(t *testing.T) {
 		t.Errorf("clone: %+v", i)
 	}
 
+	// The clone steps replaced the address the app was installed with; the site itself says another (https), so the copy still had it.
+	// Pushed back: the files without the settings, the database, then the original's own address.
+	if _, err := s.Push(ctx, c, alice, v.ID, PushInput{}); !errors.As(err, new(*apperr.Conflict)) {
+		t.Errorf("pushed an original: %v", err)
+	}
+	if _, err := s.Push(ctx, c, user("bob"), cl.ID, PushInput{}); err == nil {
+		t.Error("bob pushed alice's copy")
+	}
+	backupStatus = store.BackupFailed
+	job, err = s.Push(ctx, c, alice, cl.ID, PushInput{Backup: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusFailed || slices.Contains(fake.Calls(), "AccountTreeCopy alice:copy -> alice:public_html/blog") {
+		t.Fatalf("pushed after a failed backup: %+v", j)
+	}
+	job, err = s.Push(ctx, c, alice, cl.ID, PushInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusSucceeded || slices.Contains(fake.Calls(), "DatabaseCopy alice:"+cl.Database+" -> "+v.Database) {
+		t.Fatalf("push of the files: %+v", j)
+	}
+	job, err = s.Push(ctx, c, alice, cl.ID, PushInput{Database: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := wait(job); j.Status != jobs.StatusSucceeded {
+		t.Fatalf("push: %+v", j)
+	}
+	if calls := fake.Calls(); !slices.Contains(calls, "AccountTreeCopy alice:copy -> alice:public_html/blog") || !slices.Contains(calls, "DatabaseCopy alice:"+cl.Database+" -> "+v.Database) {
+		t.Errorf("push calls: %v", calls)
+	}
+	if !slices.ContainsFunc(fake.RecipeRuns(), func(r *agentv1.RecipeRunRequest) bool {
+		return r.GetFolder() == "public_html/blog" && strings.Join(r.GetSteps()[0].GetArgv(), " ") == "wp search-replace https://copy.example https://public_html.blog.example --skip-columns=guid"
+	}) {
+		t.Errorf("the original did not get its address back: %v", fake.RecipeRuns())
+	}
+	if l, err := s.List(ctx, alice, "alice"); err != nil || !slices.ContainsFunc(l, func(x Install) bool { return x.ID == cl.ID && x.PushTo == v.URL }) {
+		t.Errorf("push_to: %+v %v", l, err)
+	}
+
 	// Update, remove.
 	job, err = s.Update(ctx, c, alice, v.ID, false)
 	if err != nil {

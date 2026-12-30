@@ -92,6 +92,11 @@ service AgentService {
   // PHPVersions lists the installed PHP-FPM versions, oldest first.
   rpc PHPVersions(PHPVersionsRequest) returns (PHPVersionsResponse);
 
+  // PHPInstall installs a PHP version with its extensions, from the server's package sources or from packages.sury.org, which it adds when
+  // needed (ADR-0248). PHPRemove removes a version that no site uses; it refuses the last one and one other software needs.
+  rpc PHPInstall(PHPInstallRequest) returns (PHPInstallResponse);
+  rpc PHPRemove(PHPRemoveRequest) returns (PHPRemoveResponse);
+
   // PHPGlobalIniGet returns the php.ini settings XCP set for one PHP version;
   // PHPGlobalIniSet replaces them (ADM-WEB-05): written to that version's
   // FPM conf.d, checked with php-fpm -t and reloaded, rolled back on failure.
@@ -1118,6 +1123,23 @@ message PHPVersionsRequest {}
 
 message PHPVersionsResponse {
   repeated string versions = 1;
+  repeated string installable = 2;  // the versions PHPInstall takes; none where it does not work
+}
+
+message PHPInstallRequest {
+  string version = 1;
+}
+
+message PHPInstallResponse {
+  string output = 1;
+}
+
+message PHPRemoveRequest {
+  string version = 1;
+}
+
+message PHPRemoveResponse {
+  string output = 1;
 }
 
 message UserDirSetRequest {
@@ -2665,6 +2687,8 @@ message AccountTreeCopyRequest {
   uint32 to_uid = 3;
   string from_path = 4; // relative to the home
   string to_path = 5;
+  bool overwrite = 6; // within one home: over a folder that has files (ADR-0251)
+  repeated string skip = 7; // with overwrite: files directly in from_path that are not copied
 }
 
 message AccountTreeCopyResponse {

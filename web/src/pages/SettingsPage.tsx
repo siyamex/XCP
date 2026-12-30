@@ -11,6 +11,7 @@ import { GlobalIncludeCard, OverridesCard } from "./CustomDirectives";
 import { HooksCard } from "./HooksCard";
 import { LanguagesCard } from "./LanguagesCard";
 import { LogRotationCard } from "./LogRotationCard";
+import { PHPVersionsCard } from "./PHPVersionsCard";
 import { WebServerCard } from "./WebServerCard";
 import { SchedulesCard } from "./SchedulesCard";
 import { fmtDateTime } from "../lib/format";
@@ -31,7 +32,7 @@ export function SettingsPage() {
         { id: "global", label: t("tabs.preferences"), content: <><GlobalSettings /></> },
         { id: "hostnet", label: t("tabs.network"), cards: ["root"], content: <><HostNetCard /><RootAccessCard /></> },
         { id: "webserver", label: t("tabs.webServer"), cards: ["front", "includes", "overrides"], content: <><WebServerCard /><GlobalIncludeCard /><OverridesCard /></> },
-        { id: "php", label: t("tabs.php"), content: <><PHPIniCard /></> },
+        { id: "php", label: t("tabs.php"), cards: ["php-versions"], content: <><PHPVersionsCard /><PHPIniCard /></> },
         { id: "hooks", label: t("tabs.automation"), content: <><HooksCard /><SchedulesCard /></> },
         { id: "languages", label: t("tabs.languagesLogs"), cards: ["logs"], content: <><LanguagesCard /><LogRotationCard /></> },
         { id: "updates", label: t("tabs.updates"), content: <><UpdatesCard /><PowerCard /></> },

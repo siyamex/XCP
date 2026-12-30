@@ -82,7 +82,8 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
         <div className="text-sm">
           <h2 className="font-medium">{t("invoice.payments")}</h2>
           <ul className="text-slate-600 dark:text-slate-400">
-            {v.payments.map((p) => <li key={p.id}>{fmtDate(p.created_at)} · {t(`invoice.paymentKinds.${p.kind}`)} {p.kind === "refund" ? "-" : ""}{money(p.amount_minor, p.currency)} · {t(`invoice.methods.${p.method}`, { defaultValue: p.method })}{p.reference && ` · ${p.reference}`}</li>)}
+            {v.payments.map((p) => <li key={p.id}>{fmtDate(p.created_at)} · {t(`invoice.paymentKinds.${p.kind}`)} {p.kind === "refund" ? "-" : ""}{money(p.amount_minor, p.currency)} · {t(`invoice.methods.${p.method}`, { defaultValue: p.method })}{p.reference && ` · ${p.reference}`}
+              {!!p.credit_no && <> · <a className="text-blue-700 hover:underline dark:text-blue-400" href={`/api/v1/store/orders/${encodeURIComponent(id)}/credit-notes/${p.credit_no}`}>{t("invoice.creditNote", { n: p.credit_no })}</a></>}</li>)}
           </ul>
         </div>
       )}

@@ -52,6 +52,16 @@ func checkTreePath(rel string) (string, error) {
 // and special files, overwrites files of the same name in the target, and keeps
 // what is already there. The original is left as it is.
 func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromRel, toRel string) (TreeCopy, error) {
+	return t.copy(ctx, from, to, toUID, fromRel, toRel, false, nil)
+}
+
+// Overwrite copies a folder over another one of the same home that has files (an app's copy back to the original, ADR-0251). The files
+// named in skip, directly in the folder, are not copied; what only the target has stays.
+func (t *TreeCopier) Overwrite(ctx context.Context, username string, uid int, fromRel, toRel string, skip []string) (TreeCopy, error) {
+	return t.copy(ctx, username, username, uid, fromRel, toRel, true, skip)
+}
+
+func (t *TreeCopier) copy(ctx context.Context, from, to string, toUID int, fromRel, toRel string, overwrite bool, skip []string) (TreeCopy, error) {
 	var res TreeCopy
 	for _, u := range []string{from, to} {
 		if err := validate.Username(u); err != nil {
@@ -96,7 +106,10 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 	if !info.IsDir() {
 		return res, invalid("%q is not a folder", fromRel)
 	}
-	c := &copier{ctx: ctx, src: src, dst: dst, uid: toUID, res: &res}
+	c := &copier{ctx: ctx, src: src, dst: dst, uid: toUID, res: &res, skip: map[string]bool{}}
+	for _, s := range skip {
+		c.skip[path.Join(fr, s)] = true
+	}
 	_, err = dst.Lstat(tr)
 	existed := err == nil // a folder the panel made (a document root, owned with the web server's group) keeps its owner and mode
 	if err := c.ensure(tr); err != nil {
@@ -105,7 +118,7 @@ func (t *TreeCopier) Copy(ctx context.Context, from, to string, toUID int, fromR
 	if existed {
 		c.keep = tr
 	}
-	if same {
+	if same && !overwrite {
 		ents, err := dst.ReadDir(tr)
 		if err != nil {
 			return res, err
@@ -125,7 +138,8 @@ type copier struct {
 	src, dst *fsx.Root
 	uid      int
 	res      *TreeCopy
-	keep     string // the target folder that was there already: its owner and mode stay
+	keep     string          // the target folder that was there already: its owner and mode stay
+	skip     map[string]bool // files of the source that are not copied
 }
 
 // ensure makes the folders of rel in the target, each new one the new account's.
@@ -193,7 +207,7 @@ func (c *copier) dir(from, to string, mode fs.FileMode) error {
 			return err
 		}
 		switch {
-		case info.Mode()&fs.ModeSymlink != 0, !info.IsDir() && !info.Mode().IsRegular():
+		case c.skip[cf], info.Mode()&fs.ModeSymlink != 0, !info.IsDir() && !info.Mode().IsRegular():
 			c.res.Skipped++
 		case info.IsDir():
 			if err := c.dir(cf, ct, info.Mode().Perm()); err != nil {

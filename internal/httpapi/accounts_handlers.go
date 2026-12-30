@@ -208,7 +208,11 @@ func (s *Server) listPHPVersions(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	def, _ := s.Settings.PHPDefaults(r.Context())
+	if def == "" && len(v) > 0 {
+		def = v[len(v)-1]
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v, "default": def})
 	return nil
 }
 

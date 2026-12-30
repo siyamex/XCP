@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -175,17 +176,26 @@ func (s *Service) installJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) 
 	return res, nil
 }
 
+// backedUp stops a job whose backup, made first, did not work.
+func (s *Service) backedUp(ctx context.Context, id, what string, r jobs.Reporter) error {
+	if id == "" {
+		return nil
+	}
+	b, err := s.db.BackupByID(ctx, id)
+	if err != nil || b.Status != store.BackupOK {
+		return jobs.Permanent(fmt.Errorf("the backup made first did not finish, so the app was not %s", what))
+	}
+	r.Logf("backed up first: %s", b.ID)
+	return nil
+}
+
 func (s *Service) updateJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
 	pl, i, a, err := s.load(ctx, j)
 	if err != nil {
 		return nil, err
 	}
-	if pl.BackupID != "" {
-		b, err := s.db.BackupByID(ctx, pl.BackupID)
-		if err != nil || b.Status != store.BackupOK {
-			return nil, jobs.Permanent(errors.New("the backup made before the update did not finish, so the app was not updated"))
-		}
-		r.Logf("backed up first: %s", b.ID)
+	if err := s.backedUp(ctx, pl.BackupID, "updated", r); err != nil {
+		return nil, err
 	}
 	rc := s.recipe(i.Recipe)
 	if rc == nil {
@@ -287,6 +297,12 @@ func (s *Service) cloneJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 	}
 	version := i.Version
 	if rc := s.recipe(i.Recipe); rc != nil {
+		// The site may have moved to https since it was installed: then the clone steps did not find the address it uses.
+		if at := s.address(ctx, a, i, rc); at != "" && strings.TrimSuffix(at, "/") == strings.TrimSuffix(s.address(ctx, a, src, rc), "/") {
+			if _, _, err := s.run(ctx, a, i.Folder, nil, fill(rc.Readdress, map[string]string{"from.url": at, "url": i.URL})); err != nil {
+				return fail(fmt.Errorf("replace the address: %w", err))
+			}
+		}
 		if v := s.version(ctx, a, i, rc); v != "" {
 			version = v
 		}
@@ -295,4 +311,78 @@ func (s *Service) cloneJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (a
 		return nil, err
 	}
 	return map[string]any{"from": src.Folder, "url": i.URL, "version": version, "output": tail(out, 4000)}, nil
+}
+
+// address asks the app for the address in its own data; "" when it does not say.
+func (s *Service) address(ctx context.Context, a *store.Account, i *store.AppInstall, r *Recipe) string {
+	if len(r.Address) == 0 {
+		return ""
+	}
+	out, _, err := s.run(ctx, a, i.Folder, nil, fill(r.Address, nil))
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	at := strings.TrimSpace(lines[len(lines)-1])
+	if u, err := url.Parse(at); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return ""
+	}
+	return at
+}
+
+// pushJob copies a copy's files, and its database when asked, over the install it was made from (ADR-0251).
+func (s *Service) pushJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (any, error) {
+	p, i, a, err := s.load(ctx, j)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.backedUp(ctx, p.BackupID, "changed", r); err != nil {
+		return nil, err
+	}
+	live, err := store.AppInstallByID(ctx, s.db.R, i.CloneOf)
+	if err != nil {
+		return nil, jobs.Permanent(errors.New("the app this copy was made from is gone"))
+	}
+	rc := s.recipe(i.Recipe)
+	if rc == nil {
+		return nil, jobs.Permanent(fmt.Errorf("recipe %s is gone", i.Recipe))
+	}
+	// Both addresses are read before anything changes: the original must get its own back after its data is replaced.
+	from, to := "", ""
+	if p.ToDB != "" {
+		if from, to = s.address(ctx, a, i, rc), s.address(ctx, a, live, rc); from == "" || to == "" {
+			return nil, jobs.Permanent(errors.New("the copy or the original does not work, so its address is not known: nothing was changed"))
+		}
+	}
+	fail := func(err error) (any, error) {
+		if ferr := s.finish(ctx, live, err, ""); ferr != nil {
+			return nil, ferr
+		}
+		return nil, jobs.Permanent(err)
+	}
+	r.Logf("copying ~/%s over ~/%s", i.Folder, live.Folder)
+	res, err := s.agent.AccountTreeCopy(ctx, &agentv1.AccountTreeCopyRequest{
+		FromUsername: a.Username, ToUsername: a.Username, ToUid: uint32(a.UID), //nolint:gosec // G115: UID is 10000..59999 by schema
+		FromPath: i.Folder, ToPath: live.Folder, Overwrite: true, Skip: rc.PushSkip,
+	})
+	if err != nil {
+		return fail(fmt.Errorf("copy the files: %w", err))
+	}
+	r.Logf("copied %d files, %d bytes, %d links and settings files skipped", res.GetFiles(), res.GetBytes(), res.GetSkipped())
+	if p.ToDB != "" {
+		r.Logf("copying the database %s over %s", p.FromDB, p.ToDB)
+		if _, err := s.agent.DatabaseCopy(ctx, &agentv1.DatabaseCopyRequest{Username: a.Username, From: p.FromDB, To: p.ToDB}); err != nil {
+			return fail(fmt.Errorf("copy the database: %w", err))
+		}
+		if from != to {
+			if _, _, err := s.run(ctx, a, live.Folder, nil, fill(rc.Readdress, map[string]string{"from.url": from, "url": to})); err != nil {
+				return fail(fmt.Errorf("replace the address: %w", err))
+			}
+		}
+	}
+	version := s.version(ctx, a, live, rc)
+	if err := s.finish(ctx, live, nil, version); err != nil {
+		return nil, err
+	}
+	return map[string]any{"from": i.Folder, "to": live.Folder, "url": live.URL, "version": version, "files": res.GetFiles()}, nil
 }

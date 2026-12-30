@@ -30,16 +30,17 @@ type AppInstall struct {
 	Detail     string
 	Touched    bool   // the install wrote into the folder; uninstalling empties it
 	CronID     string // the cron job the installer made for it, ""
+	CloneOf    string // the install it was copied from, ""
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
 
-const appInstallColumns = `id, account_id, COALESCE(domain_id, ''), recipe, version, folder, url, COALESCE(database_id, ''), COALESCE(db_user_id, ''), status, detail, touched, cron_id, created_at, updated_at`
+const appInstallColumns = `id, account_id, COALESCE(domain_id, ''), recipe, version, folder, url, COALESCE(database_id, ''), COALESCE(db_user_id, ''), status, detail, touched, cron_id, clone_of, created_at, updated_at`
 
 func scanAppInstall(sc scanner) (*AppInstall, error) {
 	var a AppInstall
 	var created, updated string
-	err := sc.Scan(&a.ID, &a.AccountID, &a.DomainID, &a.Recipe, &a.Version, &a.Folder, &a.URL, &a.DatabaseID, &a.DBUserID, &a.Status, &a.Detail, &a.Touched, &a.CronID, &created, &updated)
+	err := sc.Scan(&a.ID, &a.AccountID, &a.DomainID, &a.Recipe, &a.Version, &a.Folder, &a.URL, &a.DatabaseID, &a.DBUserID, &a.Status, &a.Detail, &a.Touched, &a.CronID, &a.CloneOf, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -78,9 +79,9 @@ func AppInstallByID(ctx context.Context, q querier, id string) (*AppInstall, err
 // InsertAppInstall adds an install; ErrConflict: the folder has one.
 func InsertAppInstall(ctx context.Context, q querier, a *AppInstall) error {
 	now := FormatTime(time.Now().UTC())
-	_, err := q.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, domain_id, recipe, version, folder, url, database_id, db_user_id, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.AccountID, nullIfEmpty(a.DomainID), a.Recipe, a.Version, a.Folder, a.URL,
-		nullIfEmpty(a.DatabaseID), nullIfEmpty(a.DBUserID), a.Status, now, now)
+	_, err := q.ExecContext(ctx, `INSERT INTO app_installs (id, account_id, domain_id, recipe, version, folder, url, database_id, db_user_id, status, clone_of, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.AccountID, nullIfEmpty(a.DomainID), a.Recipe, a.Version, a.Folder, a.URL,
+		nullIfEmpty(a.DatabaseID), nullIfEmpty(a.DBUserID), a.Status, a.CloneOf, now, now)
 	if uniqueViolation(err) {
 		return ErrConflict
 	}

@@ -312,6 +312,11 @@ type Web struct {
 	mu    sync.Mutex
 	// versions replaces the look for installed PHP-FPM versions (tests).
 	versions func() []string
+	// Installing PHP versions (ADR-0248); empty and nil: the system's (tests set them).
+	AptRoot  string
+	Codename func() (string, error)
+	PHPKey   func(ctx context.Context) ([]byte, error)
+	aptMu    sync.Mutex
 }
 
 func (w *Web) poolDir(version string) string {

@@ -2044,6 +2044,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tickets/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a ticket into another
+         * @description ADR-0250. The answering side of both, for tickets of the same customer. The messages and files move into the other ticket, which is answered with; this one is closed and points at it (merged_into).
+         */
+        post: operations["mergeTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tickets/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate the help
+         * @description ADR-0250. The opener, once the ticket was answered; rating again replaces it.
+         */
+        post: operations["rateTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tickets/{id}/escalate": {
         parameters: {
             query?: never;
@@ -2594,6 +2634,26 @@ export interface paths {
          * @description ADR-0219. The order id is the secret. A numbered invoice once paid, a proforma before. Emails about an invoice carry the same file.
          */
         get: operations["storeInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{id}/credit-notes/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The credit note of a refund as a PDF file (public)
+         * @description ADR-0249. The order id is the secret. Every refund of an invoice has a credit note, numbered in a series of its own (credit_no of the invoice's payments).
+         */
+        get: operations["storeCreditNotePdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6015,6 +6075,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-installs/{id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push a copy of an app back to the app it was copied from
+         * @description ADR-0251. The copy's files are copied over the original's; files only the original has stay, and so do its settings files. With database, the original's database is replaced and its own address is put back: what was written there since the copy is lost. 409 no_push when the app is not a copy or the original is gone.
+         */
+        post: operations["pushAppInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-installs/{id}/clone": {
         parameters: {
             query?: never;
@@ -6970,6 +7052,52 @@ export interface paths {
         put: operations["putTimeSync"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/php": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PHP versions, installed and installable
+         * @description Admins only (ADR-0248). Each version with how long it gets security fixes and how many accounts and domains chose it, and the last installation or removal. installable is false where the panel does not manage PHP packages (the RHEL family).
+         */
+        get: operations["getPHP"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/php/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a PHP version
+         * @description Admins only. Starts a job that installs PHP-FPM of this version and the usual extensions, from the server's package sources or, when they lack it, from packages.sury.org, which is then added (signing key checked) and from then on updates the other PHP packages too. Sites on the server's default keep the version they have. 409: installed already, another change runs, or not possible on this system.
+         */
+        post: operations["installPHP"];
+        /**
+         * Remove a PHP version
+         * @description Admins only. 409: it is the server's default, or accounts or domains use it. The job fails when phpMyAdmin, webmail or other software on the server needs the version.
+         */
+        delete: operations["removePHP"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11476,6 +11604,10 @@ export interface components {
             mine: boolean;
             /** @description It waits for the caller */
             waiting: boolean;
+            /** @description The ticket that has its messages now */
+            merged_into?: string;
+            rating?: number;
+            rating_note?: string;
             messages?: number;
             /** Format: date-time */
             created_at: string;
@@ -11554,6 +11686,9 @@ export interface components {
             }[];
             first_answer_minutes: number;
             answered: number;
+            /** @description Average of the last 30 days' ratings */
+            rating: number;
+            rated: number;
         };
         TicketList: {
             items: components["schemas"]["Ticket"][];
@@ -12137,6 +12272,11 @@ export interface components {
             reference: string;
             note: string;
             created_at: string;
+            /**
+             * Format: int64
+             * @description The number of a refund's credit note
+             */
+            credit_no?: number;
         };
         StoreCredit: {
             balance: components["schemas"]["StoreMoney"][];
@@ -13079,6 +13219,30 @@ export interface components {
             plugin: string;
             index: number;
             label: string;
+        };
+        PHPOverview: {
+            items: {
+                version: string;
+                installed: boolean;
+                default: boolean;
+                /**
+                 * @description Whether PHP still gets security fixes; ending: within 60 days.
+                 * @enum {string}
+                 */
+                support: "ok" | "ending" | "ended" | "unknown";
+                accounts: number;
+                domains: number;
+            }[];
+            installable: boolean;
+            running: boolean;
+            last?: {
+                job_id: string;
+                /** @enum {string} */
+                action: "install" | "remove";
+                version: string;
+                status: string;
+                error?: string;
+            };
         };
         DBUpgradePlan: {
             installed: string;
@@ -14180,6 +14344,8 @@ export interface components {
             detail: string;
             can_update: boolean;
             can_clone?: boolean;
+            /** @description A copy that can be pushed back: the address of the original */
+            push_to?: string;
             /** Format: date-time */
             created_at: string;
             job_id?: string;
@@ -19234,6 +19400,72 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    mergeTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The other ticket's id */
+                    into: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    rateTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rating: number;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketThread"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     escalateTicket: {
         parameters: {
             query?: never;
@@ -20069,6 +20301,30 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    storeCreditNotePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                number: number;
             };
             cookie?: never;
         };
@@ -25361,6 +25617,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: string[];
+                        /**
+                         * @description The version of accounts that chose none.
+                         * @example 8.3
+                         */
+                        default: string;
                     };
                 };
             };
@@ -25913,6 +26174,46 @@ export interface operations {
                     "application/json": components["schemas"]["JobRef"];
                 };
             };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    pushAppInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    database?: boolean;
+                    /**
+                     * @description Back up the account first; nothing is pushed when that fails
+                     * @default false
+                     */
+                    backup?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The job that pushes it. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
@@ -27519,6 +27820,81 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getPHP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PHPOverview"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    installPHP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started; follow the job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removePHP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started; follow the job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getPHPIni: {

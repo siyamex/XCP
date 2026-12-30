@@ -54,6 +54,10 @@ func TestPaymentsBackfill(t *testing.T) {
 			t.Fatalf("%q", got)
 		}
 	}
+	var notes string // 0147: each refund has a credit note number, the oldest first; payments have none
+	if err := w.QueryRowContext(ctx, `SELECT group_concat(order_id || method || credit_no, ' ') FROM (SELECT * FROM payments WHERE credit_no IS NOT NULL ORDER BY credit_no)`).Scan(&notes); err != nil || notes != "O1stripe1 O1credit2 O4credit3" {
+		t.Fatal(notes, err)
+	}
 	var refunded int64
 	if err := w.QueryRowContext(ctx, `SELECT refunded_minor FROM orders WHERE id = 'O1'`).Scan(&refunded); err != nil || refunded != 1000 {
 		t.Fatal(refunded, err)

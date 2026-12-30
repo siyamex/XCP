@@ -46,6 +46,7 @@ import (
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/nodes"
+	"github.com/siyamex/XCP/internal/phpversions"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
@@ -109,6 +110,7 @@ type Deps struct {
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
 	DBUpgrade     *dbupgrade.Service
+	PHP           *phpversions.Service
 	Plugins       *plugins.Service
 	Lists         *lists.Service
 	DBServers     *dbservers.Service
@@ -310,6 +312,7 @@ func New(d Deps) *Server {
 		{method: "GET", path: "/api/v1/store/orders/{id}/receipt", access: public, h: s.storeReceipt},
 		{method: "GET", path: "/api/v1/store/orders/{id}/invoice", access: public, h: s.storeInvoice},
 		{method: "GET", path: "/api/v1/store/orders/{id}/invoice.pdf", access: public, h: s.storeInvoicePDF},
+		{method: "GET", path: "/api/v1/store/orders/{id}/credit-notes/{number}", access: public, h: s.storeCreditNotePDF},
 		{method: "POST", path: "/api/v1/store/orders/{id}/pay", access: public, h: s.storePay},
 		{method: "POST", path: "/api/v1/store/orders/{id}/paypal-capture", access: public, h: s.storePayPalCapture},
 		{method: "POST", path: "/api/v1/billing/orders/{id}/cancel", access: authed, roles: adminOrReseller, h: s.cancelInvoice},
@@ -382,6 +385,8 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/tickets/{id}/messages", access: authed, roles: anyAccountRole, h: s.replyTicket},
 		{method: "POST", path: "/api/v1/tickets/{id}/close", access: authed, roles: anyAccountRole, h: s.closeTicket},
 		{method: "POST", path: "/api/v1/tickets/{id}/escalate", access: authed, roles: anyAccountRole, h: s.escalateTicket},
+		{method: "POST", path: "/api/v1/tickets/{id}/merge", access: authed, roles: adminOrReseller, h: s.mergeTicket},
+		{method: "POST", path: "/api/v1/tickets/{id}/rating", access: authed, roles: []string{store.RoleUser, store.RoleReseller}, h: s.rateTicket},
 		{method: "PATCH", path: "/api/v1/tickets/{id}", access: authed, roles: anyAccountRole, h: s.updateTicket},
 		{method: "GET", path: "/api/v1/tickets/{id}/attachments/{file}", access: authed, roles: anyAccountRole, h: s.ticketFile},
 		{method: "GET", path: "/api/v1/tickets/options", access: authed, roles: anyAccountRole, h: s.ticketOptions},
@@ -853,6 +858,7 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/accounts/{id}/app-installs", access: authed, roles: anyAccountRole, h: s.installFromRecipe},
 		{method: "POST", path: "/api/v1/app-installs/{id}/update", access: authed, roles: anyAccountRole, h: s.updateAppInstall},
 		{method: "POST", path: "/api/v1/app-installs/{id}/clone", access: authed, roles: anyAccountRole, h: s.cloneAppInstall},
+		{method: "POST", path: "/api/v1/app-installs/{id}/push", access: authed, roles: anyAccountRole, h: s.pushAppInstall},
 		{method: "DELETE", path: "/api/v1/app-installs/{id}", access: authed, roles: anyAccountRole, h: s.removeAppInstall},
 		{method: "POST", path: "/api/v1/accounts/{id}/apps", access: authed, roles: adminOrUser, h: s.createApp},
 		{method: "PUT", path: "/api/v1/apps/{id}", access: authed, roles: adminOrUser, h: s.updateApp},
@@ -922,6 +928,9 @@ func New(d Deps) *Server {
 		{method: "PUT", path: "/api/v1/server/resolvers", access: authed, roles: adminOnly, h: s.putResolvers},
 		{method: "GET", path: "/api/v1/server/time", access: authed, roles: adminOnly, h: s.getTimeSync},
 		{method: "PUT", path: "/api/v1/server/time", access: authed, roles: adminOnly, h: s.putTimeSync},
+		{method: "GET", path: "/api/v1/server/php", access: authed, roles: adminOnly, h: s.getPHP},
+		{method: "POST", path: "/api/v1/server/php/{version}", access: authed, roles: adminOnly, h: s.installPHP},
+		{method: "DELETE", path: "/api/v1/server/php/{version}", access: authed, roles: adminOnly, h: s.removePHP},
 		{method: "GET", path: "/api/v1/server/php/{version}/ini", access: authed, roles: adminOnly, h: s.getPHPIni},
 		{method: "PUT", path: "/api/v1/server/php/{version}/ini", access: authed, roles: adminOnly, h: s.putPHPIni},
 	}

@@ -102,7 +102,25 @@ func (s *Server) SiteRemove(ctx context.Context, req *agentv1.SiteRemoveRequest)
 
 // PHPVersions implements agentv1.AgentServiceServer.
 func (s *Server) PHPVersions(context.Context, *agentv1.PHPVersionsRequest) (*agentv1.PHPVersionsResponse, error) {
-	return &agentv1.PHPVersionsResponse{Versions: s.Web.PHPVersions()}, nil
+	return &agentv1.PHPVersionsResponse{Versions: s.Web.PHPVersions(), Installable: s.Web.InstallablePHP()}, nil
+}
+
+// PHPInstall implements agentv1.AgentServiceServer.
+func (s *Server) PHPInstall(ctx context.Context, req *agentv1.PHPInstallRequest) (*agentv1.PHPInstallResponse, error) {
+	out, err := s.Web.InstallPHP(ctx, req.GetVersion())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.PHPInstallResponse{Output: out}, nil
+}
+
+// PHPRemove implements agentv1.AgentServiceServer.
+func (s *Server) PHPRemove(ctx context.Context, req *agentv1.PHPRemoveRequest) (*agentv1.PHPRemoveResponse, error) {
+	out, err := s.Web.RemovePHP(ctx, req.GetVersion())
+	if err != nil {
+		return nil, s.toStatus(err)
+	}
+	return &agentv1.PHPRemoveResponse{Output: out}, nil
 }
 
 // WebGlobalFrom converts the global web settings from the agent protocol.
@@ -347,5 +365,21 @@ func (f *Fake) PHPGlobalIniSet(_ context.Context, req *agentv1.PHPGlobalIniSetRe
 
 // PHPVersions implements Client.
 func (f *Fake) PHPVersions(context.Context, *agentv1.PHPVersionsRequest, ...grpc.CallOption) (*agentv1.PHPVersionsResponse, error) {
-	return &agentv1.PHPVersionsResponse{Versions: slices.Clone(FakePHPVersions)}, nil
+	return &agentv1.PHPVersionsResponse{Versions: slices.Clone(FakePHPVersions), Installable: []string{"8.2", "8.3", "8.4", "8.5"}}, nil
+}
+
+// PHPInstall implements Client; the Fake's versions stay as they are.
+func (f *Fake) PHPInstall(_ context.Context, req *agentv1.PHPInstallRequest, _ ...grpc.CallOption) (*agentv1.PHPInstallResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("PHPInstall %s", req.GetVersion())
+	return &agentv1.PHPInstallResponse{Output: "fake"}, nil
+}
+
+// PHPRemove implements Client.
+func (f *Fake) PHPRemove(_ context.Context, req *agentv1.PHPRemoveRequest, _ ...grpc.CallOption) (*agentv1.PHPRemoveResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("PHPRemove %s", req.GetVersion())
+	return &agentv1.PHPRemoveResponse{Output: "fake"}, nil
 }

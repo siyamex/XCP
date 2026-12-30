@@ -35,6 +35,10 @@ type Ticket struct {
 	DepartmentID string
 	Priority     string
 	AssigneeID   string
+	// ADR-0250.
+	MergedInto string
+	Rating     int // 1 to 5; 0: not rated
+	RatingNote string
 }
 
 // TicketMessage is one message of a ticket. A note is for the handling side only.
@@ -50,14 +54,14 @@ type TicketMessage struct {
 	CreatedAt  time.Time
 }
 
-const ticketColumns = `id, subject, status, opener_id, opener_role, opener_name, COALESCE(account_id, ''), handler_id, escalated, created_at, updated_at, closed_at, department_id, priority, assignee_id`
+const ticketColumns = `id, subject, status, opener_id, opener_role, opener_name, COALESCE(account_id, ''), handler_id, escalated, created_at, updated_at, closed_at, department_id, priority, assignee_id, merged_into, rating, rating_note`
 
 func scanTicket(s scanner) (*Ticket, error) {
 	var t Ticket
 	var esc int
 	var created, updated string
 	var closed sql.NullString
-	err := s.Scan(&t.ID, &t.Subject, &t.Status, &t.OpenerID, &t.OpenerRole, &t.OpenerName, &t.AccountID, &t.HandlerID, &esc, &created, &updated, &closed, &t.DepartmentID, &t.Priority, &t.AssigneeID)
+	err := s.Scan(&t.ID, &t.Subject, &t.Status, &t.OpenerID, &t.OpenerRole, &t.OpenerName, &t.AccountID, &t.HandlerID, &esc, &created, &updated, &closed, &t.DepartmentID, &t.Priority, &t.AssigneeID, &t.MergedInto, &t.Rating, &t.RatingNote)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

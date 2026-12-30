@@ -165,6 +165,9 @@ func TestInvoicesBeforeTheEndRemindersAndCredit(t *testing.T) {
 	if err := r.s.Refund(ctx, c, r.admin, open[0], RefundInput{ToCredit: true}); err != nil {
 		t.Fatal(err)
 	}
+	if inv, _ := r.s.Invoice(ctx, open[0]); len(inv.Payments) != 2 || inv.Payments[0].CreditNo != 0 || inv.Payments[1].CreditNo != 1 {
+		t.Fatalf("credit note: %+v", inv.Payments)
+	}
 	cr, _ := r.s.AccountCredit(ctx, r.admin, acc)
 	if len(cr.Balance) != 1 || cr.Balance[0].AmountMinor != 500 {
 		t.Fatalf("credit: %+v", cr)

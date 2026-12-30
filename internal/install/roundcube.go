@@ -194,7 +194,7 @@ func (in *installer) webmail(ctx context.Context, maxMB int64) error {
 		}
 		in.changed("Roundcube's database updated to " + roundcube.Version)
 	}
-	ver := pmaPHP(in.o.Sys.PHPFPMVersions())
+	ver := in.poolPHP(rcPool)
 	if ver == "" {
 		return errors.New("no PHP-FPM installed for Roundcube")
 	}

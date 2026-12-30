@@ -112,6 +112,32 @@ check(job["status"] == "succeeded", "the copy is made", str(job.get("error") or 
 copy_home = subprocess.run(["curl", "-s", "-m", "30", "--resolve", f"copy.{DOMAIN}:80:127.0.0.1", f"http://copy.{DOMAIN}/"], capture_output=True, text=True).stdout
 check("E2E Blog" in copy_home and f"copy.{DOMAIN}" in copy_home, "the copy answers with the title and its own address", copy_home[:300])
 check(f"copy.{DOMAIN}" not in curl(f"http://{DOMAIN}/"), "the original keeps its address")
+
+# Pushed back to the original (ADR-0251): first the files alone, then the database too.
+def wp(folder, *args):
+    return subprocess.run(["runuser", "-u", "inst1", "--", "wp", f"--path={HOME}/{folder}", *args], capture_output=True, text=True, cwd="/").stdout.strip()
+
+
+os.makedirs(f"{HOME}/public_html/wp-content/uploads", exist_ok=True)
+with open(f"{HOME}/public_html/wp-content/uploads/only-live.txt", "w") as f:
+    f.write("live")
+with open(f"{HOME}/{c['folder']}/from-copy.txt", "w") as f:
+    f.write("copy")
+wp(c["folder"], "option", "update", "blogname", "Pushed Blog")
+st, items = u1.call("GET", f"/accounts/{A1}/app-installs")
+check([i.get("push_to") for i in items["items"] if i["id"] == c["id"]] == [f"http://{DOMAIN}"], "the copy knows its original", str(items)[:400])
+check(u1.call("POST", f"/app-installs/{inst['id']}/push", {})[0] == 409, "an original cannot be pushed")
+check(u2.call("POST", f"/app-installs/{c['id']}/push", {})[0] in (403, 404), "another customer cannot push it")
+st, r = u1.call("POST", f"/app-installs/{c['id']}/push", {})
+job = u1.wait_job(r["job_id"])
+page = curl(f"http://{DOMAIN}/")
+check(job["status"] == "succeeded" and curl(f"http://{DOMAIN}/from-copy.txt") == "copy" and "E2E Blog" in page and "Pushed Blog" not in page,
+      "the files go live, the content does not", str(job.get("error"))[:400])
+st, r = u1.call("POST", f"/app-installs/{c['id']}/push", {"database": True, "backup": True})
+job = u1.wait_job(r["job_id"])
+page = curl(f"http://{DOMAIN}/")
+check(job["status"] == "succeeded" and "Pushed Blog" in page and f"copy.{DOMAIN}" not in page, "with the database the content goes live at its own address", str(job.get("error"))[:400] + page[:200])
+check(os.path.exists(f"{HOME}/public_html/wp-content/uploads/only-live.txt"), "what only the original had stays")
 st, r = u1.call("DELETE", f"/app-installs/{c['id']}")
 u1.wait_job(r["job_id"])
 

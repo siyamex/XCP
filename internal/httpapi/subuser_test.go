@@ -21,6 +21,7 @@ var closedToSubUsers = []string{
 	"GET /api/v1/tickets/{id}",
 	"POST /api/v1/tickets/{id}/messages",
 	"POST /api/v1/tickets/{id}/close",
+	"POST /api/v1/tickets/{id}/rating",
 	"POST /api/v1/tickets/{id}/escalate",
 	"PATCH /api/v1/tickets/{id}",
 	"GET /api/v1/tickets/{id}/attachments/{file}",

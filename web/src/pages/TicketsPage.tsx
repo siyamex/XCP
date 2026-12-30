@@ -114,13 +114,13 @@ export function TicketsPage() {
       {composing && <Compose options={opts.data} onDone={(id) => { setComposing(false); setOpen(id); refresh(); }} />}
       {q.data.items.length === 0 && <p className="text-sm text-slate-500">{t("tickets.none")}</p>}
       <ul className="space-y-2">
-        {q.data.items.map((x) => <Row key={x.id} x={x} options={opts.data} open={open === x.id} onToggle={() => setOpen(open === x.id ? undefined : x.id)} onChange={refresh} />)}
+        {q.data.items.map((x) => <Row key={x.id} x={x} options={opts.data} all={q.data.items} onOpen={setOpen} open={open === x.id} onToggle={() => setOpen(open === x.id ? undefined : x.id)} onChange={refresh} />)}
       </ul>
     </div>
   );
 }
 
-function Row({ x, options, open, onToggle, onChange }: { x: Ticket; options?: Options; open: boolean; onToggle: () => void; onChange: () => void }) {
+function Row({ x, options, all, open, onOpen, onToggle, onChange }: { x: Ticket; options?: Options; all: Ticket[]; open: boolean; onOpen: (id: string) => void; onToggle: () => void; onChange: () => void }) {
   const { t } = useTranslation();
   return (
     <li className={`rounded-xl border p-3 ${x.waiting ? "border-amber-400" : "border-slate-200 dark:border-slate-800"}`}>
@@ -131,15 +131,17 @@ function Row({ x, options, open, onToggle, onChange }: { x: Ticket; options?: Op
         {x.department && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{x.department}</span>}
         {x.assignee && <span className="text-xs text-slate-500">→ {x.assignee}</span>}
         {x.waiting && <span className="rounded bg-amber-500 px-2 py-0.5 text-xs text-white">{t("tickets.waitsForYou")}</span>}
+        {x.merged_into && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{t("tickets.merged")}</span>}
+        {!!x.rating && <span className="text-xs text-amber-600 dark:text-amber-400" title={t("tickets.rated", { n: x.rating })}>{"★".repeat(x.rating)}<span className="sr-only">{t("tickets.rated", { n: x.rating })}</span></span>}
         {x.escalated && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">{t("tickets.escalated")}</span>}
         <span className="ml-auto text-xs text-slate-500">{x.mine ? t("tickets.toHandler", { who: t(`tickets.handler.${x.handler}`) }) : t("tickets.from", { who: x.opener_name })} · {fmtDateTime(x.updated_at)}</span>
       </button>
-      {open && <Thread id={x.id} options={options} onChange={onChange} />}
+      {open && <Thread id={x.id} options={options} onOpen={onOpen} onChange={onChange} others={all.filter((o) => o.id !== x.id && !o.merged_into && o.opener_name === x.opener_name && o.opener_role === x.opener_role && o.handler === x.handler)} />}
     </li>
   );
 }
 
-function Thread({ id, options, onChange }: { id: string; options?: Options; onChange: () => void }) {
+function Thread({ id, options, others, onOpen, onChange }: { id: string; options?: Options; others: Ticket[]; onOpen: (id: string) => void; onChange: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [text, setText] = useState("");
@@ -155,6 +157,7 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
   });
   const close = useMutation({ mutationFn: () => unwrap(api.POST("/tickets/{id}/close", p)), onSuccess: done });
   const update = useMutation({ mutationFn: (body: { priority?: Priority; department_id?: string; assignee_id?: string; status?: Status }) => unwrap(api.PATCH("/tickets/{id}", { ...p, body })), onSuccess: done });
+  const merge = useMutation({ mutationFn: (into: string) => unwrap(api.POST("/tickets/{id}/merge", { ...p, body: { into } })), onSuccess: (th) => { void qc.invalidateQueries({ queryKey: ["ticket"] }); onChange(); onOpen(th.ticket.id); } });
   const escalate = useMutation({
     mutationFn: () => unwrap(api.POST("/tickets/{id}/escalate", { ...p, body: { why: window.prompt(t("tickets.why")) ?? "" } })),
     onSuccess: onChange,
@@ -163,6 +166,10 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
   if (!q.data) return <ErrorAlert error={q.error} />;
   const th = q.data;
   const tk = th.ticket;
+  if (tk.merged_into) {
+    const into = tk.merged_into;
+    return <div className="mt-3 text-sm">{t("tickets.mergedInto")} <Button variant="ghost" onClick={() => onOpen(into)}>{t("tickets.openOther")}</Button></div>;
+  }
   return (
     <div className="mt-3 space-y-3">
       {th.can_note && (
@@ -185,6 +192,15 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
               {options?.assignees.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           )}
+          {others.length > 0 && (
+            <select aria-label={t("tickets.merge")} className={selectClass} value="" disabled={merge.isPending} onChange={(e) => {
+              const o = others.find((x) => x.id === e.target.value);
+              if (o && window.confirm(t("tickets.mergeConfirm", { subject: o.subject }))) merge.mutate(o.id);
+            }}>
+              <option value="">{t("tickets.merge")}</option>
+              {others.map((o) => <option key={o.id} value={o.id}>{o.subject}</option>)}
+            </select>
+          )}
         </div>
       )}
       <ul className="space-y-2">
@@ -204,6 +220,8 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
           </li>
         ))}
       </ul>
+      {tk.rating_note && <p className="text-sm text-slate-500">{t("tickets.ratingNote")} {tk.rating_note}</p>}
+      {!th.can_note && (tk.status === "answered" || tk.status === "closed") && <Rate id={id} rating={tk.rating ?? 0} onDone={done} />}
       {th.can_note && (options?.canned.length ?? 0) > 0 && (
         <select aria-label={t("tickets.canned")} className={selectClass} value="" onChange={(e) => { const c = options?.canned.find((x) => x.id === e.target.value); if (c) setText(text ? `${text}\n\n${c.body}` : c.body); }}>
           <option value="">{t("tickets.insertCanned")}</option>
@@ -213,7 +231,7 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
       <textarea aria-label={t("tickets.write")} className={areaClass} rows={4} value={text} placeholder={t("tickets.write")} onChange={(e) => setText(e.target.value)} />
       <input key={fileKey} type="file" multiple aria-label={t("tickets.attach")} className="text-sm" onChange={(e) => setFiles(e.target.files)} />
       {th.can_note && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} />{t("tickets.asNote")}</label>}
-      <ErrorAlert error={reply.error ?? close.error ?? escalate.error ?? update.error} />
+      <ErrorAlert error={reply.error ?? close.error ?? escalate.error ?? update.error ?? merge.error} />
       <div className="flex flex-wrap gap-2">
         <Button disabled={!text.trim() || reply.isPending} onClick={() => reply.mutate()}>{note ? t("tickets.saveNote") : t("tickets.send")}</Button>
         {tk.status !== "closed" && <Button variant="secondary" disabled={close.isPending} onClick={() => close.mutate()}>{t("tickets.close")}</Button>}
@@ -222,6 +240,34 @@ function Thread({ id, options, onChange }: { id: string; options?: Options; onCh
       </div>
       {escalate.isSuccess && <Alert kind="success">{t("tickets.escalatedDone")}</Alert>}
     </div>
+  );
+}
+
+/** The opener's stars for the help (ADR-0250). */
+function Rate({ id, rating, onDone }: { id: string; rating: number; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [note, setNote] = useState("");
+  const [stars, setStars] = useState(rating);
+  const rate = useMutation({ mutationFn: () => unwrap(api.POST("/tickets/{id}/rating", { params: { path: { id } }, body: { rating: stars, note } })), onSuccess: onDone });
+  return (
+    <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); rate.mutate(); }}>
+      <fieldset className="flex items-center">
+        <legend className="float-left mr-2">{t("tickets.rate")}</legend>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} className={`cursor-pointer px-0.5 text-xl focus-within:outline focus-within:outline-2 ${n <= stars ? "text-amber-500" : "text-slate-300 dark:text-slate-600"}`}>
+            <input type="radio" name={`rate-${id}`} className="sr-only" checked={stars === n} onChange={() => setStars(n)} />★<span className="sr-only">{t("tickets.rated", { n })}</span>
+          </label>
+        ))}
+      </fieldset>
+      {stars > 0 && (
+        <>
+          <Input aria-label={t("tickets.rateNote")} placeholder={t("tickets.rateNote")} className="max-w-xs" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button type="submit" variant="secondary" disabled={rate.isPending}>{t("tickets.rateSend")}</Button>
+        </>
+      )}
+      {rate.isSuccess && <span className="text-green-700 dark:text-green-400">{t("tickets.rateThanks")}</span>}
+      <ErrorAlert error={rate.error} />
+    </form>
   );
 }
 
@@ -338,6 +384,7 @@ function ReportCard() {
         <div><h3 className="font-medium">{t("tickets.byDepartment")}</h3><ul>{row(r.by_department, (k) => k || t("tickets.noDepartment"))}</ul></div>
       </div>
       <p className="text-sm">{t("tickets.firstAnswer", { m: r.first_answer_minutes, n: r.answered })}</p>
+      {r.rated > 0 && <p className="text-sm">{t("tickets.avgRating", { r: r.rating, n: r.rated })}</p>}
       <p className="text-sm">{t("tickets.opened30", { n: r.opened.reduce((a, d) => a + d.count, 0) })}</p>
     </Card>
   );

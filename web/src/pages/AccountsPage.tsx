@@ -160,10 +160,11 @@ function usePHPVersions() {
 
 function PHPSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
-  const versions = usePHPVersions().data?.items ?? [];
+  const php = usePHPVersions().data;
+  const versions = php?.items ?? [];
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-      <option value="">{t("accounts.phpDefault", { version: versions[versions.length - 1] ?? "?" })}</option>
+      <option value="">{t("accounts.phpDefault", { version: php?.default || "?" })}</option>
       {versions.map((v) => <option key={v} value={v}>PHP {v}</option>)}
     </select>
   );

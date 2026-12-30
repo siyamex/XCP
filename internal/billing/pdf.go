@@ -176,20 +176,10 @@ func (p *pdfPage) render(title string) []byte {
 	return buf.Bytes()
 }
 
-// InvoicePDF is an invoice as a PDF file: a numbered invoice once paid, a proforma before.
-func InvoicePDF(x Invoice) []byte {
-	var p pdfPage
-	title := x.Title
-	switch {
-	case title != "":
-	case x.Number > 0:
-		title = "Invoice " + strconv.FormatInt(x.Number, 10)
-	default:
-		title = "Proforma invoice"
-	}
-	p.need(0)
-	p.text(title, 18, true)
-	p.gap(6)
+func pdfDay(t time.Time) string { return t.UTC().Format("2 January 2006") }
+
+// seller writes who bills.
+func (p *pdfPage) seller(x Invoice) {
 	if x.Seller.Name != "" {
 		p.text(x.Seller.Name, 10, true)
 	}
@@ -199,11 +189,10 @@ func InvoicePDF(x Invoice) []byte {
 	if x.Seller.TaxID != "" {
 		p.text(firstNonEmpty(x.Seller.TaxName, "Tax")+" number: "+x.Seller.TaxID, 10, false)
 	}
-	if x.Header != "" {
-		p.gap(6)
-		p.text(x.Header, 9, false)
-	}
-	p.gap(10)
+}
+
+// buyer writes who is billed.
+func (p *pdfPage) buyer(x Invoice) {
 	p.text("Bill to", 10, true)
 	if b := x.Buyer; b != nil {
 		for _, v := range []string{b.Name, b.Company, b.Address, strings.TrimSpace(strings.Join([]string{b.Postcode, b.City}, " ")), b.Region, b.Country} {
@@ -218,13 +207,96 @@ func InvoicePDF(x Invoice) []byte {
 	if x.Email != "" {
 		p.text(x.Email, 10, false)
 	}
+}
+
+// CreditNotePDF is the credit note of one refund of an invoice (ADR-0249); ok is false when there is none with this number.
+func CreditNotePDF(x Invoice, no int64) (file []byte, ok bool) {
+	var before int64 // refunded before this one: the tax parts of an invoice's credit notes add up to its tax
+	for _, py := range x.Payments {
+		if py.Kind != payOut {
+			continue
+		}
+		if py.CreditNo != no {
+			before += py.AmountMinor
+			continue
+		}
+		part := func(whole, of int64) int64 {
+			if x.AmountMinor <= 0 {
+				return 0
+			}
+			return (whole*of + x.AmountMinor/2) / x.AmountMinor
+		}
+		tax := part(x.TaxMinor, before+py.AmountMinor) - part(x.TaxMinor, before)
+		var p pdfPage
+		title := "Credit note " + strconv.FormatInt(no, 10)
+		p.need(0)
+		p.text(title, 18, true)
+		p.gap(6)
+		p.seller(x)
+		p.gap(10)
+		p.buyer(x)
+		p.gap(10)
+		at := py.CreatedAt
+		if t, err := time.Parse(time.RFC3339, at); err == nil {
+			at = pdfDay(t)
+		}
+		p.text("Issued: "+at, 10, false)
+		p.text("For "+firstNonEmpty(x.Title, "invoice "+strconv.FormatInt(x.Number, 10))+" of "+pdfDay(x.Date), 10, false)
+		p.text("Reference: "+x.ID, 10, false)
+		if py.Note != "" {
+			p.text("Reason: "+py.Note, 10, false)
+		}
+		p.gap(12)
+		p.row("Description", "Amount", true)
+		for _, l := range x.Lines {
+			p.row(l.Description, "", false)
+		}
+		p.gap(6)
+		if x.ReverseCharge {
+			p.text("Reverse charge: the buyer accounts for the tax.", 9, false)
+		} else if tax > 0 {
+			p.row("Net", money(tax-py.AmountMinor, py.Currency), false)
+			p.row(firstNonEmpty(x.TaxName, "Tax"), money(-tax, py.Currency), false)
+		}
+		p.row("Credited", money(-py.AmountMinor, py.Currency), true)
+		p.gap(8)
+		if py.Method == "credit" {
+			p.text("Added to the credit of the account.", 10, false)
+		} else {
+			p.text("Paid back: "+strings.TrimSpace(py.Method+" "+py.Reference), 10, false)
+		}
+		return p.render(title), true
+	}
+	return nil, false
+}
+
+// InvoicePDF is an invoice as a PDF file: a numbered invoice once paid, a proforma before.
+func InvoicePDF(x Invoice) []byte {
+	var p pdfPage
+	title := x.Title
+	switch {
+	case title != "":
+	case x.Number > 0:
+		title = "Invoice " + strconv.FormatInt(x.Number, 10)
+	default:
+		title = "Proforma invoice"
+	}
+	p.need(0)
+	p.text(title, 18, true)
+	p.gap(6)
+	p.seller(x)
+	if x.Header != "" {
+		p.gap(6)
+		p.text(x.Header, 9, false)
+	}
 	p.gap(10)
-	day := func(t time.Time) string { return t.UTC().Format("2 January 2006") }
-	p.text("Issued: "+day(x.Created), 10, false)
+	p.buyer(x)
+	p.gap(10)
+	p.text("Issued: "+pdfDay(x.Created), 10, false)
 	if x.Number > 0 && !x.Date.IsZero() {
-		p.text("Paid: "+day(x.Date)+methodWords(x.Method), 10, false)
+		p.text("Paid: "+pdfDay(x.Date)+methodWords(x.Method), 10, false)
 	} else if x.DueAt != nil {
-		p.text("Due: "+day(*x.DueAt), 10, false)
+		p.text("Due: "+pdfDay(*x.DueAt), 10, false)
 	}
 	p.text("Reference: "+x.ID, 10, false)
 	p.gap(12)
@@ -273,7 +345,7 @@ func InvoicePDF(x Invoice) []byte {
 			}
 			at := py.CreatedAt
 			if t, err := time.Parse(time.RFC3339, at); err == nil {
-				at = day(t)
+				at = pdfDay(t)
 			}
 			p.row(strings.TrimSpace(at+" "+py.Kind+" "+py.Method+" "+py.Reference), money(amount, py.Currency), false)
 		}

@@ -201,6 +201,11 @@ func (s *Service) PHPDefaults(ctx context.Context) (version string, uploadMB int
 	return version, s.Int(ctx, "php.upload_max_mb")
 }
 
+// PinPHPDefault sets the default PHP version to the one it stands for already ("" is the newest installed), so no site has to be applied again.
+func (s *Service) PinPHPDefault(ctx context.Context, version string) error {
+	return s.db.SetSetting(ctx, keyPrefix+"php.default_version", version)
+}
+
 // UserDir reports whether ~user URLs are on (ADM-WEB-10).
 func (s *Service) UserDir(ctx context.Context) bool {
 	d, _ := find("web.userdir")

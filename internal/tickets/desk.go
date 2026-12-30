@@ -318,6 +318,9 @@ func (s *Service) Update(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
+	if t.MergedInto != "" {
+		return nil, errMerged
+	}
 	if sd != sideHandler {
 		if in.Priority != nil || in.DepartmentID != nil || in.AssigneeID != nil || in.Status == nil || *in.Status != store.TicketOpen || t.Status != store.TicketClosed {
 			return nil, apperr.ErrForbidden
@@ -514,6 +517,9 @@ type Report struct {
 	// FirstAnswerMinutes is the median minutes from opening to the answering side's first reply, over the last 30 days.
 	FirstAnswerMinutes int `json:"first_answer_minutes"`
 	Answered           int `json:"answered"`
+	// Rating is the average of the last 30 days' ratings, 0 without any; Rated is how many there were (ADR-0250).
+	Rating float64 `json:"rating"`
+	Rated  int     `json:"rated"`
 }
 
 // DayCount is a number of tickets on a day.
@@ -592,6 +598,9 @@ func (s *Service) Report(ctx context.Context, p *auth.Principal) (*Report, error
 		}
 	}
 	rows.Close()
+	if err := s.db.R.QueryRowContext(ctx, `SELECT COALESCE(ROUND(AVG(rating), 1), 0), COUNT(*) FROM tickets WHERE handler_id = ? AND rating > 0 AND updated_at >= ?`, owner, since).Scan(&out.Rating, &out.Rated); err != nil {
+		return nil, err
+	}
 	out.Answered = len(mins)
 	if len(mins) > 0 {
 		slices.Sort(mins)
