@@ -12,7 +12,6 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/siyamex/XCP/internal/execx"
 	"github.com/siyamex/XCP/internal/fsx"
 )
 
@@ -47,6 +46,21 @@ func (b *Backups) ExportDatabase(ctx context.Context, username, db string) (stri
 	if err := CheckMySQLName(username, db, MaxDatabaseName); err != nil {
 		return "", 0, err
 	}
+	return b.exportTo(username, db, func(w io.Writer) error { return b.mysqlDumpAs(ctx, db, w, false) })
+}
+
+// ExportPG is ExportDatabase for a PostgreSQL database.
+func (b *Backups) ExportPG(ctx context.Context, username, db string) (string, int64, error) {
+	if b.PG == nil {
+		return "", 0, fmt.Errorf("%w: PostgreSQL", ErrNotInstalled)
+	}
+	if err := CheckPGName(username, db, MaxPGDatabase); err != nil {
+		return "", 0, err
+	}
+	return b.exportTo(username, db, func(w io.Writer) error { return b.PG.Dump(ctx, username, db, w) })
+}
+
+func (b *Backups) exportTo(username, db string, dump func(io.Writer) error) (string, int64, error) {
 	uid, gid, home, err := b.account(username)
 	if err != nil {
 		return "", 0, err
@@ -86,17 +100,8 @@ func (b *Backups) ExportDatabase(ctx context.Context, username, db string) (stri
 		return fail(err)
 	}
 	gz := gzip.NewWriter(f)
-	flags, env, done, err := b.dumpClient(ctx)
-	if err != nil {
+	if err := dump(gz); err != nil {
 		return fail(err)
-	}
-	defer done()
-	res, err := b.Run.Run(ctx, execx.Cmd{
-		Path: MariaDBDumpPath, Timeout: backupMaxRuntime, Stdout: gz, Env: env,
-		Args: append(flags, "--single-transaction", "--routines", "--triggers", "--events", "--hex-blob", "--", db),
-	})
-	if err != nil {
-		return fail(fmt.Errorf("%w: %s", err, strings.TrimSpace(string(res.Stderr))))
 	}
 	if err := gz.Close(); err != nil {
 		return fail(err)
@@ -117,6 +122,24 @@ func (b *Backups) ImportDatabase(ctx context.Context, m *MySQL, username, db, re
 	if err := CheckMySQLName(username, db, MaxDatabaseName); err != nil {
 		return err
 	}
+	return b.importFrom(username, rel, func(dump io.Reader) error {
+		defer m.lock(ctx)()
+		return m.runDump(ctx, b.Run, username, db, dump, true)
+	})
+}
+
+// ImportPG is ImportDatabase for a PostgreSQL database.
+func (b *Backups) ImportPG(ctx context.Context, username, db, rel string) error {
+	if b.PG == nil {
+		return fmt.Errorf("%w: PostgreSQL", ErrNotInstalled)
+	}
+	if err := CheckPGName(username, db, MaxPGDatabase); err != nil {
+		return err
+	}
+	return b.importFrom(username, rel, func(dump io.Reader) error { return b.PG.RestoreDump(ctx, username, db, dump) })
+}
+
+func (b *Backups) importFrom(username, rel string, load func(io.Reader) error) error {
 	rel, err := CheckDumpPath(rel)
 	if err != nil {
 		return err
@@ -162,6 +185,5 @@ func (b *Backups) ImportDatabase(ctx context.Context, m *MySQL, username, db, re
 		defer zr.Close()
 		dump = zr
 	}
-	defer m.lock(ctx)()
-	return m.runDump(ctx, b.Run, username, db, dump, true)
+	return load(dump)
 }

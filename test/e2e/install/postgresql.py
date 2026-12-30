@@ -149,6 +149,19 @@ check(su("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'xcp:restore:%'") == 
 st, r = u1.call("POST", f"/backups/{b['id']}/restore-files", {"databases": ["pgsql:pg1_nothere"]})
 check(st == 400, "a database the account does not have is refused", str(st))
 
+# Export into the home and import again: what came after the export and is in the dump is replaced; a dump cannot leave its database.
+st, r = u1.call("POST", f"/databases/{db['id']}/export")
+job = u1.wait_job(r["job_id"]) if st == 202 else {"status": st, "r": r}
+check(job["status"] == "succeeded" and job["result"]["path"].startswith("db-dumps/pg1_store-"), "export the PostgreSQL database", str(job))
+psql("pg1_app", "pg1_store", "DELETE FROM items;")
+st, r = u1.call("POST", f"/databases/{db['id']}/import", {"path": job["result"]["path"]})
+job = u1.wait_job(r["job_id"]) if st == 202 else {"status": st, "r": r}
+rc, out = psql("pg1_app", "pg1_store", "SELECT count(*) FROM items;")
+check(job["status"] == "succeeded" and out == "3", "the import puts the rows back", f"{job} {out}")
+subprocess.run(["runuser", "-u", "pg1", "--", "tee", "/home/pg1/evil.sql"], input=b"CREATE ROLE pg1_evil SUPERUSER;\n", stdout=subprocess.DEVNULL, check=True)
+st, r = u1.call("POST", f"/databases/{db['id']}/import", {"path": "evil.sql"})
+check(u1.wait_job(r["job_id"])["status"] == "failed" and su("SELECT count(*) FROM pg_roles WHERE rolname = 'pg1_evil'") == "0", "a dump cannot make roles")
+
 # Deleting a user and a database removes them from PostgreSQL.
 st, r = u1.call("DELETE", f"/database-users/{ro['id']}")
 u1.wait_job(r["job_id"])

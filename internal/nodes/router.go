@@ -45,7 +45,7 @@ var controllerOnly = map[string]bool{
 	"MySQLRootPassword": true, "MySQLServerTest": true, "MySQLServersApply": true, "MySQLSignonExpire": true, "MySQLSlowLog": true,
 	"MySQLStatus": true, "MySQLTuningSet": true, "MySQLUpgradeBackup": true, "MySQLUpgradePlan": true, "MySQLUpgradeRun": true,
 	"MySQLVariables": true, "OSUpdatesSet": true, "PGSetEnabled": true, "PGStatus": true, "PHPExtensionList": true,
-	"PHPGlobalIniGet": true, "PHPGlobalIniSet": true, "PHPVersions": true, "Ping": true, "ResolversGet": true,
+	"PHPGlobalIniGet": true, "PHPGlobalIniSet": true, "PHPInstall": true, "PHPRemove": true, "PHPVersions": true, "Ping": true, "ResolversGet": true,
 	"ResolversSet": true, "ResourceSample": true, "RootKeyAdd": true, "RootKeyRemove": true, "RootKeysList": true,
 	"RootPasswordSet": true, "SSHSettingsSet": true, "SecurityState": true, "ServerReboot": true, "ServerStatus": true,
 	"ServiceAction": true, "ServiceLog": true, "ServiceStatus": true, "TimeSyncGet": true, "TimeSyncSet": true,

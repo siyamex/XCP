@@ -938,7 +938,7 @@ func (s *Service) enqueueDump(ctx context.Context, c auth.Client, p *auth.Princi
 	var jobID string
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
 		var err error
-		jobID, err = s.jobs.EnqueueTx(ctx, tx, kind, dumpPayload{AccountID: a.ID, Database: d.Name, Path: path}, jobs.EnqueueOptions{
+		jobID, err = s.jobs.EnqueueTx(ctx, tx, kind, dumpPayload{AccountID: a.ID, Database: d.Name, Engine: d.Engine, Path: path}, jobs.EnqueueOptions{
 			AccountID: a.ID, LockKey: "account:" + a.ID, MaxAttempts: 1, CreatedBy: p.Login.ID,
 		})
 		if err != nil {
@@ -960,9 +960,6 @@ func (s *Service) Export(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return "", err
 	}
-	if err := mysqlOnly(d); err != nil {
-		return "", err
-	}
 	return s.enqueueDump(ctx, c, p, JobExport, "database.export", a, d, "")
 }
 
@@ -974,7 +971,7 @@ func (s *Service) Import(ctx context.Context, c auth.Client, p *auth.Principal, 
 	if err != nil {
 		return "", err
 	}
-	if err := errors.Join(changeable(a), mysqlOnly(d)); err != nil {
+	if err := changeable(a); err != nil {
 		return "", err
 	}
 	clean, err := agent.CheckDumpPath(path)

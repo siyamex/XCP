@@ -7919,6 +7919,7 @@ type MySQLDatabaseExportRequest struct {
 	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	Database      string                 `protobuf:"bytes,2,opt,name=database,proto3" json:"database,omitempty"`
 	MysqlServer   string                 `protobuf:"bytes,3,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	Postgresql    bool                   `protobuf:"varint,4,opt,name=postgresql,proto3" json:"postgresql,omitempty"`                     // the database is PostgreSQL's
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7972,6 +7973,13 @@ func (x *MySQLDatabaseExportRequest) GetMysqlServer() string {
 		return x.MysqlServer
 	}
 	return ""
+}
+
+func (x *MySQLDatabaseExportRequest) GetPostgresql() bool {
+	if x != nil {
+		return x.Postgresql
+	}
+	return false
 }
 
 type MySQLDatabaseExportResponse struct {
@@ -8032,6 +8040,7 @@ type MySQLDatabaseImportRequest struct {
 	Database      string                 `protobuf:"bytes,2,opt,name=database,proto3" json:"database,omitempty"`
 	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`                                  // relative to the account's home
 	MysqlServer   string                 `protobuf:"bytes,4,opt,name=mysql_server,json=mysqlServer,proto3" json:"mysql_server,omitempty"` // an external MariaDB server (ADM-DB-06); empty: this one
+	Postgresql    bool                   `protobuf:"varint,5,opt,name=postgresql,proto3" json:"postgresql,omitempty"`                     // the database is PostgreSQL's
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8092,6 +8101,13 @@ func (x *MySQLDatabaseImportRequest) GetMysqlServer() string {
 		return x.MysqlServer
 	}
 	return ""
+}
+
+func (x *MySQLDatabaseImportRequest) GetPostgresql() bool {
+	if x != nil {
+		return x.Postgresql
+	}
+	return false
 }
 
 type MySQLDatabaseImportResponse struct {
@@ -22892,19 +22908,25 @@ const file_xcp_agent_v1_agent_proto_rawDesc = "" +
 	"\x12MySQLListenRequest\x12\x16\n" +
 	"\x06remote\x18\x01 \x01(\bR\x06remote\"/\n" +
 	"\x13MySQLListenResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\bR\achanged\"w\n" +
+	"\achanged\x18\x01 \x01(\bR\achanged\"\x97\x01\n" +
 	"\x1aMySQLDatabaseExportRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bdatabase\x18\x02 \x01(\tR\bdatabase\x12!\n" +
-	"\fmysql_server\x18\x03 \x01(\tR\vmysqlServer\"E\n" +
+	"\fmysql_server\x18\x03 \x01(\tR\vmysqlServer\x12\x1e\n" +
+	"\n" +
+	"postgresql\x18\x04 \x01(\bR\n" +
+	"postgresql\"E\n" +
 	"\x1bMySQLDatabaseExportResponse\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\x03R\x04size\"\x8b\x01\n" +
+	"\x04size\x18\x02 \x01(\x03R\x04size\"\xab\x01\n" +
 	"\x1aMySQLDatabaseImportRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bdatabase\x18\x02 \x01(\tR\bdatabase\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12!\n" +
-	"\fmysql_server\x18\x04 \x01(\tR\vmysqlServer\"\x1d\n" +
+	"\fmysql_server\x18\x04 \x01(\tR\vmysqlServer\x12\x1e\n" +
+	"\n" +
+	"postgresql\x18\x05 \x01(\bR\n" +
+	"postgresql\"\x1d\n" +
 	"\x1bMySQLDatabaseImportResponse\"\x7f\n" +
 	"\x1aMySQLDatabaseRenameRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +

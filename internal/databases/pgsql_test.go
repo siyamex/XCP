@@ -60,6 +60,21 @@ func TestPostgreSQL(t *testing.T) {
 	}
 	e.waitJob(t, my.JobID)
 
+	// Export and import go to PostgreSQL, not to the MariaDB database of the same name.
+	if id, err := e.svc.Export(ctx, client, user, res.Database.ID); err != nil {
+		t.Fatal(err)
+	} else {
+		e.waitJob(t, id)
+	}
+	if id, err := e.svc.Import(ctx, client, user, res.Database.ID, "dump.sql"); err != nil {
+		t.Fatal(err)
+	} else {
+		e.waitJob(t, id)
+	}
+	if calls := e.fake.Calls(); !slices.Contains(calls, "MySQLDatabaseExport pg alice_shop") || !slices.Contains(calls, "MySQLDatabaseImport pg alice_shop dump.sql") {
+		t.Errorf("calls: %v", calls)
+	}
+
 	// A read-only user; grants do not cross engines; PostgreSQL has ALL or SELECT.
 	ro, err := e.svc.CreateUser(ctx, client, user, a.ID, "pgsql", "reader", pw)
 	if err != nil {
@@ -95,9 +110,6 @@ func TestPostgreSQL(t *testing.T) {
 	}
 
 	// MariaDB-only actions refuse PostgreSQL databases.
-	if _, err := e.svc.Export(ctx, client, user, res.Database.ID); !conflict(err, "not_supported") {
-		t.Errorf("export: %v", err)
-	}
 	if _, err := e.svc.Maintain(ctx, client, user, res.Database.ID, "check"); !conflict(err, "not_supported") {
 		t.Errorf("maintain: %v", err)
 	}

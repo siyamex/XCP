@@ -37,6 +37,7 @@ type applyPayload struct {
 type dumpPayload struct {
 	AccountID string `json:"account_id"`
 	Database  string `json:"database"`
+	Engine    string `json:"engine,omitempty"`
 	Path      string `json:"path,omitempty"` // import: the dump in the account's home
 }
 
@@ -310,10 +311,10 @@ func (s *Service) exportJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, err
 	}
 	r.Logf("exporting database %s", p.Database)
-	res, err := s.agent.MySQLDatabaseExport(ctx, &agentv1.MySQLDatabaseExportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database})
+	res, err := s.agent.MySQLDatabaseExport(ctx, &agentv1.MySQLDatabaseExportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database, Postgresql: p.Engine == store.EnginePG})
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return nil, jobs.Permanent(errors.New("MariaDB is not installed"))
+		return nil, jobs.Permanent(errors.New("the database server is not installed"))
 	case err != nil:
 		return nil, permanentIfRefused(err)
 	}
@@ -327,10 +328,10 @@ func (s *Service) importJob(ctx context.Context, j *jobs.Job, r jobs.Reporter) (
 		return nil, err
 	}
 	r.Logf("importing %s into database %s", p.Path, p.Database)
-	_, err = s.agent.MySQLDatabaseImport(ctx, &agentv1.MySQLDatabaseImportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database, Path: p.Path})
+	_, err = s.agent.MySQLDatabaseImport(ctx, &agentv1.MySQLDatabaseImportRequest{Username: a.Username, MysqlServer: a.DBServerID, Database: p.Database, Path: p.Path, Postgresql: p.Engine == store.EnginePG})
 	switch {
 	case status.Code(err) == codes.NotFound:
-		return nil, jobs.Permanent(errors.New("MariaDB is not installed"))
+		return nil, jobs.Permanent(errors.New("the database server is not installed"))
 	case err != nil:
 		return nil, permanentIfRefused(err)
 	}

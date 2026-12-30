@@ -135,7 +135,11 @@ func (s *Server) MySQLListen(ctx context.Context, req *agentv1.MySQLListenReques
 // MySQLDatabaseExport implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseExport(ctx context.Context, req *agentv1.MySQLDatabaseExportRequest) (*agentv1.MySQLDatabaseExportResponse, error) {
 	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
-	path, size, err := s.Backups.ExportDatabase(ctx, req.GetUsername(), req.GetDatabase())
+	export := s.Backups.ExportDatabase
+	if req.GetPostgresql() {
+		export = s.Backups.ExportPG
+	}
+	path, size, err := export(ctx, req.GetUsername(), req.GetDatabase())
 	if err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -145,6 +149,12 @@ func (s *Server) MySQLDatabaseExport(ctx context.Context, req *agentv1.MySQLData
 // MySQLDatabaseImport implements agentv1.AgentServiceServer.
 func (s *Server) MySQLDatabaseImport(ctx context.Context, req *agentv1.MySQLDatabaseImportRequest) (*agentv1.MySQLDatabaseImportResponse, error) {
 	ctx = agent.WithMySQLServer(ctx, req.GetMysqlServer())
+	if req.GetPostgresql() {
+		if err := s.Backups.ImportPG(ctx, req.GetUsername(), req.GetDatabase(), req.GetPath()); err != nil {
+			return nil, s.toStatus(err)
+		}
+		return &agentv1.MySQLDatabaseImportResponse{}, nil
+	}
 	if err := s.Backups.ImportDatabase(ctx, s.MySQL, req.GetUsername(), req.GetDatabase(), req.GetPath()); err != nil {
 		return nil, s.toStatus(err)
 	}
@@ -421,6 +431,10 @@ func (f *Fake) MySQLRemote(username string) (bool, []string) {
 
 // MySQLDatabaseExport implements Client.
 func (f *Fake) MySQLDatabaseExport(_ context.Context, req *agentv1.MySQLDatabaseExportRequest, _ ...grpc.CallOption) (*agentv1.MySQLDatabaseExportResponse, error) {
+	if req.GetPostgresql() {
+		f.recordf("MySQLDatabaseExport pg %s", req.GetDatabase())
+		return &agentv1.MySQLDatabaseExportResponse{Path: agent.DumpDir + "/" + req.GetDatabase() + ".sql.gz", Size: 99}, nil
+	}
 	f.recordf("MySQLDatabaseExport %s", req.GetDatabase())
 	if err := agent.CheckMySQLName(req.GetUsername(), req.GetDatabase(), agent.MaxDatabaseName); err != nil {
 		return nil, fakeInvalid(err)
@@ -435,6 +449,10 @@ func (f *Fake) MySQLDatabaseExport(_ context.Context, req *agentv1.MySQLDatabase
 
 // MySQLDatabaseImport implements Client: a path with "missing" in it does not exist.
 func (f *Fake) MySQLDatabaseImport(_ context.Context, req *agentv1.MySQLDatabaseImportRequest, _ ...grpc.CallOption) (*agentv1.MySQLDatabaseImportResponse, error) {
+	if req.GetPostgresql() {
+		f.recordf("MySQLDatabaseImport pg %s %s", req.GetDatabase(), req.GetPath())
+		return &agentv1.MySQLDatabaseImportResponse{}, nil
+	}
 	f.recordf("MySQLDatabaseImport %s %s", req.GetDatabase(), req.GetPath())
 	if err := agent.CheckMySQLName(req.GetUsername(), req.GetDatabase(), agent.MaxDatabaseName); err != nil {
 		return nil, fakeInvalid(err)

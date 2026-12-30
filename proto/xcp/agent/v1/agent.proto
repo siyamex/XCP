@@ -1349,6 +1349,7 @@ message MySQLDatabaseExportRequest {
   string username = 1;
   string database = 2;
   string mysql_server = 3;  // an external MariaDB server (ADM-DB-06); empty: this one
+  bool postgresql = 4;  // the database is PostgreSQL's
 }
 
 message MySQLDatabaseExportResponse {
@@ -1361,6 +1362,7 @@ message MySQLDatabaseImportRequest {
   string database = 2;
   string path = 3;  // relative to the account's home
   string mysql_server = 4;  // an external MariaDB server (ADM-DB-06); empty: this one
+  bool postgresql = 5;  // the database is PostgreSQL's
 }
 
 message MySQLDatabaseImportResponse {}

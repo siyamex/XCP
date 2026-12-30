@@ -292,9 +292,9 @@ function DatabaseRow({ d, prefix, onStarted }: { d: Database; prefix: string; on
             {(["check", "repair", "optimize"] as const).map((a) => <option key={a} value={a}>{t(`databases.maintain.${a}`)}</option>)}
           </select>
           <Button variant="ghost" disabled={maintain.isPending || (!!job && job.status !== "succeeded" && job.status !== "failed")} onClick={() => maintain.mutate()}>{t("databases.maintain.run")}</Button>
-          <Button variant="ghost" disabled={exportDb.isPending || busy(exportJob)} onClick={() => exportDb.mutate()}>{t("databases.dump.export")}</Button>
-          <Button variant="ghost" disabled={busy(importJob)} onClick={() => setImporting(!importing)}>{importing ? t("common.cancel") : t("databases.dump.import")}</Button>
         </>}
+        <Button variant="ghost" disabled={exportDb.isPending || busy(exportJob)} onClick={() => exportDb.mutate()}>{t("databases.dump.export")}</Button>
+        <Button variant="ghost" disabled={busy(importJob)} onClick={() => setImporting(!importing)}>{importing ? t("common.cancel") : t("databases.dump.import")}</Button>
         <Button variant="ghost" onClick={() => setRenaming(!renaming)}>{renaming ? t("common.cancel") : t("databases.rename")}</Button>
         <Button variant="ghost" disabled={remove.isPending}
           onClick={() => window.confirm(t("databases.confirmDelete", { name: d.name })) && remove.mutate()}>{t("common.delete")}</Button>
