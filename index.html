@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XCP: free, open-source hosting control panel with billing built in</title>
+<meta name="description" content="XCP runs websites, email, DNS, databases, backups, billing and support from one panel. Free and open source. Compare it with cPanel, DirectAdmin and WHMCS.">
+<link rel="canonical" href="https://siyamex.github.io/XCP/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://siyamex.github.io/XCP/">
+<meta property="og:title" content="XCP: run your whole hosting business from one panel">
+<meta property="og:description" content="Hosting, billing and support in one free, open-source panel.">
+<meta property="og:image" content="https://siyamex.github.io/XCP/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preload" href="onest.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#main"><img src="img/logo.svg" width="32" height="32" alt="">XCP</a>
+  <nav aria-label="Page"><a href="#features">Features</a><a href="#compare">Compare</a><a href="#cost">Cost</a><a href="#install">Install</a></nav>
+  <a class="btn small" href="https://github.com/siyamex/XCP">View on GitHub</a>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <h1>Run your whole hosting business from one panel</h1>
+  <p class="lead">Websites, email, DNS, databases and backups, together with the store, invoices and support desk. XCP is free and open source, and it runs on your own server.</p>
+  <p class="actions"><a class="btn" href="https://github.com/siyamex/XCP">Get XCP on GitHub</a><a class="btn ghost" href="#compare">Compare with cPanel, DirectAdmin and WHMCS</a></p>
+  <p class="status"><strong>Pre-release.</strong> XCP is still in active development. Try it on a test server before you trust it with customers.</p>
+  <div class="stage">
+    <img class="desk" src="img/user.webp" width="1440" height="900" alt="The customer's home page in XCP: a getting started list, and tools for domains, email, files and databases">
+    <img class="hand" src="img/phone.webp" width="780" height="1600" alt="The same page on a phone">
+  </div>
+</div></section>
+
+<section id="cost" class="ink"><div class="wrap cost">
+  <div>
+    <h2>One panel, no licence bill</h2>
+    <p>A hosting company usually pays for a control panel and then for billing software. XCP does both jobs and has no licence fee. You still pay for your server.</p>
+    <label for="n">Hosting accounts on one server: <output id="count" for="n">100</output></label>
+    <input id="n" type="range" min="0" max="13" value="5">
+    <p class="fine">Assumes one hosting account per customer. List prices in US dollars without tax. Yearly plans and volume discounts can lower them.</p>
+  </div>
+  <div class="bill">
+    <table>
+      <caption>Licences per month</caption>
+      <tbody>
+        <tr><th scope="row">cPanel</th><td id="c1">$76.99</td></tr>
+        <tr><th scope="row">WHMCS</th><td id="w1">$39.99</td></tr>
+        <tr class="sum"><th scope="row">cPanel with WHMCS</th><td id="ct">$116.98</td></tr>
+      </tbody>
+      <tbody>
+        <tr><th scope="row">DirectAdmin</th><td id="d1">$29.00</td></tr>
+        <tr><th scope="row">WHMCS</th><td id="w2">$39.99</td></tr>
+        <tr class="sum"><th scope="row">DirectAdmin with WHMCS</th><td id="dt">$68.99</td></tr>
+      </tbody>
+      <tbody><tr class="xcp"><th scope="row">XCP</th><td>$0.00</td></tr></tbody>
+    </table>
+    <p id="year" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>What you get</h2>
+
+  <div class="role">
+    <div class="say">
+      <h3>Your customers run their own sites</h3>
+      <p>A new customer sees three steps: point the domain, put up a website, make an email address. Everything else is one search away.</p>
+      <ul class="feat">
+        <li><img src="img/domains.svg" alt="" width="36" height="36"><span><b>Domains</b> Subdomains, aliases, redirects, protected folders and a maintenance page</span></li>
+        <li><img src="img/mail.svg" alt="" width="36" height="36"><span><b>Email</b> Mailboxes, forwarders, filters, webmail, calendars and contacts</span></li>
+        <li><img src="img/apps.svg" alt="" width="36" height="36"><span><b>19 apps to install</b> WordPress, Joomla, Drupal, OpenCart, Nextcloud, Matomo and more</span></li>
+        <li><img src="img/databases.svg" alt="" width="36" height="36"><span><b>Databases</b> MariaDB with phpMyAdmin, PostgreSQL and a private Redis</span></li>
+        <li><img src="img/files.svg" alt="" width="36" height="36"><span><b>Files</b> File manager, FTP, Web Disk, Git deployment and a terminal</span></li>
+        <li><img src="img/ssl.svg" alt="" width="36" height="36"><span><b>Free SSL</b> Let's Encrypt certificates that renew by themselves</span></li>
+      </ul>
+    </div>
+    <img class="shot" loading="lazy" src="img/apps.webp" width="1440" height="900" alt="The app installer: two WordPress sites with update, copy and push to live buttons, and more apps to install">
+  </div>
+
+  <div class="role flip">
+    <div class="say">
+      <h3>You sell, invoice and answer tickets</h3>
+      <p>Choose one of six themes for your public home page, edit the text, and put your plans on sale. A paid order becomes a working account.</p>
+      <ul class="feat">
+        <li><img src="img/store.svg" alt="" width="36" height="36"><span><b>Store</b> Plans, free trials, add-ons, coupons, bundles and domain sales</span></li>
+        <li><img src="img/billing.svg" alt="" width="36" height="36"><span><b>Billing</b> Invoices with tax rules, quotes, credit, renewals and saved cards</span></li>
+        <li><img src="img/customers.svg" alt="" width="36" height="36"><span><b>Support desk</b> Departments, tickets by email, canned replies and help articles</span></li>
+        <li><img src="img/api.svg" alt="" width="36" height="36"><span><b>Payments</b> Stripe, PayPal and bank transfer, or your own provider through a module</span></li>
+      </ul>
+    </div>
+    <img class="shot" loading="lazy" src="img/site.webp" width="1440" height="900" alt="A hosting provider's public home page made with XCP, with plans, prices and a sign-in button">
+  </div>
+
+  <div class="role">
+    <div class="say">
+      <h3>You keep the servers in hand</h3>
+      <p>Accounts, services, mail queue, firewall and backups are in the same place. Add more servers and move accounts between them.</p>
+      <ul class="feat">
+        <li><img src="img/server.svg" alt="" width="36" height="36"><span><b>Server</b> Live load, disks, processes, services and alerts</span></li>
+        <li><img src="img/security.svg" alt="" width="36" height="36"><span><b>Security</b> ModSecurity with OWASP rules, firewall, malware scans and login bans</span></li>
+        <li><img src="img/backups.svg" alt="" width="36" height="36"><span><b>Backups</b> Incremental, on a schedule, to SFTP, S3, Google Drive or Dropbox</span></li>
+        <li><img src="img/nodes.svg" alt="" width="36" height="36"><span><b>More servers</b> Accounts on several machines, managed from one panel</span></li>
+        <li><img src="img/dns.svg" alt="" width="36" height="36"><span><b>DNS</b> Zone editor, templates, DNSSEC, a cluster, Cloudflare and Route 53</span></li>
+        <li><img src="img/resellers.svg" alt="" width="36" height="36"><span><b>Resellers</b> Their own packages, limits, brand and store</span></li>
+      </ul>
+    </div>
+    <img class="shot" loading="lazy" src="img/admin.webp" width="1440" height="900" alt="The admin's home page: accounts, billing and server tools, with search">
+  </div>
+
+  <div class="move">
+    <img src="img/migration.svg" alt="" width="56" height="56">
+    <div><h3>Bring your accounts with you</h3>
+    <p>Transfer accounts from a cPanel server over SSH, or import backups made by cPanel, DirectAdmin, HestiaCP and CyberPanel. If you want to keep WHMCS or FOSSBilling, XCP has a server module for each.</p></div>
+  </div>
+</div></section>
+
+<section id="compare" class="tint"><div class="wrap">
+  <h2>How XCP compares</h2>
+  <p class="lead">cPanel and DirectAdmin run servers. WHMCS runs the billing. XCP does both, but it is much younger than all three.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison table, scrolls sideways on small screens">
+  <table class="cmp">
+    <thead><tr><td></td><th scope="col" class="us">XCP</th><th scope="col">cPanel</th><th scope="col">DirectAdmin</th><th scope="col">WHMCS</th></tr></thead>
+    <tbody>
+      <tr class="grp"><th scope="rowgroup" colspan="5">Licence and price</th></tr>
+      <tr><th scope="row">Licence</th><td class="us y">Open source, AGPL-3.0</td><td>Commercial</td><td>Commercial</td><td>Commercial</td></tr>
+      <tr><th scope="row">Price per month</th><td class="us y">Free</td><td>$32.99 for 1 account, $76.99 for 100, then $0.55 each</td><td>$5 for 2 accounts, $15 for 10, $29 unlimited</td><td>From $39.99 for up to 250 active clients</td></tr>
+      <tr><th scope="row">Account limit</th><td class="us y">None</td><td>By plan</td><td>By plan, none on Standard</td><td>By plan</td></tr>
+    </tbody>
+    <tbody>
+      <tr class="grp"><th scope="rowgroup" colspan="5">Hosting</th></tr>
+      <tr><th scope="row">Websites, email, databases and FTP</th><td class="us y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No, it connects to a panel</td></tr>
+      <tr><th scope="row">Automatic free SSL</th><td class="us y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No, sells certificates</td></tr>
+      <tr><th scope="row">WordPress tools</th><td class="us y">Yes, with copy and push to live</td><td class="y">Yes, WP Toolkit</td><td class="y">Yes, WordPress Manager</td><td class="n">No</td></tr>
+      <tr><th scope="row">DNS cluster</th><td class="us y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="n">No</td></tr>
+      <tr><th scope="row">Reseller accounts</th><td class="us y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td>Sells reseller plans</td></tr>
+      <tr><th scope="row">Documented account imports</th><td class="us y">cPanel, DirectAdmin, HestiaCP, CyberPanel</td><td class="y">cPanel, Plesk</td><td class="y">cPanel</td><td class="n">Not a server panel</td></tr>
+    </tbody>
+    <tbody>
+      <tr class="grp"><th scope="rowgroup" colspan="5">Selling and support</th></tr>
+      <tr><th scope="row">Store and invoices</th><td class="us y">Built in</td><td class="n">Separate product, such as WHMCS</td><td class="n">Separate product, such as WHMCS</td><td class="y">Built in</td></tr>
+      <tr><th scope="row">Support tickets for customers</th><td class="us y">Built in</td><td class="n">Separate product</td><td class="n">Separate product</td><td class="y">Built in</td></tr>
+      <tr><th scope="row">Payment providers</th><td class="us">Stripe, PayPal, bank transfer, others by module</td><td class="n">Not included</td><td class="n">Not included</td><td class="y">More than 70</td></tr>
+      <tr><th scope="row">Domain registrars</th><td class="us">Namecheap, others by module</td><td class="n">Not included</td><td class="n">Not included</td><td class="y">More than 100</td></tr>
+    </tbody>
+    <tbody>
+      <tr class="grp"><th scope="rowgroup" colspan="5">Maturity</th></tr>
+      <tr><th scope="row">Ready for production</th><td class="us n">Not yet, pre-release</td><td class="y">Yes, established</td><td class="y">Yes, established</td><td class="y">Yes, established</td></tr>
+      <tr><th scope="row">Operating systems</th><td class="us">Ubuntu 24.04</td><td class="y">AlmaLinux, CloudLinux, Rocky Linux, Ubuntu</td><td class="y">RHEL family, Debian, Ubuntu</td><td class="y">Any server that meets its PHP requirements</td></tr>
+      <tr><th scope="row">Help from the maker</th><td class="us">GitHub issues</td><td class="y">Support team</td><td class="y">Support team</td><td class="y">Support team</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="pick">
+    <div><h3>XCP fits when</h3><p>You want hosting, billing and support in one place, want to read and change the code, or don't want a licence that grows with your accounts.</p></div>
+    <div><h3>The others fit when</h3><p>You need a proven panel today, a support contract, an operating system other than Ubuntu 24.04, or one of the many registrars and payment providers WHMCS supports.</p></div>
+  </div>
+  <p class="fine">Checked on 30 December 2026 against <a href="https://www.cpanel.net/pricing/">cPanel's</a>, <a href="https://www.directadmin.com/pricing.php">DirectAdmin's</a> and <a href="https://www.whmcs.com/pricing/">WHMCS's</a> own pages. WHMCS prices are those from 1 January 2027. Found a mistake? <a href="https://github.com/siyamex/XCP/issues">Tell us</a> and we'll correct it.</p>
+</div></section>
+
+<section><div class="wrap two">
+  <div>
+    <h2>The web panel never runs as root</h2>
+    <p>The part that faces the internet has no special rights. A small separate agent does the root work, and it accepts only typed requests: never shell commands, never raw config text.</p>
+  </div>
+  <ul class="plain">
+    <li><b>Every account is separate.</b> Each has its own Linux user, PHP pool, resource limits and jailed shell.</li>
+    <li><b>Strong sign-in.</b> Two-factor codes, passkeys and single sign-on with OpenID Connect or SAML.</li>
+    <li><b>A record of every change.</b> The audit log is chained, so an admin can check that nobody edited it.</li>
+    <li><b>Tested on real installs.</b> More than 100 end-to-end suites install XCP and use it the way people do.</li>
+  </ul>
+</div></section>
+
+<section id="install" class="ink"><div class="wrap two">
+  <div>
+    <h2>Install it on a test server</h2>
+    <p>You need a fresh Ubuntu 24.04 server with root access, and Go and Node on your own computer to build it. The installer prints the panel's address and a one-time admin password.</p>
+    <p><a class="btn" href="https://github.com/siyamex/XCP#installation">Read the install guide</a></p>
+  </div>
+  <pre tabindex="0"><code>git clone https://github.com/siyamex/XCP.git
+cd XCP
+make web build
+ssh root@server mkdir -p /opt/xcp
+scp bin/* root@server:/opt/xcp/
+ssh root@server /opt/xcp/xcp-install \
+    --hostname panel.example.com</code></pre>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Make it yours</h2>
+  <div class="guides">
+    <a href="https://github.com/siyamex/XCP/blob/main/docs/guides/plugins.md"><h3>Write a plugin</h3><p>Add pages to the panel with plain HTML and JavaScript.</p></a>
+    <a href="https://github.com/siyamex/XCP/blob/main/docs/guides/themes.md"><h3>Design a theme</h3><p>Change the public home page with a stylesheet and a small manifest.</p></a>
+    <a href="https://github.com/siyamex/XCP/blob/main/docs/guides/modules.md"><h3>Connect a service</h3><p>Add a payment provider, a registrar or a product, in any language.</p></a>
+    <a href="https://github.com/siyamex/XCP/blob/main/api/openapi.yaml"><h3>Use the API</h3><p>More than 700 documented operations, with scoped tokens and webhooks.</p></a>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p><a href="https://github.com/siyamex/XCP">GitHub</a><a href="https://github.com/siyamex/XCP/blob/main/CONTRIBUTING.md">Contribute</a><a href="https://github.com/siyamex/XCP/blob/main/SECURITY.md">Report a security problem</a><a href="https://github.com/siyamex/XCP/blob/main/LICENSE">AGPL-3.0 licence</a></p>
+  <p class="fine">cPanel, DirectAdmin, WHMCS and the other product names belong to their owners. XCP is not connected with or endorsed by them.</p>
+</div></footer>
+<script src="cost.js"></script>
+</body>
+</html>
