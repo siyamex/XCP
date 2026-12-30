@@ -51,15 +51,15 @@ func (s *Service) CreateInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	if sellerOf(s.byAccount(ctx, a.ID)) != "" {
 		return Invoice{}, apperr.NewConflict("not_in_this_store", "this account is a reseller's customer: the reseller bills it")
 	}
-	id, err := s.manualInvoice(ctx, c, p, a.ID, a.Email, a.Username, cur, lines, total, in.DueDays, "store.invoice")
+	id, err := s.manualInvoice(ctx, c, p, a.ID, a.Email, a.Username, cur, lines, total, in.DueDays, "store.invoice", nil)
 	if err != nil {
 		return Invoice{}, err
 	}
 	return s.Invoice(ctx, id)
 }
 
-// manualInvoice raises an invoice of lines for an account of the admins' store, uses its credit, and emails it.
-func (s *Service) manualInvoice(ctx context.Context, c auth.Client, p *auth.Principal, accountID, email, username, cur string, in []Line, total int64, dueDays int, action string) (string, error) {
+// manualInvoice raises an invoice of lines for an account of the store in ctx, uses its credit, and emails it; items are the billable items it is made of.
+func (s *Service) manualInvoice(ctx context.Context, c auth.Client, p *auth.Principal, accountID, email, username, cur string, in []Line, total int64, dueDays int, action string, items []Item) (string, error) {
 	buyer, err := profileOf(ctx, s.db.R, accountID)
 	if err != nil {
 		return "", err
@@ -73,9 +73,12 @@ func (s *Service) manualInvoice(ctx context.Context, c auth.Client, p *auth.Prin
 	due := s.now().AddDate(0, 0, dueDays)
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, kind, account_id, buyer, due_at, lines)
-			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, 'manual', ?, ?, ?, ?)`, id, truncate(in[0].Description, 120), email, username, ch.TotalMinor, cur, AwaitingPayment,
-			store.FormatTime(s.now()), accountID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, kind, account_id, buyer, due_at, lines, seller_id)
+			VALUES (?, '', ?, ?, ?, '', ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?)`, id, truncate(in[0].Description, 120), email, username, ch.TotalMinor, cur, AwaitingPayment,
+			store.FormatTime(s.now()), accountID, profileJSON(buyer.onInvoice()), store.FormatTime(due), string(lines), sellerOf(ctx)); err != nil {
+			return err
+		}
+		if err := claimItems(ctx, tx, id, items); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {

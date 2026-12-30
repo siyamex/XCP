@@ -2702,6 +2702,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/orders/{id}/check-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the payment provider how an invoice's payment ended (public)
+         * @description ADR-0254. The store page calls it when the customer comes back from a built-in gateway (Mollie, Razorpay). XCP asks the provider and marks the invoice paid when it was. Calling it again changes nothing.
+         */
+        post: operations["storeCheckPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -2979,6 +2999,67 @@ export interface paths {
         post?: never;
         /** Remove a coupon */
         delete: operations["deleteCoupon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What waits to be billed to an account, then what was (admin, or the reseller whose store bills it)
+         * @description ADR-0255. order_id is empty while it waits, the invoice's id once billed, or waived when it was taken away.
+         */
+        get: operations["listBillableItems"];
+        put?: never;
+        /**
+         * Put something on an account's next invoice
+         * @description ADR-0255. A monthly customer's renewal takes it when it is in the same currency; for others an invoice is made when the month is over, or now with /items/invoice.
+         */
+        post: operations["addBillableItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/accounts/{id}/items/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an invoice of an account's waiting items now, due in 7 days
+         * @description ADR-0255. At most 40 items, in one currency; the others stay waiting.
+         */
+        post: operations["invoiceBillableItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take away an item that is not billed yet */
+        delete: operations["deleteBillableItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11773,6 +11854,11 @@ export interface components {
             };
         };
         StorePlan: {
+            /**
+             * Format: int64
+             * @description ADR-0255. Each started GB of traffic over the monthly limit costs this; 0: not charged.
+             */
+            over_minor: number;
             package_id: string;
             name: string;
             /**
@@ -12354,7 +12440,20 @@ export interface components {
             /** @description The rate in basis points (2000 = 20%). Prices already include it. */
             tax_bp: number;
         };
+        BillableItem: {
+            id: string;
+            account_id: string;
+            description: string;
+            /** Format: int64 */
+            amount_minor: number;
+            currency: string;
+            order_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         MyBilling: {
+            /** @description ADR-0255. What goes on the next invoice. */
+            pending: components["schemas"]["BillableItem"][];
             /** @description The username of the reseller whose store bills the account (ADR-0182), or empty for the admins' store: pass it as seller to /store/plans. */
             store: string;
             subscription?: components["schemas"]["StoreSubscription"];
@@ -12486,6 +12585,7 @@ export interface components {
             /** @description ADR-0210. The store's own payment gateways. */
             gateways?: {
                 id: string;
+                kind: string;
                 name: string;
                 url: string;
                 secret_set: boolean;
@@ -12756,6 +12856,11 @@ export interface components {
             /** @description ADR-0210. Replaces the store's gateways; left out keeps them. An empty secret keeps the saved one of the same id. */
             gateways?: {
                 id: string;
+                /**
+                 * @description ADR-0254. A built-in provider, whose API key is the secret; empty: a bridge at url.
+                 * @enum {string}
+                 */
+                kind?: "" | "mollie" | "razorpay";
                 name: string;
                 url: string;
                 secret?: string;
@@ -12794,6 +12899,11 @@ export interface components {
             }[];
         };
         BillingPriceInput: {
+            /**
+             * Format: int64
+             * @description ADR-0255. The price of each started GB of traffic over the package's monthly limit; 0 does not charge it. Counts from the next whole month.
+             */
+            over_minor?: number;
             /** Format: int64 */
             price_minor: number;
             currency: string;
@@ -20429,6 +20539,32 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    storeCheckPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order's status now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     cancelInvoice: {
         parameters: {
             query?: never;
@@ -20874,6 +21010,115 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listBillableItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BillableItem"][];
+                    };
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    addBillableItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description: string;
+                    /** Format: int64 */
+                    amount_minor: number;
+                    currency: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillableItem"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    invoiceBillableItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreInvoice"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteBillableItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken away. */
             204: {
                 headers: {
                     [name: string]: unknown;

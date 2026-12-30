@@ -29,7 +29,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [inv, setInv] = useState<Invoicing>();
   const [pp, setPP] = useState<{ client_id: string; secret: string; sandbox: boolean }>();
   const [af, setAF] = useState<{ percent_bp: number; recurring: boolean }>();
-  const [gw, setGW] = useState<{ id: string; name: string; url: string; secret: string }[]>();
+  const [gw, setGW] = useState<{ id: string; kind: "" | "mollie" | "razorpay"; name: string; url: string; secret: string }[]>();
   const [tr, setTR] = useState<{ name: string; url: string; tlds: string[]; secret: string }[]>();
   const [cf, setCF] = useState<{ id: string; label: string }[]>();
   const [cu, setCU] = useState<{ base: string; sync: boolean; rates: { code: string; rate: string }[] }>();
@@ -47,7 +47,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const tx: Tax = tax ?? s.tax ?? { exclusive: false, country: "", reverse_charge: false, rules: [] };
   const iv: Invoicing = inv ?? s.invoicing ?? { days_before: 0, grace_days: 3, terminate_days: 0, bank: "" };
   const p = pp ?? { client_id: s.paypal?.client_id ?? "", secret: "", sandbox: s.paypal?.sandbox ?? false };
-  const gws = gw ?? (s.gateways ?? []).map((x) => ({ id: x.id, name: x.name, url: x.url, secret: "" }));
+  const gws = gw ?? (s.gateways ?? []).map((x) => ({ id: x.id, kind: x.kind as "" | "mollie" | "razorpay", name: x.name, url: x.url, secret: "" }));
   const setGate = (i: number, x: Partial<(typeof gws)[number]>) => setGW(gws.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
   const g = rg ?? { kind: s.registrar?.kind ?? "", url: s.registrar?.url ?? "", nameservers: s.registrar?.nameservers ?? [], api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
@@ -123,14 +123,18 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <p className="text-sm text-slate-500">{t("gateways.help", { callback: `${s.site_url || "https://panel.example.com"}/api/v1/store/gateways/ID/callback` })}</p>
           {gws.map((x, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2">
-              <Input aria-label={t("gateways.id")} className="w-28" maxLength={20} placeholder="razorpay" value={x.id} onChange={(e) => setGate(i, { id: e.target.value.toLowerCase() })} />
+              <select aria-label={t("gateways.kind")} className={selectClass + " w-40"} value={x.kind} onChange={(e) => { const k = e.target.value as typeof x.kind; setGate(i, { kind: k, id: k, name: k ? t(`gateways.kinds.${k}`) : "", url: "", secret: "" }); }}>
+                {(["mollie", "razorpay"] as const).map((k) => <option key={k} value={k}>{t(`gateways.kinds.${k}`)}</option>)}
+                <option value="">{t("gateways.kinds.bridge")}</option>
+              </select>
+              {!x.kind && <Input aria-label={t("gateways.id")} className="w-28" maxLength={20} placeholder="paystack" value={x.id} onChange={(e) => setGate(i, { id: e.target.value.toLowerCase() })} />}
               <Input aria-label={t("gateways.name")} className="w-40" maxLength={40} placeholder={t("gateways.name")} value={x.name} onChange={(e) => setGate(i, { name: e.target.value })} />
-              <Input aria-label={t("gateways.url")} className="min-w-64 flex-1" placeholder="https://pay-bridge.example.com/xcp" value={x.url} onChange={(e) => setGate(i, { url: e.target.value })} />
-              <Input aria-label={t("gateways.secret")} className="w-48" type="password" autoComplete="new-password" placeholder={s.gateways?.some((y) => y.id === x.id && y.secret_set) ? t("billing.keep") : t("gateways.secret")} value={x.secret} onChange={(e) => setGate(i, { secret: e.target.value })} />
+              {!x.kind && <Input aria-label={t("gateways.url")} className="min-w-64 flex-1" placeholder="https://pay-bridge.example.com/xcp" value={x.url} onChange={(e) => setGate(i, { url: e.target.value })} />}
+              <Input aria-label={t(x.kind ? `gateways.keys.${x.kind}` : "gateways.secret")} className={x.kind ? "min-w-64 flex-1" : "w-48"} type="password" autoComplete="new-password" placeholder={s.gateways?.some((y) => y.id === x.id && y.kind === x.kind && y.secret_set) ? t("billing.keep") : t(x.kind ? `gateways.keys.${x.kind}` : "gateways.secret")} value={x.secret} onChange={(e) => setGate(i, { secret: e.target.value })} />
               <Button type="button" variant="ghost" onClick={() => setGW(gws.filter((_, j) => j !== i))}>{t("billing.remove")}</Button>
             </div>
           ))}
-          <Button type="button" variant="secondary" onClick={() => setGW([...gws, { id: "", name: "", url: "", secret: "" }])}>{t("gateways.add")}</Button>
+          <Button type="button" variant="secondary" onClick={() => setGW([...gws, { id: "mollie", kind: "mollie", name: t("gateways.kinds.mollie"), url: "", secret: "" }])}>{t("gateways.add")}</Button>
         </fieldset>
         <fieldset className="space-y-2">
           <legend className="mb-1 font-medium">{t("customers.fields")}</legend>
@@ -389,6 +393,44 @@ export function DeliveriesCard() {
 
 const ADDON_KEYS = ["disk_mb", "bandwidth_mb", "inodes", "mailboxes", "aliases", "forwarders", "mail_per_hour", "databases", "db_users", "addon_domains", "subdomains", "ftp_accounts", "cron_jobs", "cpu_percent", "memory_mb", "processes", "io_mbps", "php_workers"];
 
+/** Work done and extras that wait for an account's next invoice (ADR-0255). */
+export function ItemsCard({ accountId, currency }: { accountId: string; currency: string }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing-items", accountId], queryFn: () => unwrap(api.GET("/billing/accounts/{id}/items", { params: { path: { id: accountId } } })), retry: false });
+  const [f, setF] = useState({ what: "", qty: "1", each: "" });
+  const fresh = () => { void qc.invalidateQueries({ queryKey: ["billing-items", accountId] }); void qc.invalidateQueries({ queryKey: ["billing-orders"] }); };
+  const add = useMutation({
+    mutationFn: () => {
+      const n = parseFloat(f.qty) || 0;
+      return unwrap(api.POST("/billing/accounts/{id}/items", { params: { path: { id: accountId } }, body: { currency, amount_minor: Math.round(n * toMinor(f.each)), description: n === 1 ? f.what : `${f.what} (${n} × ${money(toMinor(f.each), currency)})` } }));
+    },
+    onSuccess: () => { setF({ what: "", qty: "1", each: "" }); fresh(); },
+  });
+  const del = useMutation({ mutationFn: (id: string) => unwrap(api.DELETE("/billing/items/{id}", { params: { path: { id } } })), onSuccess: fresh });
+  const bill = useMutation({ mutationFn: () => unwrap(api.POST("/billing/accounts/{id}/items/invoice", { params: { path: { id: accountId } } })), onSuccess: fresh });
+  const waiting = (q.data?.items ?? []).filter((x) => !x.order_id);
+  return (
+    <Card className="space-y-2">
+      <CardTitle>{t("items.title")}</CardTitle>
+      <p className="text-sm text-slate-500">{t("items.help")}</p>
+      {q.data && waiting.length === 0 && <p className="text-sm">{t("items.none")}</p>}
+      <ul className="text-sm">
+        {waiting.map((x) => <li key={x.id} className="flex items-center justify-between gap-3"><span>{x.description}</span><span className="whitespace-nowrap">{money(x.amount_minor, x.currency)} <Button variant="ghost" aria-label={`${t("billing.remove")}: ${x.description}`} disabled={del.isPending} onClick={() => del.mutate(x.id)}>{t("billing.remove")}</Button></span></li>)}
+      </ul>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+        <Field id={`it-what-${accountId}`} label={t("items.what")}><Input id={`it-what-${accountId}`} required maxLength={150} value={f.what} onChange={(e) => setF({ ...f, what: e.target.value })} /></Field>
+        <Field id={`it-qty-${accountId}`} label={t("items.qty")}><Input id={`it-qty-${accountId}`} className="w-20" required inputMode="decimal" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>
+        <Field id={`it-each-${accountId}`} label={`${t("items.each")} (${currency.toUpperCase()})`}><Input id={`it-each-${accountId}`} className="w-28" required inputMode="decimal" placeholder="0.00" value={f.each} onChange={(e) => setF({ ...f, each: e.target.value })} /></Field>
+        <Button type="submit" variant="secondary" disabled={add.isPending}>{t("items.add")}</Button>
+        {waiting.length > 0 && <Button type="button" disabled={bill.isPending} onClick={() => bill.mutate()}>{t("items.invoiceNow")}</Button>}
+      </form>
+      {bill.data && <Alert kind="success">{t("items.made")} <a className="underline" href={`/store?invoice=${bill.data.id}`} target="_blank" rel="noreferrer">{t("myPlan.open")}</a></Alert>}
+      <ErrorAlert error={q.error ?? add.error ?? del.error ?? bill.error} />
+    </Card>
+  );
+}
+
 /** Everything billing about one account, for the admin: credit, add-ons, details on invoices, and a new invoice. */
 export function AccountBilling({ accountId, currency }: { accountId: string; currency: string }) {
   const { t } = useTranslation();
@@ -438,6 +480,7 @@ export function AccountBilling({ accountId, currency }: { accountId: string; cur
         {made && <Alert kind="success">{t("billing2.invoiceSent")} <a className="underline" href={`/store?invoice=${made}`} target="_blank" rel="noreferrer">{t("myPlan.open")}</a></Alert>}
         <ErrorAlert error={invoice.error} />
       </Card>
+      <ItemsCard accountId={accountId} currency={currency} />
       {addons.data && addons.data.items.length > 0 && (
         <Card className="space-y-2">
           <CardTitle>{t("addons.title")}</CardTitle>

@@ -2637,6 +2637,21 @@
     "agree": "I accept the",
     "trialOrder": "Nothing to pay now: the first invoice comes when the {{n}}-day trial ends."
   },
+  "items": {
+    "title": "To bill on the next invoice",
+    "help": "Work done or extras. They go on a monthly customer's next renewal; other customers get an invoice when the month is over.",
+    "none": "Nothing is waiting.",
+    "what": "What for",
+    "qty": "Quantity",
+    "each": "Price each",
+    "add": "Add",
+    "invoiceNow": "Invoice now",
+    "made": "The invoice was made.",
+    "pending": "On your next invoice",
+    "over": "Extra traffic, per GB",
+    "overHelp": "Each started GB over the package's monthly traffic limit is billed at this price, from the next whole month on. Tell your present customers first: it applies to them too.",
+    "overNote": "Traffic over the limit: {{price}} per GB"
+  },
   "invoiceEdit": {
     "edit": "Edit",
     "help": "Change the lines or the due date. The tax is worked out again; a new due date starts the reminders again.",
@@ -4695,7 +4710,10 @@
   },
   "gateways": {
     "title": "Other payment gateways",
-    "help": "Connect any payment provider through a small bridge service that speaks XCP's gateway protocol (docs/adr/0210). XCP signs each pay or refund request with the shared secret; the bridge posts the payment back to {{callback}}, with ID replaced by the gateway's ID.",
+    "kind": "Provider",
+    "kinds": { "mollie": "Mollie", "razorpay": "Razorpay", "bridge": "Another (bridge)" },
+    "keys": { "mollie": "Mollie API key", "razorpay": "Key ID:key secret" },
+    "help": "Mollie and Razorpay need only your API key. XCP asks them itself how each payment ended, so there is no webhook to set up. Connect any other provider through a small bridge service that speaks XCP's gateway protocol (docs/adr/0210). XCP signs each pay or refund request with the shared secret; the bridge posts the payment back to {{callback}}, with ID replaced by the gateway's ID.",
     "id": "ID",
     "name": "Name buyers see",
     "url": "Bridge address",

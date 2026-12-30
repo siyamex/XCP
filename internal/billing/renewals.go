@@ -153,7 +153,12 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 		return "", err
 	}
 	discount += s.groupDiscount(ctx, sub.AccountID, sub.Amount, discount) // ADR-0231
-	ch, err := s.chargeFor(ctx, sub.Amount, discount, buyer)
+	items, err := s.items(ctx, sub.AccountID, true, sub.Currency)         // ADR-0255
+	if err != nil {
+		return "", err
+	}
+	extra, extraMinor := itemLines(items)
+	ch, err := s.chargeFor(ctx, sub.Amount+extraMinor, discount, buyer)
 	if err != nil {
 		return "", err
 	}
@@ -177,7 +182,7 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 	if t, err := store.ParseTime(until); err == nil && t.After(from) {
 		from = t
 	}
-	lines, _ := json.Marshal([]Line{{Description: describe("renewal", sub.Name, "", sub.Cycle) + ", " + from.Format("2 Jan 2006") + " to " + addCycle(from, sub.Cycle).Format("2 Jan 2006"), AmountMinor: sub.Amount}})
+	lines, _ := json.Marshal(append([]Line{{Description: describe("renewal", sub.Name, "", sub.Cycle) + ", " + from.Format("2 Jan 2006") + " to " + addCycle(from, sub.Cycle).Format("2 Jan 2006"), AmountMinor: sub.Amount}}, extra...))
 	id := ids.New()
 	var left int64
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
@@ -192,6 +197,9 @@ func (s *Service) raiseRenewal(ctx context.Context, c auth.Client, sub subRow, i
 		if _, err := tx.ExecContext(ctx, `INSERT INTO orders (id, package_id, package_name, email, username, domain, amount_minor, currency, status, created_at, cycle, kind, account_id, buyer, due_at, coupon, seller_id, lines, recurring_minor)
 			VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'renewal', ?, ?, ?, ?, ?, ?, ?)`, id, sub.PackageID, sub.Name, sub.Email, sub.Username, ch.TotalMinor, sub.Currency, AwaitingPayment,
 			store.FormatTime(s.now()), sub.Cycle, sub.AccountID, profileJSON(buyer.onInvoice()), due, sub.Coupon, sub.Seller, string(lines), sub.Amount); err != nil {
+			return err
+		}
+		if err := claimItems(ctx, tx, id, items); err != nil {
 			return err
 		}
 		if err := setCharge(ctx, tx, id, ch); err != nil {
@@ -226,6 +234,7 @@ type MyBilling struct {
 	Receipts     []MyReceipt   `json:"receipts"`
 	Invoices     []Invoice     `json:"invoices"` // unpaid, the oldest first (ADR-0171)
 	Credit       []Money       `json:"credit"`   // the account's credit, per currency
+	Pending      []Item        `json:"pending"`  // goes on the next invoice (ADR-0255)
 	Store        string        `json:"store"`    // the reseller whose store bills the account (its username), or "" for the admins' store
 }
 
@@ -243,15 +252,19 @@ type MyReceipt struct {
 
 // Billing returns the signed-in customer's subscription and receipts; an account that was never sold here gets nothing.
 func (s *Service) Billing(ctx context.Context, p *auth.Principal) (MyBilling, error) {
-	out := MyBilling{Receipts: []MyReceipt{}, Invoices: []Invoice{}, Credit: []Money{}}
+	out := MyBilling{Receipts: []MyReceipt{}, Invoices: []Invoice{}, Credit: []Money{}, Pending: []Item{}}
 	if p == nil || p.Login.AccountID == "" || p.Login.Role != store.RoleUser {
 		return out, apperr.ErrForbidden
 	}
 	ctx = s.byAccount(ctx, p.Login.AccountID)
 	out.Store = s.sellerName(ctx)
+	var err error
+	if out.Pending, err = s.items(ctx, p.Login.AccountID, true, ""); err != nil {
+		return out, err
+	}
 	var sub Subscription
 	var until string
-	err := s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id, next_cycle FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
+	err = s.db.R.QueryRowContext(ctx, `SELECT account_id, username, email, package_name, amount_minor, currency, cycle, paid_until, state, cancelled, package_id, next_package_id, next_cycle FROM subscriptions WHERE account_id = ?`, p.Login.AccountID).
 		Scan(&sub.AccountID, &sub.Username, &sub.Email, &sub.Package, &sub.AmountMinor, &sub.Currency, &sub.Cycle, &until, &sub.State, &sub.Cancelled, &sub.PackageID, &sub.NextPackageID, &sub.NextCycle)
 	switch {
 	case err == nil:
@@ -470,10 +483,18 @@ func (s *Service) renewalsJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter)
 // renewalsFor is one store's day: invoices, suspensions of the accounts past their paid time and the grace days, reminders and removals.
 func (s *Service) renewalsFor(ctx context.Context, r jobs.Reporter) (map[string]int, error) {
 	inv := s.invoicing(ctx)
+	if err := s.overRun(ctx, r); err != nil {
+		r.Logf("traffic over the limit: %v", err) // tried again tomorrow
+	}
 	issued, err := s.issueInvoices(ctx, inv.DaysBefore)
 	if err != nil {
 		return nil, err
 	}
+	extras, err := s.itemRun(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	issued += extras
 	if sellerOf(ctx) == "" { // add-ons and domains are sold by the admins' store only
 		addons, err := s.addonRun(ctx, inv)
 		if err != nil {

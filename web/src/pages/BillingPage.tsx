@@ -12,7 +12,7 @@ import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from 
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { BundlesCard } from "./BundlesCard";
 import { CustomerGroupsCard, CustomerMetaCard, DownloadsAdminCard, DuplicatesCard, QuotesCard } from "./CustomersCards";
-import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
+import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, ItemsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -123,6 +123,7 @@ function PriceRow({ plan }: { plan: Plan }) {
   const [opts, setOpts] = useState(false);
   const [category, setCategory] = useState(plan.category);
   const [setup, setSetup] = useState(plan.setup_minor ? (plan.setup_minor / 100).toFixed(2) : "");
+  const [over, setOver] = useState(plan.over_minor ? (plan.over_minor / 100).toFixed(2) : "");
   const [hidden, setHidden] = useState(plan.hidden);
   const [trial, setTrial] = useState(plan.trial_days ? String(plan.trial_days) : "");
   const [stock, setStock] = useState(plan.stock < 0 ? "" : String(plan.stock));
@@ -138,7 +139,7 @@ function PriceRow({ plan }: { plan: Plan }) {
       const main = Math.round(parseFloat(price || "0") * 100);
       return unwrap(api.PUT("/billing/prices/{id}", { params: { path: { id: plan.package_id } }, body: {
         price_minor: main, currency: cur, for_sale: sale, blurb, cycle, cycles: [{ cycle, price_minor: main }, ...extra],
-        category, setup_minor: Math.round(parseFloat(setup || "0") * 100), hidden, trial_days: cycle === "once" ? 0 : parseInt(trial || "0", 10), stock: stock === "" ? -1 : parseInt(stock, 10), once_per_customer: once, approval,
+        category, setup_minor: Math.round(parseFloat(setup || "0") * 100), hidden, over_minor: cycle === "once" ? 0 : Math.round(parseFloat(over || "0") * 100), trial_days: cycle === "once" ? 0 : parseInt(trial || "0", 10), stock: stock === "" ? -1 : parseInt(stock, 10), once_per_customer: once, approval,
         fields: questions.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ id: "", label: l.replace(/\s*\*$/, ""), required: l.endsWith("*") })),
       } }));
     },
@@ -165,8 +166,10 @@ function PriceRow({ plan }: { plan: Plan }) {
             <label className="text-xs">{t("catalogue.category")}<Input className="mt-1" maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} /></label>
             <label className="text-xs">{t("catalogue.setup")}<Input className="mt-1" inputMode="decimal" placeholder="0.00" value={setup} onChange={(e) => setSetup(e.target.value)} /></label>
             {cycle !== "once" && <label className="text-xs">{t("catalogue.trial")}<Input className="mt-1" inputMode="numeric" placeholder="0" value={trial} onChange={(e) => setTrial(e.target.value)} /></label>}
+            {cycle !== "once" && <label className="text-xs" title={t("items.overHelp")}>{t("items.over")}<Input className="mt-1" inputMode="decimal" placeholder="0.00" value={over} onChange={(e) => setOver(e.target.value)} /></label>}
             <label className="text-xs">{t("catalogue.stock")}<Input className="mt-1" inputMode="numeric" placeholder={t("catalogue.noLimit")} value={stock} onChange={(e) => setStock(e.target.value)} /></label>
           </div>
+          {cycle !== "once" && over !== "" && <p className="mt-1 text-xs text-slate-500">{t("items.overHelp")}</p>}
           <div className="mt-3 flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{t("catalogue.hidden")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} />{t("catalogue.once")}</label>
@@ -369,7 +372,7 @@ function SubscriptionsCard() {
         <Button variant="ghost" disabled={cancel.isPending} onClick={() => window.confirm(t("billing.confirmCancel", { user: s.username })) && cancel.mutate(s.account_id)}>{t("billing.cancelSub")}</Button>
       </td>
     </tr>,
-    open === s.account_id && <tr key={s.account_id + "-b"}><td colSpan={5} className="space-y-4 bg-slate-50 p-4 dark:bg-slate-900/40"><CustomerMetaCard sub={s} />{admin && <AccountBilling accountId={s.account_id} currency={s.currency} />}</td></tr>,
+    open === s.account_id && <tr key={s.account_id + "-b"}><td colSpan={5} className="space-y-4 bg-slate-50 p-4 dark:bg-slate-900/40"><CustomerMetaCard sub={s} />{admin ? <AccountBilling accountId={s.account_id} currency={s.currency} /> : <ItemsCard accountId={s.account_id} currency={s.currency} />}</td></tr>,
   ];
   return (
     <Card className="overflow-x-auto p-0">

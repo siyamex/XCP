@@ -54,7 +54,7 @@ export function StorePage() {
   const params = new URLSearchParams(window.location.search);
   useState(storeRef); // saves a ?ref= from the link once, on the first render
   const orderId = params.get("order") ?? params.get("invoice");
-  const returned = params.get("paypal") === "1" ? "paypal" : params.get("canceled") === "1" ? "canceled" : params.get("paid") === "1" ? "paid" : "";
+  const returned = params.get("paypal") === "1" ? "paypal" : params.get("check") === "1" ? "check" : params.get("canceled") === "1" ? "canceled" : params.get("paid") === "1" ? "paid" : "";
   const me = useMe().data; // signed in, an order joins the customer's accounts (ADR-0207); this also sets the CSRF token it is sent with
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
@@ -70,7 +70,7 @@ export function StorePage() {
 }
 
 /** An order or invoice: a new account says when it is ready; everything else is the invoice, to pay or to keep. */
-function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "canceled" | "" }) {
+function Status({ id, returned }: { id: string; returned: "paid" | "paypal" | "check" | "canceled" | "" }) {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ["store-invoice", id], retry: false, queryFn: () => unwrap(api.GET("/store/orders/{id}/invoice", { params: { path: { id } } })) });
   const ready = q.data?.kind === "new" && q.data.status === "active";
@@ -125,6 +125,7 @@ function Shop({ terms }: { terms?: string }) {
             <p className="text-2xl font-semibold">{p.price_minor ? money(p.price_minor, p.currency) : t("store.free")}{p.cycle !== "once" && <span className="text-sm font-normal text-slate-500"> {t(`store.per.${p.cycle}`)}</span>}</p>
             {(p.cycles ?? []).filter((c) => c.cycle !== p.cycle).map((c) => <p key={c.cycle} className="text-sm text-slate-500">{t("store.orCycle", { price: money(c.price_minor, p.currency), per: t(`store.per.${c.cycle}`) })}</p>)}
             {p.setup_minor > 0 && <p className="text-sm text-slate-500">{t("catalogue.setupFee", { price: money(p.setup_minor, p.currency) })}</p>}
+            {p.over_minor > 0 && p.limits.bandwidth_mb != null && <p className="text-sm text-slate-500">{t("items.overNote", { price: money(p.over_minor, p.currency) })}</p>}
             {p.trial_days > 0 && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{t("catalogue.freeTrial", { n: p.trial_days })}</p>}
             <p className="text-sm text-slate-500">{p.blurb}</p>
             <ul className="space-y-0.5 text-sm">

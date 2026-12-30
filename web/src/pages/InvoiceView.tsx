@@ -12,7 +12,7 @@ type Invoice = components["schemas"]["StoreInvoice"];
 type Profile = components["schemas"]["BillingProfile"];
 
 /** One invoice (ADR-0171): what is owed and how to pay it, or the paid receipt. Printable. The id in the address is the secret. */
-export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "paypal" | "canceled" | "" }) {
+export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "paypal" | "check" | "canceled" | "" }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const key = ["store-invoice", id];
@@ -23,12 +23,12 @@ export function InvoiceView({ id, returned }: { id: string; returned: "paid" | "
     refetchInterval: (x) => (x.state.data?.status === "paid" || (returned === "paid" && x.state.data?.status === "awaiting_payment") ? 3000 : false),
   });
   const capture = useMutation({
-    mutationFn: () => unwrap(api.POST("/store/orders/{id}/paypal-capture", { params: { path: { id } } })),
+    mutationFn: () => unwrap(api.POST(returned === "check" ? "/store/orders/{id}/check-payment" : "/store/orders/{id}/paypal-capture", { params: { path: { id } } })),
     onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
   const once = useRef(false);
   useEffect(() => {
-    if (returned === "paypal" && !once.current) { once.current = true; capture.mutate(); }
+    if ((returned === "paypal" || returned === "check") && !once.current) { once.current = true; capture.mutate(); }
   }, [returned, capture]);
   const pay = useMutation({
     mutationFn: (method: string) => unwrap(api.POST("/store/orders/{id}/pay", { params: { path: { id } }, body: { method } })),

@@ -264,6 +264,10 @@ func (s *Service) Pay(ctx context.Context, c auth.Client, id string, in PayInput
 		return OrderResult{}, bad("method", "pay by "+strings.Join(inv.Methods, " or "))
 	}
 	name := inv.Lines[0].Description
+	// A payment made already, whose buyer did not come back, settles the invoice before a second page opens.
+	if st, err := s.CheckGateways(ctx, c, id); err == nil && st != AwaitingPayment {
+		return OrderResult{ID: id, Status: st}, nil
+	}
 	if slices.ContainsFunc(inv.Gateways, func(g GatewayOption) bool { return g.ID == in.Method }) {
 		addr, err := s.openGateway(ctx, in.Method, id, inv.Email, name, inv.Currency, inv.DueMinor)
 		if err != nil {
@@ -334,6 +338,9 @@ func (s *Service) cancelInvoice(ctx context.Context, tx *sql.Tx, id, actor strin
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE orders SET status = ?, credit_minor = 0, part_minor = 0 WHERE id = ?`, Cancelled, id); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE billable_items SET order_id = '' WHERE order_id = ?`, id); err != nil { // they wait for the next one
 		return 0, err
 	}
 	if credit > 0 && account != "" {

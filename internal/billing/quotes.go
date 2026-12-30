@@ -186,7 +186,7 @@ func (s *Service) DecideQuote(ctx context.Context, c auth.Client, p *auth.Princi
 		if err != nil {
 			return Quote{}, err
 		}
-		inv, err := s.manualInvoice(ctx, c, p, a.ID, a.Email, a.Username, q.Currency, q.Lines, q.TotalMinor, 7, "store.quote_accept")
+		inv, err := s.manualInvoice(ctx, c, p, a.ID, a.Email, a.Username, q.Currency, q.Lines, q.TotalMinor, 7, "store.quote_accept", nil)
 		if err != nil {
 			_, _ = s.db.W.ExecContext(ctx, `UPDATE quotes SET status = 'sent', decided_at = NULL WHERE id = ?`, id) // let them try again
 			return Quote{}, err

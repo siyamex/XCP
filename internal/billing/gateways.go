@@ -28,8 +28,9 @@ import (
 // it a signed "pay" or "refund" request; it posts back a signed "paid" event. Both are signed like Stripe's events: the header
 // X-XCP-Signature is "t=<unix time>,v1=<hex HMAC-SHA256 of t + "." + body>" with the gateway's secret.
 type Gateway struct {
-	ID           string `json:"id"`   // also the payment method on invoices and payments
-	Name         string `json:"name"` // what the buyer sees
+	ID           string `json:"id"`             // also the payment method on invoices and payments
+	Kind         string `json:"kind,omitempty"` // a built-in provider (ADR-0254): the secret is its API key; "": a bridge
+	Name         string `json:"name"`           // what the buyer sees
 	URL          string `json:"url"`
 	SecretSealed []byte `json:"secret,omitempty"`
 }
@@ -37,6 +38,7 @@ type Gateway struct {
 // GatewayView is a gateway as the admin sees it: never the secret.
 type GatewayView struct {
 	ID        string `json:"id"`
+	Kind      string `json:"kind"`
 	Name      string `json:"name"`
 	URL       string `json:"url"`
 	SecretSet bool   `json:"secret_set"`
@@ -45,6 +47,7 @@ type GatewayView struct {
 // GatewayInput sets one gateway; an empty secret keeps the saved one of the same id.
 type GatewayInput struct {
 	ID     string `json:"id"`
+	Kind   string `json:"kind"`
 	Name   string `json:"name"`
 	URL    string `json:"url"`
 	Secret string `json:"secret"`
@@ -67,7 +70,7 @@ var gatewayIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,19}$`)
 func gatewayViews(gs []Gateway) []GatewayView {
 	out := make([]GatewayView, 0, len(gs))
 	for _, g := range gs {
-		out = append(out, GatewayView{ID: g.ID, Name: g.Name, URL: g.URL, SecretSet: len(g.SecretSealed) > 0})
+		out = append(out, GatewayView{ID: g.ID, Kind: g.Kind, Name: g.Name, URL: g.URL, SecretSet: len(g.SecretSealed) > 0})
 	}
 	return out
 }
@@ -94,20 +97,35 @@ func (s *Service) setGateways(st *stored, in []GatewayInput) error {
 		if g.Name == "" || len(g.Name) > 40 {
 			return bad(f+"name", "1 to 40 characters")
 		}
-		if !gatewayURLOK(g.URL) {
+		b, builtin := builtinGateways[g.Kind]
+		switch {
+		case g.Kind != "" && !builtin:
+			return bad(f+"kind", "mollie, razorpay or empty for a bridge")
+		case builtin:
+			g.URL = ""
+		case !gatewayURLOK(g.URL):
 			return bad(f+"url", "an https:// address (http:// only on this server: localhost or 127.0.0.1)")
 		}
-		sealed := old[g.ID].SecretSealed
+		var sealed []byte
+		if old[g.ID].Kind == g.Kind { // another provider needs its own key
+			sealed = old[g.ID].SecretSealed
+		}
 		if g.Secret != "" {
+			if builtin && (!b.keyOK(g.Secret) || strings.ContainsAny(g.Secret, " \t\r\n")) {
+				return bad(f+"secret", b.keyHint)
+			}
 			if len(g.Secret) < 16 {
 				return bad(f+"secret", "at least 16 characters")
 			}
 			sealed = s.box.Seal([]byte(g.Secret), []byte(gatewayAD))
 		}
+		if len(sealed) == 0 && builtin {
+			return bad(f+"secret", b.keyHint)
+		}
 		if len(sealed) == 0 {
 			return bad(f+"secret", "the shared secret both sides sign with")
 		}
-		out = append(out, Gateway{ID: g.ID, Name: g.Name, URL: g.URL, SecretSealed: sealed})
+		out = append(out, Gateway{ID: g.ID, Kind: g.Kind, Name: g.Name, URL: g.URL, SecretSealed: sealed})
 	}
 	st.Gateways = out
 	return nil
@@ -216,12 +234,28 @@ func (s *Service) openGateway(ctx context.Context, gw, orderID, email, name, cur
 	if err != nil {
 		return "", err
 	}
+	g, key, err := s.gateway(ctx, gw)
+	if err != nil {
+		return "", err
+	}
+	callback := site + "/api/v1/store/gateways/" + gw + "/callback"
+	if g.Kind != "" {
+		addr, err := s.openBuiltin(ctx, g, key, gwOpen{
+			OrderID: orderID, Email: email, Name: name, Currency: cur, Amount: amount, Now: s.now(),
+			Return: s.storeLink(ctx, site, "invoice="+orderID+"&check=1"), Callback: callback + "?invoice=" + orderID,
+		})
+		if err != nil {
+			s.log.Warn("gateway pay", "gateway", gw, "order", orderID, "error", err)
+			return "", apperr.NewConflict("payments_failed", "the payment page could not be opened; pay by another way or try again later")
+		}
+		return addr, nil
+	}
 	var out struct {
 		URL string `json:"url"`
 	}
 	err = s.callGateway(ctx, gw, map[string]any{
 		"action": "pay", "invoice": orderID, "amount_minor": amount, "currency": cur, "email": email, "description": name,
-		"return_url": s.storeLink(ctx, site, "invoice="+orderID), "callback_url": site + "/api/v1/store/gateways/" + gw + "/callback",
+		"return_url": s.storeLink(ctx, site, "invoice="+orderID), "callback_url": callback,
 	}, &out)
 	if err == nil && !strings.HasPrefix(out.URL, "https://") && !strings.HasPrefix(out.URL, "http://") {
 		err = errors.New("no payment page in the answer")
@@ -235,6 +269,19 @@ func (s *Service) openGateway(ctx context.Context, gw, orderID, email, name, cur
 
 // refundGateway asks a gateway to send money back; the key makes a retry the same refund.
 func (s *Service) refundGateway(ctx context.Context, gw, orderID, ref string, amount int64, cur, idem string) (string, error) {
+	g, key, err := s.gateway(ctx, gw)
+	if err != nil {
+		return "", err
+	}
+	if g.Kind != "" {
+		got, err := builtinGateways[g.Kind].refund(ctx, s.gwCaller(g.Kind, key), ref, amount, cur, idem)
+		detail := got
+		if err != nil {
+			detail = err.Error()
+		}
+		s.gwLog(ctx, gw, "out", "refund", orderID, err == nil, detail, "")
+		return got, err
+	}
 	var out struct {
 		Reference string `json:"reference"`
 	}
@@ -261,8 +308,8 @@ func (s *Service) GatewayCallback(ctx context.Context, c auth.Client, gw string,
 		return errSignature
 	}
 	ctx = s.byOrder(ctx, ev.Invoice)
-	_, secret, err := s.gateway(ctx, gw)
-	if err != nil {
+	g, secret, err := s.gateway(ctx, gw)
+	if err != nil || g.Kind != "" { // a built-in gateway is asked, never told
 		return errSignature
 	}
 	if err := VerifySignature(secret, body, sig, s.now()); err != nil {

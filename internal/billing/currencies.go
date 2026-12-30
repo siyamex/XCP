@@ -105,7 +105,7 @@ func (s *Service) inCurrency(ctx context.Context, plan Plan, cur string) (Plan, 
 	if sellerOf(ctx) != "" || !ok1 || !ok2 {
 		return plan, bad("currency", "this store does not sell in that currency")
 	}
-	plan.PriceMinor, plan.SetupMinor, plan.Currency = convert(plan.PriceMinor, from, to), convert(plan.SetupMinor, from, to), cur
+	plan.PriceMinor, plan.SetupMinor, plan.OverMinor, plan.Currency = convert(plan.PriceMinor, from, to), convert(plan.SetupMinor, from, to), convert(plan.OverMinor, from, to), cur
 	cycles := make([]CyclePrice, len(plan.Cycles))
 	for i, c := range plan.Cycles {
 		c.PriceMinor = convert(c.PriceMinor, from, to)

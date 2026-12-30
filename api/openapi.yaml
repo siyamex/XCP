@@ -2749,6 +2749,18 @@ paths:
         "200": { description: The order's status now., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /store/orders/{id}/check-payment:
+    post:
+      tags: [server]
+      summary: Ask the payment provider how an invoice's payment ended (public)
+      description: "ADR-0254. The store page calls it when the customer comes back from a built-in gateway (Mollie, Razorpay). XCP asks the provider and marks the invoice paid when it was. Calling it again changes nothing."
+      operationId: storeCheckPayment
+      security: []
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The order's status now., content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /billing/orders/{id}/cancel:
     post:
       tags: [server]
@@ -2974,6 +2986,68 @@ paths:
       parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
       responses:
         "204": { description: Removed. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/items:
+    get:
+      tags: [server]
+      summary: What waits to be billed to an account, then what was (admin, or the reseller whose store bills it)
+      description: "ADR-0255. order_id is empty while it waits, the invoice's id once billed, or waived when it was taken away."
+      operationId: listBillableItems
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: The items., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/BillableItem" } } } } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [server]
+      summary: Put something on an account's next invoice
+      description: "ADR-0255. A monthly customer's renewal takes it when it is in the same currency; for others an invoice is made when the month is over, or now with /items/invoice."
+      operationId: addBillableItem
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [description, amount_minor, currency]
+              properties:
+                description: { type: string, maxLength: 200 }
+                amount_minor: { type: integer, format: int64, minimum: 1 }
+                currency: { type: string }
+      responses:
+        "201": { description: The item., content: { application/json: { schema: { $ref: "#/components/schemas/BillableItem" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/accounts/{id}/items/invoice:
+    post:
+      tags: [server]
+      summary: Make an invoice of an account's waiting items now, due in 7 days
+      description: "ADR-0255. At most 40 items, in one currency; the others stay waiting."
+      operationId: invoiceBillableItems
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "201": { description: The invoice., content: { application/json: { schema: { $ref: "#/components/schemas/StoreInvoice" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /billing/items/{id}:
+    delete:
+      tags: [server]
+      summary: Take away an item that is not billed yet
+      operationId: deleteBillableItem
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Taken away. }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /billing/invoices:
@@ -12531,8 +12605,9 @@ components:
         payload: { type: object, additionalProperties: true, description: "What was sent: id, event, created_at, account (id, username, domain, email, status, package_id, owner_id) and data" }
     StorePlan:
       type: object
-      required: [package_id, name, price_minor, currency, for_sale, blurb, cycle, limits, category, setup_minor, hidden, trial_days, stock, once_per_customer, approval, fields]
+      required: [package_id, name, price_minor, currency, for_sale, blurb, cycle, limits, category, setup_minor, hidden, trial_days, stock, once_per_customer, approval, fields, over_minor]
       properties:
+        over_minor: { type: integer, format: int64, description: "ADR-0255. Each started GB of traffic over the monthly limit costs this; 0: not charged." }
         package_id: { type: string }
         name: { type: string }
         price_minor: { type: integer, format: int64, description: "Whole minor units (cents)." }
@@ -12955,10 +13030,22 @@ components:
         tax_id: { type: string, maxLength: 60 }
         tax_name: { type: string, maxLength: 20, description: "VAT, GST, ... Required when the rate is above 0." }
         tax_bp: { type: integer, minimum: 0, maximum: 10000, description: "The rate in basis points (2000 = 20%). Prices already include it." }
+    BillableItem:
+      type: object
+      required: [id, account_id, description, amount_minor, currency, order_id, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        description: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        order_id: { type: string }
+        created_at: { type: string, format: date-time }
     MyBilling:
       type: object
-      required: [receipts, invoices, credit, store]
+      required: [receipts, invoices, credit, store, pending]
       properties:
+        pending: { type: array, items: { $ref: "#/components/schemas/BillableItem" }, description: "ADR-0255. What goes on the next invoice." }
         store: { type: string, description: "The username of the reseller whose store bills the account (ADR-0182), or empty for the admins' store: pass it as seller to /store/plans." }
         subscription: { $ref: "#/components/schemas/StoreSubscription" }
         invoices: { type: array, items: { $ref: "#/components/schemas/StoreInvoice" }, description: "Unpaid, the oldest first." }
@@ -13086,8 +13173,8 @@ components:
           description: "ADR-0210. The store's own payment gateways."
           items:
             type: object
-            required: [id, name, url, secret_set]
-            properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret_set: { type: boolean } }
+            required: [id, kind, name, url, secret_set]
+            properties: { id: { type: string }, kind: { type: string }, name: { type: string }, url: { type: string }, secret_set: { type: boolean } }
         templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. The store's own text per email kind." }
         fraud: { $ref: "#/components/schemas/StoreFraud" }
         privacy: { $ref: "#/components/schemas/StorePrivacy" }
@@ -13353,7 +13440,7 @@ components:
             type: object
             additionalProperties: false
             required: [id, name, url]
-            properties: { id: { type: string }, name: { type: string }, url: { type: string }, secret: { type: string } }
+            properties: { id: { type: string }, kind: { type: string, enum: ["", mollie, razorpay], description: "ADR-0254. A built-in provider, whose API key is the secret; empty: a bridge at url." }, name: { type: string }, url: { type: string }, secret: { type: string } }
         fraud: { $ref: "#/components/schemas/StoreFraud" }
         privacy: { $ref: "#/components/schemas/StorePrivacy" }
         templates: { type: object, additionalProperties: { $ref: "#/components/schemas/MailTemplate" }, description: "ADR-0214. Replaces the store's own texts; left out keeps them. A kind with an empty subject and body is the built-in text again." }
@@ -13387,6 +13474,7 @@ components:
       additionalProperties: false
       required: [price_minor, currency, for_sale]
       properties:
+        over_minor: { type: integer, format: int64, minimum: 0, description: "ADR-0255. The price of each started GB of traffic over the package's monthly limit; 0 does not charge it. Counts from the next whole month." }
         price_minor: { type: integer, format: int64 }
         currency: { type: string }
         for_sale: { type: boolean }

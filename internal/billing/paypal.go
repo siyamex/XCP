@@ -291,7 +291,8 @@ func (s *Service) paypalSweepJob(ctx context.Context, _ *jobs.Job, r jobs.Report
 			captured++
 		}
 	}
-	return map[string]int{"checked": len(list), "captured": captured}, nil
+	checked, paid, err := s.sweepGateways(ctx) // the built-in gateways' open payments (ADR-0254)
+	return map[string]int{"checked": len(list) + checked, "captured": captured + paid}, err
 }
 
 // refundPayPal gives amount back to the buyer's PayPal; idem keeps a retried request from refunding twice. It returns PayPal's refund id.

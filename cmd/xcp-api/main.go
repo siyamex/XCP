@@ -62,6 +62,7 @@ import (
 	"github.com/siyamex/XCP/internal/nodes"
 	"github.com/siyamex/XCP/internal/nodetraffic"
 	"github.com/siyamex/XCP/internal/phpversions"
+	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/plugins"
 	"github.com/siyamex/XCP/internal/prefs"
 	"github.com/siyamex/XCP/internal/rediscache"
@@ -334,6 +335,10 @@ func serve(args []string) error {
 	storefront := billing.NewService(a.DB, a.Audit, queue, a.Box, accts, os.Getenv("XCP_STRIPE_API"), a.Log)
 	storefront.UsePayPalAPI(os.Getenv("XCP_PAYPAL_API")) // tests and staging; empty for PayPal's own
 	storefront.UseEvents(whs.EmitOwner)
+	storefront.UseLimits(func(ctx context.Context, packageID, accountID string) (plans.Limits, error) {
+		l, _, err := a.Plans.EntitlementsOf(ctx, packageID, accountID)
+		return l, err
+	})
 	als.Store = storefront.AlertCounts
 	nodeTraffic := nodetraffic.New(a.DB, agent, a.Log)
 	nodeTraffic.Brute = &logd.Brute{DB: a.DB, Queue: queue, Audit: a.Audit, Log: a.Log} // failed logins on the nodes ban too (ADR-0166)

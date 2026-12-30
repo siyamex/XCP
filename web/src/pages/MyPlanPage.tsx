@@ -41,7 +41,7 @@ export function MyPlanPage() {
   });
   if (q.isPending) return <Spinner />;
   if (!q.data) return <ErrorAlert error={q.error} />;
-  const { subscription: s, receipts, invoices, credit } = q.data;
+  const { subscription: s, receipts, invoices, credit, pending } = q.data;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("myPlan.title")}</h1>
@@ -50,6 +50,12 @@ export function MyPlanPage() {
       <Tabs tabs={[
         { id: "plan", label: t("tabs.myPlan"), content: <>
       {invoices.length > 0 && <OpenInvoices invoices={invoices} credit={credit} />}
+      {pending.length > 0 && (
+        <Card className="space-y-2">
+          <CardTitle>{t("items.pending")}</CardTitle>
+          <ul className="text-sm">{pending.map((x) => <li key={x.id} className="flex justify-between gap-3"><span>{x.description}</span><span>{money(x.amount_minor, x.currency)}</span></li>)}</ul>
+        </Card>
+      )}
       <MyQuotesCard />
       <Card className="flex flex-wrap items-center gap-3">
         <div className="min-w-60 flex-1">

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -102,6 +103,16 @@ func (s *Server) storeOrderStatus(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+// storeCheckPayment is a buyer coming back from a built-in gateway (ADR-0254).
+func (s *Server) storeCheckPayment(w http.ResponseWriter, r *http.Request) error {
+	st, err := s.Billing.CheckGateways(r.Context(), client(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": st})
+	return nil
+}
+
 // storeWebhook reads the raw body: the signature is over exactly these bytes.
 func (s *Server) storeWebhook(w http.ResponseWriter, r *http.Request) error {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
@@ -121,6 +132,13 @@ func (s *Server) storeWebhook(w http.ResponseWriter, r *http.Request) error {
 
 // storeGatewayCallback is a payment gateway's signed event (ADR-0210); the invoice in it picks the store.
 func (s *Server) storeGatewayCallback(w http.ResponseWriter, r *http.Request) error {
+	if id := r.URL.Query().Get("invoice"); id != "" { // a built-in gateway (ADR-0254): the message is only a hint to ask it
+		if _, err := s.Billing.CheckGateways(r.Context(), client(r), id); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err // the provider sends it again
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil {
 		return err
@@ -812,6 +830,47 @@ func (s *Server) createInvoice(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	v, err := s.Billing.CreateInvoice(r.Context(), client(r), principal(r), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, v)
+	return nil
+}
+
+// Billable items (ADR-0255).
+
+func (s *Server) listBillableItems(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.Items(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": v})
+	return nil
+}
+
+func (s *Server) addBillableItem(w http.ResponseWriter, r *http.Request) error {
+	var in billing.ItemInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	v, err := s.Billing.AddItem(r.Context(), client(r), principal(r), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, v)
+	return nil
+}
+
+func (s *Server) deleteBillableItem(w http.ResponseWriter, r *http.Request) error {
+	if err := s.Billing.DeleteItem(r.Context(), client(r), principal(r), r.PathValue("id")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) invoiceBillableItems(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.Billing.InvoiceItems(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {
 		return err
 	}

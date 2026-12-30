@@ -22,6 +22,7 @@ import (
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/ids"
 	"github.com/siyamex/XCP/internal/jobs"
+	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
@@ -72,10 +73,12 @@ type Service struct {
 	lim       *auth.Limiter                                                               // per client address: every order or renewal request counts
 	rdap      *rdap
 	now       func() time.Time
-	event     func(ctx context.Context, sellerID, ev string, data map[string]any) // nil: no webhooks (ADR-0190)
+	limits    func(ctx context.Context, packageID, accountID string) (plans.Limits, error) // nil: traffic is not charged (ADR-0255)
+	event     func(ctx context.Context, sellerID, ev string, data map[string]any)          // nil: no webhooks (ADR-0190)
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
 	registrarAPI string
+	gatewayBase  string // the built-in gateways' (tests)
 	ratesAPI     string // the ECB's rates (tests)
 	viesAPI      string // VIES's address (tests)
 	vies         viesCache
@@ -246,11 +249,12 @@ type Plan struct {
 	OncePerCustomer bool    `json:"once_per_customer"` // one order per email address
 	Approval        bool    `json:"approval"`          // a person approves each paid order before it is set up
 	Fields          []Field `json:"fields"`            // questions asked with the order
+	OverMinor       int64   `json:"over_minor"`        // each started GB of traffic over the monthly limit; 0: not charged (ADR-0255)
 }
 
 func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string) ([]Plan, error) {
 	q := `SELECT p.id, p.name, p.limits, COALESCE(s.price_minor, 0), COALESCE(s.currency, 'usd'), COALESCE(s.for_sale, 0), COALESCE(s.blurb, ''), COALESCE(s.cycle, 'once'),
-		COALESCE(s.category, ''), COALESCE(s.setup_minor, 0), COALESCE(s.hidden, 0), COALESCE(s.trial_days, 0), COALESCE(s.stock, -1), COALESCE(s.once_per_customer, 0), COALESCE(s.approval, 0), COALESCE(s.fields, '[]')
+		COALESCE(s.category, ''), COALESCE(s.setup_minor, 0), COALESCE(s.hidden, 0), COALESCE(s.trial_days, 0), COALESCE(s.stock, -1), COALESCE(s.once_per_customer, 0), COALESCE(s.approval, 0), COALESCE(s.fields, '[]'), COALESCE(s.over_minor, 0)
 		FROM packages p LEFT JOIN store_prices s ON s.package_id = p.id
 		WHERE COALESCE(p.owner_id, '') = ? AND (? = '' OR p.id = ?) AND (? = 0 OR s.for_sale = 1) ORDER BY p.name`
 	sale := 0
@@ -267,7 +271,7 @@ func (s *Service) plans(ctx context.Context, onlyForSale bool, packageID string)
 		var p Plan
 		var lim, fields string
 		if err := rows.Scan(&p.PackageID, &p.Name, &lim, &p.PriceMinor, &p.Currency, &p.ForSale, &p.Blurb, &p.Cycle,
-			&p.Category, &p.SetupMinor, &p.Hidden, &p.TrialDays, &p.Stock, &p.OncePerCustomer, &p.Approval, &fields); err != nil {
+			&p.Category, &p.SetupMinor, &p.Hidden, &p.TrialDays, &p.Stock, &p.OncePerCustomer, &p.Approval, &fields, &p.OverMinor); err != nil {
 			return nil, err
 		}
 		p.Fields = []Field{}
@@ -337,6 +341,7 @@ type PriceInput struct {
 	OncePerCustomer *bool    `json:"once_per_customer,omitempty"`
 	Approval        *bool    `json:"approval,omitempty"`
 	Fields          *[]Field `json:"fields,omitempty"`
+	OverMinor       *int64   `json:"over_minor,omitempty"` // ADR-0255
 }
 
 // SetPrice puts one of the store's own packages on sale, or takes it off.
@@ -385,6 +390,14 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 			return Plan{}, bad("setup_minor", "a setup fee between 0 and 1000000.00")
 		}
 	}
+	if in.OverMinor != nil {
+		if cur0.OverMinor = *in.OverMinor; cur0.OverMinor < 0 || cur0.OverMinor > 100_000_000 {
+			return Plan{}, bad("over_minor", "a price between 0 and 1000000.00")
+		}
+	}
+	if cur0.OverMinor > 0 && in.Cycle == "once" {
+		return Plan{}, bad("over_minor", "charging traffic needs a renewing cycle")
+	}
 	if in.TrialDays != nil {
 		if cur0.TrialDays = *in.TrialDays; cur0.TrialDays < 0 || cur0.TrialDays > MaxTrialDays {
 			return Plan{}, bad("trial_days", "0 to 90 days")
@@ -420,6 +433,11 @@ func (s *Service) SetPrice(ctx context.Context, c auth.Client, p *auth.Principal
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE store_prices SET category = ?, setup_minor = ?, hidden = ?, trial_days = ?, stock = ?, once_per_customer = ?, approval = ?, fields = ? WHERE package_id = ?`,
 			cur0.Category, cur0.SetupMinor, cur0.Hidden, cur0.TrialDays, cur0.Stock, cur0.OncePerCustomer, cur0.Approval, string(fieldsJSON), packageID); err != nil {
+			return err
+		}
+		// A new or higher price counts from now on, so never for a month that began without it.
+		if _, err := tx.ExecContext(ctx, `UPDATE store_prices SET over_since = CASE WHEN ?1 = 0 THEN '' WHEN ?1 <= over_minor THEN over_since ELSE ?2 END, over_minor = ?1 WHERE package_id = ?3`,
+			cur0.OverMinor, store.FormatTime(s.now()), packageID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM store_cycles WHERE package_id = ?`, packageID); err != nil {
