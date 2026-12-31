@@ -44,7 +44,7 @@ const (
 
 // RegistrarConf is the saved registrar, its API key sealed.
 type RegistrarConf struct {
-	Kind        string   `json:"kind"`                  // namecheap or bridge
+	Kind        string   `json:"kind"`                  // namecheap, one of registrarKinds, or bridge
 	URL         string   `json:"url,omitempty"`         // bridge: its address; KeySealed is its secret
 	Nameservers []string `json:"nameservers,omitempty"` // given to each new domain; none: the registrar's own
 	APIUser     string   `json:"api_user"`
@@ -85,7 +85,7 @@ func (s *Service) setRegistrar(st *stored, in RegistrarInput) error {
 	if err != nil {
 		return err
 	}
-	switch strings.TrimSpace(in.Kind) {
+	switch in.Kind = strings.TrimSpace(in.Kind); in.Kind {
 	case "":
 		st.Registrar = nil
 		return nil
@@ -93,7 +93,10 @@ func (s *Service) setRegistrar(st *stored, in RegistrarInput) error {
 	case "bridge":
 		return s.setRegistrarBridge(st, in, ns)
 	default:
-		return bad("registrar", "the registrar is namecheap, a bridge, or none")
+		if _, ok := registrarKinds[in.Kind]; ok {
+			return s.setRegistrarAPI(st, in, ns)
+		}
+		return bad("registrar", "the registrar is namecheap, namecom, openprovider, porkbun, spaceship, bridge, or none")
 	}
 	rc := RegistrarConf{Kind: "namecheap", Nameservers: ns, APIUser: strings.TrimSpace(in.APIUser), Username: strings.TrimSpace(in.Username), ClientIP: strings.TrimSpace(in.ClientIP), Sandbox: in.Sandbox}
 	if rc.Username == "" {
@@ -140,6 +143,16 @@ func (s *Service) registrar(ctx context.Context) (Registrar, string, error) {
 	}
 	if st.Registrar.Kind == "bridge" {
 		return &bridgeRegistrar{s: s, url: st.Registrar.URL, secret: string(key)}, "bridge", nil
+	}
+	if k, ok := registrarKinds[st.Registrar.Kind]; ok {
+		a := restAPI{title: k.title, base: k.live, hc: s.hc}
+		if st.Registrar.Sandbox {
+			a.base = k.sandbox
+		}
+		if s.registrarAPI != "" {
+			a.base = s.registrarAPI
+		}
+		return k.client(a, st.Registrar.APIUser, string(key)), st.Registrar.Kind, nil
 	}
 	base := NamecheapLive
 	if st.Registrar.Sandbox {

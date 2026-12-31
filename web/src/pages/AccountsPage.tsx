@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { api, setCsrfToken, unwrap } from "../api/client";
+import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
+import { useAccountPointing } from "../components/PointDomain";
 import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { ClientBilling, LoginAs, QuickActions } from "./AccountActions";
 import { ZoneList } from "./DnsPage";
 import { DomainsPanel, domainAnchors } from "./DomainsPage";
 import { usePackages } from "./PackagesPage";
@@ -19,6 +21,7 @@ import { BulkAccountsBar } from "./BulkAccountsBar";
 import { UsageHistoryCard } from "./UsageHistoryCard";
 import { AccountIncludeCard } from "./CustomDirectives";
 import { fmtDate, fmtDateTime } from "../lib/format";
+import { cleanDomain, generatePassword, suggestUsername } from "../lib/hosting";
 
 type Account = components["schemas"]["Account"];
 type Status = Account["status"];
@@ -44,6 +47,7 @@ export function AccountsPage() {
   const role = useMe().data?.role;
   const isAdmin = role === "admin";
   const canPick = isAdmin || role === "reseller";
+  const [openId, setOpenId] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const list = useQuery({
@@ -78,25 +82,34 @@ export function AccountsPage() {
                 <th className="w-8 px-4 py-3">
                   <input type="checkbox" aria-label={t("accounts.move.all")} checked={!!list.data?.items.length && list.data.items.every((a) => picked.has(a.id))}
                     onChange={(e) => setPicked(e.target.checked ? new Set(list.data?.items.map((a) => a.id)) : new Set())} />
-                </th>)}{["accounts.username", "accounts.domain", "accounts.package", "accounts.status", "accounts.created"].map((k) => (
-                <th key={k} className="px-4 py-3 font-medium">{t(k)}</th>))}</tr>
+                </th>)}{["accounts.domainColumn", "accounts.package", "accounts.status", "accounts.created", ""].map((k) => (
+                <th key={k} className="px-4 py-3 font-medium">{k && t(k)}</th>))}</tr>
             </thead>
             <tbody>
               {list.data?.items.map((a) => (
-                <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
+                <Fragment key={a.id}>
+                <tr className="border-t border-slate-100 align-top dark:border-slate-800">
                   {canPick && <td className="px-4 py-3"><input type="checkbox" aria-label={a.username} checked={picked.has(a.id)} onChange={() => toggle(a.id)} /></td>}
                   <td className="px-4 py-3">
-                    <Link to="/accounts/$accountId" params={{ accountId: a.id }} className="font-medium text-brand hover:underline">{a.username}</Link>
+                    <Link to="/accounts/$accountId" params={{ accountId: a.id }} className="font-medium text-brand hover:underline">{a.primary_domain}</Link>
+                    <span className="ml-2 text-xs text-slate-500">{a.username}</span>
                     {a.tags?.map((g) => (
                       <button key={g} type="button" onClick={() => setTag(g)}
                         className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300">{g}</button>
                     ))}
                   </td>
-                  <td className="px-4 py-3">{a.primary_domain}</td>
                   <td className="px-4 py-3">{a.package_name}</td>
                   <td className="px-4 py-3"><StatusBadge status={a.status} />{a.demo && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t("accounts.demoBadge")}</span>}</td>
                   <td className="px-4 py-3">{fmtDate(a.created_at)}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    {canPick && (a.status === "active" || a.status === "suspended") && <>
+                      {a.status === "active" && <LoginAs account={a} />}{" "}
+                      <Button variant="ghost" aria-expanded={openId === a.id} onClick={() => setOpenId(openId === a.id ? "" : a.id)}>{t(openId === a.id ? "accounts.closeRow" : "accounts.manageRow")}</Button>
+                    </>}
+                  </td>
                 </tr>
+                {openId === a.id && <tr><td colSpan={canPick ? 6 : 5} className="bg-slate-50 px-4 py-4 dark:bg-slate-900/40"><QuickActions account={a} /></td></tr>}
+                </Fragment>
               ))}
               {list.data?.items.length === 0 && (
                 <tr><td colSpan={canPick ? 6 : 5} className="px-4 py-6 text-center text-slate-500">{t("accounts.empty")}</td></tr>
@@ -170,89 +183,104 @@ function PHPSelect({ id, value, onChange }: { id: string; value: string; onChang
   );
 }
 
-function generatePassword() {
-  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const out: string[] = [];
-  const buf = new Uint8Array(64);
-  while (out.length < 20) {
-    crypto.getRandomValues(buf);
-    for (const b of buf) if (b < 224 && out.length < 20) out.push(chars[b % chars.length]!); // 224 = 4 * 56: no bias
-  }
-  return out.join("");
-}
-
 export function AccountCreatePage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const packages = usePackages();
-  const [form, setForm] = useState({ username: "", domain: "", package_id: "", email: "", password: "", php_version: "", node_id: "" });
+  const [form, setForm] = useState({ domain: "", package_id: "", email: "", php_version: "", node_id: "" });
+  const [username, setUsername] = useState<string>(); // undefined: the one suggested from the domain
+  const [password, setPassword] = useState(generatePassword);
   const isAdmin = useMe().data?.role === "admin";
   const nodes = useQuery({ queryKey: ["nodes"], queryFn: () => unwrap(api.GET("/server/nodes")), retry: false, enabled: isAdmin }); // only an admin gets the list
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-  useEffect(() => {
-    if (!form.package_id && packages.data?.items[0]) setForm((f) => ({ ...f, package_id: packages.data!.items[0]!.id }));
-  }, [packages.data, form.package_id]);
-
+  const name = username ?? suggestUsername(form.domain);
+  const pkg = form.package_id || (packages.data?.items[0]?.id ?? "");
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/accounts", { body: { ...form, email: form.email || undefined, node_id: form.node_id || undefined } })),
-    onSuccess: async (a) => {
-      await qc.invalidateQueries({ queryKey: ["accounts"] });
-      await navigate({ to: "/accounts/$accountId", params: { accountId: a.id }, search: { job: a.job_id } as never });
-    },
+    mutationFn: () => unwrap(api.POST("/accounts", { body: { ...form, domain: cleanDomain(form.domain), package_id: pkg, username: name, password, email: form.email || undefined, node_id: form.node_id || undefined } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["accounts"] }),
   });
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    create.mutate();
-  }
-
+  if (create.data) return <AccountMade account={create.data} password={password} onAnother={() => { create.reset(); setForm({ ...form, domain: "", email: "" }); setUsername(undefined); setPassword(generatePassword()); }} />;
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); create.mutate(); }} className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{t("accounts.new")}</h1>
         <Link to="/accounts"><Button type="button" variant="secondary">{t("common.back")}</Button></Link>
       </div>
       <ErrorAlert error={create.error} />
+      {packages.data?.items.length === 0 && <Alert>{t("accounts.noPackage")} <Link to="/packages/$packageId" params={{ packageId: "new" }} className="font-medium underline">{t("packages.new")}</Link></Alert>}
       <Card className="grid gap-4 md:grid-cols-2">
-        <Field id="username" label={t("accounts.username")}>
-          <Input id="username" required maxLength={16} pattern="[a-z][a-z0-9]{0,15}" autoComplete="off" value={form.username} onChange={set("username")} />
-          <p className="text-xs text-slate-500">{t("accounts.usernameHint")}</p>
-        </Field>
         <Field id="domain" label={t("accounts.domain")}>
-          <Input id="domain" required placeholder="example.com" value={form.domain} onChange={set("domain")} />
+          <Input id="domain" required autoFocus autoCapitalize="none" spellCheck={false} placeholder="example.com" value={form.domain} onChange={set("domain")} />
+          <p className="text-xs text-slate-500">{t("accounts.domainHint")}</p>
         </Field>
         <Field id="package" label={t("accounts.package")}>
-          <select id="package" required value={form.package_id} onChange={set("package_id")}
+          <select id="package" required value={pkg} onChange={set("package_id")}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
             {packages.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
+        <Field id="username" label={t("accounts.username")}>
+          <Input id="username" required maxLength={16} pattern="[a-z][a-z0-9]{0,15}" autoComplete="off" value={name} onChange={(e) => setUsername(e.target.value)} />
+          <p className="text-xs text-slate-500">{t("accounts.usernameHint")}</p>
+        </Field>
+        <Field id="password" label={t("accounts.password")}>
+          <div className="flex gap-2">
+            <Input id="password" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Button type="button" variant="secondary" onClick={() => setPassword(generatePassword())}>{t("accounts.generate")}</Button>
+          </div>
+        </Field>
         <Field id="email" label={t("accounts.email")}>
           <Input id="email" type="email" value={form.email} onChange={set("email")} />
         </Field>
-        <Field id="php" label={t("accounts.phpVersion")}>
-          <PHPSelect id="php" value={form.php_version} onChange={(v) => setForm({ ...form, php_version: v })} />
-        </Field>
-        {nodes.data && nodes.data.items.length > 0 && (
-          <Field id="node" label={t("accounts.node")}>
-            <select id="node" value={form.node_id} onChange={set("node_id")}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-              <option value="">{t("accounts.nodeThis")}</option>
-              {nodes.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
-            </select>
-            <p className="text-xs text-slate-500">{t("accounts.nodeHint")}</p>
-          </Field>
-        )}
-        <Field id="password" label={t("accounts.password")}>
-          <div className="flex gap-2">
-            <Input id="password" required minLength={10} autoComplete="new-password" value={form.password} onChange={set("password")} />
-            <Button type="button" variant="secondary" onClick={() => setForm({ ...form, password: generatePassword() })}>{t("accounts.generate")}</Button>
-          </div>
-        </Field>
       </Card>
-      <Button type="submit" disabled={create.isPending}>{t("accounts.new")}</Button>
+      <details className="rounded-2xl border border-slate-200 px-5 py-4 dark:border-slate-800">
+        <summary className="cursor-pointer text-sm font-medium">{t("common.moreOptions")}</summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Field id="php" label={t("accounts.phpVersion")}>
+            <PHPSelect id="php" value={form.php_version} onChange={(v) => setForm({ ...form, php_version: v })} />
+          </Field>
+          {nodes.data && nodes.data.items.length > 0 && (
+            <Field id="node" label={t("accounts.node")}>
+              <select id="node" value={form.node_id} onChange={set("node_id")}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+                <option value="">{t("accounts.nodeThis")}</option>
+                {nodes.data.items.map((n) => <option key={n.id} value={n.id} disabled={n.status !== "online"}>{n.name}{n.status !== "online" ? ` (${t(`nodes.status.${n.status}`)})` : ""}</option>)}
+              </select>
+              <p className="text-xs text-slate-500">{t("accounts.nodeHint")}</p>
+            </Field>
+          )}
+        </div>
+      </details>
+      <Button type="submit" disabled={create.isPending || !pkg}>{t("accounts.createGo")}</Button>
     </form>
+  );
+}
+
+/** The new account's sign-in details, to hand to the client: the password is not shown again. */
+function AccountMade({ account: a, password, onAnother }: { account: Account; password: string; onAnother: () => void }) {
+  const { t } = useTranslation();
+  const [ready, setReady] = useState(!a.job_id);
+  const [copied, setCopied] = useState(false);
+  const pointing = useAccountPointing(ready ? a.id : undefined, a.primary_domain);
+  const rows: [string, string][] = [["accounts.made.address", window.location.origin], ["accounts.username", a.username], ["accounts.made.password", password], ["accounts.domain", a.primary_domain]];
+  if (pointing?.nameservers.length) rows.push(["accounts.made.nameservers", pointing.nameservers.join(", ")]);
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">{t("accounts.made.title", { domain: a.primary_domain })}</h1>
+      <JobNotice jobId={a.job_id} onDone={() => setReady(true)} />
+      <Card className="max-w-2xl space-y-4">
+        <p className="text-sm text-slate-500">{t("accounts.made.help")}</p>
+        <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-6">
+          {rows.map(([k, v]) => <Fragment key={k}><dt className="text-slate-500">{t(k)}</dt><dd className="select-all break-all font-mono">{v}</dd></Fragment>)}
+        </dl>
+        <Button type="button" variant="secondary" onClick={() => void navigator.clipboard.writeText(rows.map(([k, v]) => `${t(k)}: ${v}`).join("\n")).then(() => setCopied(true))}>{t(copied ? "accounts.made.copied" : "accounts.made.copy")}</Button>
+      </Card>
+      <div className="flex flex-wrap gap-2">
+        <Link to="/accounts/$accountId" params={{ accountId: a.id }}><Button>{t("accounts.made.open")}</Button></Link>
+        <Button variant="secondary" onClick={onAnother}>{t("accounts.made.another")}</Button>
+      </div>
+    </div>
   );
 }
 
@@ -263,7 +291,9 @@ export function AccountDetailPage() {
   const { accountId = "" } = useParams({ strict: false }) as { accountId?: string };
   const initialJob = new URLSearchParams(window.location.search).get("job") ?? undefined;
   const [jobId, setJobId] = useState<string | undefined>(initialJob);
-  const isAdminHere = useMe().data?.role === "admin";
+  const me = useMe().data;
+  const isAdminHere = me?.role === "admin";
+  const staff = me?.staff_areas; // a staff login sees billing only with that area
   const account = useQuery({
     queryKey: ["accounts", accountId],
     queryFn: () => unwrap(api.GET("/accounts/{id}", { params: { path: { id: accountId } } })),
@@ -321,8 +351,11 @@ export function AccountDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="flex items-center gap-3 text-2xl font-bold">{a.username} <StatusBadge status={a.status} /></h1>
-        <Link to="/accounts"><Button variant="secondary">{t("common.back")}</Button></Link>
+        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold">{a.primary_domain} <span className="text-base font-normal text-slate-500">{a.username}</span> <StatusBadge status={a.status} /></h1>
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <LoginAs account={a} />
+          <Link to="/accounts"><Button variant="secondary">{t("common.back")}</Button></Link>
+        </div>
       </div>
       <JobNotice jobId={jobId} onDone={refresh} />
       <ErrorAlert error={error} />
@@ -340,11 +373,11 @@ export function AccountDetailPage() {
         </dl>
       </Card>
           <UsageHistoryCard accountId={a.id} />
-          {a.status === "active" && <Impersonate id={a.id} username={a.username} />}
           <NoteCard id={a.id} onSaved={refresh} />
         </> },
         live && { id: "websites", label: t("tabs.websites"), cards: domainAnchors, content: <DomainsPanel accountId={a.id} readOnly={!isAdminHere} /> },
         live && isAdminHere && { id: "dns", label: t("tabs.dnsSsl"), content: <><ZoneList accountId={a.id} /><AccountSSL accountId={a.id} /><AccountIncludeCard accountId={a.id} /></> },
+        live && (!staff || staff.includes("billing")) && { id: "billing", label: t("tabs.clientBilling"), content: <ClientBilling accountId={a.id} /> },
         { id: "manage", label: t("tabs.planLogin"), content: <>
       <Card>
         <CardTitle>{t("accounts.change")}</CardTitle>
@@ -487,7 +520,6 @@ export function AccountDetailPage() {
   );
 }
 
-/** Sign in as the account's user, after confirming the password (RSL-ACC-05). */
 /** Hold or release the account's outgoing mail (ADM-MAIL-04). */
 function MailHoldCard({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -596,36 +628,6 @@ function SignInCard({ id }: { id: string }) {
         <Button variant="secondary" disabled={reset.isPending || !s || (!s.totp && s.passkeys === 0)}
           onClick={() => { if (window.confirm(t("accounts.mfaResetConfirm"))) reset.mutate(); }}>{t("accounts.resetMfa")}</Button>
       </div>
-    </Card>
-  );
-}
-
-function Impersonate({ id, username }: { id: string; username: string }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const [password, setPassword] = useState("");
-  const enter = useMutation({
-    mutationFn: async () => {
-      await unwrap(api.POST("/me/reauth", { body: { password } }));
-      return unwrap(api.POST("/accounts/{id}/impersonate", { params: { path: { id } } }));
-    },
-    onSuccess: (r) => {
-      setCsrfToken(r.csrf_token);
-      qc.clear();
-      window.location.assign("/");
-    },
-  });
-  return (
-    <Card>
-      <CardTitle>{t("accounts.impersonate")}</CardTitle>
-      <p className="mb-3 text-sm">{t("accounts.impersonateHelp", { name: username })}</p>
-      <form onSubmit={(e) => { e.preventDefault(); enter.mutate(); }} className="flex max-w-xl flex-wrap items-end gap-2">
-        <Field id="imp-pw" label={t("accounts.yourPassword")}>
-          <Input id="imp-pw" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        <Button type="submit" variant="secondary" disabled={enter.isPending}>{t("accounts.impersonateGo")}</Button>
-      </form>
-      {enter.isError && <ErrorAlert error={enter.error} />}
     </Card>
   );
 }

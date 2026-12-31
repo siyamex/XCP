@@ -33,14 +33,13 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const [tr, setTR] = useState<{ name: string; url: string; tlds: string[]; secret: string }[]>();
   const [cf, setCF] = useState<{ id: string; label: string }[]>();
   const [cu, setCU] = useState<{ base: string; sync: boolean; rates: { code: string; rate: string }[] }>();
-  const [rg, setRG] = useState<{ kind: string; url: string; nameservers: string[]; api_user: string; username: string; client_ip: string; api_key: string; sandbox: boolean }>();
   const save = useMutation({
     mutationFn: () => {
       const s = q.data!;
-      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, registrar: rg, tld_registrars: tr, affiliates: af, customer_fields: cf,
+      return unwrap(api.PUT("/billing/settings", { body: { site_url: s.site_url, seller: s.seller, page: s.page, tax: tax ?? s.tax, invoicing: inv ?? s.invoicing, paypal: pp, gateways: gw, tld_registrars: tr, affiliates: af, customer_fields: cf,
         currencies: cu && { base: cu.base, sync: cu.sync, rates: cu.rates.map((x) => ({ code: x.code, rate_micro: Math.round((parseFloat(x.rate) || 0) * 1e6) })) } } }));
     },
-    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setRG(undefined); setTR(undefined); setAF(undefined); setCU(undefined); setCF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
+    onSuccess: () => { setTax(undefined); setInv(undefined); setPP(undefined); setGW(undefined); setTR(undefined); setAF(undefined); setCU(undefined); setCF(undefined); void qc.invalidateQueries({ queryKey: ["billing-settings"] }); },
   });
   if (!q.data) return q.isPending ? <Spinner /> : <ErrorAlert error={q.error} />;
   const s = q.data;
@@ -50,7 +49,6 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
   const gws = gw ?? (s.gateways ?? []).map((x) => ({ id: x.id, kind: x.kind as "" | "mollie" | "razorpay", name: x.name, url: x.url, secret: "" }));
   const setGate = (i: number, x: Partial<(typeof gws)[number]>) => setGW(gws.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const fa = af ?? s.affiliates ?? { percent_bp: 0, recurring: false };
-  const g = rg ?? { kind: s.registrar?.kind ?? "", url: s.registrar?.url ?? "", nameservers: s.registrar?.nameservers ?? [], api_user: s.registrar?.api_user ?? "", username: s.registrar?.username ?? "", client_ip: s.registrar?.client_ip ?? "", api_key: "", sandbox: s.registrar?.sandbox ?? false };
   const trs = tr ?? (s.tld_registrars ?? []).map((x) => ({ name: x.name, url: x.url, tlds: x.tlds, secret: "" }));
   const setTld = (i: number, x: Partial<(typeof trs)[number]>) => setTR(trs.map((y, j) => (j === i ? { ...y, ...x } : y)));
   const cur = cu ?? { base: s.currencies?.base || "usd", sync: !!s.currencies?.sync, rates: (s.currencies?.rates ?? []).map((x) => ({ code: x.code, rate: String(x.rate_micro / 1e6) })) };
@@ -148,30 +146,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           ))}
           <Button type="button" variant="secondary" disabled={cfs.length >= 10} onClick={() => setCF([...cfs, { id: "", label: "" }])}>{t("customers.addField")}</Button>
         </fieldset>
-        {admin && <><fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-1 font-medium">{t("registrar.title")}</legend>
-          <p className="text-sm text-slate-500 sm:col-span-2">{t("registrar.help")}</p>
-          <Field id="rg-kind" label={t("registrar.kind")}>
-            <select id="rg-kind" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={g.kind} onChange={(e) => setRG({ ...g, kind: e.target.value })}>
-              <option value="">{t("registrar.byHand")}</option>
-              <option value="namecheap">Namecheap</option>
-              <option value="bridge">{t("registrar.bridge")}</option>
-            </select>
-          </Field>
-          {g.kind !== "" && <Field id="rg-ns" label={t("registrar.nameservers")}><Input id="rg-ns" placeholder="ns1.example.com, ns2.example.com" value={g.nameservers.join(", ")} onChange={(e) => setRG({ ...g, nameservers: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></Field>}
-          {g.kind === "bridge" && <>
-            <Field id="rg-url" label={t("gateways.url")}><Input id="rg-url" autoComplete="off" placeholder="https://registrar-bridge.example.com/xcp" value={g.url} onChange={(e) => setRG({ ...g, url: e.target.value })} /></Field>
-            <Field id="rg-secret" label={t("gateways.secret")}><Input id="rg-secret" type="password" autoComplete="new-password" placeholder={s.registrar?.kind === "bridge" && s.registrar.key_set ? t("billing.keep") : ""} value={g.api_key} onChange={(e) => setRG({ ...g, api_key: e.target.value })} /></Field>
-          </>}
-          {g.kind === "namecheap" && <>
-            <Field id="rg-user" label={t("registrar.apiUser")}><Input id="rg-user" autoComplete="off" value={g.api_user} onChange={(e) => setRG({ ...g, api_user: e.target.value })} /></Field>
-            <Field id="rg-name" label={t("registrar.username")}><Input id="rg-name" autoComplete="off" placeholder={g.api_user} value={g.username} onChange={(e) => setRG({ ...g, username: e.target.value })} /></Field>
-            <Field id="rg-ip" label={t("registrar.clientIP")}><Input id="rg-ip" autoComplete="off" placeholder="203.0.113.5" value={g.client_ip} onChange={(e) => setRG({ ...g, client_ip: e.target.value })} /></Field>
-            <Field id="rg-key" label={t("registrar.apiKey")}><Input id="rg-key" type="password" autoComplete="new-password" placeholder={s.registrar?.key_set ? t("billing.keep") : ""} value={g.api_key} onChange={(e) => setRG({ ...g, api_key: e.target.value })} /></Field>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.sandbox} onChange={(e) => setRG({ ...g, sandbox: e.target.checked })} />{t("registrar.sandbox")}</label>
-          </>}
-        </fieldset>
-        <fieldset className="space-y-3">
+        {admin && <><fieldset className="space-y-3">
           <legend className="mb-1 font-medium">{t("tldRegs.title")}</legend>
           <p className="text-sm text-slate-500">{t("tldRegs.help")}</p>
           {trs.map((x, i) => (
@@ -210,7 +185,7 @@ export function MoreSettingsCard({ admin = true }: { admin?: boolean }) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fa.recurring} onChange={(e) => setAF({ ...fa, recurring: e.target.checked })} />{t("affiliate.recurring")}</label>
         </fieldset></>}
         <ErrorAlert error={save.error} />
-        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !gw && !rg && !af)}>{t("billing.save")}</Button>
+        <Button type="submit" disabled={save.isPending || (!tax && !inv && !pp && !gw && !af)}>{t("billing.save")}</Button>
       </form>
     </Card>
   );

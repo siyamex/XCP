@@ -61,6 +61,9 @@ emails the buyer that the payment did not go through.
 
 ## A registrar bridge
 
+Namecheap, Name.com, Openprovider, Porkbun and Spaceship are built in (Marketplace, Registrars and payments). A bridge is for
+any other.
+
 XCP sends one `action` per request; `domain` is lower case, `contact` is
 `{"name", "company", "address", "city", "region", "postcode", "country", "phone"}` (country as two letters, phone as
 `+1.5555551234`).

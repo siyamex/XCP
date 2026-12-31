@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
@@ -14,6 +15,7 @@ import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { BundlesCard } from "./BundlesCard";
 import { CustomerGroupsCard, CustomerMetaCard, DownloadsAdminCard, DuplicatesCard, QuotesCard } from "./CustomersCards";
 import { AccountBilling, AddonsAdminCard, AffiliatesAdminCard, CouponsCard, DeliveriesCard, DomainRegistrationsCard, ItemsCard, MoreSettingsCard, RECURRING, ReportsCard } from "./BillingAdmin";
+import { RegistrarCard } from "./RegistrarCard";
 
 type Plan = components["schemas"]["StorePlan"];
 type Order = components["schemas"]["StoreOrder"];
@@ -54,7 +56,7 @@ export function BillingPage() {
       {tab === "domains" && admin && <><OfferedDomainsCard /><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
       {tab === "logs" && <><ReconcileCard /><EmailLogCard /><GatewayLogCard /></>}
-      {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard />{admin && <PrivacyCard />}<EmailTextsCard /></>}
+      {tab === "settings" && <><SettingsCard />{admin && <RegistrarCard />}<MoreSettingsCard admin={admin} /><FraudCard />{admin && <PrivacyCard />}<EmailTextsCard /></>}
     </div>
   );
 }
@@ -361,7 +363,7 @@ function SubscriptionsCard() {
   const admin = !useStoreQuery(); // the account's credit, add-ons and profile are the admins' store's
   const row = (s: Sub) => [
     <tr key={s.account_id} className="border-t border-slate-100 align-top dark:border-slate-800">
-      <td className="px-4 py-3">{s.username}<div className="text-xs text-slate-500">{s.email}</div></td>
+      <td className="px-4 py-3"><Link to="/accounts/$accountId" params={{ accountId: s.account_id }} hash="billing" className="font-medium text-brand hover:underline">{s.username}</Link><div className="text-xs text-slate-500">{s.email}</div></td>
       <td className="px-4 py-3">{s.package}<div className="text-xs text-slate-500">{money(s.amount_minor, s.currency)} · {t(`billing.cycles.${s.cycle}`)}</div></td>
       <td className="px-4 py-3">
         <input type="date" aria-label={t("billing.paidUntil")} className="rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"

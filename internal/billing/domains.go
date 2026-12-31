@@ -387,6 +387,9 @@ func (s *Service) checkDomainBuy(ctx context.Context, name string, transfer bool
 		if err := checkRegistrant(buyer); err != nil {
 			return domainBuy{}, err
 		}
+		if l, ok := reg.(interface{ maxYears() int }); ok && years > l.maxYears() {
+			return domainBuy{}, bad("years", "this domain can only be bought for "+yearsText(l.maxYears())+" at a time")
+		}
 	}
 	domain, tld, err := registrable(name)
 	if err != nil {
@@ -467,8 +470,11 @@ func (s *Service) domainPaid(ctx context.Context, orderID, kind, domain, email s
 			}
 		}
 		r.Logf("registering %s for %d years at %s", domain, years, name)
-		st, _ := s.stored(ctx)
-		err = reg.Register(ctx, domain, years, buyer, email, st.Registrar.Nameservers)
+		var ns []string // none are set when only some TLDs have a registrar
+		if st, err := s.stored(ctx); err == nil && st.Registrar != nil {
+			ns = st.Registrar.Nameservers
+		}
+		err = reg.Register(ctx, domain, years, buyer, email, ns)
 	} else {
 		r.Logf("renewing %s for %d years at %s", domain, years, name)
 		err = reg.Renew(ctx, domain, years)

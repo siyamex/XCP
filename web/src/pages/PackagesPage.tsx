@@ -22,6 +22,9 @@ const groups: Record<string, NumericLimit[]> = {
   resources: ["cpu_percent", "memory_mb", "processes", "io_mbps", "php_workers"],
 };
 
+/** What nearly every package sets; the rest is under "More limits". */
+const mainLimits: NumericLimit[] = ["disk_mb", "bandwidth_mb", "addon_domains", "mailboxes", "databases"];
+
 export function usePackages() {
   return useQuery({ queryKey: ["packages"], queryFn: () => unwrap(api.GET("/packages")) });
 }
@@ -226,6 +229,13 @@ export function PackageEditPage() {
     save.mutate();
   }
 
+  const limit = (k: NumericLimit) => (
+    <Field key={k} id={k} label={t(`packages.limits.${k}`)}>
+      <Input id={k} type="number" min={0} inputMode="numeric" placeholder={k === "php_workers" ? t("packages.serverDefault") : t("common.unlimited")}
+        value={nums[k] ?? ""} onChange={(e) => setNums({ ...nums, [k]: e.target.value })} />
+    </Field>
+  );
+
   return (
     <form onSubmit={submit} className="space-y-6">
       <div className="flex items-center justify-between">
@@ -233,28 +243,29 @@ export function PackageEditPage() {
         <Link to="/packages"><Button type="button" variant="secondary">{t("common.back")}</Button></Link>
       </div>
       <ErrorAlert error={existing.error ?? save.error ?? remove.error} />
-      <Card className="grid gap-4 md:grid-cols-2">
+      <Card className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field id="name" label={t("packages.name")}>
           <Input id="name" required maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        {mainLimits.map(limit)}
+        <p className="text-sm text-slate-500 sm:col-span-2 lg:col-span-3">{t("packages.unlimitedHint")}</p>
+      </Card>
+      <details open={!isNew} className="space-y-6">
+      <summary className="cursor-pointer text-sm font-medium">{t("packages.moreLimits")}</summary>
+      <Card>
         <Field id="fl" label={t("packages.featureList")}>
-          <select id="fl" required value={featureListId} onChange={(e) => setFeatureListId(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+          <select id="fl" value={featureListId} onChange={(e) => setFeatureListId(e.target.value)}
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
             {lists.data?.items.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
+          <p className="text-xs text-slate-500">{t("packages.featureListHint")}</p>
         </Field>
       </Card>
-      <p className="text-sm text-slate-500">{t("packages.unlimitedHint")}</p>
       {Object.entries(groups).map(([group, keys]) => (
         <Card key={group}>
           <CardTitle>{t(`packages.groups.${group}`)}</CardTitle>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {keys.map((k) => (
-              <Field key={k} id={k} label={t(`packages.limits.${k}`)}>
-                <Input id={k} type="number" min={0} inputMode="numeric" placeholder={k === "php_workers" ? t("packages.serverDefault") : t("common.unlimited")}
-                  value={nums[k] ?? ""} onChange={(e) => setNums({ ...nums, [k]: e.target.value })} />
-              </Field>
-            ))}
+            {keys.filter((k) => !mainLimits.includes(k)).map(limit)}
           </div>
         </Card>
       ))}
@@ -289,6 +300,7 @@ export function PackageEditPage() {
           </Field>}
         </div>
       </Card>
+      </details>
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
         {!isNew && (

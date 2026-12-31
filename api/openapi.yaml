@@ -13335,7 +13335,7 @@ components:
           type: object
           required: [kind, url, nameservers, api_user, username, client_ip, key_set, sandbox]
           properties:
-            kind: { type: string, description: "namecheap, bridge, or empty when domains are registered by hand" }
+            kind: { type: string, description: "namecheap, namecom, openprovider, porkbun, spaceship, bridge, or empty when domains are registered by hand" }
             url: { type: string, description: "bridge: its address (ADR-0211)" }
             nameservers: { type: array, items: { type: string }, description: "Given to each new domain; empty: the registrar's own." }
             api_user: { type: string }
@@ -13594,9 +13594,9 @@ components:
         registrar:
           type: object
           additionalProperties: false
-          description: "ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user."
+          description: "ADR-0177. The registrar paid domains are registered and renewed at. kind: a built-in registrar, bridge, or empty (by hand). ADR-0264: api_user is the user name (namecom, openprovider) or the API key (porkbun, spaceship), api_key the token, password or secret. client_ip (namecheap only) is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user."
           properties:
-            kind: { type: string, description: "namecheap, bridge (ADR-0211: url, and the shared secret in api_key) or empty" }
+            kind: { type: string, description: "namecheap, namecom, openprovider, porkbun, spaceship, bridge (ADR-0211: url, and the shared secret in api_key) or empty" }
             url: { type: string }
             nameservers: { type: array, items: { type: string }, maxItems: 12 }
             api_user: { type: string }

@@ -12741,7 +12741,7 @@ export interface components {
             }[];
             affiliates?: components["schemas"]["AffiliateProgram"];
             registrar?: {
-                /** @description namecheap, bridge, or empty when domains are registered by hand */
+                /** @description namecheap, namecom, openprovider, porkbun, spaceship, bridge, or empty when domains are registered by hand */
                 kind: string;
                 /** @description bridge: its address (ADR-0211) */
                 url: string;
@@ -13010,9 +13010,9 @@ export interface components {
                 [key: string]: components["schemas"]["MailTemplate"];
             };
             affiliates?: components["schemas"]["AffiliateProgram"];
-            /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind namecheap or empty (by hand). client_ip is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
+            /** @description ADR-0177. The registrar paid domains are registered and renewed at. kind: a built-in registrar, bridge, or empty (by hand). ADR-0264: api_user is the user name (namecom, openprovider) or the API key (porkbun, spaceship), api_key the token, password or secret. client_ip (namecheap only) is this server's public IPv4 as allowed in Namecheap's API settings. An empty api_key keeps the saved one; an empty username is the api_user. */
             registrar?: {
-                /** @description namecheap, bridge (ADR-0211: url, and the shared secret in api_key) or empty */
+                /** @description namecheap, namecom, openprovider, porkbun, spaceship, bridge (ADR-0211: url, and the shared secret in api_key) or empty */
                 kind?: string;
                 url?: string;
                 nameservers?: string[];
@@ -15875,7 +15875,7 @@ export interface components {
             updated_at: string;
         };
         ZoneNameservers: {
-            /** @description The zone uses ns1 and ns2 of itself */
+            /** @description Set to use ns1 and ns2 of itself; without any other name servers a zone does so anyway */
             own: boolean;
             own_names: string[];
             /** @description The ones in use */

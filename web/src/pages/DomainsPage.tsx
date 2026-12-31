@@ -20,6 +20,7 @@ import { PointingText, useAccountPointing } from "../components/PointDomain";
 import { Tabs } from "../components/Tabs";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
 import { cn } from "../lib/cn";
+import { placeDomain } from "../lib/hosting";
 
 type Domain = components["schemas"]["Domain"];
 type Redirect = components["schemas"]["Redirect"];
@@ -195,28 +196,31 @@ function EditDomain({ domain, onDone }: { domain: Domain; onDone: (r?: { job_id?
   );
 }
 
+/** One box for every kind of domain (as cPanel's Create a New Domain): the name itself tells a subdomain from a domain. */
 function AddDomain({ accountId, domains, onStarted }: { accountId: string; domains: Domain[]; onStarted: (r: { job_id?: string }) => void }) {
   const { t } = useTranslation();
   const parents = domains.filter((d) => d.kind === "primary" || d.kind === "addon");
-  const [kind, setKind] = useState<Kind>("addon");
   const [free, setFree] = useState(false); // a name below one of the provider's domains (ADR-0261)
   const offered = useQuery({ queryKey: ["offered-domains"], queryFn: () => unwrap(api.GET("/offered-domains")), retry: false });
   const addFree = useMutation({
     mutationFn: (domain: string) => unwrap(api.POST("/accounts/{id}/domains", { params: { path: { id: accountId } }, body: { kind: "addon", name: domain } })),
     onSuccess: onStarted,
   });
-  const [name, setName] = useState("");
-  const [parentId, setParentId] = useState("");
+  const [typed, setTyped] = useState("");
+  const [same, setSame] = useState(false);
+  const [sameAs, setSameAs] = useState("");
   const [docroot, setDocroot] = useState("");
-  const parent = parents.find((d) => d.id === parentId) ?? parents[0];
-  const fullName = kind === "sub" ? `${name || "…"}.${parent?.name ?? ""}` : name;
+  const at = placeDomain(typed, parents);
+  const kind: Kind = same ? "alias" : at.parent ? "sub" : "addon";
+  const name = kind === "sub" ? at.label : at.name;
+  const shown = parents.find((d) => d.id === sameAs) ?? parents[0];
   const add = useMutation({
     mutationFn: () => unwrap(api.POST("/accounts/{id}/domains", {
       params: { path: { id: accountId } },
-      body: { kind, name, parent_id: kind === "addon" ? undefined : parent?.id, docroot: kind === "alias" ? undefined : docroot },
+      body: { kind, name, parent_id: kind === "alias" ? shown?.id : kind === "sub" ? at.parent?.id : undefined, docroot: kind === "alias" ? undefined : docroot },
     })),
     onSuccess: (d) => {
-      setName("");
+      setTyped("");
       setDocroot("");
       onStarted(d);
     },
@@ -229,52 +233,42 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
     retry: false,
   });
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    add.mutate();
-  }
-
   return (
-    <Card>
+    <Card className="space-y-4">
       <CardTitle id="add-domain" className="scroll-mt-24">{t("domains.add")}</CardTitle>
-      <div className="mb-4 space-y-4">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("domains.kind")}>
-          {(["addon", "sub", "alias"] as const).map((k) => (
-            <Button key={k} type="button" role="radio" aria-checked={!free && kind === k} variant={!free && kind === k ? "primary" : "secondary"}
-              onClick={() => { setKind(k); setFree(false); add.reset(); }}>
-              {t(`domains.kinds.${k}`)}
-            </Button>
-          ))}
-          {!!offered.data?.items.length && <Button type="button" role="radio" aria-checked={free} variant={free ? "primary" : "secondary"} onClick={() => { setFree(true); add.reset(); }}>{t("offered.kind")}</Button>}
-        </div>
-        <p className="text-sm text-slate-500">{t(free ? "offered.kindHelp" : `domains.help.${kind}`)}</p>
-      </div>
       {free ? <div className="space-y-3">
+        <p className="text-sm text-slate-500">{t("offered.kindHelp")}</p>
         <FreeName key={addFree.data?.name} action={t("domains.add")} busy={addFree.isPending} onChoose={addFree.mutate} />
         <ErrorAlert error={addFree.error} />
         {addFree.data && <Alert kind="info">{t("offered.added", { name: addFree.data.name })}</Alert>}
-      </div> : <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Field id="dom-name" label={kind === "sub" ? t("domains.subName") : t("domains.name")}>
-            <Input id="dom-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)}
-              placeholder={kind === "sub" ? "blog" : "example.com"} />
-            {kind === "sub" && <p className="text-xs text-slate-500">{fullName} · {t("domains.wildcardHint")}</p>}
+      </div> : <form onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate(); }} className="space-y-4">
+        <div className="max-w-lg">
+          <Field id="dom-name" label={t("domains.name")}>
+            <Input id="dom-name" required autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="dom-what" value={typed} onChange={(e) => { setTyped(e.target.value); add.reset(); }}
+              placeholder={t("domains.addPlaceholder", { name: parents[0]?.name ?? "example.com" })} />
           </Field>
-          {kind !== "addon" && (
-            <Field id="dom-parent" label={kind === "sub" ? t("domains.parentSub") : t("domains.parentAlias")}>
-              <select id="dom-parent" className={selectClass} value={parent?.id ?? ""} onChange={(e) => setParentId(e.target.value)}>
-                {parents.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}
-              </select>
-            </Field>
-          )}
-          {kind !== "alias" && (
+          <p id="dom-what" className="mt-1 text-sm text-slate-500" aria-live="polite">
+            {!at.name ? t("domains.addHint") : t(`domains.will.${kind}`, { name: at.name, parent: (kind === "alias" ? shown : at.parent)?.display_name })}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={same} onChange={(e) => { setSame(e.target.checked); add.reset(); }} />{t("domains.sameAs")}</label>
+          {parents.length > 1 && same ? (
+            <select aria-label={t("domains.parentAlias")} className="max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" value={shown?.id ?? ""} onChange={(e) => setSameAs(e.target.value)}>
+              {parents.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}
+            </select>
+          ) : <strong>{shown?.display_name}</strong>}
+        </div>
+        {!same && <details>
+          <summary className="cursor-pointer text-sm font-medium">{t("common.moreOptions")}</summary>
+          <div className="mt-3 max-w-lg">
             <Field id="dom-docroot" label={t("domains.docroot")}>
               <Input id="dom-docroot" value={docroot} onChange={(e) => setDocroot(e.target.value)}
-                placeholder={name ? `domains/${kind === "sub" ? fullName.replace(/^\*\./, "_wildcard.") : name}` : "domains/…"} />
-              <p className="text-xs text-slate-500">{t("domains.docrootHint")}</p>
+                placeholder={at.name ? `domains/${at.name.replace(/^\*\./, "_wildcard.")}` : "domains/…"} />
+              <p className="text-xs text-slate-500">{t("domains.docrootHint")} {t("domains.wildcardHint")}</p>
             </Field>
-          )}
-        </div>
+          </div>
+        </details>}
         {needsProof && proof.data ? (
           <Alert kind="info">
             <p className="mb-2">{t("domains.verify.intro", { name: proof.data.name })}</p>
@@ -290,6 +284,7 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
           {needsProof ? t("domains.verify.check") : t("domains.add")}
         </Button>
       </form>}
+      {!!offered.data?.items.length && <button type="button" className="text-sm font-medium text-brand hover:underline" onClick={() => setFree(!free)}>{t(free ? "domains.ownName" : "domains.noName")}</button>}
     </Card>
   );
 }

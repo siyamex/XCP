@@ -10,6 +10,7 @@ import { ErrorAlert } from "../components/ErrorAlert";
 import { Tabs } from "../components/Tabs";
 import { ToolIcon } from "../components/ToolIcon";
 import { Alert, Button, Card, CardTitle, Spinner } from "../components/ui";
+import { ConnectTab } from "./ConnectTab";
 
 type Plugin = components["schemas"]["Plugin"];
 
@@ -27,6 +28,7 @@ export function MarketplacePage() {
       <Tabs tabs={[
         isAdmin && { id: "browse", label: t("tabs.browsePlugins"), content: <Browse /> },
         isAdmin && { id: "installed", label: t("tabs.installedPlugins"), cards: ["upload"], content: <Installed /> },
+        { id: "connect", label: t("tabs.connect"), content: <ConnectTab /> },
         { id: "modules", label: t("tabs.billingModules"), content: <><ModuleCard id="whmcs" name="WHMCS" /><ModuleCard id="fossbilling" name="FOSSBilling" /><ApiCard /></> },
         { id: "develop", label: t("tabs.develop"), content: <Develop /> },
       ]} />
