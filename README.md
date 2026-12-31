@@ -158,7 +158,7 @@ SSL, backups, apps, billing and multiple servers, all managed from the browser o
 
 ```mermaid
 flowchart LR
-    B([Browser / API client]) -- HTTPS :2443 --> API
+    B([Browser / API client]) -- HTTPS :443 through Apache, or :2443 --> API
 
     subgraph Panel ["xcp-api · runs as user xcp"]
         API[REST API + embedded React UI]

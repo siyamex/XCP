@@ -1,0 +1,10 @@
+{
+  "id": "skyline",
+  "name": "Skyline",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "A strong block of your colour at the top, with everything else calm. For a brand people should remember.",
+  "primary": "#1d4ed8",
+  "accent": "#fbbf24",
+  "hero": "center"
+}

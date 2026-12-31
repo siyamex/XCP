@@ -6,6 +6,7 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { BrandFooter, BrandMark } from "../branding";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { FreeName } from "../components/FreeName";
 import { PublicHelp } from "../components/Knowledgebase";
 import { PointingText, type Pointing } from "../components/PointDomain";
 import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../components/ui";
@@ -92,7 +93,11 @@ function Shop({ terms }: { terms?: string }) {
   const { t } = useTranslation();
   const plans = useQuery({ queryKey: ["store-plans", storeSeller(), linkedPackage()], queryFn: () => unwrap(api.GET("/store/plans", plansQuery())), retry: false });
   const [picked, setPicked] = useState<{ plan: Plan; bundle?: StoreBundle }>();
-  const setChosen = (plan: Plan, bundle?: StoreBundle) => setPicked({ plan, bundle });
+  const setChosen = (plan: Plan, bundle?: StoreBundle) => {
+    setPicked({ plan, bundle });
+    setTimeout(() => document.getElementById("order-form")?.scrollIntoView({ behavior: "smooth" }));
+  };
+  const [domain, setDomain] = useState(""); // a free name chosen before the package (ADR-0261)
   if (plans.isPending) return <Spinner />;
   if (!plans.data) return <ErrorAlert error={plans.error} />;
   const chosen = picked?.plan ?? plans.data.items.find((p) => p.package_id === linkedPackage());
@@ -101,6 +106,15 @@ function Shop({ terms }: { terms?: string }) {
   return (
     <>
       {plans.data.items.length === 0 && <Alert kind="info">{t("store.none")}</Alert>}
+      {plans.data.offered.length > 0 && (domain ? (
+        <Alert kind="info"><span className="flex flex-wrap items-center justify-between gap-2"><span>{t(chosen ? "offered.chosen" : "offered.pickPackage", { name: domain })}</span><Button variant="secondary" onClick={() => setDomain("")}>{t("offered.another")}</Button></span></Alert>
+      ) : (
+        <Card className="space-y-3">
+          <CardTitle>{t("offered.storeTitle")}</CardTitle>
+          <p className="text-sm text-slate-500">{t("offered.storeHelp", { names: plans.data.offered.map((n) => "." + n).join(", ") })}</p>
+          <FreeName start={wished(plans.data.offered)} action={t("offered.choose")} onChoose={setDomain} />
+        </Card>
+      ))}
       {bundles.length > 0 && <section className="space-y-3">
         <h2 className="text-xl font-semibold">{t("bundles.storeTitle")}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,16 +150,23 @@ function Shop({ terms }: { terms?: string }) {
         ))}
       </div>
       </section>)}
-      {chosen && <OrderForm key={picked?.bundle?.id ?? chosen.package_id} plan={chosen} bundle={picked?.bundle} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} currencies={plans.data.currencies} />}
+      {chosen && <OrderForm key={(picked?.bundle?.id ?? chosen.package_id) + domain} freeName={domain} plan={chosen} bundle={picked?.bundle} terms={terms} pointing={plans.data.pointing} addons={plans.data.addons} currencies={plans.data.currencies} />}
       {!storeSeller() && <DomainCard />}
       <RenewCard />
     </>
   );
 }
 
-function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan: Plan; bundle?: StoreBundle; terms?: string; pointing: Pointing; addons: Addon[]; currencies?: Currencies | null }) {
+/** The name from a search on the home page (?domain=), unless it is a domain to register. */
+function wished(offered: string[]) {
+  const q = (new URLSearchParams(window.location.search).get("domain") ?? "").trim().toLowerCase();
+  const base = offered.find((n) => q.endsWith("." + n));
+  return base ? q.slice(0, -base.length - 1) : q.includes(".") ? "" : q;
+}
+
+function OrderForm({ freeName, plan, bundle, terms, pointing, addons, currencies }: { freeName: string; plan: Plan; bundle?: StoreBundle; terms?: string; pointing: Pointing; addons: Addon[]; currencies?: Currencies | null }) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ email: "", username: "", domain: "", password: generatePassword() });
+  const [f, setF] = useState({ email: "", username: "", domain: freeName, password: generatePassword() });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const cycles = plan.cycles?.length ? plan.cycles : [{ cycle: plan.cycle, price_minor: plan.price_minor }];
   const linked = new URLSearchParams(window.location.search).get("cycle"); // from a price on the home page (ADR-0247)
@@ -183,7 +204,7 @@ function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan
   const total = q?.total_minor ?? conv(cycles.find((c) => c.cycle === cycle)?.price_minor ?? plan.price_minor);
   const p = (k: keyof Profile) => (e: { target: { value: string } }) => setProfile({ ...profile, [k]: e.target.value });
   return (
-    <Card className="space-y-3">
+    <Card id="order-form" className="scroll-mt-6 space-y-3">
       <CardTitle>{t("store.orderName", { name: bundle?.name ?? plan.name })}</CardTitle>
       {bundle && <p className="text-sm text-slate-500">{t("bundles.contains", { items: [bundle.package, ...bundle.addons].join(", "), per: t(`store.per.${bundle.cycle}`) })}</p>}
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); order.mutate(); }}>
@@ -208,8 +229,8 @@ function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan
           </div>
         </Field>}
         <Field id="o-email" label={t("store.email")}><Input id="o-email" type="email" required autoComplete="email" value={f.email} onChange={set("email")} /></Field>
-        <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required placeholder="example.com" value={f.domain} onChange={set("domain")} onBlur={() => setChecked(f.domain.trim().toLowerCase())} /></Field>
-        {plan.trial_days === 0 && <fieldset className="space-y-1 sm:col-span-2">
+        <Field id="o-domain" label={t("store.domain")}><Input id="o-domain" required readOnly={!!freeName} placeholder="example.com" value={f.domain} onChange={set("domain")} onBlur={() => setChecked(f.domain.trim().toLowerCase())} /></Field>
+        {plan.trial_days === 0 && !freeName && <fieldset className="space-y-1 sm:col-span-2">
           <legend className="text-sm font-medium">{t("bundle.title")}</legend>
           {(["", "register", "transfer"] as const).map((a) => <label key={a} className="mr-4 inline-flex items-center gap-1 text-sm"><input type="radio" name="o-domact" checked={domAction === a} onChange={() => { setDomAction(a); setChecked(f.domain.trim().toLowerCase()); }} />{t(`bundle.${a || "own"}`)}</label>)}
           {domAction && look.data && <p className="text-sm text-slate-600 dark:text-slate-400">{
@@ -229,11 +250,11 @@ function OrderForm({ plan, bundle, terms, pointing, addons, currencies }: { plan
           <legend className="text-sm font-medium">{t("catalogue.addons")}</legend>
           {offered.map((a) => <label key={a.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={extras.includes(a.id!)} onChange={(e) => setExtras(e.target.checked ? [...extras, a.id!] : extras.filter((x) => x !== a.id))} />{a.name} · {money(a.price_minor, a.currency)} {t(`store.per.${a.cycle}`)}</label>)}
         </fieldset>}
-        <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2 dark:bg-slate-900">
+        {!freeName && <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2 dark:bg-slate-900">
           <p className="text-sm font-medium">{t("pointing.title")}</p>
           <p className="mb-1 text-xs text-slate-500">{t(pointing.nameservers.length || pointing.ipv4 || pointing.ipv6 ? "pointing.storeHelp" : "pointing.storeHelpNone")}</p>
           <PointingText {...pointing} />
-        </div>
+        </div>}
         <details className="sm:col-span-2">
           <summary className="cursor-pointer text-sm font-medium">{t("store.details")}</summary>
           <p className="mt-1 text-xs text-slate-500">{t("store.detailsHelp")}</p>

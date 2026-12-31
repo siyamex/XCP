@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/siyamex/XCP/internal/config"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
 	"github.com/siyamex/XCP/internal/validate"
@@ -114,7 +115,7 @@ func Default(panelPort int) Config {
 		tcp("80", "Web"), tcp("443", "Web (HTTPS)"),
 	}
 	if panelPort > 0 {
-		ports = append(ports, tcp(strconv.Itoa(panelPort), "XCP panel"))
+		ports = append(ports, tcp(strconv.Itoa(panelPort), "XCP panel"), tcp(strconv.Itoa(config.ToolsPort), "Webmail, phpMyAdmin, Adminer"))
 	}
 	return Config{
 		Policy: "open", SSHPort: 22, Ports: ports, Allow: []Entry{}, Deny: []Entry{}, Restrict: map[string][]string{},

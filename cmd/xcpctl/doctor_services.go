@@ -25,7 +25,7 @@ var serviceChecks = []struct {
 	id, name string
 	probe    func(ctx context.Context) error
 }{
-	{"web", "web server (Apache)", probeHTTP("https://127.0.0.1/phpmyadmin/xcp-signon.php", "phpMyAdmin")},
+	{"web", "web server (Apache)", probeHTTP("https://127.0.0.1:2096/phpmyadmin/xcp-signon.php", "phpMyAdmin")},
 	{"dns", "DNS server (PowerDNS or BIND)", probeDNS},
 	{"db", "database server (MariaDB)", nil},
 	{"mta", "mail: SMTP (Postfix)", probeBanner("127.0.0.1:25", "220 ")},
@@ -113,7 +113,7 @@ func checkMySQL(ctx context.Context, c agentrpc.Client) checkResult {
 }
 
 func checkWebmail(ctx context.Context) checkResult {
-	if err := probeHTTP("https://127.0.0.1/webmail/", "Roundcube")(ctx); err != nil {
+	if err := probeHTTP("https://127.0.0.1:2096/webmail/", "Roundcube")(ctx); err != nil {
 		return checkResult{"webmail", statusWarn, "not answering at /webmail/: " + err.Error()}
 	}
 	return checkResult{"webmail", statusOK, "Roundcube at /webmail/"}

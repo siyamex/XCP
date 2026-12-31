@@ -148,7 +148,9 @@ or AppArmor handling, and firewall backend.
 
 | Port | Use |
 |---|---|
-| 2443 | Panel (all roles, HTTPS) |
+| 443 | The panel, on the server's own name (ADR-0260) |
+| 2443 | Panel directly: by IP address, for the API and resellers' panel names |
+| 2096 | Webmail, phpMyAdmin, Adminer |
 | 2080 | HTTP → HTTPS redirect for the panel |
 | Proxy subdomains | `panel.<domain>`, `webmail.<domain>`, `mail.<domain>` via the web server |
 | 80/443 | Websites |

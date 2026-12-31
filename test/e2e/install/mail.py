@@ -289,10 +289,10 @@ check("new order 42" in piped and open("/home/mail1/piped.user").read().strip() 
 
 st, s = user.call("POST", f"/mailboxes/{info['id']}/webmail")
 url = (s or {}).get("url", "")
-check(st == 200 and url.startswith("https://127.0.0.1/webmail/?_xcp_ticket="), "webmail sign-on gives a URL", f"{st} {s}")
+check(st == 200 and url.startswith("https://127.0.0.1:2096/webmail/?_xcp_ticket="), "webmail sign-on gives a URL", f"{st} {s}")
 jar = http.cookiejar.CookieJar()
 browser = urllib.request.build_opener(urllib.request.HTTPSHandler(context=insecure), urllib.request.HTTPCookieProcessor(jar))
-with browser.open(url.replace("https://127.0.0.1", "https://127.0.0.1"), timeout=30) as resp:
+with browser.open(url, timeout=30) as resp:
     page = resp.read().decode(errors="replace")
 check('"task":"mail"' in page and f"info@{DOMAIN}" in page, "the ticket signs in to Roundcube's inbox", page[:300])
 try:

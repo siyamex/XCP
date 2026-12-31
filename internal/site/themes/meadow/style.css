@@ -1,0 +1,13 @@
+:root{--bg:#f7faf3;--tint:#e6f0dd;--surface:#fff;--ink:#1c2b1f;--muted:#53645a;--line:#d3e0ca;--radius:22px;--head:"Avenir Next",Avenir,"Trebuchet MS","Segoe UI",sans-serif;--weight:700;--shadow:0 18px 40px -26px rgb(28 43 31/.5)}
+.top{background:var(--bg);border:0;backdrop-filter:none}
+.btn{border-radius:14px 14px 14px 4px}
+.hero{background:radial-gradient(38rem 38rem at 96% 60%,color-mix(in oklab,var(--accent) 34%,transparent) 0 58%,transparent 58.4%),linear-gradient(var(--bg),var(--tint))}
+.browser{border-radius:30px 30px 30px 8px}
+.ico{border-radius:50% 50% 50% 12%;background:var(--primary);color:var(--on-primary);width:52px;height:52px}
+.cards{gap:36px 40px}
+.plans,.testimonials{background:var(--tint)}
+.prices>li{border-radius:30px 30px 30px 8px}
+.quotes li{border-radius:30px 30px 8px 30px;border:0}
+.figures div{background:var(--surface);border-radius:var(--radius);padding:22px}
+.asks details{border-color:var(--line)}
+.bottom{background:var(--ink);color:#c9d6cb;border:0}

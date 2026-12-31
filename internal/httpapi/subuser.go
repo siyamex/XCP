@@ -36,6 +36,7 @@ var areaPrefixes = map[string]string{
 	"/api/v1/accounts/{id}/ssl":            "websites",
 	"/api/v1/accounts/{id}/waf":            "websites",
 	"/api/v1/accounts/{id}/php-extensions": "websites",
+	"/api/v1/offered-domains":              "websites",
 	"/api/v1/domains/{id}":                 "websites",
 	"/api/v1/redirects/{id}":               "websites",
 	"/api/v1/ssl/certificates":             "websites",

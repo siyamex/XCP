@@ -44,6 +44,8 @@ type Service struct {
 	Panel func(ctx context.Context, host string) string
 	// Hostname is the server's name.
 	Hostname func(ctx context.Context) string
+	// Offered lists the domains with free subdomains (ADR-0261).
+	Offered func(ctx context.Context) ([]string, error)
 	// Apply writes an account's websites again: one of its domains started or stopped showing a home page.
 	Apply func(ctx context.Context, tx *sql.Tx, createdBy, accountID string) error
 }
@@ -58,6 +60,7 @@ func NewService(db *store.DB, rec *audit.Recorder, b *billing.Service, br *brand
 		db: db, audit: rec, billing: b, branding: br, builtin: th, order: order, custom: map[string]*theme{}, Log: log, Now: time.Now,
 		Panel:    func(context.Context, string) string { return "" },
 		Hostname: func(context.Context) string { return "" },
+		Offered:  func(context.Context) ([]string, error) { return nil, nil },
 		Apply:    func(context.Context, *sql.Tx, string, string) error { return nil },
 	}, nil
 }

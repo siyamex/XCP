@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, api, setCsrfToken, unwrap, type Me } from "./api/client";
+import { ApiError, NetworkError, api, setCsrfToken, unwrap, type Me } from "./api/client";
 
 /** The logged-in identity, or null when not logged in. */
 export function useMe() {
@@ -35,7 +35,8 @@ export function useLogout() {
 /** Maps an error to a translation key under "errors.". */
 export function errorKey(e: unknown): string {
   if (e instanceof ApiError) return e.code;
-  if (e instanceof TypeError) return "network";
+  if (e instanceof NetworkError || (e instanceof TypeError && /fetch|network|load failed/i.test(e.message))) return "network"; // the second: requests made without the client
+  console.error(e); // a mistake in the page, not in the connection
   return "unknown";
 }
 

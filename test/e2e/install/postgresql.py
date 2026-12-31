@@ -156,7 +156,7 @@ def web(url, *args):
 
 if os.path.exists("/tmp/adm.jar"):
     os.remove("/tmp/adm.jar")
-base = "https://127.0.0.1/adminer/"
+base = "https://127.0.0.1:2096/adminer/"
 body, code, _ = web(base + "?pgsql=&username=postgres")
 check(code == "200" and "control panel" in body and "<form" not in body, "without a ticket Adminer shows no sign-in form", f"{code} {body[:200]}")
 st, r = u1.call("POST", f"/accounts/{accts['pg1']}/adminer")

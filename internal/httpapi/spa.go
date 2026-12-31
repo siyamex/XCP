@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 )
 
 // spa serves the web UI: real files when they exist, otherwise index.html,
@@ -33,6 +35,14 @@ func (s *Server) spa() http.Handler {
 				if strings.HasPrefix(name, "assets/") {
 					// Vite puts a content hash in every asset name, so they never change.
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+					if gz := s.gzipped(name); gz != nil {
+						w.Header().Set("Vary", "Accept-Encoding")
+						if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+							w.Header().Set("Content-Encoding", "gzip")
+							http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(gz))
+							return
+						}
+					}
 				}
 				http.ServeFileFS(w, r, s.UI, name) //nolint:gosec // G703: name is cleaned and fs.FS cannot leave its root
 				return
@@ -60,6 +70,26 @@ func (s *Server) spa() http.Handler {
 		meta := []byte(`<meta name="csp-nonce" content="` + nonce + `">`)
 		_, _ = w.Write(bytes.Replace(index, []byte("<head>"), append([]byte("<head>"), meta...), 1))
 	})
+}
+
+// gzipped is a script or stylesheet of the UI, compressed once and kept: a fifth of the bytes on a slow line. nil: any other file.
+func (s *Server) gzipped(name string) []byte {
+	if !strings.HasSuffix(name, ".js") && !strings.HasSuffix(name, ".css") {
+		return nil
+	}
+	if v, ok := s.uiGzip.Load(name); ok {
+		return v.([]byte)
+	}
+	data, err := fs.ReadFile(s.UI, name)
+	if err != nil {
+		return nil
+	}
+	var b bytes.Buffer
+	z := gzip.NewWriter(&b)
+	_, _ = z.Write(data) // a bytes.Buffer takes every write
+	_ = z.Close()
+	s.uiGzip.Store(name, b.Bytes())
+	return b.Bytes()
 }
 
 // styleNonce returns a random CSP nonce for one HTML response.

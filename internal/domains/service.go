@@ -131,6 +131,7 @@ type Service struct {
 	defaults      func(ctx context.Context) (phpVersion string, uploadMB int)
 	userDir       func(ctx context.Context) bool
 	previewDomain func(ctx context.Context) string
+	offered       func(ctx context.Context, name string) (bool, error) // nil: no free subdomains (ADR-0261)
 	phpExtAllowed func(ctx context.Context) []string
 	waf           func(ctx context.Context, accountID string) (map[string]WAFVhost, error)
 	pool          func(ctx context.Context) (pm string, maxChildren, idle, maxRequests, terminate uint32)
@@ -306,6 +307,11 @@ func defaultDocRoot(name string) string {
 	return "domains/" + name
 }
 
+// UseOffered sets who knows the domains customers may take a free name below.
+func (s *Service) UseOffered(check func(ctx context.Context, name string) (bool, error)) {
+	s.offered = check
+}
+
 // Add adds an addon domain, subdomain or alias and queues the job that
 // configures it.
 func (s *Service) Add(ctx context.Context, c auth.Client, p *auth.Principal, accountID string, in AddInput) (Domain, error) {
@@ -371,11 +377,17 @@ func (s *Service) Add(ctx context.Context, c auth.Client, p *auth.Principal, acc
 		return Domain{}, err
 	}
 	if p.Login.Role != store.RoleAdmin {
+		offered := false // a free name below one of the provider's own domains needs no proof (ADR-0261)
+		if s.offered != nil && in.Kind != store.DomainSub {
+			if offered, err = s.offered(ctx, d.Name); err != nil {
+				return Domain{}, err
+			}
+		}
 		v, err := s.verification(ctx, a, d.Name)
 		if err != nil {
 			return Domain{}, err
 		}
-		if v.Required && !v.Verified {
+		if v.Required && !v.Verified && !offered {
 			return Domain{}, apperr.NewConflict("verification_required", "another account uses a domain under "+
 				validate.Registrable(d.Name)+": publish the TXT record "+v.Record+" with the value "+v.Value+" and try again")
 		}

@@ -1,0 +1,10 @@
+{
+  "id": "studio",
+  "name": "Studio",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "A floating menu, sand colours and wide headings. For agencies that host their clients.",
+  "primary": "#7c2d12",
+  "accent": "#0e7490",
+  "hero": "split"
+}

@@ -51,6 +51,7 @@
 {{else if eq .Type "logins"}}<ul class="grid doors">{{range .Items}}<li><a href="{{.URL}}"><span class="ico">{{icon .Icon}}</span><strong>{{.Title}}</strong></a>{{.Text}}</li>{{end}}</ul>
 {{else if eq .Type "testimonials"}}<ul class="grid quotes">{{range .Items}}<li><blockquote>{{.Text}}</blockquote><cite>{{.Title}}</cite></li>{{end}}</ul>
 {{else if eq .Type "faq"}}<div class="asks">{{range .Items}}<details><summary>{{.Title}}</summary>{{.Text}}</details>{{end}}</div>
+{{else if eq .Type "compare"}}<div class="table" role="region" aria-label="{{.Title}}" tabindex="0"><table><thead><tr><td>{{.Head.Name}}</td>{{range .Head.Cells}}<th scope="col">{{.}}</th>{{end}}</tr></thead><tbody>{{range .Rows}}<tr><th scope="row">{{.Name}}</th>{{range .Cells}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>
 {{else if eq .Type "contact"}}{{if .Items}}<ul class="grid reach">{{range .Items}}<li><span class="ico">{{icon .Icon}}</span><h3>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>{{.Text}}</li>{{end}}</ul>{{end}}{{end}}
 {{if .Image}}<img class="wide" src="{{.Image}}" alt="" loading="lazy">{{end}}
 {{template "buttons" .}}</div></section>{{end}}{{end}}{{end}}

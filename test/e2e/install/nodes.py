@@ -122,7 +122,7 @@ elif phase == "account":
         time.sleep(1)
     check(got is True, "and delivers it, read over IMAP on the node", str(got))
     st, w = u.call("POST", f"/mailboxes/{mb['id']}/webmail")
-    check(st == 200 and w["url"].startswith(f"https://{n['hostname']}/webmail/"), "webmail opens on the node's host name", f"{st} {w}")
+    check(st == 200 and w["url"].startswith(f"https://{n['hostname']}:2096/webmail/"), "webmail opens on the node's host name", f"{st} {w}")
     # Calendars (ADR-0163): CalDAV at the panel's /cal/ reaches the node's Radicale through its agent, as the mailbox.
     import base64, urllib.error, urllib.request
     import xcpe2e

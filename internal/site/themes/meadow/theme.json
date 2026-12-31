@@ -1,0 +1,10 @@
+{
+  "id": "meadow",
+  "name": "Meadow",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Soft greens and round shapes. For green energy hosting, clubs and local shops.",
+  "primary": "#2f6b3c",
+  "accent": "#e9b949",
+  "hero": "split"
+}

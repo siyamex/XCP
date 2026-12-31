@@ -1,0 +1,10 @@
+{
+  "id": "nebula",
+  "name": "Nebula",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Deep night colours with a glow behind glass cards. For game, voice and streaming servers.",
+  "primary": "#c084fc",
+  "accent": "#38e1c6",
+  "hero": "split"
+}

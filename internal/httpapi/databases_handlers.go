@@ -4,8 +4,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
+	"github.com/siyamex/XCP/internal/config"
 	"github.com/siyamex/XCP/internal/databases"
 	"github.com/siyamex/XCP/internal/store"
 )
@@ -242,8 +244,10 @@ func (s *Server) revokeDBGrant(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func toolsURL(host string) string { return "https://" + host + ":" + strconv.Itoa(config.ToolsPort) }
+
 // phpMyAdminURL is where the browser signs in to phpMyAdmin: the host it
-// reached the panel by, on Apache's HTTPS port (ADR-0006).
+// reached the panel by, on the port those tools have (ADR-0006, ADR-0260).
 func phpMyAdminURL(r *http.Request, ticket string) string {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
@@ -252,7 +256,7 @@ func phpMyAdminURL(r *http.Request, ticket string) string {
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
-	return "https://" + host + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
+	return toolsURL(host) + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
 }
 
 func (s *Server) phpMyAdminSignon(w http.ResponseWriter, r *http.Request) error {
@@ -262,7 +266,7 @@ func (s *Server) phpMyAdminSignon(w http.ResponseWriter, r *http.Request) error 
 	}
 	u := phpMyAdminURL(r, ticket)
 	if host != "" { // an account on a node: its phpMyAdmin is on the node's host name (ADR-0159)
-		u = "https://" + host + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
+		u = toolsURL(host) + "/phpmyadmin/xcp-signon.php?ticket=" + url.QueryEscape(ticket)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil
@@ -276,7 +280,7 @@ func (s *Server) adminerSignon(w http.ResponseWriter, r *http.Request) error {
 	}
 	u := strings.Replace(phpMyAdminURL(r, ticket), "/phpmyadmin/xcp-signon.php?", "/adminer/?", 1)
 	if host != "" {
-		u = "https://" + host + "/adminer/?ticket=" + url.QueryEscape(ticket)
+		u = toolsURL(host) + "/adminer/?ticket=" + url.QueryEscape(ticket)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil

@@ -14,6 +14,7 @@ import { MaintenanceCard } from "./MaintenanceCard";
 import { WebSettingsCard } from "./WebSettingsCard";
 import { DomainPHPCard } from "./DomainPHPCard";
 import { ErrorAlert } from "../components/ErrorAlert";
+import { FreeName } from "../components/FreeName";
 import { JobNotice } from "../components/JobNotice";
 import { PointingText, useAccountPointing } from "../components/PointDomain";
 import { Tabs } from "../components/Tabs";
@@ -198,6 +199,12 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
   const { t } = useTranslation();
   const parents = domains.filter((d) => d.kind === "primary" || d.kind === "addon");
   const [kind, setKind] = useState<Kind>("addon");
+  const [free, setFree] = useState(false); // a name below one of the provider's domains (ADR-0261)
+  const offered = useQuery({ queryKey: ["offered-domains"], queryFn: () => unwrap(api.GET("/offered-domains")), retry: false });
+  const addFree = useMutation({
+    mutationFn: (domain: string) => unwrap(api.POST("/accounts/{id}/domains", { params: { path: { id: accountId } }, body: { kind: "addon", name: domain } })),
+    onSuccess: onStarted,
+  });
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState("");
   const [docroot, setDocroot] = useState("");
@@ -230,16 +237,23 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
   return (
     <Card>
       <CardTitle id="add-domain" className="scroll-mt-24">{t("domains.add")}</CardTitle>
-      <form onSubmit={submit} className="space-y-4">
+      <div className="mb-4 space-y-4">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("domains.kind")}>
           {(["addon", "sub", "alias"] as const).map((k) => (
-            <Button key={k} type="button" role="radio" aria-checked={kind === k} variant={kind === k ? "primary" : "secondary"}
-              onClick={() => { setKind(k); add.reset(); }}>
+            <Button key={k} type="button" role="radio" aria-checked={!free && kind === k} variant={!free && kind === k ? "primary" : "secondary"}
+              onClick={() => { setKind(k); setFree(false); add.reset(); }}>
               {t(`domains.kinds.${k}`)}
             </Button>
           ))}
+          {!!offered.data?.items.length && <Button type="button" role="radio" aria-checked={free} variant={free ? "primary" : "secondary"} onClick={() => { setFree(true); add.reset(); }}>{t("offered.kind")}</Button>}
         </div>
-        <p className="text-sm text-slate-500">{t(`domains.help.${kind}`)}</p>
+        <p className="text-sm text-slate-500">{t(free ? "offered.kindHelp" : `domains.help.${kind}`)}</p>
+      </div>
+      {free ? <div className="space-y-3">
+        <FreeName key={addFree.data?.name} action={t("domains.add")} busy={addFree.isPending} onChoose={addFree.mutate} />
+        <ErrorAlert error={addFree.error} />
+        {addFree.data && <Alert kind="info">{t("offered.added", { name: addFree.data.name })}</Alert>}
+      </div> : <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 md:grid-cols-3">
           <Field id="dom-name" label={kind === "sub" ? t("domains.subName") : t("domains.name")}>
             <Input id="dom-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)}
@@ -275,7 +289,7 @@ function AddDomain({ accountId, domains, onStarted }: { accountId: string; domai
         <Button type="submit" disabled={add.isPending || parents.length === 0}>
           {needsProof ? t("domains.verify.check") : t("domains.add")}
         </Button>
-      </form>
+      </form>}
     </Card>
   );
 }

@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -61,6 +63,7 @@ import (
 	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/nodes"
 	"github.com/siyamex/XCP/internal/nodetraffic"
+	"github.com/siyamex/XCP/internal/offered"
 	"github.com/siyamex/XCP/internal/phpversions"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/plugins"
@@ -185,6 +188,18 @@ func serve(args []string) error {
 	terms := terminal.NewService(a.DB, a.Audit, a.Plans, agent, agentpkg.UserTerminalSocket)
 	certs := ssl.NewService(a.DB, a.Audit, a.Plans, queue, agent, doms, zs, a.Box, net.DefaultResolver,
 		ssl.Options{PanelCert: a.Cfg.API.TLSCert, ChallengeDir: ssl.ChallengeDir})
+	// With a web server in front (ADR-0260) the server's own name needs no port; a reseller's panel name still does.
+	frontKey, _ := os.ReadFile(filepath.Join(a.Cfg.Paths.SecretsDir, config.FrontKeyName))
+	panelURL := func(ctx context.Context, host string) string {
+		own := hostnameOf(ctx, certs)
+		if host == "" {
+			host = own
+		}
+		if len(frontKey) > 0 && strings.EqualFold(host, own) {
+			return "https://" + host
+		}
+		return "https://" + host + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+	}
 	mails := mail.NewService(a.DB, a.Audit, a.Plans, queue, agent, zs, a.Box, net.DefaultResolver, certs)
 	accts.Attach("mail", mails)
 	mailHook := func(ctx context.Context, tx *sql.Tx, by, accountID string) error {
@@ -227,7 +242,7 @@ func serve(args []string) error {
 			return "noreply@" + hostnameOf(ctx, certs)
 		},
 		PanelURL: func(ctx context.Context) string {
-			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+			return panelURL(ctx, "")
 		},
 	}, a.Log)
 	brand := branding.NewService(a.DB, a.Audit)
@@ -263,7 +278,7 @@ func serve(args []string) error {
 	als := alerts.NewService(a.DB, a.Audit, queue, agent, a.Plans, a.Box, messages.SMTP{}, alerts.Info{
 		Hostname: func(ctx context.Context) string { return hostnameOf(ctx, certs) },
 		PanelURL: func(ctx context.Context) string {
-			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+			return panelURL(ctx, "")
 		},
 		From: func(ctx context.Context) string {
 			var e string
@@ -341,6 +356,14 @@ func serve(args []string) error {
 		return l, err
 	})
 	als.Store = storefront.AlertCounts
+	free := offered.NewService(a.DB, a.Audit, net.DefaultResolver)
+	free.Hostname = func(ctx context.Context) string { return hostnameOf(ctx, certs) }
+	free.Addresses = func(ctx context.Context) []string {
+		pt, _ := zs.Pointing(ctx)
+		return slices.DeleteFunc([]string{pt.IPv4, pt.IPv6}, func(s string) bool { return s == "" })
+	}
+	doms.UseOffered(free.Check)
+	storefront.UseOffered(free.Order)
 	nodeTraffic := nodetraffic.New(a.DB, agent, a.Log)
 	nodeTraffic.Brute = &logd.Brute{DB: a.DB, Queue: queue, Audit: a.Audit, Log: a.Log} // failed logins on the nodes ban too (ADR-0166)
 	storefront.UseMail(func(ctx context.Context, to, subject, body string) error {
@@ -358,7 +381,7 @@ func serve(args []string) error {
 			return messages.SMTP{}.Send(ctx, "noreply@"+hostnameOf(ctx, certs), to, subject, body)
 		},
 		PanelURL: func(ctx context.Context) string {
-			return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+			return panelURL(ctx, "")
 		},
 	})
 	mofhs := mofh.NewService(a.DB, a.Audit, a.Box, a.Log)
@@ -385,7 +408,7 @@ func serve(args []string) error {
 		return "noreply@" + hostnameOf(ctx, certs)
 	}
 	tkURL := func(ctx context.Context) string {
-		return "https://" + hostnameOf(ctx, certs) + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
+		return panelURL(ctx, "")
 	}
 	tks.OnMessage = ticketNotifier(a.DB, msgs, tkFrom, tkURL, a.Log)
 	tks.OnAssign = ticketAssigned(a.DB, tkFrom, tkURL, a.Log)
@@ -556,13 +579,9 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	home.Offered = free.Domains
 	home.Hostname = func(ctx context.Context) string { return hostnameOf(ctx, certs) }
-	home.Panel = func(ctx context.Context, host string) string {
-		if host == "" {
-			host = hostnameOf(ctx, certs)
-		}
-		return "https://" + host + ":" + strconv.Itoa(listenPort(a.Cfg.API.Listen))
-	}
+	home.Panel = panelURL
 	home.Apply = func(ctx context.Context, tx *sql.Tx, createdBy, accountID string) error {
 		_, err := doms.EnqueueSite(ctx, tx, createdBy, accountID)
 		return err
@@ -575,7 +594,7 @@ func serve(args []string) error {
 
 	handler := httpapi.New(httpapi.Deps{
 		Site: home,
-		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Billing: storefront, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, PHP: phpv, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, SAML: samls, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
+		Auth: a.Auth, Plans: a.Plans, Accounts: accts, Domains: doms, Databases: dbs, Mail: mails, Files: fls, FTP: ftps, Cron: crons, Tools: tools, Git: gits, Apps: apps, Installer: installer, WordPress: wps, Importer: imps, Transfers: trs, WAF: wafs, Redis: rds, Malware: mws, Advisor: advs, Staff: stf, Support: sup, Uptime: upt, Mofh: mofhs, Billing: storefront, Offered: free, Webhooks: whs, Tickets: tks, DNSProviders: dnsprov, DBUpgrade: dbup, PHP: phpv, Plugins: plug, Lists: lsts, DBServers: dbsrv, Nodes: nodesSvc, SSO: ssos, SAML: samls, WebDisk: wds, Calendar: cal, Resources: ress, Team: tms, Search: search.NewService(a.DB), Prefs: prefs.NewService(a.DB), SSH: sshs, Terminal: terms, IPs: ipsvc, Alerts: als, Announcements: announcements.NewService(a.DB, a.Audit), Hooks: hks, Languages: languages.NewService(a.DB, a.Audit), Branding: brand, Skeletons: skels, Stats: sts, Backups: bks, ServerInfo: svi, Settings: setts, Resellers: rss, Messages: msgs, Firewall: fws, Zones: zs, SSL: certs, Jobs: queue, Agent: agent, Audit: a.Audit, Log: a.Log,
 		SecureCookies: !a.Cfg.API.InsecureDevHTTP,
 		UI:            web.Dist(),
 	})
@@ -600,6 +619,24 @@ func serve(args []string) error {
 		pc.host = newCertReloader(hostCert, hostKey)
 		pc.branded = &brandedCerts{load: certs.PanelHostTLS}
 		srv.TLSConfig.GetCertificate = pc.GetCertificate
+	}
+
+	if key := strings.TrimSpace(string(frontKey)); key != "" {
+		front := &http.Server{
+			Addr: config.FrontAddr, Handler: httpapi.Front(key, handler), ReadHeaderTimeout: srv.ReadHeaderTimeout,
+			ReadTimeout: srv.ReadTimeout, WriteTimeout: srv.WriteTimeout, IdleTimeout: srv.IdleTimeout, MaxHeaderBytes: srv.MaxHeaderBytes, ErrorLog: srv.ErrorLog,
+		}
+		srv.Handler = httpapi.WithoutPort(func(ctx context.Context) string { return hostnameOf(ctx, certs) }, handler)
+		go func() { // the panel on its own port goes on without it
+			if err := front.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+				a.Log.Error("listener for the web server in front", "err", err)
+			}
+		}()
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = front.Shutdown(ctx)
+		}()
 	}
 
 	go purgeSessions(ctx, a)

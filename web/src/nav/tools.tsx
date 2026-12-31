@@ -176,6 +176,7 @@ const reseller: ToolGroup[] = [
   {
     key: "customization", icon: Palette, color: "pink", tools: [
       { key: "homePage", to: "/site", icon: House, color: "teal", keywords: "home page website landing theme prices status page builder front" },
+      { key: "homeThemes", to: "/site", hash: "themes", icon: Palette, color: "pink", keywords: "theme design template look style colours website home page" },
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo colour white label" },
       { key: "dnsTemplate", to: "/dns-template", icon: Route, color: "cyan", keywords: "dns zone template default records spf mx new domains customers" },
     ],
@@ -209,6 +210,7 @@ const admin: ToolGroup[] = [
   {
     key: "business", icon: CreditCard, color: "green", tools: [
       { key: "billing", to: "/billing", icon: CreditCard, color: "green", keywords: "store shop billing orders stripe payments sell packages checkout storefront invoices" },
+      { key: "freeSubdomains", to: "/billing", hash: "domains", icon: Globe, color: "blue", keywords: "free subdomain offer own domain wildcard names customers search available" },
       { key: "mofh", to: "/mofh", icon: CloudUpload, color: "indigo", keywords: "myownfreehost mofh ifastnet free hosting reseller vpanel api accounts remote" },
       { key: "marketplace", to: "/plugins", icon: Puzzle, color: "violet", keywords: "marketplace plugin extension add-on addon module store browse install" },
       { key: "billingModules", to: "/plugins", hash: "modules", icon: CreditCard, color: "cyan", keywords: "whmcs fossbilling reseller api module download connect billing system integration" },
@@ -288,6 +290,7 @@ const admin: ToolGroup[] = [
   {
     key: "customization", icon: Palette, color: "pink", tools: [
       { key: "homePage", to: "/site", icon: House, color: "teal", keywords: "home page website landing theme prices status page builder front" },
+      { key: "homeThemes", to: "/site", hash: "themes", icon: Palette, color: "pink", keywords: "theme design template look style colours website home page" },
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo white label css email templates" },
       { key: "apiDocs", to: "/api-docs", icon: Code2, color: "indigo", keywords: "openapi rest endpoints" },
       { key: "apiTokens", to: "/account/security", hash: "tokens", icon: KeyRound, color: "amber", keywords: "token automation" },

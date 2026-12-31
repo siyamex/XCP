@@ -58,7 +58,11 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": pl, "page": pg, "pointing": pt, "addons": ad, "currencies": cur, "bundles": bu})
+	of, err := s.Offered.Domains(ctx)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"offered": of, "items": pl, "page": pg, "pointing": pt, "addons": ad, "currencies": cur, "bundles": bu})
 	return nil
 }
 

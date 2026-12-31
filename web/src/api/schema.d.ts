@@ -2826,6 +2826,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/subdomains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is a name free below the provider's own domains (public)
+         * @description ADR-0261. For each domain the provider offers: the name below it, and whether a customer can take it with a package. Empty when none is offered. Limited per address.
+         */
+        get: operations["searchSubdomain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/offered-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The provider's domains below which a free name can be added
+         * @description ADR-0261. Add one as an addon domain, such as myshop.example.com: it needs no proof of control. 409 subdomain_reserved or domain_taken when the name cannot be had.
+         */
+        get: operations["listOfferedDomains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/offered-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The domains offered for free subdomains, and whether their DNS is ready (admin only) */
+        get: operations["getOfferedDomains"];
+        /**
+         * Set the domains offered for free subdomains (admin only)
+         * @description ADR-0261. Replaces the list. Each needs a DNS record for * that leads to this server. Websites that use a name already stay when its domain is taken off the list.
+         */
+        put: operations["putOfferedDomains"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/store/domain-orders": {
         parameters: {
             query?: never;
@@ -12507,6 +12568,17 @@ export interface components {
             currency: string;
             enabled: boolean;
         };
+        OfferedDomains: {
+            items: {
+                name: string;
+                /** @description A name nobody took below it leads to this server. */
+                ready: boolean;
+                /** @description Where such a name leads now. */
+                leads: string[];
+            }[];
+            /** @description This server's addresses, for the * record. */
+            addresses: string[];
+        };
         DomainSearchResult: {
             domain: string;
             tld: string;
@@ -13689,7 +13761,7 @@ export interface components {
         };
         SiteSection: {
             /** @enum {string} */
-            type: "hero" | "domains" | "plans" | "features" | "stats" | "logins" | "testimonials" | "faq" | "text" | "banner" | "contact";
+            type: "hero" | "domains" | "plans" | "features" | "stats" | "logins" | "testimonials" | "faq" | "compare" | "text" | "banner" | "contact";
             hidden: boolean;
             title: string;
             text: string;
@@ -20345,6 +20417,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description ADR-0261. The domains with free names; see /store/subdomains. */
+                        offered: string[];
                         items: components["schemas"]["StorePlan"][];
                         page: components["schemas"]["StorePageText"];
                         pointing: components["schemas"]["DomainPointing"];
@@ -20763,6 +20837,107 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    searchSubdomain: {
+        parameters: {
+            query: {
+                /** @description The wished name, such as myshop; of a whole domain the first part counts. */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            domain: string;
+                            available: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listOfferedDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: string[];
+                    };
+                };
+            };
+        };
+    };
+    getOfferedDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domains. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferedDomains"];
+                };
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    putOfferedDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domains: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferedDomains"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     orderDomain: {

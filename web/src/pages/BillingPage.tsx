@@ -8,6 +8,7 @@ import { Alert, Button, Card, CardTitle, Field, Input, Spinner } from "../compon
 import { useMe } from "../auth";
 import { fmtDateTime } from "../lib/format";
 import { cn } from "../lib/cn";
+import { OfferedDomainsCard } from "./OfferedDomainsCard";
 import { BulkBar, EditInvoiceForm, FraudCard, PrivacyCard, ReconcileCard } from "./BillingCatalogue";
 import { EmailLogCard, EmailTextsCard, GatewayLogCard } from "./BillingLogs";
 import { BundlesCard } from "./BundlesCard";
@@ -50,7 +51,7 @@ export function BillingPage() {
       {tab === "orders" && <><SummaryCard />{admin && <DeliveriesCard />}<OrdersCard />{admin && <QuotesCard />}</>}
       {tab === "products" && <><PricesCard />{admin && <><AddonsAdminCard /><BundlesCard /><CouponsCard /><AffiliatesAdminCard /></>}<DownloadsAdminCard admin={admin} /></>}
       {tab === "customers" && <><SubscriptionsCard /><CustomerGroupsCard /><DuplicatesCard /></>}
-      {tab === "domains" && admin && <><DomainPricesCard /><DomainRegistrationsCard /></>}
+      {tab === "domains" && admin && <><OfferedDomainsCard /><DomainPricesCard /><DomainRegistrationsCard /></>}
       {tab === "reports" && admin && <ReportsCard />}
       {tab === "logs" && <><ReconcileCard /><EmailLogCard /><GatewayLogCard /></>}
       {tab === "settings" && <><SettingsCard /><MoreSettingsCard admin={admin} /><FraudCard />{admin && <PrivacyCard />}<EmailTextsCard /></>}

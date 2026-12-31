@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"compress/gzip"
 	"io"
 	"log/slog"
 	"net/http"
@@ -45,6 +46,17 @@ func TestSPAServesFilesAndFallsBackToIndex(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") ||
 		!strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
 		t.Fatalf("asset = %d %v", rec.Code, rec.Header())
+	}
+	req := httptest.NewRequest("GET", "/assets/index-abc.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip, br")
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	z, err := gzip.NewReader(rec.Body)
+	if err != nil || rec.Header().Get("Content-Encoding") != "gzip" || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+		t.Fatalf("compressed asset = %v %v", rec.Header(), err)
+	}
+	if js, _ := io.ReadAll(z); string(js) != "console.log(1)" {
+		t.Fatalf("compressed asset = %q", js)
 	}
 	if rec := get(t, s, "GET", "/assets/missing.js"); rec.Code != 404 {
 		t.Fatalf("missing asset = %d, want 404 (not index.html)", rec.Code)

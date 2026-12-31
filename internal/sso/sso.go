@@ -202,7 +202,7 @@ func view(c Config) View {
 // Public tells the login page at host whether to offer the button.
 func (s *Service) Public(ctx context.Context, host string) Public {
 	c, err := s.load(ctx)
-	if u, uerr := url.Parse(c.RedirectURI); uerr != nil || !strings.EqualFold(u.Host, host) { // the provider sends the browser there: under another name the sign-in cannot finish
+	if u, uerr := url.Parse(c.RedirectURI); uerr != nil || !strings.EqualFold(u.Hostname(), hostOnly(host)) { // the provider sends the browser there: under another name the sign-in cannot finish
 		return Public{}
 	}
 	if err != nil || !c.Enabled || c.Issuer == "" || len(c.SecretSealed) == 0 {
@@ -672,4 +672,12 @@ func (s *Service) verify(ctx context.Context, d discovery, c Config, raw, nonce 
 		return nil, fail("bad_token", "%v", err)
 	}
 	return cl, nil
+}
+
+// hostOnly drops the port: cookies ignore it, so the panel is the same with and without one (ADR-0260).
+func hostOnly(h string) string {
+	if n, _, err := net.SplitHostPort(h); err == nil {
+		return n
+	}
+	return h
 }

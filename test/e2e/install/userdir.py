@@ -16,7 +16,7 @@ insecure = ssl._create_unverified_context()
 
 
 def get(path, host="panel.xcp.test", tls=True):
-    c = http.client.HTTPSConnection("127.0.0.1", 443, timeout=10, context=insecure) if tls else http.client.HTTPConnection("127.0.0.1", 80, timeout=10)
+    c = http.client.HTTPSConnection("127.0.0.1", 2096, timeout=10, context=insecure) if tls else http.client.HTTPConnection("127.0.0.1", 80, timeout=10)
     c.request("GET", path, headers={"Host": host})
     r = c.getresponse()
     body = r.read().decode(errors="replace")

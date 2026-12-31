@@ -65,13 +65,39 @@ type sectionView struct {
 	Groups     []planGroup // plans
 	Cycles     []cycleView // plans: what a visitor can switch between; none when there is one
 	Endings    []endingView
-	Search     string // domains: where the search form goes
+	Search     string   // domains: where the search form goes
+	Head       tableRow // compare
+	Rows       []tableRow
 }
 
 type itemView struct {
 	Icon, Title string
 	Text        template.HTML
 	URL         string
+}
+
+type tableRow struct {
+	Name  string
+	Cells []string
+}
+
+// table reads a comparison; every row gets as many cells as the head has.
+func (v *sectionView) table(items []Item) {
+	for i, it := range items {
+		r := tableRow{Name: it.Title}
+		for _, c := range strings.Split(it.Text, "|") {
+			r.Cells = append(r.Cells, strings.TrimSpace(c))
+		}
+		if i == 0 {
+			v.Head = r
+			continue
+		}
+		for len(r.Cells) < len(v.Head.Cells) {
+			r.Cells = append(r.Cells, "")
+		}
+		r.Cells = r.Cells[:len(v.Head.Cells)]
+		v.Rows = append(v.Rows, r)
+	}
 }
 
 type planGroup struct {
@@ -313,6 +339,8 @@ func (s *Service) sections(ctx context.Context, c *Content, ownerID, seller stri
 			v.Items = append(v.Items, itemView{it.Icon, it.Title, Markup(it.Text, l.href), l.href(it.URL)})
 		}
 		switch x.Type {
+		case Compare:
+			v.table(x.Items)
 		case Plans:
 			sctx, err := s.billing.Seller(ctx, seller)
 			if err != nil {
@@ -334,8 +362,15 @@ func (s *Service) sections(ctx context.Context, c *Content, ownerID, seller stri
 			if err != nil {
 				return nil, err
 			}
-			if len(ds) == 0 && l.preview == "" {
+			free, err := s.Offered(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if len(ds)+len(free) == 0 && l.preview == "" {
 				continue
+			}
+			for _, n := range free {
+				v.Endings = append(v.Endings, endingView{"." + n, words["free"]})
 			}
 			for _, d := range ds[:min(len(ds), 8)] {
 				v.Endings = append(v.Endings, endingView{"." + d.TLD, money(d.PriceMinor, d.Currency)})
@@ -345,7 +380,7 @@ func (s *Service) sections(ctx context.Context, c *Content, ownerID, seller stri
 			if len(v.Items) == 0 {
 				v.Items = []itemView{{"user", words["customers"], Markup(words["your_account"], l.href), l.href("/login")}}
 				if ownerID == "" {
-					v.Items = append(v.Items, itemView{"mail", words["webmail"], Markup(words["your_mail"], l.href), l.href("https://" + s.Hostname(ctx) + "/webmail/")})
+					v.Items = append(v.Items, itemView{"mail", words["webmail"], Markup(words["your_mail"], l.href), l.href(s.Panel(ctx, "") + "/webmail/")})
 				}
 			}
 		}
@@ -525,6 +560,8 @@ func samplePages() []*view {
 				PackageID: "a", Name: "A", Cycle: "monthly", PriceMinor: 500, Currency: "usd", SetupMinor: 100, TrialDays: 3, Limits: map[string]*int64{"disk_mb": &n, "mailboxes": nil},
 				Cycles: []billing.CyclePrice{{Cycle: "monthly", PriceMinor: 500}, {Cycle: "yearly", PriceMinor: 5000}},
 			}, {PackageID: "b", Name: "B", Cycle: "monthly", Category: "Z", Currency: "xxx"}}, "a", "", where{}, words)
+		case Compare:
+			x.table([]Item{{Title: "h", Text: "A | B"}, {Title: "r", Text: "1"}, {Title: "s", Text: "1|2|3"}})
 		case Domains:
 			x.Endings, x.Search = []endingView{{".com", "$10"}}, "/store"
 		}

@@ -1,0 +1,10 @@
+{
+  "id": "mono",
+  "name": "Mono",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Black, white and one colour. Large plain letters and straight lines.",
+  "primary": "#111111",
+  "accent": "#e4002b",
+  "hero": "center"
+}

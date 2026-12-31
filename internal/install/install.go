@@ -17,9 +17,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/siyamex/XCP/internal/agent"
+	"github.com/siyamex/XCP/internal/config"
 	"github.com/siyamex/XCP/internal/secretbox"
 )
 
@@ -138,8 +140,9 @@ type installer struct {
 	res         Result
 	uid         int // service user, -1 in dry runs before it exists
 	gid         int
-	pdnsGID     int // PowerDNS's group, once it is installed
-	pmaUID      int // phpMyAdmin's user, once it exists
+	frontKey    string // shared by Apache and the panel
+	pdnsGID     int    // PowerDNS's group, once it is installed
+	pmaUID      int    // phpMyAdmin's user, once it exists
 	pmaGID      int
 	rcUID       int // Roundcube's user, once it exists
 	rcGID       int
@@ -167,6 +170,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		{"binaries", in.binaries},
 		{"config", in.config},
 		{"master key", in.masterKey},
+		{"key shared with the web server", in.makeFrontKey},
 		{"TLS certificate", in.certificate},
 		{"systemd units", in.units},
 		{"base packages (D-Bus)", in.base},
@@ -439,6 +443,32 @@ func (in *installer) apacheStatus() error {
 	return err
 }
 
+// makeFrontKey makes the key Apache and the panel share, once. The panel reads it when it starts, so it is made before the services
+// start (ADR-0260).
+func (in *installer) makeFrontKey(context.Context) error {
+	if in.o.Node {
+		return nil // no panel here
+	}
+	p := SecretsDir + "/" + config.FrontKeyName
+	key, err := os.ReadFile(in.path(p))
+	if err != nil {
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		key = []byte(hex.EncodeToString(b))
+	}
+	in.frontKey = strings.TrimSpace(string(key))
+	wrote, err := in.writeFile(p, key, 0o640, rootSvc, false)
+	in.restart = in.restart || wrote
+	return err
+}
+
+// apachePanel gives Apache its half of the shared key.
+func (in *installer) apachePanel() (bool, error) {
+	return in.writeFile(ApachePanelConf, []byte("# Managed by XCP: a secret.\nRequestHeader set "+config.FrontHeader+" \""+in.frontKey+"\"\n"), 0o600, rootRoot, false)
+}
+
 func (in *installer) masterKey(context.Context) error {
 	p := SecretsDir + "/master.key"
 	if _, err := os.Stat(in.path(p)); err == nil {
@@ -525,8 +555,10 @@ const ApacheConf = "/etc/apache2/sites-available/xcp.conf"
 // MailAutoconfigAddr is where xcp-api answers mail apps (mail.AutoconfigAddr).
 const MailAutoconfigAddr = "127.0.0.1:2444"
 
-// HomePageAddr is where xcp-api answers with the provider's home page (site.Addr).
-const HomePageAddr = "127.0.0.1:880"
+// ApachePanelConf adds the key by which xcp-api knows Apache; root only (ADR-0260).
+const ApachePanelConf = "/etc/apache2/xcp/panel.conf"
+
+var toolsPort = strconv.Itoa(config.ToolsPort)
 
 // ChallengeDir holds the ACME HTTP-01 answers xcp-api writes; Apache
 // serves it for every host name (ADR-0005).
@@ -542,8 +574,9 @@ const (
 // apacheConf is the site that includes the per-account virtual hosts. Its
 // default HTTPS host comes first, so a name without a certificate here gets
 // an error, never a customer's site (like 000-default on port 80). That
-// host is the server's own name: it serves phpMyAdmin (ADR-0006), on an
-// origin of its own, and nothing else.
+// host is the server's own name: it passes everything to the panel
+// (ADR-0260). phpMyAdmin (ADR-0006), Adminer and webmail are on a port, so
+// an origin, of their own.
 func apacheConf(hostname string) string {
 	return "# Managed by XCP: per-account virtual hosts written by xcp-agent.\n" +
 		"# Server-wide settings from the panel (ADM-WEB-02).\n" +
@@ -602,15 +635,38 @@ func apacheConf(hostname string) string {
 		"        SSLCertificateFile " + CertFile + "\n" +
 		"        SSLCertificateKeyFile " + KeyFile + "\n" +
 		"    </IfFile>\n" +
-		"    # The server's own name shows the provider's home page, or leads to the panel (ADR-0247); other names get nothing.\n" +
+		"    # The panel, without a port in its address (ADR-0260), for the server's own name and its addresses; other names get nothing.\n" +
+		"    <Location />\n" +
+		"        Require expr \"tolower(%{SERVER_NAME}) == '" + strings.ToLower(hostname) + "' || %{SERVER_NAME} == 'localhost' || %{SERVER_NAME} =~ /^[0-9.]+$|:/\"\n" +
+		"        LimitRequestBody 0\n" +
+		"    </Location>\n" +
+		"    # Other programs and the customers' ~user pages have an origin of their own: a script there must not reach the panel.\n" +
+		"    RewriteEngine On\n" +
+		"    RewriteRule \"^/(phpmyadmin|adminer|webmail|~)\" \"https://%{SERVER_NAME}:" + toolsPort + "%{REQUEST_URI}\" [R=302,L,NE]\n" +
+		"    ProxyPreserveHost On\n" +
+		"    ProxyTimeout 600\n" +
+		"    # Proves to the panel that the visitor's address comes from this web server.\n" +
+		"    IncludeOptional " + ApachePanelConf + "\n" +
+		"    ProxyPassMatch \"(?i)^/(?!(?:\\.well-known/(?:acme-challenge|autoconfig)|mail/config-v1|autodiscover))(.*)$\" \"http://" + config.FrontAddr + "/$1\" retry=0 ttl=60 upgrade=websocket\n" +
+		"</VirtualHost>\n" +
+		"Listen " + toolsPort + "\n" +
+		"<VirtualHost *:" + toolsPort + ">\n" +
+		"    ServerName " + hostname + "\n" +
+		"    SSLEngine on\n" +
+		"    <IfFile " + HostCertFile + ">\n" +
+		"        SSLCertificateFile " + HostCertFile + "\n" +
+		"        SSLCertificateKeyFile " + HostKeyFile + "\n" +
+		"    </IfFile>\n" +
+		"    <IfFile !" + HostCertFile + ">\n" +
+		"        SSLCertificateFile " + CertFile + "\n" +
+		"        SSLCertificateKeyFile " + KeyFile + "\n" +
+		"    </IfFile>\n" +
 		"    <Location />\n" +
 		"        Require expr \"tolower(%{SERVER_NAME}) == '" + strings.ToLower(hostname) + "'\"\n" +
 		"    </Location>\n" +
-		"    ProxyPreserveHost On\n" +
+		"    # Anything else here is the panel's.\n" +
 		"    RewriteEngine On\n" +
-		"    RewriteCond %{SERVER_NAME} =" + strings.ToLower(hostname) + " [NC]\n" +
-		"    RewriteCond %{REQUEST_URI} \"!^/(phpmyadmin|adminer|webmail|\\.well-known|mail/config-v1|autodiscover|~)\" [NC]\n" +
-		"    RewriteRule \"^/(.*)$\" \"http://" + HomePageAddr + "/$1\" [P,L]\n" +
+		"    RewriteRule \"^/$\" \"https://%{SERVER_NAME}/\" [R=302,L]\n" +
 		"    # Cookies ignore ports: the panel's session is not for these pages.\n" +
 		"    RequestHeader edit* Cookie \"(^|;\\s*)(__Host-)?xcp_session=[^;]*\" \"\"\n" +
 		"    IncludeOptional /etc/apache2/xcp/userdir-host.conf\n" +
@@ -719,6 +775,13 @@ func (in *installer) web(ctx context.Context) error {
 	}
 	if err := in.apacheStatus(); err != nil {
 		return err
+	}
+	if !in.o.Node {
+		w, err := in.apachePanel()
+		if err != nil {
+			return err
+		}
+		wrote = wrote || w
 	}
 	// ModSecurity's configuration: XCP's, the engine off (ADR-0064).
 	if _, err := os.Stat(in.path(path.Dir(agent.ModSecConf))); err == nil {

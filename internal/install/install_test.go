@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/siyamex/XCP/internal/agent"
+	"github.com/siyamex/XCP/internal/config"
 )
 
 type fakeSys struct {
@@ -37,6 +38,7 @@ type fakeSys struct {
 	mailDone    bool
 	ftpDone     bool
 	tarball     []byte // what Download returns
+	keyAtStart  []byte // the key shared with Apache, when the services started
 }
 
 func (f *fakeSys) InstallDatabaseServer(context.Context) (bool, error) {
@@ -186,6 +188,7 @@ func (f *fakeSys) PDNSSchema() ([]byte, error) {
 
 func (f *fakeSys) WaitHealthy(_ context.Context, _ string, ca []byte) error {
 	f.calls = append(f.calls, "health")
+	f.keyAtStart, _ = os.ReadFile(filepath.Join(f.root, filepath.FromSlash(SecretsDir), config.FrontKeyName))
 	f.healthCA = ca
 	return nil
 }
@@ -258,6 +261,9 @@ func TestFirstInstall(t *testing.T) {
 	}
 	if !strings.Contains(string(e.read(t, ApacheConf)), "IncludeOptional /etc/apache2/xcp/vhosts/*.conf") {
 		t.Error("Apache include for the per-account virtual hosts not written")
+	}
+	if len(e.sys.keyAtStart) != 64 || !strings.Contains(string(e.read(t, ApachePanelConf)), string(e.sys.keyAtStart)) {
+		t.Errorf("the panel starts without the key Apache sends (%q)", e.sys.keyAtStart)
 	}
 	key := strings.TrimSpace(string(e.read(t, PDNSKeyFile)))
 	pdns := string(e.read(t, PDNSConf))

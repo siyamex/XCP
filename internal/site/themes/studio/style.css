@@ -1,0 +1,17 @@
+:root{--bg:#f5efe6;--tint:#ebe2d3;--surface:#fffdf9;--ink:#251a12;--muted:#67584a;--line:#dccfba;--radius:8px;--head:"Gill Sans","Gill Sans MT","Optima","Trebuchet MS",sans-serif;--weight:600;--shadow:0 24px 50px -34px rgb(37 26 18/.7)}
+.top{background:none;border:0;backdrop-filter:none;top:12px;padding-top:12px}
+.top .wrap{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding-inline:26px 10px;min-height:62px;box-shadow:var(--shadow)}
+.top .btn{border-radius:99px}
+.menu nav{border-radius:18px;border:1px solid var(--line);margin-top:8px;background:var(--surface)}
+h1,h2{letter-spacing:-.01em}
+.hero{padding-top:clamp(60px,8vw,110px)}
+.browser{border-radius:14px;box-shadow:-22px 22px 0 color-mix(in oklab,var(--primary) 22%,var(--bg))}
+[dir=rtl] .browser{box-shadow:22px 22px 0 color-mix(in oklab,var(--primary) 22%,var(--bg))}
+.features,.stats{background:var(--ink);color:#fbf5ec;--muted:#cdbfae;--link:#f3c9a5;--line:#4b3b2f;--bg:#251a12}
+.ico{background:transparent;border:1px solid currentColor;border-radius:50%}
+.prices>li{border-radius:14px}
+.prices>li.featured{box-shadow:inset 0 6px 0 var(--accent)}
+.testimonials{background:var(--tint)}
+.quotes li{border:0}
+.quotes blockquote{font:500 1.2rem/1.5 var(--head)}
+.bottom{background:var(--tint);border:0}

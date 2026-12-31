@@ -1,0 +1,14 @@
+:root{--radius:12px;--tint:#f3f6fb;--line:#dfe5ef;--ink:#0f1a30;--muted:#53607a}
+.top{background:var(--primary);border:0;backdrop-filter:none}
+.top .brand,.top .links a,.top .menu summary{color:var(--on-primary)}
+.top .links a:hover{background:color-mix(in oklab,var(--on-primary) 16%,transparent)}
+.top .btn{background:var(--on-primary);color:var(--primary)}
+.hero{background:var(--primary);color:var(--on-primary);--muted:color-mix(in oklab,var(--on-primary) 88%,var(--primary));padding-block:clamp(56px,9vw,120px) clamp(90px,12vw,170px);clip-path:polygon(0 0,100% 0,100% calc(100% - clamp(28px,6vw,84px)),0 100%)}
+.hero .btn{background:var(--accent);color:var(--on-accent)}
+.hero .btn.quiet{background:transparent;color:inherit;border-color:currentColor}
+.hero img.art{box-shadow:0 30px 70px -30px rgb(0 0 0/.6)}
+.cards li{border-inline-start:4px solid var(--accent);padding-inline-start:20px}
+.ico{display:none}
+.prices>li.featured{box-shadow:0 0 0 6px color-mix(in oklab,var(--primary) 16%,transparent)}
+.logins,.faq{background:var(--tint)}
+.figures{border-block:1px solid var(--line);padding-block:32px}

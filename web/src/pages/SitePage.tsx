@@ -18,8 +18,8 @@ type Item = components["schemas"]["SiteItem"];
 type Incident = components["schemas"]["SiteIncident"];
 type IncidentInput = components["schemas"]["SiteIncidentInput"];
 
-const TYPES = ["hero", "domains", "plans", "features", "stats", "logins", "testimonials", "faq", "text", "banner", "contact"] as const;
-const WITH_ITEMS: Section["type"][] = ["features", "stats", "logins", "testimonials", "faq", "contact"];
+const TYPES = ["hero", "domains", "plans", "features", "stats", "logins", "testimonials", "faq", "compare", "text", "banner", "contact"] as const;
+const WITH_ITEMS: Section["type"][] = ["features", "stats", "logins", "testimonials", "faq", "compare", "contact"];
 const WITH_ICONS: Section["type"][] = ["features", "logins", "contact"];
 const WITH_IMAGE: Section["type"][] = ["hero", "text", "features", "contact"];
 const area = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";

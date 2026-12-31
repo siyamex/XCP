@@ -292,7 +292,7 @@ func (s *Server) deleteAutoresponder(w http.ResponseWriter, r *http.Request) err
 }
 
 // webmailSignon returns where the browser signs in to webmail: like
-// phpMyAdmin, the host it reached the panel by, on Apache's HTTPS port.
+// phpMyAdmin, the host it reached the panel by, on the tools' port.
 func (s *Server) webmailSignon(w http.ResponseWriter, r *http.Request) error {
 	ticket, host, err := s.Mail.Webmail(r.Context(), client(r), principal(r), r.PathValue("id"))
 	if err != nil {
@@ -300,7 +300,7 @@ func (s *Server) webmailSignon(w http.ResponseWriter, r *http.Request) error {
 	}
 	u := strings.Replace(phpMyAdminURL(r, ticket), "/phpmyadmin/xcp-signon.php?ticket=", "/webmail/?_xcp_ticket=", 1)
 	if host != "" { // a mailbox on a node: webmail is on the node's host name (ADR-0160)
-		u = "https://" + host + "/webmail/?_xcp_ticket=" + url.QueryEscape(ticket)
+		u = toolsURL(host) + "/webmail/?_xcp_ticket=" + url.QueryEscape(ticket)
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": u})
 	return nil

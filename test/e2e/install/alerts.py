@@ -112,7 +112,7 @@ else:
     check(al is not None and al["severity"] == "critical" and o["checked_at"], "the second look opens a critical alert", str(o["open"]))
     msg = wait_for("CRITICAL: Service ftp is not running")
     body = email.message_from_string(msg).get_payload(decode=True).decode() if msg else ""
-    check("pure-ftpd" in body and ":2443/alerts" in body, "the alert is mailed to the contact, with the unit and a link", body)
+    check("pure-ftpd" in body and "/alerts" in body and ":2443" not in body, "the alert is mailed to the contact, with the unit and a link", body)
     st, r = api("POST", "/server/services/ftp/start")
     check(st == 200, "the FTP server is started again", f"{st} {r}")
     look()

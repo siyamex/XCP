@@ -15,6 +15,14 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
+// The web server in front of the panel (ADR-0260).
+const (
+	FrontAddr    = "127.0.0.1:881"   // where xcp-api answers it
+	FrontHeader  = "X-Xcp-Front-Key" // carries the key in FrontKeyName, so nobody else on the server can speak for a visitor
+	FrontKeyName = "front.key"       // in Paths.SecretsDir
+	ToolsPort    = 2096              // phpMyAdmin, Adminer and webmail, away from the panel's origin
+)
+
 // DefaultPath is where production installs keep the config file.
 const DefaultPath = "/etc/xcp/xcp.toml"
 

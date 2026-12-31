@@ -23,9 +23,9 @@ def root_sql(query):
 
 
 def https(path, opener=None, host="127.0.0.1"):
-    """GET on Apache's HTTPS port; returns (status, body, final URL)."""
+    """GET on the tools' port; returns (status, body, final URL)."""
     opener = opener or urllib.request.build_opener(urllib.request.HTTPSHandler(context=_ctx))
-    req = urllib.request.Request("https://127.0.0.1" + path, headers={"Host": host})
+    req = urllib.request.Request("https://127.0.0.1:2096" + path, headers={"Host": host})
     try:
         with opener.open(req, timeout=20) as r:
             return r.status, r.read().decode(errors="replace"), r.geturl()
@@ -209,10 +209,10 @@ check(st == 404, "another account cannot export it", f"{st} {r}")
 # phpMyAdmin: a one-time sign-on with access to the account's databases only.
 st, s = user.call("POST", f"/accounts/{accts['db1']}/phpmyadmin")
 url = (s or {}).get("url", "")
-check(st == 200 and url.startswith("https://127.0.0.1/phpmyadmin/xcp-signon.php?ticket="), "phpMyAdmin sign-on gives a URL", f"{st} {s}")
+check(st == 200 and url.startswith("https://127.0.0.1:2096/phpmyadmin/xcp-signon.php?ticket="), "phpMyAdmin sign-on gives a URL", f"{st} {s}")
 jar = http.cookiejar.CookieJar()
 browser = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_ctx), urllib.request.HTTPCookieProcessor(jar))
-path = url.removeprefix("https://127.0.0.1")
+path = url.removeprefix("https://127.0.0.1:2096")
 code, body, final = https(path, browser)
 check(code == 200 and final.endswith("/phpmyadmin/index.php"), "the ticket signs in and lands in phpMyAdmin", f"{code} {final} {body[:300]}")
 code, body, _ = https("/phpmyadmin/index.php?route=/server/databases", browser)

@@ -5,7 +5,7 @@ import { allTools, currentPage, matches, pageGroups, subUserHas, toolFeatures, t
 
 const router = readFileSync(new URL("../router.tsx", import.meta.url), "utf8");
 const pages = ["EmailPage", "MailImportCard", "MailStatsCard", "MailTraceCard", "MailPermissionsCard", "WebServerCard", "WebStatusCard", "LogRotationCard", "LanguagesCard", "HooksCard", "PHPExtensionsCard", "CustomDirectives", "SslStorage", "MariaDBSettings", "MySQLProcessesCard", "ServerPages", "FirewallPage", "SpamCard", "FiltersCard", "DomainsPage", "WebSettingsCard", "MaintenanceCard", "EnvCard", "PreviewCard", "DomainPHPCard", "ProtectedDirsCard", "DatabasesPage", "SshPage",
-  "StatsPage", "SecurityPage", "TokensCard", "PasskeysCard", "SettingsPage", "BackupsPage", "SystemBackups", "BackupDestinations", "WebDiskCard", "CalendarCard", "PluginsPage"]
+  "StatsPage", "SecurityPage", "TokensCard", "PasskeysCard", "SettingsPage", "BackupsPage", "SystemBackups", "BackupDestinations", "WebDiskCard", "CalendarCard", "PluginsPage", "SitePage"]
   .map((p) => readFileSync(new URL(`../pages/${p}.tsx`, import.meta.url), "utf8")).join("\n");
 
 describe("tools", () => {
@@ -56,7 +56,7 @@ describe("tools", () => {
 
 describe("sidebar", () => {
   const files: Record<string, string> = { "/email": "EmailPage", "/domains": "DomainsPage", "/databases": "DatabasesPage", "/settings": "SettingsPage", "/files": "FilesPage", "/ssh": "SshPage",
-    "/account/security": "SecurityPage", "/stats": "StatsPage", "/backups": "BackupsPage", "/services": "ServerPages", "/ssl": "SslPage", "/firewall": "FirewallPage", "/plugins": "PluginsPage" };
+    "/account/security": "SecurityPage", "/stats": "StatsPage", "/backups": "BackupsPage", "/services": "ServerPages", "/ssl": "SslPage", "/firewall": "FirewallPage", "/plugins": "PluginsPage", "/site": "SitePage", "/billing": "BillingPage" };
   for (const role of ["admin", "reseller", "user"]) {
     it(`${role}: has every page once, with a label`, () => {
       const pages = pageGroups(role).flatMap((g) => g.pages);
@@ -68,7 +68,8 @@ describe("sidebar", () => {
       for (const tool of allTools(role)) {
         if (!tool.hash || tool.to === "/") continue;
         const src = readFileSync(new URL(`../pages/${files[tool.to]}.tsx`, import.meta.url), "utf8");
-        const anchors = [...src.matchAll(/\{ id: "([a-z-]+)", label: t\("tabs\.\w+"\)(?:, cards: \[([^\]]*)\])?/g)].flatMap((m) => [m[1], ...(m[2] ?? "").split(",").map((c) => c.trim().replace(/"/g, ""))]);
+        const anchors = [...src.matchAll(/\{ id: "([a-z-]+)", label: t\("(?:site\.)?tabs\.\w+"\)(?:, cards: \[([^\]]*)\])?/g)].flatMap((m) => [m[1], ...(m[2] ?? "").split(",").map((c) => c.trim().replace(/"/g, ""))]);
+        anchors.push(...(src.match(/const TABS = \[(.+?)\]/)?.[1]?.match(/\w+/g) ?? [])); // the billing page's own tabs
         expect(anchors, `${tool.to}#${tool.hash}`).toContain(tool.hash);
       }
     });

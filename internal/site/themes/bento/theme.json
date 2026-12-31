@@ -1,0 +1,10 @@
+{
+  "id": "bento",
+  "name": "Bento",
+  "version": "1.0.0",
+  "author": "XCP",
+  "description": "Features as tiles of different sizes, like a lunch box. For products with a lot to show.",
+  "primary": "#0f766e",
+  "accent": "#f97316",
+  "hero": "center"
+}

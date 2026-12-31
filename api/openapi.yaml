@@ -2649,7 +2649,7 @@ paths:
         - { name: seller, in: query, required: false, schema: { type: string }, description: "A reseller's username: that reseller's store (ADR-0182). None: the admins' store." }
         - { name: package, in: query, required: false, schema: { type: string }, description: "ADR-0215. A package sold only by its link: it is added to items." }
       responses:
-        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page, pointing, addons], properties: { items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" }, pointing: { $ref: "#/components/schemas/DomainPointing" }, addons: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } }, currencies: { oneOf: [{ $ref: "#/components/schemas/StoreCurrencies" }, { type: "null" }], description: "ADR-0228. The other currencies a visitor may order in; null when there is one." }, bundles: { type: array, items: { $ref: "#/components/schemas/StoreBundle" }, description: "ADR-0238. Offers of the admins' store that are on sale now." } } } } } }
+        "200": { description: The plans., content: { application/json: { schema: { type: object, required: [items, page, pointing, addons, offered], properties: { offered: { type: array, items: { type: string }, description: "ADR-0261. The domains with free names; see /store/subdomains." }, items: { type: array, items: { $ref: "#/components/schemas/StorePlan" } }, page: { $ref: "#/components/schemas/StorePageText" }, pointing: { $ref: "#/components/schemas/DomainPointing" }, addons: { type: array, items: { $ref: "#/components/schemas/StoreAddon" } }, currencies: { oneOf: [{ $ref: "#/components/schemas/StoreCurrencies" }, { type: "null" }], description: "ADR-0228. The other currencies a visitor may order in; null when there is one." }, bundles: { type: array, items: { $ref: "#/components/schemas/StoreBundle" }, description: "ADR-0238. Offers of the admins' store that are on sale now." } } } } } }
   /store/orders:
     post:
       tags: [server]
@@ -2858,6 +2858,49 @@ paths:
         "200": { description: The answer., content: { application/json: { schema: { $ref: "#/components/schemas/DomainSearchResult" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /store/subdomains:
+    get:
+      tags: [server]
+      summary: Is a name free below the provider's own domains (public)
+      description: "ADR-0261. For each domain the provider offers: the name below it, and whether a customer can take it with a package. Empty when none is offered. Limited per address."
+      operationId: searchSubdomain
+      security: []
+      parameters: [{ name: name, in: query, required: true, schema: { type: string }, description: "The wished name, such as myshop; of a whole domain the first part counts." }]
+      responses:
+        "200": { description: The names., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [domain, available], properties: { domain: { type: string }, available: { type: boolean } } } } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /offered-domains:
+    get:
+      tags: [accounts]
+      summary: The provider's domains below which a free name can be added
+      description: "ADR-0261. Add one as an addon domain, such as myshop.example.com: it needs no proof of control. 409 subdomain_reserved or domain_taken when the name cannot be had."
+      operationId: listOfferedDomains
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The domains., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: string } } } } } } }
+  /server/offered-domains:
+    get:
+      tags: [server]
+      summary: The domains offered for free subdomains, and whether their DNS is ready (admin only)
+      operationId: getOfferedDomains
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: The domains., content: { application/json: { schema: { $ref: "#/components/schemas/OfferedDomains" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [server]
+      summary: Set the domains offered for free subdomains (admin only)
+      description: "ADR-0261. Replaces the list. Each needs a DNS record for * that leads to this server. Websites that use a name already stay when its domain is taken off the list."
+      operationId: putOfferedDomains
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [domains], properties: { domains: { type: array, maxItems: 20, items: { type: string } } } } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/OfferedDomains" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /store/domain-orders:
     post:
       tags: [server]
@@ -13095,6 +13138,20 @@ components:
         price_minor: { type: integer, format: int64, description: "For one year." }
         currency: { type: string }
         enabled: { type: boolean }
+    OfferedDomains:
+      type: object
+      required: [items, addresses]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, ready, leads]
+            properties:
+              name: { type: string }
+              ready: { type: boolean, description: "A name nobody took below it leads to this server." }
+              leads: { type: array, items: { type: string }, description: Where such a name leads now. }
+        addresses: { type: array, items: { type: string }, description: "This server's addresses, for the * record." }
     DomainSearchResult:
       type: object
       required: [domain, tld, available, orderable, price_minor, currency]
@@ -14263,7 +14320,7 @@ components:
       additionalProperties: false
       required: [type, hidden, title, text, button, button_url, button2, button2_url, image, featured, items]
       properties:
-        type: { type: string, enum: [hero, domains, plans, features, stats, logins, testimonials, faq, text, banner, contact] }
+        type: { type: string, enum: [hero, domains, plans, features, stats, logins, testimonials, faq, compare, text, banner, contact] }
         hidden: { type: boolean }
         title: { type: string }
         text: { type: string }

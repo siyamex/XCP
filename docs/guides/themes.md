@@ -71,6 +71,10 @@ If you replace `head`, keep the `BaseCSS` and `ThemeCSS` links and the `<style n
 
 The panel tries every kind of page when you upload a theme, and tells you what is wrong. If a theme fails later, visitors see the default theme.
 
+## The comparison table
+
+A section of type `compare` is a table (`.compare table` in `base.css`). The base style uses the variables above, so most themes need nothing for it. On a phone it scrolls sideways inside its own box.
+
 ## Check before you share it
 
 - A phone's width (390 px), and the menu there.

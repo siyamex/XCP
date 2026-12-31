@@ -74,6 +74,7 @@ type Service struct {
 	rdap      *rdap
 	now       func() time.Time
 	limits    func(ctx context.Context, packageID, accountID string) (plans.Limits, error) // nil: traffic is not charged (ADR-0255)
+	offered   func(ctx context.Context, name string) (bool, error)                         // nil: no free subdomains (ADR-0261)
 	event     func(ctx context.Context, sellerID, ev string, data map[string]any)          // nil: no webhooks (ADR-0190)
 	// paypalAPI and registrarAPI replace PayPal's and the registrar's addresses (tests).
 	paypalAPI    string
@@ -104,6 +105,11 @@ func NewService(db *store.DB, rec *audit.Recorder, q *jobs.Queue, box *secretbox
 		lim:  auth.NewLimiter(20, 10*time.Minute, 10*time.Minute),
 		rdap: &rdap{hc: &http.Client{Timeout: 8 * time.Second}, bootURL: rdapBootstrap},
 	}
+}
+
+// UseOffered sets who checks the names below the provider's own domains.
+func (s *Service) UseOffered(check func(ctx context.Context, name string) (bool, error)) {
+	s.offered = check
 }
 
 // UseEvents sets where store events (order.paid, invoice.overdue) go: the seller's webhooks.
@@ -914,6 +920,13 @@ func (s *Service) Place(ctx context.Context, c auth.Client, in OrderInput) (Orde
 		return OrderResult{}, err
 	} else if taken {
 		return OrderResult{}, apperr.NewConflict("username_taken", "this username is already used")
+	}
+	if s.offered != nil { // a name below one of the provider's own domains (ADR-0261)
+		if free, err := s.offered(ctx, domain); err != nil {
+			return OrderResult{}, err
+		} else if free && in.DomainAction != "" {
+			return OrderResult{}, bad("domain_action", "this name is free with the package: there is nothing to register")
+		}
 	}
 	if _, err := s.db.DomainByName(ctx, domain); err == nil {
 		return OrderResult{}, apperr.NewConflict("domain_taken", "another account already uses this domain")

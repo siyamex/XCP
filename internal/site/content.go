@@ -39,10 +39,11 @@ const (
 	FAQ          = "faq"
 	Text         = "text"
 	Banner       = "banner"
+	Compare      = "compare" // a table: the first item names the columns, each other one is a row, with its cells between | in the text
 	Contact      = "contact"
 )
 
-var sectionTypes = []string{Hero, Domains, Plans, Features, Stats, Logins, Testimonials, FAQ, Text, Banner, Contact}
+var sectionTypes = []string{Hero, Domains, Plans, Features, Stats, Logins, Testimonials, FAQ, Compare, Text, Banner, Contact}
 
 // Content is all an owner writes.
 type Content struct {

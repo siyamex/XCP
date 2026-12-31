@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/siyamex/XCP/internal/accounts"
@@ -46,6 +47,7 @@ import (
 	"github.com/siyamex/XCP/internal/messages"
 	"github.com/siyamex/XCP/internal/mofh"
 	"github.com/siyamex/XCP/internal/nodes"
+	"github.com/siyamex/XCP/internal/offered"
 	"github.com/siyamex/XCP/internal/phpversions"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/plugins"
@@ -106,6 +108,7 @@ type Deps struct {
 	Uptime        *uptime.Service
 	Mofh          *mofh.Service
 	Billing       *billing.Service
+	Offered       *offered.Service
 	Webhooks      *webhooks.Service
 	Tickets       *tickets.Service
 	DNSProviders  *dnsprovider.Service
@@ -204,6 +207,7 @@ type Server struct {
 	cookieName string
 	loginRate  *rateLimiter // ADR-0221
 	publicRate *rateLimiter
+	uiGzip     sync.Map // spa.go
 }
 
 // New builds the handler with all routes.
@@ -243,6 +247,10 @@ func New(d Deps) *Server {
 		{method: "POST", path: "/api/v1/store/renew", access: public, h: s.storeRenew},
 		{method: "GET", path: "/api/v1/store/domains/search", access: public, h: s.searchDomain},
 		{method: "POST", path: "/api/v1/store/domain-orders", access: public, h: s.orderDomain},
+		{method: "GET", path: "/api/v1/store/subdomains", access: public, h: s.searchSubdomain},
+		{method: "GET", path: "/api/v1/offered-domains", access: authed, h: s.listOfferedDomains},
+		{method: "GET", path: "/api/v1/server/offered-domains", access: authed, roles: adminOnly, h: s.getOfferedDomains},
+		{method: "PUT", path: "/api/v1/server/offered-domains", access: authed, roles: adminOnly, h: s.putOfferedDomains},
 		{method: "GET", path: "/api/v1/billing/domain-prices", access: authed, roles: adminOnly, h: s.listDomainPrices},
 		{method: "GET", path: "/api/v1/billing/report", access: authed, roles: adminOnly, h: s.billingReport},
 		{method: "GET", path: "/api/v1/billing/insights", access: authed, roles: adminOnly, h: s.billingInsights},
@@ -985,9 +993,8 @@ func sessionToken(r *http.Request) string {
 	return t
 }
 
-// client describes the caller for audit and rate limits. The panel is served
-// directly, so RemoteAddr is the real peer; trusted proxy support comes with
-// the proxy subdomains (01-architecture.md §10).
+// client describes the caller for audit and rate limits. RemoteAddr is the
+// visitor's own address: behind the web server, Front puts it there.
 func client(r *http.Request) auth.Client {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
