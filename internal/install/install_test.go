@@ -613,3 +613,14 @@ func TestPowerDNSServerRefusesBind(t *testing.T) {
 		t.Errorf("a re-run keeps PowerDNS: %v", err)
 	}
 }
+
+// The agent renames the server in the file this package writes (ADR-0259).
+func TestApacheConfFollowsTheHostname(t *testing.T) {
+	was, want := apacheConf("Old.example.net"), apacheConf("new.example.com")
+	if got := string(agent.RenameServer([]byte(was), "new.example.com")); got != want {
+		t.Fatalf("renamed:\n%s", got)
+	}
+	if got := string(agent.RenameServer([]byte("# someone's own file\n"), "new.example.com")); got != "# someone's own file\n" {
+		t.Fatalf("a file without a server name changed: %q", got)
+	}
+}

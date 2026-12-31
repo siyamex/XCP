@@ -73,6 +73,9 @@ func (s *Server) HostnameSet(ctx context.Context, req *agentv1.HostnameSetReques
 	if err := s.HostConfig.SetHostname(ctx, req.GetHostname()); err != nil {
 		return nil, s.toStatus(err)
 	}
+	if err := s.Web.SetServerName(ctx, req.GetHostname()); err != nil {
+		return nil, s.toStatus(err)
+	}
 	return &agentv1.HostnameSetResponse{}, nil
 }
 
