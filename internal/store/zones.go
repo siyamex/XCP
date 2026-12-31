@@ -25,18 +25,19 @@ type Zone struct {
 	MailRouting string
 	Serving     bool // the DNS server has the zone as of its last apply
 	DNSSEC      bool // signed (ADM-DNS-05)
+	OwnNS       bool // its name servers are ns1 and ns2 of itself (ADR-0263)
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
-const zoneColumns = `id, account_id, COALESCE(domain_id, ''), name, mail_routing, serving, dnssec, created_at, updated_at`
+const zoneColumns = `id, account_id, COALESCE(domain_id, ''), name, mail_routing, serving, dnssec, own_ns, created_at, updated_at`
 
 func scanZone(s scanner) (*Zone, error) {
 	var (
 		z                Zone
 		created, updated string
 	)
-	err := s.Scan(&z.ID, &z.AccountID, &z.DomainID, &z.Name, &z.MailRouting, &z.Serving, &z.DNSSEC, &created, &updated)
+	err := s.Scan(&z.ID, &z.AccountID, &z.DomainID, &z.Name, &z.MailRouting, &z.Serving, &z.DNSSEC, &z.OwnNS, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -79,7 +80,7 @@ type ZoneFilter struct {
 
 // ListZones returns the zones of the accounts of one owner, by name.
 func (db *DB) ListZones(ctx context.Context, f ZoneFilter) ([]Zone, error) {
-	q := `SELECT z.id, z.account_id, COALESCE(z.domain_id, ''), z.name, z.mail_routing, z.serving, z.dnssec, z.created_at, z.updated_at
+	q := `SELECT z.id, z.account_id, COALESCE(z.domain_id, ''), z.name, z.mail_routing, z.serving, z.dnssec, z.own_ns, z.created_at, z.updated_at
 		FROM dns_zones z JOIN accounts a ON a.id = z.account_id WHERE COALESCE(a.owner_id, '') = ?`
 	args := []any{f.OwnerID}
 	if s := strings.TrimSpace(f.Search); s != "" {
@@ -143,6 +144,11 @@ func InsertZone(ctx context.Context, q querier, z *Zone) error {
 // SetZoneMailRouting changes a zone's mail routing.
 func SetZoneMailRouting(ctx context.Context, q querier, id, routing string) error {
 	return execOne(ctx, q, `UPDATE dns_zones SET mail_routing = ?, updated_at = ? WHERE id = ?`, routing, FormatTime(time.Now()), id)
+}
+
+// SetZoneOwnNS changes whether a zone uses name servers of its own domain.
+func SetZoneOwnNS(ctx context.Context, q querier, id string, own bool) error {
+	return execOne(ctx, q, `UPDATE dns_zones SET own_ns = ?, updated_at = ? WHERE id = ?`, own, FormatTime(time.Now()), id)
 }
 
 // TouchZone marks a zone as changed.

@@ -4877,6 +4877,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/zones/{id}/nameservers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The name servers of a zone, and its own names as the internet sees them
+         * @description ADR-0263. This server answers under every one of these names.
+         */
+        get: operations["getZoneNameservers"];
+        /** Use ns1 and ns2 of the domain itself, or the usual name servers */
+        put: operations["putZoneNameservers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/zones/{id}/check": {
         parameters: {
             query?: never;
@@ -9490,6 +9513,27 @@ export interface paths {
         put?: never;
         /** Reactivate a reseller's login */
         post: operations["unsuspendReseller"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reseller/nameservers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reseller's own name servers for their customers' domains
+         * @description RSL-DNS-02, ADR-0263. Saving applies the zones of all their customers again.
+         */
+        get: operations["getResellerNameservers"];
+        /** Set the reseller's own name servers, or none to use the server's */
+        put: operations["putResellerNameservers"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15829,6 +15873,43 @@ export interface components {
             records?: components["schemas"]["Record"][];
             /** Format: date-time */
             updated_at: string;
+        };
+        ZoneNameservers: {
+            /** @description The zone uses ns1 and ns2 of itself */
+            own: boolean;
+            own_names: string[];
+            /** @description The ones in use */
+            nameservers: string[];
+            /** @description Where every name must point */
+            ipv4: string;
+            ipv6: string;
+            report: {
+                name: string;
+                /** @description What DNS answers for it */
+                addresses: string[];
+                /** @description It leads to this server */
+                ok: boolean;
+                problem?: string;
+            }[];
+            job_id?: string;
+        };
+        ResellerNameservers: {
+            /** @description None: the server's apply */
+            nameservers: string[];
+            /** @description The server's; none: ns1 and ns2 of each domain */
+            server: string[];
+            ipv4: string;
+            ipv6: string;
+            report: {
+                name: string;
+                /** @description What DNS answers for it */
+                addresses: string[];
+                /** @description It leads to this server */
+                ok: boolean;
+                problem?: string;
+            }[];
+            /** @description Zones this change updates */
+            zones_queued: number;
         };
         Record: {
             id: string;
@@ -24383,6 +24464,61 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    getZoneNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneNameservers"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putZoneNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    own: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneNameservers"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     checkZone: {
         parameters: {
             query?: never;
@@ -32185,6 +32321,57 @@ export interface operations {
                     "application/json": components["schemas"]["Reseller"];
                 };
             };
+            404: components["responses"]["Problem"];
+        };
+    };
+    getResellerNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResellerNameservers"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putResellerNameservers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nameservers: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The name servers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResellerNameservers"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
     };

@@ -856,8 +856,8 @@
     "settings": {
       "title": "DNS settings",
       "nameservers": "Name servers",
-      "nameserversHelp": "Every zone lists these as its NS records. If they are names under your own domain, register them with glue IPs at the registrar.",
-      "noNameservers": "None set yet: each zone names ns1 and ns2 of its own domain, which only works if those exist. Enter your name servers here.",
+      "nameserversHelp": "Every zone lists these as its NS records. For names under your own domain, such as ns1.example.com, give each name the address shown below: an A record where that domain has its DNS (at Cloudflare: DNS only, the grey cloud), or a \"child name server\" at its registrar when its DNS is on this server.",
+      "noNameservers": "None set yet: each domain uses ns1 and ns2 of itself, and its owner must register these at the registrar. Enter your own names here, and customers only have to set these.",
       "addNameserver": "Add a name server",
       "addresses": "Server addresses",
       "addressesHelp": "The public addresses new zones point to. This server's interfaces have: {{ips}} (behind NAT, enter the public address).",
@@ -1819,7 +1819,7 @@
     "noDisk": "The disk use is recorded once an hour. The first figures appear within the hour."
   },
   "resellerDns": {
-    "title": "Zone template for your customers",
+    "title": "Name servers and DNS template",
     "intro": "The DNS records a customer's new domain starts with. Your own template replaces the server's for your customers; zones that exist are not changed, and a customer can reset a zone to the template.",
     "server": "You use the server's template.",
     "custom": "You use your own template.",
@@ -3781,7 +3781,7 @@
       "webDisk": "Web Disk (WebDAV)",
       "calendar": "Calendars and contacts",
       "preview": "Preview a site",
-      "dnsTemplate": "Zone template for customers",
+      "dnsTemplate": "Name servers and DNS template",
       "ddns": "Dynamic DNS",
       "apps": "Node.js and Python apps",
       "tlsSettings": "TLS settings",
@@ -4945,6 +4945,28 @@
     "nInvoices_other": "{{count}} invoices"
   }
 ,
+  "customNs": {
+    "title": "This domain's own name servers",
+    "help": "Use {{names}} for this domain in place of the server's names. This server answers under them, so nobody sees another company's name.",
+    "now": "In use now:",
+    "create": "Create {{names}}",
+    "off": "Use the server's names again",
+    "confirmOff": "First set the other name servers at your registrar, or the domain stops working. Go on?",
+    "check": "Check again",
+    "name": "Name server",
+    "address": "Address",
+    "status": "On the internet",
+    "works": "Works",
+    "missing": "Not found yet",
+    "elsewhere": "Leads elsewhere: {{addresses}}",
+    "step1": "At the company where the domain is registered, look for \"child name servers\", \"private name servers\" or \"host names\", and add each name with its address from the table.",
+    "step1b": "If the domain has its DNS somewhere else, such as Cloudflare, add an A record for each name there in place of step 1 (at Cloudflare: DNS only, the grey cloud).",
+    "step2": "Set these names as the name servers of every domain that should open from this server. It can take a few hours before they work everywhere.",
+    "resellerTitle": "Your name servers",
+    "resellerHelp": "Your customers' domains use these names, such as ns1 and ns2 of your own domain, and your order form shows them. Leave them empty to use the server's.",
+    "resellerNone": "Your customers see the server's name servers: {{names}}",
+    "resellerNoneOwn": "The server has no name servers of its own: each customer's domain uses ns1 and ns2 of itself."
+  },
   "pointing": {
     "notHere": "{{domain}} does not point to this server yet, so its website may not open",
     "checkAgain": "Check again",

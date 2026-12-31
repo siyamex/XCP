@@ -83,6 +83,16 @@ st, ref = api("DELETE", f"/dns/records/{api_rec}")
 wait_job(ref["job_id"])
 until("api.dns1.xcp.test", "A", lambda s, ans: s == "NXDOMAIN", "a removed record is gone")
 
+# Name servers of the domain itself (ADR-0263): the zone names them and holds their addresses.
+st, v = api("PUT", f"/dns/zones/{zid}/nameservers", {"own": True})
+check(st == 200 and v["nameservers"] == ["ns1.dns1.xcp.test", "ns2.dns1.xcp.test"], "the domain uses its own name servers", f"{st} {v}")
+wait_job(v["job_id"])
+until("dns1.xcp.test", "NS", lambda s, ans: ans == ["ns1.dns1.xcp.test.", "ns2.dns1.xcp.test."], "its own names are the NS records")
+until("ns1.dns1.xcp.test", "A", lambda s, ans: ans == ["192.0.2.10"], "ns1 of the domain has this server's address")
+st, v = api("PUT", f"/dns/zones/{zid}/nameservers", {"own": False})
+wait_job(v["job_id"])
+until("dns1.xcp.test", "NS", lambda s, ans: ans == ["ns1.xcp.test.", "ns2.xcp.test."], "the server's names are back")
+
 # Check from the internet (USR-DNS-07): this test zone is not delegated, so
 # the check must say so and still compare every server it could ask.
 import time as _t

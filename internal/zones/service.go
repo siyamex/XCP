@@ -246,7 +246,9 @@ func (s *Service) full(ctx context.Context, z store.Zone, account string) (Zone,
 		return Zone{}, err
 	}
 	v := view(z, account)
-	v.Nameservers = set.nameservers(z.Name)
+	if v.Nameservers, err = s.zoneNames(ctx, set, &z); err != nil {
+		return Zone{}, err
+	}
 	v.MailRoutingEffective = mailRouting(z, recs, set)
 	v.Records = make([]Record, 0, len(recs))
 	for _, r := range recs {

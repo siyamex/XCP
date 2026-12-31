@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { ResellerNameserversCard } from "../components/CustomNameservers";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Alert, Button, Card, CardTitle, Input, Spinner } from "../components/ui";
 
@@ -29,6 +30,7 @@ export function ResellerDnsTemplatePage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t("resellerDns.title")}</h1>
+      <ResellerNameserversCard />
       <p className="text-sm text-slate-600 dark:text-slate-400">{t("resellerDns.intro")}</p>
       <Alert kind="info">{q.data!.custom ? t("resellerDns.custom") : t("resellerDns.server")}</Alert>
       <Card className="space-y-3">

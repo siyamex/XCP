@@ -42,7 +42,7 @@ func (s *Server) storePlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	pt, err := s.Zones.Pointing(r.Context())
+	pt, err := s.Zones.Pointing(ctx, billing.SellerID(ctx))
 	if err != nil {
 		return err
 	}

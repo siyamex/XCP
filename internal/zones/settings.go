@@ -9,7 +9,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/apperr"
@@ -116,14 +115,21 @@ type Pointing struct {
 	IPv6        string   `json:"ipv6,omitempty"`
 }
 
-// Pointing returns where a domain should point to be hosted here.
-func (s *Service) Pointing(ctx context.Context) (Pointing, error) {
+// Pointing returns where a domain should point to be hosted here, for a customer of a reseller or ("") of the admins.
+func (s *Service) Pointing(ctx context.Context, resellerID string) (Pointing, error) {
 	set, err := s.Settings(ctx)
 	if err != nil {
 		return Pointing{}, err
 	}
 	p := Pointing{Nameservers: []string{}, IPv4: set.IPv4, IPv6: set.IPv6}
-	if len(set.Nameservers) > 0 {
+	theirs, err := s.resellerNames(ctx, resellerID)
+	if err != nil {
+		return Pointing{}, err
+	}
+	switch {
+	case len(theirs) > 0:
+		p.Nameservers = theirs
+	case len(set.Nameservers) > 0:
 		p.Nameservers = set.nameservers("")
 	}
 	return p, nil
@@ -133,7 +139,7 @@ func (s *Service) Pointing(ctx context.Context) (Pointing, error) {
 func (set Settings) nameservers(zone string) []string {
 	ns := slices.Clone(set.Nameservers)
 	if len(ns) == 0 {
-		ns = []string{"ns1." + zone, "ns2." + zone}
+		ns = ownNames(zone)
 	}
 	for _, x := range set.extraNS { // the cluster's, after the server's own, as many as a zone may have
 		if len(ns) < agent.MaxNameservers && !slices.Contains(ns, x) {
@@ -172,24 +178,35 @@ func badField(name, code, msg string) error {
 	return &validate.Error{Field: name, Code: code, Message: msg}
 }
 
-// check validates settings an admin saves and returns them normalised.
-func (set Settings) check() (Settings, error) {
-	out := Settings{TTL: set.TTL, Nameservers: []string{}}
-	if len(set.Nameservers) > 13 {
-		return out, badField("nameservers", validate.CodeOutOfRange, "at most 13 name servers")
+// normalNames validates a list of name servers and normalises it, without empty and repeated ones.
+func normalNames(in []string) ([]string, error) {
+	out := []string{}
+	if len(in) > agent.MaxNameservers {
+		return nil, badField("nameservers", validate.CodeOutOfRange, fmt.Sprintf("at most %d name servers", agent.MaxNameservers))
 	}
-	for _, ns := range set.Nameservers {
+	for _, ns := range in {
 		if strings.TrimSpace(ns) == "" {
 			continue
 		}
 		n, err := validate.Domain(ns)
 		if err != nil {
-			return out, field("nameservers", err)
+			return nil, field("nameservers", err)
 		}
-		if !slices.Contains(out.Nameservers, n) {
-			out.Nameservers = append(out.Nameservers, n)
+		if !slices.Contains(out, n) {
+			out = append(out, n)
 		}
 	}
+	return out, nil
+}
+
+// check validates settings an admin saves and returns them normalised.
+func (set Settings) check() (Settings, error) {
+	out := Settings{TTL: set.TTL}
+	names, err := normalNames(set.Nameservers)
+	if err != nil {
+		return out, err
+	}
+	out.Nameservers = names
 	for _, ip := range []struct {
 		value *string
 		in    string
@@ -271,27 +288,7 @@ func (s *Service) GetSettings(ctx context.Context, p *auth.Principal) (SettingsV
 	if err != nil {
 		return SettingsView{}, err
 	}
-	v := SettingsView{Settings: set, Report: []NameserverCheck{}, DetectedIPs: hostinfo.ServerIPs()}
-	for _, ns := range set.Nameservers {
-		look, cancel := context.WithTimeout(ctx, 5*time.Second)
-		addrs, err := s.resolver.LookupHost(look, ns)
-		cancel()
-		c := NameserverCheck{Name: ns, Addresses: addrs}
-		if c.Addresses == nil {
-			c.Addresses = []string{}
-		}
-		for _, a := range addrs {
-			c.OK = c.OK || (a != "" && (a == set.IPv4 || a == set.IPv6))
-		}
-		switch {
-		case err != nil:
-			c.Problem = "does not resolve: add A records (glue at the registrar if it is under your own domain)"
-		case !c.OK:
-			c.Problem = "points elsewhere, not to this server's addresses"
-		}
-		v.Report = append(v.Report, c)
-	}
-	return v, nil
+	return SettingsView{Settings: set, Report: s.checkNames(ctx, set, set.Nameservers), DetectedIPs: hostinfo.ServerIPs()}, nil
 }
 
 // SaveSettings stores the DNS settings and re-applies every zone, since the

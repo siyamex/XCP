@@ -168,7 +168,11 @@ func (s *Service) Check(ctx context.Context, p *auth.Principal, zoneID string) (
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	out := DNSCheck{Zone: z.Name, Ours: []string{}, Delegated: []string{}, Records: []RecordCheck{}, CheckedAt: time.Now().UTC()}
-	for _, ns := range set.nameservers(z.Name) {
+	names, err := s.zoneNames(ctx, set, z)
+	if err != nil {
+		return DNSCheck{}, err
+	}
+	for _, ns := range names {
 		out.Ours = append(out.Ours, lowerDot(ns))
 	}
 	slices.Sort(out.Ours)

@@ -178,7 +178,7 @@ const reseller: ToolGroup[] = [
       { key: "homePage", to: "/site", icon: House, color: "teal", keywords: "home page website landing theme prices status page builder front" },
       { key: "homeThemes", to: "/site", hash: "themes", icon: Palette, color: "pink", keywords: "theme design template look style colours website home page" },
       { key: "branding", to: "/branding", icon: Palette, color: "pink", keywords: "logo colour white label" },
-      { key: "dnsTemplate", to: "/dns-template", icon: Route, color: "cyan", keywords: "dns zone template default records spf mx new domains customers" },
+      { key: "dnsTemplate", to: "/dns-template", icon: Route, color: "cyan", keywords: "dns zone template default records spf mx new domains customers nameservers custom private branded ns1 ns2" },
     ],
   },
   {

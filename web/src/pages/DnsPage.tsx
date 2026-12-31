@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth";
+import { NameserverAddresses, ZoneNameserversCard } from "../components/CustomNameservers";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { JobNotice } from "../components/JobNotice";
 import { Tabs } from "../components/Tabs";
@@ -138,6 +139,7 @@ function ZoneEditor({ zoneId, back }: { zoneId: string; back?: boolean }) {
       </Card>
       <RecordForm key={editing?.id ?? `new-${saves}`} zone={z} record={editing} onStarted={started} onCancel={() => setEditing(undefined)} />
         </> },
+        { id: "nameservers", label: t("tabs.nameservers"), content: <ZoneNameserversCard zoneId={zoneId} onChanged={started} /> },
         { id: "check", label: t("tabs.dnsCheck"), content: <><DNSCheckCard zoneId={zoneId} /></> },
         { id: "routing", label: t("tabs.mailRouting"), content: <><MailRoutingCard zone={z} onSaved={refresh} /></> },
         { id: "dnssec", label: t("tabs.dnssec"), content: <><DNSSECCard zone={z} /></> },
@@ -471,14 +473,7 @@ export function DnsSettingsPage() {
         </div>
         <Button type="button" variant="ghost" onClick={() => setForm({ ...form, nameservers: [...form.nameservers, ""] })}>{t("dns.settings.addNameserver")}</Button>
         {v.report.length > 0 && (
-          <ul className="space-y-1 text-sm">
-            {v.report.map((c) => (
-              <li key={c.name}>
-                <span className={c.ok ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>{c.ok ? "✓" : "!"}</span>{" "}
-                <b>{c.name}</b> {c.addresses.length > 0 && <code className="text-xs">{c.addresses.join(", ")}</code>} {c.problem && <span className="text-slate-500">— {c.problem}</span>}
-              </li>
-            ))}
-          </ul>
+          <NameserverAddresses report={v.report} ipv4={v.ipv4} ipv6={v.ipv6} />
         )}
       </Card>
 

@@ -4753,6 +4753,40 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /dns/zones/{id}/nameservers:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [dns]
+      summary: The name servers of a zone, and its own names as the internet sees them
+      description: "ADR-0263. This server answers under every one of these names."
+      operationId: getZoneNameservers
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { $ref: "#/components/schemas/ZoneNameservers" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [dns]
+      summary: Use ns1 and ns2 of the domain itself, or the usual name servers
+      operationId: putZoneNameservers
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [own]
+              properties:
+                own: { type: boolean }
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { $ref: "#/components/schemas/ZoneNameservers" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /dns/zones/{id}/check:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -9909,6 +9943,38 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Reseller" }
         "404": { $ref: "#/components/responses/Problem" }
+  /reseller/nameservers:
+    get:
+      tags: [resellers]
+      summary: The reseller's own name servers for their customers' domains
+      description: "RSL-DNS-02, ADR-0263. Saving applies the zones of all their customers again."
+      operationId: getResellerNameservers
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { $ref: "#/components/schemas/ResellerNameservers" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [resellers]
+      summary: Set the reseller's own name servers, or none to use the server's
+      operationId: putResellerNameservers
+      security: [{ sessionCookie: [], csrfHeader: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nameservers]
+              properties:
+                nameservers: { type: array, maxItems: 13, items: { type: string } }
+      responses:
+        "200": { description: The name servers., content: { application/json: { schema: { $ref: "#/components/schemas/ResellerNameservers" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /reseller/dns-template:
     get:
       tags: [resellers]
@@ -16418,6 +16484,47 @@ components:
         nameservers: { type: array, items: { type: string }, description: The zone's NS records (detail only) }
         records: { type: array, items: { $ref: "#/components/schemas/Record" }, description: Detail only }
         updated_at: { type: string, format: date-time }
+
+    ZoneNameservers:
+      type: object
+      required: [own, own_names, nameservers, ipv4, ipv6, report]
+      properties:
+        own: { type: boolean, description: "Set to use ns1 and ns2 of itself; without any other name servers a zone does so anyway" }
+        own_names: { type: array, items: { type: string } }
+        nameservers: { type: array, items: { type: string }, description: The ones in use }
+        ipv4: { type: string, description: Where every name must point }
+        ipv6: { type: string }
+        report:
+          type: array
+          items:
+            type: object
+            required: [name, addresses, ok]
+            properties:
+              name: { type: string }
+              addresses: { type: array, items: { type: string }, description: What DNS answers for it }
+              ok: { type: boolean, description: It leads to this server }
+              problem: { type: string }
+        job_id: { type: string }
+
+    ResellerNameservers:
+      type: object
+      required: [nameservers, server, ipv4, ipv6, report, zones_queued]
+      properties:
+        nameservers: { type: array, items: { type: string }, description: "None: the server's apply" }
+        server: { type: array, items: { type: string }, description: "The server's; none: ns1 and ns2 of each domain" }
+        ipv4: { type: string }
+        ipv6: { type: string }
+        report:
+          type: array
+          items:
+            type: object
+            required: [name, addresses, ok]
+            properties:
+              name: { type: string }
+              addresses: { type: array, items: { type: string }, description: What DNS answers for it }
+              ok: { type: boolean, description: It leads to this server }
+              problem: { type: string }
+        zones_queued: { type: integer, description: Zones this change updates }
 
     Record:
       type: object

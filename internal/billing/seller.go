@@ -26,6 +26,9 @@ func sellerOf(ctx context.Context) string {
 	return id
 }
 
+// SellerID is the seller a context from Seller is for: a reseller's login id, or "" for the admins.
+func SellerID(ctx context.Context) string { return sellerOf(ctx) }
+
 // Seller is the store of the reseller with this username; "" is the admins' store.
 func (s *Service) Seller(ctx context.Context, username string) (context.Context, error) {
 	username = strings.ToLower(strings.TrimSpace(username))

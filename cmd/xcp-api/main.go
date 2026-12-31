@@ -359,7 +359,7 @@ func serve(args []string) error {
 	free := offered.NewService(a.DB, a.Audit, net.DefaultResolver)
 	free.Hostname = func(ctx context.Context) string { return hostnameOf(ctx, certs) }
 	free.Addresses = func(ctx context.Context) []string {
-		pt, _ := zs.Pointing(ctx)
+		pt, _ := zs.Pointing(ctx, "")
 		return slices.DeleteFunc([]string{pt.IPv4, pt.IPv6}, func(s string) bool { return s == "" })
 	}
 	doms.UseOffered(free.Check)

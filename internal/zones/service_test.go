@@ -417,7 +417,7 @@ func TestSettings(t *testing.T) {
 	}
 	e.waitServed(t, "example.com", has("@ A 198.51.100.20", "mail A 198.51.100.20", "@ AAAA 2001:db8::10"))
 	e.waitServed(t, "example.com", lacks("@ A 192.0.2.10"))
-	if pt, err := e.svc.Pointing(ctx); err != nil || !slices.Equal(pt.Nameservers, saved.Nameservers) || pt.IPv4 != "198.51.100.20" {
+	if pt, err := e.svc.Pointing(ctx, ""); err != nil || !slices.Equal(pt.Nameservers, saved.Nameservers) || pt.IPv4 != "198.51.100.20" {
 		t.Fatalf("pointing = %+v, %v", pt, err)
 	}
 
@@ -426,7 +426,7 @@ func TestSettings(t *testing.T) {
 	if _, _, err := e.svc.SaveSettings(ctx, client, e.admin, set); err != nil {
 		t.Fatal(err)
 	}
-	if pt, err := e.svc.Pointing(ctx); err != nil || pt.Nameservers == nil || len(pt.Nameservers) != 0 {
+	if pt, err := e.svc.Pointing(ctx, ""); err != nil || pt.Nameservers == nil || len(pt.Nameservers) != 0 {
 		t.Fatalf("pointing without name servers = %+v, %v", pt, err)
 	}
 	waitFor(t, func() bool {
