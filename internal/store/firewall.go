@@ -162,3 +162,11 @@ func IsBanned(ctx context.Context, q querier, ip string, t time.Time) (bool, err
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_bans WHERE ip = ? AND released_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`, ip, FormatTime(t)).Scan(&n)
 	return n > 0, err
 }
+
+// AdminSignedInFrom reports whether an admin signed in to the panel from an address since a time.
+func AdminSignedInFrom(ctx context.Context, q querier, ip string, since time.Time) (bool, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action = 'auth.login' AND result = 'ok' AND role = 'admin' AND ip = ? AND at >= ?`,
+		ip, FormatTime(since)).Scan(&n)
+	return n > 0, err
+}

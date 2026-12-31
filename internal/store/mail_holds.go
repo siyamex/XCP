@@ -87,13 +87,13 @@ type OutgoingResult struct {
 }
 
 // OutgoingResults counts, per sender domain, the deliveries to other
-// servers since a time (deliveries into local mailboxes and refusals on
-// arrival are left out).
+// servers since a time (deliveries into local mailboxes, refusals on
+// arrival and mail waiting for the sending limit are left out).
 func (db *DB) OutgoingResults(ctx context.Context, since time.Time) ([]OutgoingResult, error) {
 	rows, err := db.R.QueryContext(ctx, `SELECT sender_domain, COUNT(*),
 		SUM(CASE WHEN status IN ('deferred', 'bounced', 'expired') THEN 1 ELSE 0 END)
 		FROM mail_deliveries WHERE at >= ? AND sender_domain <> '' AND status <> 'rejected'
-		AND instr(relay, 'dovecot-lmtp') = 0 GROUP BY sender_domain`, FormatTime(since))
+		AND instr(relay, 'dovecot-lmtp') = 0 AND relay <> 'xcpmail' GROUP BY sender_domain`, FormatTime(since))
 	if err != nil {
 		return nil, err
 	}

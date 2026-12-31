@@ -113,8 +113,20 @@ type Brute struct {
 	det   Detector
 }
 
-// Consider counts the failures and bans the addresses that crossed the threshold. Nothing happens while the firewall or the protection is off,
-// for allowed addresses or for loopback ones.
+// cloudflare is https://www.cloudflare.com/ips-v4 and /ips-v6 (2026-12-31): a site or panel behind it is seen from these addresses, so a ban
+// would shut out everybody at once.
+// shortcut: a fixed list, fetch it when Cloudflare adds a network
+var cloudflare = []string{
+	"173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20",
+	"188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+	"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+}
+
+// adminSeen is how long an address an admin signed in to the panel from is never banned by itself.
+const adminSeen = 30 * 24 * time.Hour
+
+// Consider counts the failures and bans the addresses that crossed the threshold, whether the rest of the firewall is on or not (ADR-0268).
+// Allowed and loopback addresses, Cloudflare's, and those an admin signed in from lately are never banned.
 func (in *Brute) Consider(ctx context.Context, fails []Failure) {
 	if len(fails) == 0 || in.Queue == nil {
 		return
@@ -124,11 +136,11 @@ func (in *Brute) Consider(ctx context.Context, fails []Failure) {
 		in.Log.Warn("read the firewall settings", "err", err)
 		return
 	}
-	if !cfg.Enabled || !cfg.Brute.Enabled {
+	if !cfg.Brute.Enabled {
 		return
 	}
 	window := time.Duration(cfg.Brute.WindowMinutes) * time.Minute
-	allow := fwcfg.Cidrs(cfg.Allow)
+	allow := append(fwcfg.Cidrs(cfg.Allow), cloudflare...)
 	banned := false
 	for _, f := range fails {
 		if !slices.Contains(cfg.Brute.Sources, f.Source) || f.IP.IsLoopback() || f.IP.IsUnspecified() || fwcfg.Contains(allow, f.IP) {
@@ -155,6 +167,9 @@ func (in *Brute) Consider(ctx context.Context, fails []Failure) {
 func (in *Brute) ban(ctx context.Context, cfg fwcfg.Config, f Failure) (bool, error) {
 	now := time.Now().UTC()
 	if active, err := store.IsBanned(ctx, in.DB.R, f.IP.String(), now); err != nil || active {
+		return false, err
+	}
+	if admin, err := store.AdminSignedInFrom(ctx, in.DB.R, f.IP.String(), now.Add(-adminSeen)); err != nil || admin {
 		return false, err
 	}
 	prev, err := store.CountBans(ctx, in.DB.R, f.IP.String())

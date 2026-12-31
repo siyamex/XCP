@@ -65,7 +65,10 @@ user.wait_job(mb["job_id"])
 # Port 25 (ADM-MAIL-12), with the firewall off.
 st, fw = api("GET", "/server/firewall")
 cfg = fw["config"]
-check(connect25("msec1") == "timeout", "before: a customer reaches port 25 elsewhere", connect25("msec1"))
+check(cfg["smtp_only_mta"], "port 25 is for the mail server only from the start")
+st, r = api("PUT", "/server/firewall", dict(cfg, enabled=False, smtp_only_mta=False))
+wait_job(r["job_id"])
+check(connect25("msec1") == "timeout", "switched off: a customer reaches port 25 elsewhere", connect25("msec1"))
 st, r = api("PUT", "/server/firewall", dict(cfg, enabled=False, smtp_only_mta=True))
 check(st == 200, "the admin restricts port 25", f"{st} {r}")
 wait_job(r["job_id"])
@@ -77,7 +80,6 @@ check("packets 0" not in subprocess.run(["nft", "list", "counter", "inet", "xcp"
 check(send("local delivery still works") is None, "local SMTP still works")
 st, r = api("PUT", "/server/firewall", cfg)
 wait_job(r["job_id"])
-check(connect25("msec1") == "timeout", "turned off: the customer is let out again")
 
 # ClamAV (ADM-MAIL-06).
 st, av = api("GET", "/server/mail/antivirus")

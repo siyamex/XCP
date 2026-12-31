@@ -1,8 +1,8 @@
 // Package mailpolicy is the Postfix policy service that limits how much mail
 // an account may send per hour (ADR-0028). Postfix asks it at the end of each
-// message from a client that signed in (submission and smtps); it counts the
-// recipients of the account and defers the message once the package's
-// mail_per_hour is used up.
+// message; it counts the recipients of the account, whether a mailbox signed
+// in or a program of the account hands the message over (ADR-0269), and defers
+// the message once the package's mail_per_hour is used up.
 package mailpolicy
 
 import (
@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,10 @@ type Decider interface {
 	// Limit returns the account's key and its recipients-per-hour limit
 	// (0: none, Held: nothing) for the login that signed in.
 	Limit(ctx context.Context, saslUsername string) (key string, limit int64, err error)
+	// Account returns the same for the account of a Linux user, and whether
+	// the sender's domain (or the one it is under) is another account's.
+	// ErrNoAccount: the user has none.
+	Account(ctx context.Context, username, senderDomain string) (key string, limit int64, others bool, err error)
 }
 
 // Server answers Postfix's policy requests.
@@ -105,6 +110,10 @@ type Server struct {
 	Limiter *Limiter
 	Now     func() time.Time
 	Log     func(msg string, args ...any)
+	// For mail of programs on this server. Owner finds the user of a connection (nil: such mail is not looked at).
+	Owner    func(client, server netip.AddrPort) (uid int, ok bool, err error)
+	UserName func(uid int) (string, error)
+	Hostname func() string
 }
 
 // Serve accepts connections until the listener closes.
@@ -165,20 +174,34 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 // Decide returns the action for one request: "dunno" lets Postfix go on,
 // anything else is a reply code and text.
 func (s *Server) Decide(ctx context.Context, attrs map[string]string) string {
-	if attrs["protocol_state"] != "END-OF-MESSAGE" || attrs["sasl_username"] == "" {
+	if attrs["request"] == filterRequest {
+		uid, err := strconv.Atoi(attrs["xcp_uid"])
+		if err != nil {
+			return "450 4.3.0 bad request"
+		}
+		return s.decideUser(ctx, uid, attrs, true)
+	}
+	if attrs["protocol_state"] != "END-OF-MESSAGE" {
 		return "dunno"
+	}
+	if attrs["sasl_username"] == "" {
+		return s.decideSMTP(ctx, attrs)
 	}
 	key, limit, err := s.Decider.Limit(ctx, attrs["sasl_username"])
 	if err != nil {
-		if s.Log != nil {
-			s.Log("look up the sending limit", "user", attrs["sasl_username"], "err", err)
-		}
+		s.log("look up the sending limit", "user", attrs["sasl_username"], "err", err)
 		return "dunno" // never stop mail because the panel database is busy
 	}
+	if refused := s.count(key, limit, attrs["sasl_username"], attrs); refused != "" {
+		return refused
+	}
+	return "dunno"
+}
+
+// count counts a message for an account, and returns the refusal when it may not go ("" when it may).
+func (s *Server) count(key string, limit int64, user string, attrs map[string]string) string {
 	if limit == Held {
-		if s.Log != nil {
-			s.Log("mail held", "user", attrs["sasl_username"])
-		}
+		s.log("mail held", "user", user)
 		return "450 4.7.1 " + strings.ToUpper(HeldText[:1]) + HeldText[1:] + ": ask your hosting provider"
 	}
 	n, _ := strconv.ParseInt(attrs["recipient_count"], 10, 64)
@@ -187,10 +210,8 @@ func (s *Server) Decide(ctx context.Context, attrs map[string]string) string {
 	}
 	ok, used := s.Limiter.Allow(key, n, limit, s.Now())
 	if ok {
-		return "dunno"
+		return ""
 	}
-	if s.Log != nil {
-		s.Log("sending limit reached", "user", attrs["sasl_username"], "limit", limit, "used", used, "wanted", n)
-	}
+	s.log("sending limit reached", "user", user, "limit", limit, "used", used, "wanted", n)
 	return fmt.Sprintf("450 4.7.1 The "+LimitText+" of %d recipients of this account is reached: try again later", limit)
 }

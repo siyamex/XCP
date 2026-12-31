@@ -58,6 +58,13 @@ func (f fixed) Limit(_ context.Context, login string) (string, int64, error) {
 	return "account:" + login, f.limit, f.err
 }
 
+func (f fixed) Account(_ context.Context, username, domain string) (string, int64, bool, error) {
+	if username == "ghost" {
+		return "", 0, false, ErrNoAccount
+	}
+	return "account:" + username, f.limit, domain == "victim.example", f.err
+}
+
 func TestDecide(t *testing.T) {
 	s := &Server{Decider: fixed{limit: 3}, Limiter: NewLimiter(), Now: func() time.Time { return time.Unix(1_800_000_000, 0) }}
 	ctx := context.Background()

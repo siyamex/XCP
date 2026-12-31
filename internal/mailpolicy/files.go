@@ -19,12 +19,44 @@ type FileDecider struct {
 
 	mu    sync.Mutex
 	until time.Time
-	index map[string]cached
+	index map[string]cached // by login, and by the names of accountName and domainName
 }
+
+// What is in the index besides logins, which hold an @ and no space.
+func accountName(username string) string { return "account " + username }
+func domainName(domain string) string    { return "domain " + domain }
 
 // Limit implements Decider.
 func (d *FileDecider) Limit(_ context.Context, login string) (string, int64, error) {
 	login = strings.ToLower(strings.TrimSpace(login))
+	idx, err := d.current()
+	if err != nil {
+		return "", 0, err
+	}
+	if c, ok := idx[login]; ok {
+		return c.key, c.limit, nil
+	}
+	return "login:" + login, 0, nil
+}
+
+// Account implements Decider. An account without a file has no limit: the agent writes it with the account's mail.
+func (d *FileDecider) Account(_ context.Context, username, senderDomain string) (string, int64, bool, error) {
+	idx, err := d.current()
+	if err != nil {
+		return "", 0, false, err
+	}
+	key := "account:" + username
+	limit := idx[accountName(username)].limit
+	for _, name := range parents(senderDomain) {
+		if c, ok := idx[domainName(name)]; ok {
+			return key, limit, c.key != key, nil
+		}
+	}
+	return key, limit, false, nil
+}
+
+// current is the index, read again when it is too old. It is never changed once read.
+func (d *FileDecider) current() (map[string]cached, error) {
 	now := time.Now()
 	if d.Now != nil {
 		now = d.Now()
@@ -34,7 +66,7 @@ func (d *FileDecider) Limit(_ context.Context, login string) (string, int64, err
 	if d.index == nil || !now.Before(d.until) {
 		idx, err := d.read()
 		if err != nil {
-			return "", 0, err
+			return nil, err
 		}
 		ttl := d.TTL
 		if ttl == 0 {
@@ -42,10 +74,7 @@ func (d *FileDecider) Limit(_ context.Context, login string) (string, int64, err
 		}
 		d.index, d.until = idx, now.Add(ttl)
 	}
-	if c, ok := d.index[login]; ok {
-		return c.key, c.limit, nil
-	}
-	return "login:" + login, 0, nil
+	return d.index, nil
 }
 
 func (d *FileDecider) read() (map[string]cached, error) {
@@ -67,8 +96,13 @@ func (d *FileDecider) read() (map[string]cached, error) {
 		if l.Held {
 			limit = Held
 		}
+		c := cached{key: "account:" + l.Account, limit: limit}
+		idx[accountName(l.Account)] = c
 		for _, login := range l.Logins {
-			idx[strings.ToLower(login)] = cached{key: "account:" + l.Account, limit: limit}
+			idx[strings.ToLower(login)] = c
+		}
+		for _, d := range l.Domains {
+			idx[domainName(d)] = c
 		}
 	}
 	return idx, nil

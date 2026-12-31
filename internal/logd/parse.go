@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/siyamex/XCP/internal/mailpolicy"
 	"github.com/siyamex/XCP/internal/store"
 )
 
@@ -228,6 +229,9 @@ func (m *Mail) Line(s Sums, msg string, at time.Time) {
 		d := store.MailDelivery{
 			At: at, QueueID: qid, Recipient: field(rest, "to"), OrigTo: field(rest, "orig_to"),
 			Status: field(rest, "status"), Relay: field(rest, "relay"),
+		}
+		if d.Relay == mailpolicy.FilterService && d.Status == store.DeliverySent {
+			return // handed back to Postfix, which logs the real delivery under a new queue id (ADR-0269)
 		}
 		if i := strings.Index(rest, " status="+d.Status+" ("); i >= 0 {
 			d.Detail = short(strings.TrimSuffix(rest[i+len(" status="+d.Status+" ("):], ")"))

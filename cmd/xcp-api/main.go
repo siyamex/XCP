@@ -471,6 +471,10 @@ func serve(args []string) error {
 	} else if n > 0 {
 		a.Log.Info("set up DNS for existing domains", "domains", n)
 	}
+	// The rules in the kernel are those of the last apply: a new release may have others, and bans may have ended while the panel was off.
+	if _, err := fwcfg.EnqueueApply(ctx, queue, ""); err != nil {
+		a.Log.Error("queue the firewall", "err", err)
+	}
 	host, _ := os.Hostname()
 	worker := jobs.NewWorker(queue, fmt.Sprintf("%s:%d", host, os.Getpid()), a.Log)
 	accts.RegisterJobs(worker)

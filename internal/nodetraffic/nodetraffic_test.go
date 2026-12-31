@@ -207,7 +207,7 @@ func TestFailedLoginsOnANodeBan(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := fwcfg.Default(2443)
-	cfg.Enabled, cfg.Brute.Enabled, cfg.Brute.Threshold, cfg.Brute.WindowMinutes, cfg.Brute.BanMinutes, cfg.Brute.Sources = true, true, 3, 10, 60, []string{store.BanSSH}
+	cfg.Brute.Enabled, cfg.Brute.Threshold, cfg.Brute.WindowMinutes, cfg.Brute.BanMinutes, cfg.Brute.Sources = true, 3, 10, 60, []string{store.BanSSH} // with the firewall itself off (ADR-0268)
 	if err := db.SetSetting(ctx, fwcfg.Key, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -219,8 +219,17 @@ func TestFailedLoginsOnANodeBan(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Now().UnixMicro()
+	// An admin signed in to the panel from .9 last week, and from .10 long ago.
+	for ip, ago := range map[string]time.Duration{"198.51.100.9": 7 * 24 * time.Hour, "198.51.100.10": 60 * 24 * time.Hour} {
+		if _, err := db.W.ExecContext(ctx, `INSERT INTO audit_events (at, role, ip, action, result, hash) VALUES (?, 'admin', ?, 'auth.login', 'ok', x'00')`,
+			store.FormatTime(time.Now().Add(-ago)), ip); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for i := range 3 {
-		fake.AddMailLog(&agentv1.MailLogLine{AtUnixMicro: at + int64(i), Unit: "ssh.service", Message: "Failed password for root from 198.51.100.7 port 4242 ssh2"})
+		for _, ip := range []string{"198.51.100.7", "198.51.100.9", "198.51.100.10", "104.16.1.1"} {
+			fake.AddMailLog(&agentv1.MailLogLine{AtUnixMicro: at + int64(i), Unit: "ssh.service", Message: "Failed password for root from " + ip + " port 4242 ssh2"})
+		}
 	}
 	fake.AddMailLog(&agentv1.MailLogLine{AtUnixMicro: at, Unit: "ssh.service", Message: "Failed password for root from 198.51.100.8 port 4242 ssh2"})
 	if _, err := s.Count(ctx); err != nil {
@@ -231,5 +240,10 @@ func TestFailedLoginsOnANodeBan(t *testing.T) {
 	}
 	if banned, _ := store.IsBanned(ctx, db.R, "198.51.100.8", time.Now()); banned {
 		t.Fatal("an address that failed once is banned")
+	}
+	for ip, want := range map[string]bool{"198.51.100.9": false, "198.51.100.10": true, "104.16.1.1": false} { // a recent admin, an old one, Cloudflare
+		if banned, _ := store.IsBanned(ctx, db.R, ip, time.Now()); banned != want {
+			t.Errorf("%s banned: %v", ip, banned)
+		}
 	}
 }

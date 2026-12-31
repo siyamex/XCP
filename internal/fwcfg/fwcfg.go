@@ -58,8 +58,8 @@ type Brute struct {
 
 // Config is the firewall.
 type Config struct {
-	Enabled  bool                `json:"enabled"`
-	Policy   string              `json:"policy"` // open: everything not refused is let in; closed: only the open ports
+	Enabled  bool                `json:"enabled"` // off: only the bans and SMTPOnlyMTA hold
+	Policy   string              `json:"policy"`  // open: everything not refused is let in; closed: only the open ports
 	SSHPort  int                 `json:"ssh_port"`
 	Ports    []Port              `json:"ports"`
 	Allow    []Entry             `json:"allow"` // always let in, whatever else says
@@ -103,8 +103,9 @@ const (
 	MaxRestrict = 200
 )
 
-// Default returns the firewall of a new server: off, and with the ports of
-// the services XCP installs ready for when the admin turns on "closed".
+// Default returns the firewall of a new server: off, but with login blocking
+// and the port 25 rule, which hold without it, and with the ports of the
+// services XCP installs ready for when the admin turns on "closed".
 func Default(panelPort int) Config {
 	tcp := func(p, c string) Port { return Port{Port: p, Proto: "tcp", Comment: c} }
 	ports := []Port{
@@ -119,8 +120,9 @@ func Default(panelPort int) Config {
 	}
 	return Config{
 		Policy: "open", SSHPort: 22, Ports: ports, Allow: []Entry{}, Deny: []Entry{}, Restrict: map[string][]string{},
-		Rate:  RateLimit{PerMinute: 120, Ports: []string{"22", "21", "465", "587", "110", "995", "143", "993"}},
-		Brute: Brute{Enabled: true, Threshold: 10, WindowMinutes: 10, BanMinutes: 60, PermanentAfter: 5, Sources: slices.Clone(Sources)},
+		Rate:        RateLimit{PerMinute: 120, Ports: []string{"22", "21", "465", "587", "110", "995", "143", "993"}},
+		Brute:       Brute{Enabled: true, Threshold: 10, WindowMinutes: 10, BanMinutes: 60, PermanentAfter: 5, Sources: slices.Clone(Sources)},
+		SMTPOnlyMTA: true, // the sending limits hold only if nothing can go around the mail server (ADR-0269)
 	}
 }
 

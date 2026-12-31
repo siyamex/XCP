@@ -19,6 +19,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/execx"
 	"github.com/siyamex/XCP/internal/fsx"
+	"github.com/siyamex/XCP/internal/mailpolicy"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -122,6 +123,8 @@ smtps     inet  n       -       n       -       -       smtpd
   -o smtpd_policy_service_timeout=10s
   -o milter_macro_daemon_name=ORIGINATING
 pickup    unix  n       -       n       60      1       pickup
+  -o content_filter=` + mailpolicy.FilterService + `:
+  -o receive_override_options=no_address_mappings,no_milters,no_header_body_checks
 cleanup   unix  n       -       n       -       0       cleanup
 qmgr      unix  n       -       n       300     1       qmgr
 tlsmgr    unix  -       -       n       1000?   1       tlsmgr
@@ -146,6 +149,8 @@ lmtp      unix  -       -       n       -       -       lmtp
 anvil     unix  -       -       n       -       1       anvil
 scache    unix  -       -       n       -       1       scache
 postlog   unix-dgram n  -       n       -       1       postlogd
+` + mailpolicy.FilterService + `   unix  -       n       n       -       10      pipe
+  flags=q user=xcp null_sender= argv=/usr/sbin/xcp-mailpolicy filter ${sender} ${recipient}
 `
 
 // renderMasterCF renders master.cf: Postfix's services and one pipe

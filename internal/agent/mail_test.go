@@ -238,3 +238,25 @@ func TestAutoresponderAndPipes(t *testing.T) {
 		}
 	}
 }
+
+// Mail of programs is asked about on both ways in: port 25 and the sendmail command (ADR-0269).
+func TestMailOfPrograms(t *testing.T) {
+	main := renderMainCFWith(MailSettings{Hostname: "panel.example", MaxMessageMB: 25}, "/c", "/k", false)
+	for _, want := range []string{
+		"\nsmtpd_end_of_data_restrictions = check_policy_service unix:/run/xcp-mailpolicy/policy.sock\n", "\nsmtpd_policy_service_default_action = DUNNO\n",
+		"\nxcpmail_destination_recipient_limit = 1\n", "\nxcpmail_destination_concurrency_failed_cohort_limit = 0\n",
+	} {
+		if !strings.Contains(main, want) {
+			t.Errorf("main.cf lacks %q", want)
+		}
+	}
+	master := renderMasterCF(nil)
+	for _, want := range []string{
+		" pickup\n  -o content_filter=xcpmail:\n  -o receive_override_options=no_address_mappings,no_milters,no_header_body_checks\n",
+		"\nxcpmail   unix  -       n       n       -       10      pipe\n  flags=q user=xcp null_sender= argv=/usr/sbin/xcp-mailpolicy filter ${sender} ${recipient}\n",
+	} {
+		if !strings.Contains(master, want) {
+			t.Errorf("master.cf lacks %q", want)
+		}
+	}
+}

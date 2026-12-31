@@ -92,6 +92,9 @@ func TestMail(t *testing.T) {
 		// Bounced: nothing.
 		"80F78FA95: from=<sender@a.example>, size=999, nrcpt=1 (queue active)",
 		"80F78FA95: to=<x@nowhere.example>, relay=none, delay=538, dsn=5.4.4, status=bounced (Host not found)",
+		// A program's mail (ADR-0269): handing it back to Postfix is no delivery and no traffic.
+		"5A1B2C3D4: from=<shop@d.example>, size=400, nrcpt=1 (queue active)",
+		"5A1B2C3D4: to=<x@example.net>, relay=xcpmail, delay=0.1, dsn=2.0.0, status=sent (delivered via xcpmail service)",
 		// Not about a message.
 		"connect from localhost[127.0.0.1]",
 		"warning: hostname x does not resolve",

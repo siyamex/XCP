@@ -71,7 +71,39 @@ for bad in (
 ):
     st, r = api("PUT", "/server/firewall", bad)
     check(st == 400, "bad firewall input is refused", f"{st}")
-check(nft() is None, "nothing was loaded by the refused changes")
+check("chain input" not in (nft() or ""), "nothing was loaded by the refused changes")
+check("tcp dport 25" in (nft() or ""), "port 25 elsewhere is for the mail server only, with the firewall off")
+
+# Login blocking with the firewall off (ADR-0268): a machine next door (a network namespace) guesses passwords until it is shut out.
+ME, FOE = "198.18.77.1", "198.18.77.2"
+subprocess.run("ip netns del xcpfoe; ip link del xcpfoe0; ip netns add xcpfoe && ip link add xcpfoe0 type veth peer name foe1 netns xcpfoe && "
+               f"ip addr add {ME}/30 dev xcpfoe0 && ip link set xcpfoe0 up && ip -n xcpfoe addr add {FOE}/30 dev foe1 && ip -n xcpfoe link set foe1 up",
+               shell=True, stderr=subprocess.DEVNULL)
+
+
+def foe(password):
+    """One sign-in from next door: the status, or 0 when nothing answers."""
+    r = subprocess.run(["ip", "netns", "exec", "xcpfoe", "curl", "-ks", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Content-Type: application/json",
+                        "-d", json.dumps({"username": "nobody-here", "password": password}), f"https://{ME}:{o['panel_port']}/api/v1/auth/login"], capture_output=True, text=True)
+    return int(r.stdout or 0)
+
+
+codes = [foe(f"wrong password {i}") for i in range(12)]
+check(all(c in (401, 429) for c in codes), "wrong passwords are refused", str(codes))
+if until(lambda: FOE in (nft() or ""), "the address is banned with the firewall off", 100):
+    check(foe("again") == 0, "and reaches the panel no more")
+    rules = nft()
+    check("chain input" in rules and "@deny4" not in rules.split("chain input")[1], "only the bans are loaded", rules[-600:])
+    r = subprocess.run(["curl", "-ks", "-m", "5", "-o", "/dev/null", "-w", "%{http_code}", f"https://127.0.0.1:{o['panel_port']}/"], capture_output=True, text=True)
+    check(r.stdout == "200", "everybody else does", r.stdout)
+    st, now = api("GET", "/server/firewall")
+    ban = next((b for b in now["bans"] if b["ip"] == FOE and b["active"]), None)
+    check(ban is not None and ban["source"] == "panel" and ban["expires_at"], "the ban is listed, with an end", str(now["bans"])[:300])
+    if ban:
+        api("DELETE", f"/server/firewall/bans/{ban['id']}")
+        until(lambda: "chain input" not in (nft() or ""), "lifted: no rule for incoming connections is left")
+        check(foe("again") in (401, 429), "and the address is let in again")
+subprocess.run("ip netns del xcpfoe; ip link del xcpfoe0", shell=True, stderr=subprocess.DEVNULL)
 
 # Turn it on with a deny entry and a network allowed to reach SSH only.
 cfg = {**cfg, "enabled": True,
@@ -125,9 +157,16 @@ check(st == 200, "the panel answers under the closed policy", f"{st}")
 st, lg = api("GET", "/server/logins")
 check(st == 200, "the sign-in history still reads", f"{st}")
 
-# Off again: the table goes.
+# Off again: the ban for good (203.0.113.89) and the port 25 rule stay, then the table goes with them.
 save({**cfg, "enabled": False, "policy": "open"})
-check(nft() is None, "turning it off removes the table")
+check("203.0.113.89" in (nft() or "") and "@deny4" not in nft().split("chain input")[1], "off: only the bans and the port 25 rule are left", str(nft())[-600:])
+st, o = api("GET", "/server/firewall")
+for b in o["bans"]:
+    if b["active"]:
+        api("DELETE", f"/server/firewall/bans/{b['id']}")
+save({**cfg, "enabled": False, "policy": "open", "smtp_only_mta": False})
+until(lambda: nft() is None, "with nothing left to do the table is removed")
+save({**cfg, "enabled": False, "policy": "open", "deny": [], "allow": [], "restrict": {}})
 
 st, existing = api("GET", "/accounts")
 for a in existing["items"]:

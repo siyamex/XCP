@@ -556,6 +556,7 @@ func TestHolds(t *testing.T) {
 	add(da, store.DeliveryBounced, "none", 500, now.Add(-2*time.Hour))                        // too old
 	add(db, store.DeliveryDeferred, "none", 10, now.Add(-time.Minute))                        // fewer than 30
 	add(db, store.DeliveryRejected, "", 100, now.Add(-time.Minute))                           // refused on arrival: not sending
+	add(db, store.DeliveryDeferred, mailpolicy.FilterService, 100, now.Add(-time.Minute))     // waiting for the sending limit: not failing
 	if err := store.AddMailDeliveries(ctx, e.db.W, list); err != nil {
 		t.Fatal(err)
 	}
@@ -582,6 +583,15 @@ func TestHolds(t *testing.T) {
 	e.waitJob(t, m.JobID)
 	if _, limit, err := d.Limit(ctx, "info@"+da); err != nil || limit != mailpolicy.Held {
 		t.Fatalf("policy limit %d %v", limit, err)
+	}
+	// The same for a program of the account (ADR-0269), and which sender domains are another account's.
+	for domain, others := range map[string]bool{da: false, "shop." + da: false, db: true, "shop." + db: true, "elsewhere.example": false, "": false} {
+		if key, limit, got, err := d.Account(ctx, "alice", domain); err != nil || key != "account:"+a.ID || limit != mailpolicy.Held || got != others {
+			t.Errorf("alice as %q: %s %d %v %v", domain, key, limit, got, err)
+		}
+	}
+	if _, _, _, err := d.Account(ctx, "nobody", da); !errors.Is(err, mailpolicy.ErrNoAccount) {
+		t.Errorf("a user without an account: %v", err)
 	}
 	if _, err := e.svc.Holds(ctx, user); !errors.Is(err, apperr.ErrForbidden) {
 		t.Errorf("a customer: %v", err)

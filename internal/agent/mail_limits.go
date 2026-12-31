@@ -18,8 +18,9 @@ const MailLimitsDir = mailpolicy.LimitsDir
 
 // limitsOf is what the account's limits file says.
 func limitsOf(a MailAccount) mailpolicy.Limits {
-	l := mailpolicy.Limits{Account: a.Username, PerHour: a.MailPerHour, Held: a.MailHeld, Logins: []string{}}
+	l := mailpolicy.Limits{Account: a.Username, PerHour: a.MailPerHour, Held: a.MailHeld, Logins: []string{}, Domains: []string{}}
 	for _, d := range a.Domains {
+		l.Domains = append(l.Domains, strings.ToLower(d.Name))
 		if d.Routing != MailLocal || d.AliasOf != "" {
 			continue
 		}
@@ -30,6 +31,7 @@ func limitsOf(a MailAccount) mailpolicy.Limits {
 		}
 	}
 	slices.Sort(l.Logins)
+	slices.Sort(l.Domains)
 	return l
 }
 

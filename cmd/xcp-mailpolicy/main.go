@@ -1,7 +1,8 @@
 // Command xcp-mailpolicy is the Postfix policy service that limits how much
 // mail an account may send per hour (ADR-0028). It runs as the panel's
 // service user, reads the panel database and answers Postfix on a Unix socket
-// that only the postfix group can reach.
+// that only the postfix group can reach. With "filter <sender> <recipient>" it
+// is the filter Postfix runs on each message of the sendmail command (ADR-0269).
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -28,6 +30,13 @@ import (
 const Socket = "/run/xcp-mailpolicy/policy.sock"
 
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "filter" {
+		code, text := mailpolicy.Filter(os.Stdin, os.Args[2], os.Args[3], Socket, "127.0.0.1:25")
+		if text != "" {
+			fmt.Println(text)
+		}
+		os.Exit(code)
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "xcp-mailpolicy:", err)
 		os.Exit(1)
@@ -94,11 +103,31 @@ func run() error {
 	}
 	srv := &mailpolicy.Server{
 		Decider: decider, Limiter: mailpolicy.NewLimiter(), Now: time.Now,
-		Log: func(msg string, args ...any) { log.Warn(msg, args...) },
+		Log:   func(msg string, args ...any) { log.Warn(msg, args...) },
+		Owner: mailpolicy.SocketOwner,
+		UserName: func(uid int) (string, error) {
+			u, err := user.LookupId(strconv.Itoa(uid))
+			if err != nil {
+				return "", err
+			}
+			return u.Username, nil
+		},
+		Hostname: hostname,
 	}
 	log.Info("listening", "socket", *socket)
 	if err := srv.Serve(ctx, l); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil
+}
+
+// hostname is the mail server's name. It is read each time: the panel can change it.
+func hostname() string {
+	b, _ := os.ReadFile("/etc/postfix/main.cf")
+	for l := range strings.Lines(string(b)) {
+		if k, v, ok := strings.Cut(l, "="); ok && strings.TrimSpace(k) == "myhostname" {
+			return strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	return "localhost"
 }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/siyamex/XCP/internal/execx"
 	"github.com/siyamex/XCP/internal/fsx"
+	"github.com/siyamex/XCP/internal/mailpolicy"
 	"github.com/siyamex/XCP/internal/tlsx"
 	"github.com/siyamex/XCP/internal/validate"
 )
@@ -535,6 +536,15 @@ func renderMainCFWith(s MailSettings, cert, key string, mailman bool) string {
 	w("mua_relay_restrictions", "permit_sasl_authenticated, reject")
 	// The sending limit of the account (ADR-0028): ask xcp-mailpolicy at the end of each message.
 	w("mua_data_restrictions", "check_policy_service unix:/run/xcp-mailpolicy/policy.sock")
+	// The same for port 25 (ADR-0269): mail of the server's own programs is counted for the account they run as. What comes from outside is let
+	// through at once, also when the service does not answer.
+	w("smtpd_end_of_data_restrictions", "check_policy_service unix:/run/xcp-mailpolicy/policy.sock")
+	w("smtpd_policy_service_default_action", "DUNNO")
+	w("smtpd_policy_service_timeout", "10s")
+	// Mail of the sendmail command goes through this transport, one recipient at a time. An account over its limit must not make Postfix hold
+	// other accounts' mail to the same domain.
+	w(mailpolicy.FilterService+"_destination_recipient_limit", "1")
+	w(mailpolicy.FilterService+"_destination_concurrency_failed_cohort_limit", "0")
 	w("smtpd_sasl_authenticated_header", "no")
 	rcpt := []string{"check_recipient_access " + m("recipient_access"), "permit_mynetworks", "permit_sasl_authenticated", "reject_unauth_destination"}
 	for _, r := range s.RBLs {

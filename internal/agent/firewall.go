@@ -52,7 +52,8 @@ type FWRestriction struct {
 	Allowed []string
 }
 
-// FirewallRules is the firewall to run. Enabled false removes it.
+// FirewallRules is the firewall to run. With Enabled false only the bans
+// (and the allow list, which goes before them) and SMTPOnlyMTA hold.
 type FirewallRules struct {
 	Enabled      bool
 	Closed       bool // only OpenPorts are let in
@@ -247,6 +248,10 @@ func (r FirewallRules) Render() string {
 		fmt.Fprintf(&s, "\t\ttcp dport 25 meta skuid != { %s } counter name smtp_blocked reject with tcp reset\n\t}\n", strings.Join(uids, ", "))
 	}
 	if !r.Enabled {
+		if len(r.Bans) > 0 {
+			s.WriteString("\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n\t\tiifname \"lo\" accept\n")
+			s.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n\t\tip saddr @ban4 drop\n\t\tip6 saddr @ban6 drop\n\t}\n")
+		}
 		s.WriteString("}\n")
 		return s.String()
 	}
@@ -315,7 +320,7 @@ func (f *Firewall) tableExists(ctx context.Context) bool {
 	return err == nil
 }
 
-// Apply loads the rules, or removes the table when they are not enabled.
+// Apply loads the rules, or removes the table when there is nothing to do.
 // A script nft refuses is refused before anything changes. It reports
 // whether anything changed.
 func (f *Firewall) Apply(ctx context.Context, r FirewallRules) (bool, error) {
@@ -335,7 +340,7 @@ func (f *Firewall) Apply(ctx context.Context, r FirewallRules) (bool, error) {
 			}
 		}
 	}
-	if !r.Enabled && !r.SMTPOnlyMTA {
+	if !r.Enabled && !r.SMTPOnlyMTA && len(r.Bans) == 0 {
 		existed := f.tableExists(ctx)
 		if existed {
 			if _, err := f.run(ctx, "", "delete", "table", "inet", "xcp"); err != nil {

@@ -110,3 +110,14 @@ func TestFirewallGeo(t *testing.T) {
 		t.Error("geo sets without country blocking")
 	}
 }
+
+// With the firewall off the bans still hold, after the allow list, and nothing else is refused (ADR-0268).
+func TestFirewallBansOnly(t *testing.T) {
+	r := FirewallRules{Allow: []string{"192.0.2.10/32"}, Deny: []string{"198.51.100.0/24"}, Bans: []FWBan{{"203.0.113.9", 3600}}, Closed: true}
+	got := r.Render()
+	want := "\tchain input {\n\t\ttype filter hook input priority -10; policy accept;\n\t\tiifname \"lo\" accept\n\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n" +
+		"\t\tip saddr @ban4 drop\n\t\tip6 saddr @ban6 drop\n\t}\n}\n"
+	if !strings.HasSuffix(got, want) || !strings.Contains(got, "203.0.113.9 timeout 3600s") {
+		t.Errorf("bans only:\n%s", got)
+	}
+}

@@ -17,7 +17,8 @@ Restart=always
 RestartSec=3s
 UMask=0027
 
-# It reads the panel database and answers on a socket: no network, no privileges.
+# It reads the panel database and answers on a socket: no privileges, and no network of its own. It is in the server's network
+# namespace only to read in /proc/net/tcp which user a connection to port 25 belongs to (ADR-0269).
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
@@ -26,7 +27,7 @@ ReadWritePaths=/var/lib/xcp
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-PrivateNetwork=yes
+IPAddressDeny=any
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

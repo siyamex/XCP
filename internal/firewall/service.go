@@ -381,9 +381,9 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 	case err != nil:
 		return nil, permanentIfRefused(err)
 	}
-	state := "off"
+	state := fmt.Sprintf("off, %d ban(s)", len(req.GetBans()))
 	if req.GetSmtpOnlyMta() {
-		state = "off, port 25 for the mail server only"
+		state += ", port 25 for the mail server only"
 	}
 	if req.GetEnabled() {
 		state = fmt.Sprintf("on: %d ban(s), %d allowed, %d denied", len(req.GetBans()), len(req.GetAllow()), len(req.GetDeny()))
@@ -399,7 +399,7 @@ func (s *Service) applyJob(ctx context.Context, _ *jobs.Job, r jobs.Reporter) (a
 	return out, nil
 }
 
-// NodeRequest is the firewall a node gets (ADR-0166): this server's bans and deny list only, with the policy open and none of its ports,
+// NodeRequest is the firewall a node gets (ADR-0166): this server's bans, deny list and port 25 rule only, with the policy open and none of its ports,
 // restrictions, rate limit or country blocking (they name this server's services and could shut the panel out of the node's agent). This server's
 // own addresses are always let in, before any ban or deny, so the panel keeps reaching the node, and the node the panel.
 func NodeRequest(req *agentv1.FirewallApplyRequest, own []netip.Addr) *agentv1.FirewallApplyRequest {
@@ -407,7 +407,7 @@ func NodeRequest(req *agentv1.FirewallApplyRequest, own []netip.Addr) *agentv1.F
 	for _, a := range own {
 		allow = append(allow, netip.PrefixFrom(a, a.BitLen()).String())
 	}
-	return &agentv1.FirewallApplyRequest{Enabled: req.GetEnabled(), Allow: allow, Deny: req.GetDeny(), Bans: req.GetBans()}
+	return &agentv1.FirewallApplyRequest{Enabled: req.GetEnabled(), Allow: allow, Deny: req.GetDeny(), Bans: req.GetBans(), SmtpOnlyMta: req.GetSmtpOnlyMta()}
 }
 
 // applyNodes gives every node that answers the bans and the deny list; a node without nftables, or that does not answer, is noted.
