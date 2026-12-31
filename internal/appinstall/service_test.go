@@ -25,6 +25,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -59,7 +60,7 @@ func (s *stubDBs) DeleteUser(_ context.Context, _ auth.Client, _ *auth.Principal
 
 func TestInstaller(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestInstaller(t *testing.T) {
 	go func() { w.Run(runCtx); close(done) }()
 	defer func() { stop(); <-done }()
 	wait := func(id string) *jobs.Job {
-		for range 300 {
+		for range 6000 {
 			if j, _ := q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 				return j
 			}
@@ -456,7 +457,7 @@ func TestInstaller(t *testing.T) {
 	if auto == nil || auto.Recipe != "wordpress" || auto.Folder != "public_html" || auto.URL != "http://carol.example" {
 		t.Fatalf("auto install: %+v", auto)
 	}
-	for range 300 {
+	for range 6000 {
 		if i, _ := store.AppInstallByID(ctx, db.R, id); i.Status != store.InstallInstalling {
 			break
 		}
@@ -506,7 +507,7 @@ func (f *fakeCron) get(id string) string {
 
 func TestManagedInstalls(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

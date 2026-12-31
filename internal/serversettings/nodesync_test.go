@@ -18,6 +18,7 @@ import (
 	"github.com/siyamex/XCP/internal/audit"
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 // recordingAgent notes which node each settings call was sent to ("" is this server).
@@ -53,7 +54,7 @@ func (a *recordingAgent) PHPGlobalIniSet(ctx context.Context, in *agentv1.PHPGlo
 
 func TestSettingsFollowToNodes(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

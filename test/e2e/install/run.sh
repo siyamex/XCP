@@ -17,7 +17,7 @@ DF=Dockerfile; case "${XCP_E2E_OS:-}" in debian12|debian13) DF=Dockerfile.$XCP_E
 IMG="xcp-systemd${XCP_E2E_OS:+-$XCP_E2E_OS}"
 docker build -q -f "test/e2e/install/$DF" -t "$IMG" test/e2e/install >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+docker run -d --sysctl net.ipv4.ip_unprivileged_port_start=1024 --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
   --tmpfs /run --tmpfs /run/lock -h panel.test.example "$IMG" >/dev/null
 LOG=$(mktemp)
 trap 'docker rm -f "$NAME" >/dev/null; rm -f "$LOG" "$LOG.rc" "$LOG.failed"' EXIT

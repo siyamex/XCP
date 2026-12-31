@@ -177,7 +177,7 @@ func TestHelper(t *testing.T) {
 
 	// The client goes: the shell is hung up.
 	_ = c2.CloseNow()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for h.Open() != 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}

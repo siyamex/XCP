@@ -20,6 +20,7 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/logd"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 // flaky is a Fake whose log reads fail for one node.
@@ -45,7 +46,7 @@ func line(host string, bytes int) string {
 
 func TestTrafficOfNodeAccounts(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +195,7 @@ func TestTrafficOfNodeAccounts(t *testing.T) {
 // every server); an address that fails less is not.
 func TestFailedLoginsOnANodeBan(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

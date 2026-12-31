@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 type clock struct {
@@ -25,7 +26,7 @@ func (c *clock) add(d time.Duration) {
 
 func newTestQueue(t *testing.T) (*Queue, *clock) {
 	t.Helper()
-	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(context.Background(), filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

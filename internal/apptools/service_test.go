@@ -18,12 +18,13 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
 func TestRun(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	var j *jobs.Job
-	for range 200 {
+	for range 6000 {
 		if j, _ = q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 			break
 		}

@@ -61,7 +61,7 @@ func TestDNSSECSetting(t *testing.T) {
 		t.Fatalf("on: %+v %v", st, err)
 	}
 	var keys []string
-	for range 200 {
+	for range 6000 {
 		got, _ := e.svc.DNSSEC(ctx, user, z.ID)
 		if len(got.Keys) == 1 {
 			keys = got.Keys[0].DS

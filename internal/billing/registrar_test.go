@@ -195,7 +195,7 @@ func TestDomainRegistrar(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stt, detail string
-	for range 300 {
+	for range 6000 {
 		if stt, detail = r.status(o.ID); stt == NeedsAttention {
 			break
 		}

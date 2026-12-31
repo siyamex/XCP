@@ -14,13 +14,14 @@ import (
 	"github.com/siyamex/XCP/internal/hooks"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 var ctx = context.Background()
 
 func setup(t *testing.T) (*hooks.Service, *agentrpc.Fake, *jobs.Queue, *auth.Principal) {
 	t.Helper()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

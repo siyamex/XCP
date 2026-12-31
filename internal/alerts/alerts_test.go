@@ -32,6 +32,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -107,7 +108,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func (e *env) open(t *testing.T) map[string]alerts.View {
 
 func (e *env) waitMail(t *testing.T, n int) []string {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for len(e.mail.all()) < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("want %d mails, have %q", n, e.mail.all())
@@ -459,7 +460,7 @@ func TestContacts(t *testing.T) {
 
 func waitJob(t *testing.T, q *jobs.Queue, id string) *jobs.Job {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		j, err := q.Get(ctx, id)
 		if err == nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {

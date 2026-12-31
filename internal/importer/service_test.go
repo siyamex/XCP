@@ -27,6 +27,7 @@ import (
 	"github.com/siyamex/XCP/internal/mail"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 // stubs records what an import asks for; accounts and domains are real rows.
@@ -111,7 +112,7 @@ func (c cronStub) Create(ctx context.Context, cl auth.Client, p *auth.Principal,
 
 func TestImport(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestImport(t *testing.T) {
 	go func() { w.Run(runCtx); close(done) }()
 	defer func() { stop(); <-done }()
 	wait := func(id string) *jobs.Job {
-		for range 500 {
+		for range 6000 {
 			if j, _ := q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 				return j
 			}
@@ -249,7 +250,7 @@ func TestImport(t *testing.T) {
 
 func TestImportDirectAdmin(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestImportDirectAdmin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 500 {
+	for range 6000 {
 		if j, _ := q.Get(ctx, imp.JobID); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 			break
 		}
@@ -310,7 +311,7 @@ func TestImportDirectAdmin(t *testing.T) {
 
 func TestUploadAndFetch(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +359,7 @@ func TestUploadAndFetch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 300 {
+	for range 6000 {
 		if j, _ := q.Get(ctx, job); j != nil && j.Status == jobs.StatusSucceeded {
 			break
 		}

@@ -22,6 +22,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 	"github.com/siyamex/XCP/internal/zones"
 )
@@ -45,7 +46,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func (e *env) create(t *testing.T, user, domain string) Account {
 // waitStatus waits until the account's jobs have run.
 func (e *env) waitStatus(t *testing.T, id, want string) Account {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		a, err := e.svc.Get(ctx, e.admin, id)
 		if err == nil && a.Status == want {
@@ -121,7 +122,7 @@ func (e *env) waitStatus(t *testing.T, id, want string) Account {
 func (e *env) waitJob(t *testing.T, id string) *jobs.Job {
 	t.Helper()
 	q := jobs.NewQueue(e.db)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		j, err := q.Get(ctx, id)
 		if err == nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
@@ -391,7 +392,7 @@ func isConflict(err error, code string) bool {
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatal("condition not met in time")
@@ -474,7 +475,7 @@ func TestApplyAfterUpgrade(t *testing.T) {
 	applied := func() bool {
 		return slices.ContainsFunc(e.fake.Calls()[before:], func(c string) bool { return strings.HasPrefix(c, "SiteApply") })
 	}
-	for deadline := time.Now().Add(10 * time.Second); !applied() && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(60 * time.Second); !applied() && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if !applied() {

@@ -10,7 +10,7 @@ for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun 
 done
 docker build -q -f test/e2e/install/Dockerfile.alma9 -t xcp-systemd-alma9 test/e2e/install >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -h panel.test.example xcp-systemd-alma9 >/dev/null
+docker run -d --sysctl net.ipv4.ip_unprivileged_port_start=1024 --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -h panel.test.example xcp-systemd-alma9 >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null' EXIT
 docker cp "$OUT/." "$NAME:/opt/xcp/"
 for f in xcpe2e.py websites.py databases.py dns.py mail.py ftp.py caldav.py; do docker cp "test/e2e/install/$f" "$NAME:/opt/xcp/$f"; done

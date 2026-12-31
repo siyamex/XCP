@@ -13,6 +13,7 @@ import (
 	"github.com/siyamex/XCP/internal/auth"
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 type defaults struct{ v string }
@@ -30,7 +31,7 @@ func (rep) Logf(string, ...any) {}
 
 func TestInstallAndRemove(t *testing.T) {
 	ctx := t.Context()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

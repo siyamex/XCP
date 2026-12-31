@@ -24,6 +24,7 @@ import (
 	"github.com/siyamex/XCP/internal/files"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/userfs"
 	"github.com/siyamex/XCP/internal/validate"
 	"github.com/siyamex/XCP/internal/webdisk"
@@ -182,7 +183,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

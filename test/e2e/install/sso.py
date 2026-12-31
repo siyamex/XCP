@@ -113,6 +113,16 @@ def browser_signin(claims=None, forge=False, state_override=None):
     return loc, jar2
 
 
+def offered(host="panel.example.com:2443"):
+    """What the login page is told, asked under the address the provider sends the browser back to."""
+    c = http.client.HTTPSConnection("127.0.0.1", 2443, context=ctx, timeout=15)
+    c.request("GET", "/api/v1/auth/oidc", headers={"Host": host})
+    r = c.getresponse()
+    body = json.loads(r.read() or b"null")
+    c.close()
+    return r.status, body
+
+
 def me(cookies):
     c = http.client.HTTPSConnection("127.0.0.1", 2443, context=ctx, timeout=15)
     c.request("GET", "/api/v1/me", headers={"Cookie": cookies})
@@ -151,15 +161,17 @@ try:
     st, t = api("POST", "/server/sso/test", {"issuer": "http://127.0.0.1:1"})
     check(st == 200 and not t["ok"] and t["detail"], "a provider that is not there says so", f"{st} {t}")
 
-    st, r = api("GET", "/auth/oidc")
+    st, r = offered()
     check(st == 200 and r["enabled"] is False, "nothing is offered before it is set up", f"{st} {r}")
     loc, jar = browser_signin()
     check(loc == "/login?sso_error=not_enabled", "starting while it is off goes back to the login page", loc)
 
     st, r = api("PUT", "/server/sso", {"enabled": True, "issuer": ISSUER, "client_id": CLIENT, "client_secret": SECRET, "label": "E2E IdP", "redirect_uri": REDIRECT, "allowed_domains": ["example.test"]})
     check(st == 200 and r["enabled"] and r["secret_set"] and SECRET not in str(r), "single sign-on is set up, and the secret does not come back", f"{st} {r}")
-    st, r = api("GET", "/auth/oidc")
+    st, r = offered()
     check(st == 200 and r["enabled"] and r["label"] == "E2E IdP", "the login page is told to offer it", f"{st} {r}")
+    st, r = offered("127.0.0.1:2443")
+    check(st == 200 and r["enabled"] is False, "but not under another address, where it could not finish", f"{st} {r}")
 
     # The good sign-in.
     loc, jar = browser_signin()

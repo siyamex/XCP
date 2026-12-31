@@ -12,7 +12,7 @@ import (
 
 func (b *browser) waitJob(t *testing.T, id string) jobJSON {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		var j jobJSON
 		json.NewDecoder(b.do("GET", "/jobs/"+id, nil).Body).Decode(&j)

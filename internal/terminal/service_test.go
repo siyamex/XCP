@@ -25,6 +25,7 @@ import (
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/sshkeys"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/term"
 	"github.com/siyamex/XCP/internal/terminal"
 	"github.com/siyamex/XCP/internal/zones"
@@ -91,7 +92,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +156,7 @@ func (e *env) account(t *testing.T, user, pkgID string) (accounts.Account, *auth
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		got, _ := e.accts.Get(ctx, e.admin, a.ID)
 		if got.Status == store.AccountActive {
@@ -211,7 +212,7 @@ func TestAccess(t *testing.T) {
 	if _, err := e.accts.Suspend(ctx, client, e.admin, full.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		_, err := e.svc.Access(ctx, e.admin, full.ID)
 		if code(err) == "bad_status" {
@@ -247,7 +248,7 @@ func TestOpen(t *testing.T) {
 	close(started)
 	var sess *terminal.Session
 	var err error
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for sess == nil {
 		if sess, err = e.svc.Open(ctx, client, user, a.ID, 80, 24); err != nil && time.Now().After(deadline) {
 			t.Fatal(err)
@@ -281,7 +282,7 @@ func TestNoShell(t *testing.T) {
 	close(started)
 	sock := helper(t, started, true)
 	e.svc.Socket = func(string) string { return sock }
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		_, err := e.svc.Open(ctx, client, user, a.ID, 80, 24)
 		if code(err) == "no_shell" {

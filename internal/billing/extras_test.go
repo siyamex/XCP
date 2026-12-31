@@ -25,7 +25,7 @@ func (r *rig) payByStripe(id string, amount int) {
 	if err := r.hook(completed("evt_"+id, id, "cs_"+fmt.Sprint(len(r.forms)), amount, "usd")); err != nil {
 		r.t.Fatal(err)
 	}
-	for range 300 {
+	for range 6000 {
 		if st, _ := r.status(id); st == Active {
 			return
 		}

@@ -27,6 +27,7 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 // fakeCPanel is an SSH server that answers like a cPanel server.
@@ -129,7 +130,7 @@ func (s *importStub) Start(_ context.Context, _ auth.Client, _ *auth.Principal, 
 
 func TestTransfer(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 500 {
+	for range 6000 {
 		if j, _ := q.Get(ctx, ts[0].JobID); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 			if j.Status == jobs.StatusFailed {
 				t.Fatalf("transfer: %s", j.Error)

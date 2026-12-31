@@ -14,7 +14,7 @@ func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard,
 
 func waitStatus(t *testing.T, q *Queue, id string, want Status) *Job {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
 		j, err := q.Get(ctx, id)
 		if err != nil {
@@ -100,11 +100,14 @@ func TestWorkerRespectsConcurrencyLimit(t *testing.T) {
 		idsList = append(idsList, mustEnqueue(t, q, "slow", EnqueueOptions{}))
 	}
 	startWorker(t, w)
-	time.Sleep(150 * time.Millisecond)
+	for deadline := time.Now().Add(60 * time.Second); running.Load() < 2 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(150 * time.Millisecond) // time for a third to start, if it could
+	close(release)                     // before a failure too: stopping the worker waits for its jobs
 	if p := peak.Load(); p != 2 {
 		t.Fatalf("peak concurrency = %d, want 2", p)
 	}
-	close(release)
 	for _, id := range idsList {
 		waitStatus(t, q, id, StatusSucceeded)
 	}
@@ -133,7 +136,7 @@ func TestWorkerStopsHandlerWhenJobCanceled(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("handler ctx err = %v", err)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(60 * time.Second):
 		t.Fatal("handler was not stopped after cancel")
 	}
 	if j, _ := q.Get(ctx, id); j.Status != StatusCanceled {

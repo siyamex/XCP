@@ -23,6 +23,7 @@ import (
 	"github.com/siyamex/XCP/internal/httpapi"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 const pw = "correct horse battery"
@@ -67,7 +68,7 @@ func totp(t *testing.T, secretB32 string, at time.Time) string {
 func startAPI(t *testing.T) (*httptest.Server, *auth.Service) {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

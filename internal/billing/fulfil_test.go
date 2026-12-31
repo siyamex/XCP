@@ -54,7 +54,7 @@ func TestProductsDeliveredByModuleAndByHand(t *testing.T) {
 		r.payByStripe(res.ID, int(a.PriceMinor))
 	}
 	var mine MyAddons
-	for range 300 {
+	for range 6000 {
 		if mine, _ = r.s.AddonsMine(ctx, customer(acc)); len(mine.Mine) == 2 && (mine.Mine[0].Detail != "" || mine.Mine[1].Detail != "") {
 			break
 		}

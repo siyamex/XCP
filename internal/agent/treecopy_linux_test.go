@@ -10,6 +10,14 @@ import (
 	"testing"
 )
 
+// treeUID is who gets the copies: the user running the test, or an ordinary user when that is root, whom Copy refuses.
+func treeUID() int {
+	if uid := os.Getuid(); uid != 0 {
+		return uid
+	}
+	return 1000
+}
+
 func TestTreeCopyCopiesAFolderBetweenHomes(t *testing.T) {
 	root := t.TempDir()
 	write := func(p, body string, mode os.FileMode) {
@@ -41,7 +49,7 @@ func TestTreeCopyCopiesAFolderBetweenHomes(t *testing.T) {
 	write(filepath.Join(a, "domains/shop.example/index.html"), "from the shop", 0o644)
 
 	c := &TreeCopier{HomesRoot: root}
-	res, err := c.Copy(context.Background(), "alice", "bob", os.Getuid(), "domains/shop.example", "public_html")
+	res, err := c.Copy(context.Background(), "alice", "bob", treeUID(), "domains/shop.example", "public_html")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +81,7 @@ func TestTreeCopyCopiesAFolderBetweenHomes(t *testing.T) {
 		t.Error("the original was touched")
 	}
 	// Nothing to copy is not an error.
-	if res, err := c.Copy(context.Background(), "alice", "bob", os.Getuid(), "domains/none.example", "public_html/x"); err != nil || res.Files != 0 {
+	if res, err := c.Copy(context.Background(), "alice", "bob", treeUID(), "domains/none.example", "public_html/x"); err != nil || res.Files != 0 {
 		t.Errorf("a missing folder: %+v %v", res, err)
 	}
 }
@@ -86,7 +94,7 @@ func TestTreeCopyRefusesWhatIsNotAHomeFolder(t *testing.T) {
 		}
 	}
 	c := &TreeCopier{HomesRoot: root}
-	uid := os.Getuid()
+	uid := treeUID()
 	for name, args := range map[string][5]string{
 		"a root":            {"alice", "bob", "", ".", "public_html"},
 		"hidden":            {"alice", "bob", "", ".ssh", "public_html"},

@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 func newRecorder(t *testing.T) (*Recorder, *store.DB) {
 	t.Helper()
-	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(context.Background(), filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

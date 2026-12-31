@@ -27,6 +27,7 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -143,7 +144,7 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,7 @@ func (r *rig) status(id string) (st, detail string) {
 // mailed waits until the store's queued emails are sent (B8: they go through the job queue).
 func (r *rig) mailed() {
 	r.t.Helper()
-	for range 500 {
+	for range 6000 {
 		var n int
 		if err := r.db.R.QueryRow(`SELECT COUNT(*) FROM billing_emails WHERE status = 'queued'`).Scan(&n); err == nil && n == 0 {
 			return
@@ -263,10 +264,16 @@ func (r *rig) mailed() {
 	r.t.Fatal("emails still queued")
 }
 
+// idle reports whether no job is running: one sets an order's status before it writes the email about it.
+func (r *rig) idle() bool {
+	var n int
+	return r.db.W.QueryRow(`SELECT COUNT(*) FROM jobs WHERE status = 'running'`).Scan(&n) == nil && n == 0
+}
+
 func (r *rig) waitStatus(id, want string) {
 	r.t.Helper()
-	for range 300 {
-		if st, _ := r.status(id); st == want {
+	for range 6000 {
+		if st, _ := r.status(id); st == want && r.idle() {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)

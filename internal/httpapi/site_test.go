@@ -16,12 +16,13 @@ import (
 	"github.com/siyamex/XCP/internal/branding"
 	"github.com/siyamex/XCP/internal/site"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 )
 
 // Visitors get the home page at /, people with a session the panel; nothing changes until a page is published.
 func TestHomePageOnThePanel(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

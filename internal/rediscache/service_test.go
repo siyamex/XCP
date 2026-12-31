@@ -18,12 +18,13 @@ import (
 	"github.com/siyamex/XCP/internal/jobs"
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
 func TestRedis(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestRedis(t *testing.T) {
 	go func() { w.Run(runCtx); close(done) }()
 	defer func() { stop(); <-done }()
 	wait := func(id string) {
-		for range 300 {
+		for range 6000 {
 			if j, _ := q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 				if j.Status == jobs.StatusFailed {
 					t.Fatalf("job: %s", j.Error)

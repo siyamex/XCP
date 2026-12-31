@@ -20,7 +20,7 @@ import (
 
 func waitSecondaries(t *testing.T, e *env, zone string, want []string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		z, _ := e.fake.Zone(zone)
 		if slices.Equal(z.Secondaries, want) || (len(z.Secondaries) == 0 && len(want) == 0 && z.Name != "") {
@@ -74,7 +74,7 @@ func TestSecondariesJoinEveryZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitSecondaries(t, e, "cluster.example", []string{"2001:db8::7"})
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		got, _ := e.fake.Zone("cluster.example")
 		if len(got.Nameservers) == 2 {

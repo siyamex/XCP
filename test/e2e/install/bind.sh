@@ -10,7 +10,7 @@ for b in xcp-agent xcp-api xcpctl xcp-install xcp-userd xcp-ftpauth xcp-cronrun 
 done
 docker build -q -t xcp-systemd test/e2e/install >/dev/null
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+docker run -d --sysctl net.ipv4.ip_unprivileged_port_start=1024 --name "$NAME" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
   --tmpfs /run --tmpfs /run/lock -h panel.test.example xcp-systemd >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null' EXIT
 docker cp "$OUT/." "$NAME:/opt/xcp/"

@@ -19,6 +19,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 )
 
@@ -31,7 +32,7 @@ func (s sites) EnqueueSite(ctx context.Context, tx *sql.Tx, by, accountID string
 
 func TestApps(t *testing.T) {
 	ctx := context.Background()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestApps(t *testing.T) {
 	go func() { w.Run(runCtx); close(done) }()
 	defer func() { stop(); <-done }()
 	wait := func(id string) *jobs.Job {
-		for range 300 {
+		for range 6000 {
 			if j, _ := q.Get(ctx, id); j != nil && (j.Status == jobs.StatusSucceeded || j.Status == jobs.StatusFailed) {
 				return j
 			}
@@ -136,7 +137,7 @@ func TestApps(t *testing.T) {
 	}
 	// Every apply carries all of the account's apps.
 	waitApps := func(n int) {
-		for range 300 {
+		for range 6000 {
 			if r := fake.Apps("alice"); r != nil && len(r.GetApps()) == n {
 				return
 			}

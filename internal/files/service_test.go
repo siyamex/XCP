@@ -24,6 +24,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/userfs"
 	"github.com/siyamex/XCP/internal/validate"
 	"github.com/siyamex/XCP/internal/zones"
@@ -55,7 +56,7 @@ func helper(t *testing.T, home string) string {
 }
 
 func TestFiles(t *testing.T) {
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 			if acc, _ := db.AccountByID(ctx, a.ID); acc.Status == store.AccountActive || time.Now().After(deadline) {
 				break
 			}

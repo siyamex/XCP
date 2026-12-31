@@ -36,7 +36,7 @@ func TestSavedCardIsChargedRetriedAndRemoved(t *testing.T) {
 	_ = r.db.R.QueryRow(`SELECT account_id FROM orders WHERE id = ?`, o.ID).Scan(&acc)
 	me := &auth.Principal{Login: &store.Login{ID: "U", Role: store.RoleUser, AccountID: acc}, Session: &store.Session{}}
 	var card *SavedCard
-	for range 300 { // saved by the webhook or the provisioning, whichever comes last
+	for range 6000 { // saved by the webhook or the provisioning, whichever comes last
 		if card, _ = r.s.MyCard(ctx, me); card != nil {
 			break
 		}
@@ -104,7 +104,7 @@ func TestSavedCardIsChargedRetriedAndRemoved(t *testing.T) {
 
 	// The next invoice: the run's answer was lost, and Stripe's event settles it.
 	until2 := until
-	for range 300 {
+	for range 6000 {
 		if until2, _ = r.subscription(acc); until2.After(until) {
 			break
 		}

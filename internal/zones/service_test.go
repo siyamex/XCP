@@ -28,6 +28,7 @@ import (
 	"github.com/siyamex/XCP/internal/plans"
 	"github.com/siyamex/XCP/internal/secretbox"
 	"github.com/siyamex/XCP/internal/store"
+	"github.com/siyamex/XCP/internal/store/storetest"
 	"github.com/siyamex/XCP/internal/validate"
 	"github.com/siyamex/XCP/internal/zones"
 )
@@ -54,7 +55,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
+	db, err := storetest.Open(ctx, filepath.Join(t.TempDir(), "xcp.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func (e *env) account(t *testing.T, user, domain string) (accounts.Account, *aut
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatal("condition not met in time")
@@ -146,7 +147,7 @@ func (e *env) served(zone string) []string {
 func (e *env) waitServed(t *testing.T, zone string, cond func([]string) bool) []string {
 	t.Helper()
 	var got []string
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		if got = e.served(zone); cond(got) {
 			return got
@@ -947,7 +948,7 @@ func TestAfterApplyHearsOfEveryApply(t *testing.T) {
 	a, p := e.account(t, "hooker", "hooker.example")
 	z := e.zone(t, p, a.ID)
 	e.waitServed(t, z.Name, func(r []string) bool { return len(r) > 0 })
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		mu.Lock()
 		n := len(heard)

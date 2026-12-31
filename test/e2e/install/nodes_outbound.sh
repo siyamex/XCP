@@ -13,7 +13,7 @@ docker build -q -t xcp-systemd test/e2e/install >/dev/null
 for c in $CTL $NODE; do docker rm -f "$c" >/dev/null 2>&1 || true; done
 trap 'docker rm -f $CTL $NODE >/dev/null 2>&1' EXIT
 start() {
-  docker run -d --name "$1" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -h "$2" xcp-systemd >/dev/null
+  docker run -d --sysctl net.ipv4.ip_unprivileged_port_start=1024 --name "$1" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -h "$2" xcp-systemd >/dev/null
   docker cp "$OUT/." "$1:/opt/xcp/"
   docker exec "$1" sh -c 'chmod +x /opt/xcp/* && until systemctl is-system-running --wait >/dev/null 2>&1 || [ "$(systemctl is-system-running)" = degraded ]; do sleep 1; done'
 }
