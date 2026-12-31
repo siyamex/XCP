@@ -227,8 +227,39 @@ sign_authenticated = true;
 sign_local = true;
 `
 
-const rspamdRedis = `# Managed by XCP (xcp-install; ADR-0007). Greylisting keeps its state here.
-servers = "127.0.0.1";
+// Rspamd's Redis asks for a password: every account on the server can reach the loopback (ADR-0266).
+const (
+	RedisPasswordFile = SecretsDir + "/redis-password"
+	RedisConf         = "/etc/xcp/redis.conf"
+	RspamdController  = agent.RspamdConfDir + "/override.d/worker-controller.inc"
+)
+
+// redisDropInFile is under the unit's real name: the other one is only an alias of it.
+func redisDropInFile(rhel bool) string {
+	if rhel {
+		return "/etc/systemd/system/redis.service.d/xcp.conf"
+	}
+	return "/etc/systemd/system/redis-server.service.d/xcp.conf"
+}
+
+func rspamdRedis(password string) string {
+	return "# Managed by XCP (xcp-install; ADR-0007, ADR-0266). Greylisting and the history keep their state here.\nservers = \"127.0.0.1\";\npassword = \"" + password + "\";\n"
+}
+
+func redisConf(password string) string {
+	return "# Managed by XCP (xcp-install; ADR-0266). Changes are overwritten.\nrequirepass " + password + "\n"
+}
+
+// redisDropIn adds redisConf after the package's own file, which stays as it is so that its updates ask nothing.
+const redisDropIn = `# Managed by XCP (xcp-install; ADR-0266). Changes are overwritten.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/redis-server /etc/redis/redis.conf --include /etc/xcp/redis.conf --supervised systemd --daemonize no
+`
+
+// rspamdController: a socket only Rspamd and root can open, instead of a port that trusts whoever is on this server. By hand: rspamc -h <socket> stat.
+const rspamdController = `# Managed by XCP (xcp-install; ADR-0266). Changes are overwritten.
+bind_socket = "/run/rspamd/xcp-controller.sock mode=0600";
 `
 
 // mailSettings returns the mail settings the agent last applied, or the
@@ -273,11 +304,15 @@ func (in *installer) mail(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	_, redisGID, err := in.o.Sys.LookupIDs("redis")
+	if err != nil {
+		return err
+	}
 	radicaleUID, radicaleGID, err := in.o.Sys.LookupIDs("radicale")
 	if err != nil {
 		return err
 	}
-	in.mailGIDs = map[owner]int{rootDovecot: dovecotGID, rootRspamd: rspamdGID, svcRadicale: radicaleGID}
+	in.mailGIDs = map[owner]int{rootDovecot: dovecotGID, rootRspamd: rspamdGID, rootRedis: redisGID, svcRadicale: radicaleGID}
 	in.radicaleUID = radicaleUID
 	if err := in.makeDirs([]dirSpec{
 		{path.Dir(agent.MailFragmentDir), 0o700, rootRoot},
@@ -291,6 +326,8 @@ func (in *installer) mail(ctx context.Context) error {
 		{RadicaleData, 0o750, radicaleSelf}, // the package leaves it to root; Radicale writes its calendars here
 		{path.Dir(RadicaleDropIn), 0o755, rootRoot},
 		{rspamdLocal, 0o755, rootRoot},
+		{path.Dir(RspamdController), 0o755, rootRoot},
+		{path.Dir(redisDropInFile(osinfo.RHEL())), 0o755, rootRoot},
 		{agent.RspamdConfDir + "/xcp", 0o755, rootRoot},
 		{agent.RspamdDKIMDir, 0o750, rootRspamd},
 	}); err != nil {
@@ -335,6 +372,21 @@ func (in *installer) mail(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	fresh, err := newSecret()
+	if err != nil {
+		return err
+	}
+	if _, err := in.writeFile(RedisPasswordFile, fresh, 0o600, rootRoot, true); err != nil {
+		return err
+	}
+	redisPassword, err := os.ReadFile(in.path(RedisPasswordFile))
+	if err != nil {
+		return err
+	}
+	redisPW := strings.TrimSpace(string(redisPassword))
+	if len(redisPW) < 32 {
+		return errors.New(RedisPasswordFile + " is empty or too short: delete it and run the installer again")
+	}
 	changed := map[string]bool{}
 	for _, f := range []struct {
 		path, content, unit string
@@ -346,7 +398,10 @@ func (in *installer) mail(ctx context.Context) error {
 		{DovecotConf, dovecotConfig(osinfo.RHEL(), osinfo.NewDovecot()), "dovecot.service", 0o644, rootRoot},
 		{agent.DovecotXCPDir + "/ssl.conf", sslConf, "dovecot.service", 0o644, rootRoot},
 		{rspamdLocal + "/dkim_signing.conf", rspamdDKIM, "rspamd.service", 0o644, rootRoot},
-		{rspamdLocal + "/redis.conf", rspamdRedis, "rspamd.service", 0o644, rootRoot},
+		{RedisConf, redisConf(redisPW), "redis-server.service", 0o640, rootRedis},
+		{redisDropInFile(osinfo.RHEL()), redisDropIn, "redis-server.service", 0o644, rootRoot},
+		{rspamdLocal + "/redis.conf", rspamdRedis(redisPW), "rspamd.service", 0o640, rootRspamd},
+		{RspamdController, rspamdController, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/greylist.conf", greylist, "rspamd.service", 0o644, rootRoot},
 		{rspamdLocal + "/milter_headers.conf", agent.RspamdMilterHeaders, "rspamd.service", 0o644, rootRoot},
 		{RadicaleConf, radicaleConf, "radicale.service", 0o644, rootRoot},
@@ -369,8 +424,8 @@ func (in *installer) mail(ctx context.Context) error {
 		return err
 	}
 	changed["radicale.service"] = changed["radicale.service"] || wroteSecret
-	if changed["radicale.service"] {
-		if err := in.o.Sys.Systemctl(ctx, "daemon-reload"); err != nil { // the drop-in
+	if changed["radicale.service"] || changed["redis-server.service"] {
+		if err := in.o.Sys.Systemctl(ctx, "daemon-reload"); err != nil { // the drop-ins
 			return err
 		}
 	}
@@ -380,7 +435,7 @@ func (in *installer) mail(ctx context.Context) error {
 	// in.restart: the binaries changed, xcp-mailpolicy among them; the
 	// running daemon would keep the old code until the server restarts.
 	changed["xcp-mailpolicy.service"] = in.restart
-	for _, unit := range []string{"rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service", "radicale.service"} {
+	for _, unit := range []string{"redis-server.service", "rspamd.service", "dovecot.service", "xcp-mailpolicy.service", "postfix.service", "radicale.service"} {
 		if changed[unit] {
 			if err := in.o.Sys.Systemctl(ctx, "restart", unit); err != nil {
 				return err

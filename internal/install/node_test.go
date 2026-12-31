@@ -52,6 +52,9 @@ func TestNodeInstall(t *testing.T) {
 	if !slices.Contains(e.sys.calls, "systemctl enable --now xcp-agent.service xcp-logd.service xcp-firewall.service") {
 		t.Errorf("the agent is not started: %q", e.sys.calls)
 	}
+	if !slices.Contains(e.sys.calls, "systemctl restart xcp-isolation.service") {
+		t.Errorf("a node's accounts reach its internal services: %q", e.sys.calls)
+	}
 	if !slices.Contains(e.sys.calls, "mail install") {
 		t.Errorf("a node serves its accounts' mail (ADR-0160): %q", e.sys.calls)
 	}

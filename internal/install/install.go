@@ -179,6 +179,7 @@ func Run(ctx context.Context, o Options) (*Result, error) {
 		// because a re-run sees the files unchanged and would not restart.
 		{"services", in.services},
 		{"web server (Apache + PHP-FPM)", in.web},
+		{"internal services closed to accounts", in.isolation},
 		{"DNS server (PowerDNS or BIND)", in.dns},
 		{"database server (MariaDB + phpMyAdmin)", in.database},
 		{"mail server (Postfix + Dovecot + Rspamd)", in.mail},
@@ -244,6 +245,7 @@ const (
 	pmaPMA                    // xcp-pma:xcp-pma (phpMyAdmin owns)
 	rootDovecot               // root:dovecot (Dovecot can read)
 	rootRspamd                // root:_rspamd (Rspamd can read)
+	rootRedis                 // root:redis (the mail filter's Redis can read)
 	rootRC                    // root:xcp-rc (Roundcube can read)
 	rcRC                      // xcp-rc:xcp-rc (Roundcube owns)
 	rootAdm                   // root:adm (xcp-logd and admins can read logs)
@@ -271,7 +273,7 @@ func (in *installer) chown(p string, o owner) error {
 		return in.o.Sys.Chown(p, 0, in.rcGID)
 	case rcRC:
 		return in.o.Sys.Chown(p, in.rcUID, in.rcGID)
-	case rootDovecot, rootRspamd, rootList:
+	case rootDovecot, rootRspamd, rootRedis, rootList:
 		return in.o.Sys.Chown(p, 0, in.mailGIDs[o])
 	case svcRadicale:
 		return in.o.Sys.Chown(p, in.uid, in.mailGIDs[svcRadicale])

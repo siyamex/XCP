@@ -366,11 +366,12 @@ func TestFirstInstall(t *testing.T) {
 	want := []string{
 		"useradd xcp", "base install", "systemctl daemon-reload", "systemctl enable --now xcp-agent.service xcp-api.service xcp-logd.service xcp-firewall.service",
 		"systemctl restart xcp-agent.service xcp-api.service xcp-logd.service", "health", "web install", "a2ensite xcp",
+		"systemctl enable xcp-isolation.service", "systemctl restart xcp-isolation.service",
 		"dns install", "systemctl enable --now pdns.service", "systemctl restart pdns.service",
 		"db install", "systemctl restart mariadb.service", "useradd xcp-pma", "download " + adminerRelease.URL, "download https://files.example/pma.tar.gz",
 		"systemctl reload-or-restart php8.3-fpm.service", "systemctl reload-or-restart apache2.service",
 		"mail install", "systemctl daemon-reload", "systemctl enable --now redis-server.service rspamd.service dovecot.service xcp-mailpolicy.service postfix.service radicale.service",
-		"systemctl restart rspamd.service", "systemctl restart dovecot.service", "systemctl restart xcp-mailpolicy.service", "systemctl restart postfix.service", "systemctl restart radicale.service",
+		"systemctl restart redis-server.service", "systemctl restart rspamd.service", "systemctl restart dovecot.service", "systemctl restart xcp-mailpolicy.service", "systemctl restart postfix.service", "systemctl restart radicale.service",
 		"useradd xcp-rc", "download https://files.example/rc.tar.gz",
 		"systemctl reload-or-restart php8.3-fpm.service", "systemctl reload-or-restart apache2.service",
 		"ftp install", "useradd ftp", "systemctl daemon-reload", "systemctl enable --now xcp-ftpauth.service pure-ftpd.service",
@@ -413,6 +414,7 @@ func TestReinstallChangesNothingAndKeepsEdits(t *testing.T) {
 	if slices.Contains(e.sys.calls, "systemctl restart xcp-agent.service xcp-api.service xcp-logd.service") || slices.Contains(e.sys.calls, "systemctl daemon-reload") ||
 		slices.Contains(e.sys.calls, "systemctl restart pdns.service") || slices.Contains(e.sys.calls, "systemctl restart mariadb.service") ||
 		slices.Contains(e.sys.calls, "systemctl reload-or-restart apache2.service") || slices.Contains(e.sys.calls, "systemctl restart postfix.service") ||
+		slices.Contains(e.sys.calls, "systemctl restart redis-server.service") || slices.Contains(e.sys.calls, "systemctl restart rspamd.service") ||
 		slices.Contains(e.sys.calls, "systemctl restart xcp-mailpolicy.service") || slices.Contains(e.sys.calls, "systemctl restart radicale.service") {
 		t.Fatalf("services restarted although nothing changed: %q", e.sys.calls)
 	}

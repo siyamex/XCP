@@ -1,0 +1,14 @@
+[Unit]
+Description=XCP: hosting accounts cannot reach the server's internal services (ADR-0266)
+Documentation=https://github.com/siyamex/XCP
+After=network-pre.target nftables.service
+Before=network.target apache2.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/xcp/isolation.nft
+
+[Install]
+WantedBy=multi-user.target

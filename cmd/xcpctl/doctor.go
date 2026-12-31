@@ -17,10 +17,12 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/siyamex/XCP/internal/agent"
 	"github.com/siyamex/XCP/internal/agentrpc"
 	"github.com/siyamex/XCP/internal/agentrpc/agentv1"
 	"github.com/siyamex/XCP/internal/app"
 	"github.com/siyamex/XCP/internal/config"
+	"github.com/siyamex/XCP/internal/execx"
 )
 
 type checkResult struct {
@@ -64,6 +66,7 @@ func runChecks(configPath string) []checkResult {
 		{"config", statusOK, configPath},
 		checkOS(),
 		checkKeyFile(cfg.Paths.MasterKeyFile()),
+		checkIsolation(),
 	}
 	if err := app.DropPrivileges(cfg.Agent.APIUser); err != nil {
 		return append(res, checkResult{"service user", statusFail, err.Error()})
@@ -98,6 +101,23 @@ func parseOSRelease(s string) map[string]string {
 		}
 	}
 	return m
+}
+
+// checkIsolation looks for the rules that keep hosting accounts from the server's internal services (ADR-0266).
+func checkIsolation() checkResult {
+	const name = "account isolation"
+	if runtime.GOOS != "linux" {
+		return checkResult{name, statusWarn, "not checked on " + runtime.GOOS}
+	}
+	run, err := execx.NewRunner(agent.NftPath)
+	if err != nil {
+		return checkResult{name, statusFail, err.Error()}
+	}
+	res, err := run.Run(context.Background(), execx.Cmd{Path: agent.NftPath, Args: []string{"list", "table", "inet", "xcp_isolation"}, Timeout: 10 * time.Second})
+	if err != nil || !strings.Contains(string(res.Stdout), "6379") {
+		return checkResult{name, statusFail, "hosting accounts can reach internal services; run: systemctl restart xcp-isolation"}
+	}
+	return checkResult{name, statusOK, "internal services are closed to hosting accounts"}
 }
 
 func checkKeyFile(path string) checkResult {
