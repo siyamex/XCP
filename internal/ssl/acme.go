@@ -160,7 +160,15 @@ func (a *acmeIssuer) Issue(ctx context.Context, names []string, key crypto.Signe
 	}
 	// Not CreateOrderCert: it needs a Location header on the finalize
 	// response, which RFC 8555 does not require (Pebble sends none).
-	ders, _, err := a.client.CreateCertFromOrder(ctx, order, csr, true)
+	ders, certURL, err := a.client.CreateCertFromOrder(ctx, order, csr, true)
+	for try := 0; try < certTries && certURL != "" && notFound(err); try++ {
+		select {
+		case <-ctx.Done():
+			return "", err
+		case <-time.After(certWait):
+		}
+		ders, err = a.client.FetchCert(ctx, certURL, true)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -169,6 +177,16 @@ func (a *acmeIssuer) Issue(ctx context.Context, names []string, key crypto.Signe
 		_ = pem.Encode(&out, &pem.Block{Type: "CERTIFICATE", Bytes: d})
 	}
 	return out.String(), nil
+}
+
+// Let's Encrypt may issue a certificate and answer "Certificate not found" for some seconds after.
+const certTries = 5
+
+var certWait = 3 * time.Second // shorter in tests
+
+func notFound(err error) bool {
+	var e *acme.Error
+	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound
 }
 
 // dnsSolver puts DNS-01 answers in the zones hosted here (USR-SSL-02).
