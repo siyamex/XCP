@@ -282,7 +282,23 @@ func (w *Web) InstallPHP(ctx context.Context, version string) (string, error) {
 	if !slices.Contains(w.PHPVersions(), version) {
 		return log(), fmt.Errorf("the packages are installed, but PHP-FPM %s is not there", version)
 	}
-	return log(), nil
+	return log(), w.closeDefaultPools(ctx)
+}
+
+// closeDefaultPools does so for every version: the packages of one can bring another.
+func (w *Web) closeDefaultPools(ctx context.Context) error {
+	for _, v := range w.PHPVersions() {
+		wrote, err := writeOne(w.poolDir(v), DefaultPool, DefaultPoolConf(v), 0o644)
+		if err != nil {
+			return err
+		}
+		if wrote {
+			if err := w.Services.Do(ctx, fpmUnit(v), ActionReloadOrRestart); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // phpPools are the pools of a version other than the distribution's own.
@@ -290,7 +306,7 @@ func (w *Web) phpPools(version string) []string {
 	files, _ := filepath.Glob(filepath.Join(w.poolDir(version), "*.conf"))
 	var out []string
 	for _, f := range files {
-		if n := filepath.Base(f); n != "www.conf" {
+		if n := filepath.Base(f); n != "www.conf" && n != DefaultPool {
 			out = append(out, strings.TrimSuffix(n, ".conf"))
 		}
 	}

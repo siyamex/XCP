@@ -368,7 +368,8 @@ var (
     </Directory>
     <Directory {{.DocRoot}}>
         Options -Indexes -ExecCGI -Includes +SymLinksIfOwnerMatch
-        AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverride AuthConfig Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverrideList {{.S.HtaccessList}}
 {{- if .Blocked}}
         <RequireAll>
             Require all granted
@@ -392,6 +393,11 @@ var (
         Require valid-user
     </Directory>
 {{- end}}
+    # A .htaccess can name any PHP socket, another account's too. PHP gets
+    # scripts of this account only, and no settings that lift a pool's limits.
+    ProxyFCGISetEnvIf "true" "!PHP_VALUE"
+    ProxyFCGISetEnvIf "true" "!PHP_ADMIN_VALUE"
+    ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') !~ m#^(proxy:fcgi://[^/]*)?{{.S.Home}}/(?!.*\.\w+([/?].*)?{{.S.Home}}/)#" SCRIPT_FILENAME "/dev/null"
     <FilesMatch "\.(php|phtml)$">
         SetHandler "proxy:unix:{{.Socket}}|fcgi://localhost"
     </FilesMatch>
@@ -521,6 +527,31 @@ php_value[{{index . 0}}] = {{index . 1}}
 {{- end}}
 `))
 )
+
+// HtaccessList is what AllowOverride FileInfo allows of the modules XCP loads,
+// but for mod_proxy_fcgi's: they could undo the limits in the virtual host (ADR-0267).
+const HtaccessList = "AcceptPathInfo AddCharset AddDefaultCharset AddEncoding AddHandler AddInputFilter AddLanguage AddOutputFilter " +
+	"AddOutputFilterByType AddType AliasPreservePath BrowserMatch BrowserMatchNoCase CGIVar DefaultLanguage DefaultType EnableMMAP " +
+	"EnableSendfile ErrorDocument FileETag ForceLanguagePriority ForceType Header LanguagePriority MultiviewsMatch PassEnv " +
+	"QualifyRedirectURL Redirect RedirectMatch RedirectPermanent RedirectRelative RedirectTemp RemoveCharset RemoveEncoding " +
+	"RemoveHandler RemoveInputFilter RemoveLanguage RemoveOutputFilter RemoveType RequestHeader RewriteBase RewriteCond " +
+	"RewriteEngine RewriteOptions RewriteRule SetEnv SetEnvIf SetEnvIfExpr SetEnvIfNoCase SetHandler SetInputFilter " +
+	"SetOutputFilter UnsetEnv"
+
+// HtaccessList is for the template.
+func (siteData) HtaccessList() string { return HtaccessList }
+
+// DefaultPool is the file that closes the pool PHP's package brings: it runs as
+// the web server without open_basedir, and a .htaccess could use it (ADR-0267).
+// It sorts after www.conf, so its lines win; without www.conf it is complete.
+const DefaultPool = "xcp_default.conf"
+
+// DefaultPoolConf is that file. A socket of another name, so a reload is enough.
+func DefaultPoolConf(version string) []byte {
+	return []byte("; Managed by XCP (ADR-0267). Do not edit: changes are overwritten.\n[www]\nuser = 65534\ngroup = 65534\n" +
+		"listen = /run/php/xcp_default-" + version + ".sock\nlisten.owner = root\nlisten.group = root\nlisten.mode = 0600\n" +
+		"pm = ondemand\npm.max_children = 1\n")
+}
 
 type siteData struct {
 	Site

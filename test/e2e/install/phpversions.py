@@ -70,6 +70,8 @@ body = runs("phpnew1", new)
 missing = [e for e in ("mysqli", "pdo_mysql", "mbstring", "gd", "zip", "curl", "intl", "dom", "zend opcache", "redis") if e not in body.split("|")[-1].split(",")]
 check(body != "" and not missing, f"a site on {new} works, with the extensions", f"{st} {str(a)[:200]} missing {missing}")
 check(all(subprocess.run(["systemctl", "is-active", f"php{v}-fpm"], capture_output=True, text=True).stdout.strip() == "active" for v in old + [new]), "both PHP-FPM run")
+open_pools = subprocess.run("for f in /usr/sbin/php-fpm[0-9]*; do v=${f##*fpm}; [ -S /run/php/php$v-fpm.sock ] && echo $v; done", shell=True, capture_output=True, text=True).stdout.split()
+check(not open_pools, "the default pool of every version is closed (ADR-0267)", str(open_pools))
 check(api("DELETE", f"/server/php/{new}")[0] == 409, "a version a site uses cannot be removed")
 
 # The installer run again (every update of XCP does it) leaves phpMyAdmin and webmail on the version they have.

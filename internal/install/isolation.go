@@ -3,7 +3,10 @@ package install
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
+
+	"github.com/siyamex/XCP/internal/agent"
 )
 
 // The loopback is shared by everyone on the server, so services that listen there for XCP's own use are closed to the hosting accounts (ADR-0266).
@@ -41,6 +44,23 @@ func (in *installer) isolation(ctx context.Context) error {
 			return fmt.Errorf("the web server's user: %w", err)
 		}
 		webUID = 0
+	}
+	if !in.o.NoWeb {
+		for _, v := range in.o.Sys.PHPFPMVersions() {
+			pools := "/etc/php/" + v + "/fpm/pool.d"
+			if err := os.MkdirAll(in.path(pools), 0o755); err != nil { //nolint:gosec // G301: like the rest of /etc
+				return err
+			}
+			wrote, err := in.writeFile(pools+"/"+agent.DefaultPool, agent.DefaultPoolConf(v), 0o644, rootRoot, false)
+			if err != nil {
+				return err
+			}
+			if wrote {
+				if err := in.o.Sys.Systemctl(ctx, "reload-or-restart", "php"+v+"-fpm.service"); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	if _, err := in.writeFile(IsolationFile, []byte(renderIsolation(webUID)), 0o644, rootRoot, false); err != nil {
 		return err

@@ -60,7 +60,7 @@ func TestPHPVersionsRefused(t *testing.T) {
 	if err := os.MkdirAll(pools, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{"www.conf", "xcp-alice.conf"} {
+	for _, n := range []string{"www.conf", DefaultPool, "xcp-alice.conf"} {
 		if err := os.WriteFile(filepath.Join(pools, n), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -77,5 +77,20 @@ func TestPHPVersionsRefused(t *testing.T) {
 	w.versions = func() []string { return []string{"8.3"} }
 	if _, err := w.RemovePHP(ctx, "8.3"); err == nil {
 		t.Error("the only version was removed")
+	}
+}
+
+func TestCloseDefaultPools(t *testing.T) {
+	w, m := webOnDisk(t)
+	w.versions = func() []string { return []string{"8.2", "8.3"} }
+	for _, want := range []int{2, 2} { // the second time nothing changes
+		if err := w.closeDefaultPools(t.Context()); err != nil || len(m.calls) != want {
+			t.Fatal(err, m.calls)
+		}
+	}
+	for _, v := range w.versions() {
+		if b, err := os.ReadFile(filepath.Join(w.poolDir(v), DefaultPool)); err != nil || !slices.Equal(b, DefaultPoolConf(v)) {
+			t.Fatal(v, err)
+		}
 	}
 }

@@ -116,6 +116,7 @@ func TestResellerNameservers(t *testing.T) {
 	if pt, err := e.svc.Pointing(ctx, ""); err != nil || pt.Nameservers[0] != "ns1.host.example" {
 		t.Fatalf("%+v, %v", pt, err)
 	}
+	e.waitServed(t, "example.com", has("www CNAME example.com."))
 	if got := e.nameservers("example.com"); got[0] != "ns1.host.example" {
 		t.Fatalf("the admin's customer: %q", got)
 	}

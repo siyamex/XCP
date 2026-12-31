@@ -51,13 +51,12 @@ for port, what in ((3306, "MariaDB"), (25, "the mail server"), (443, "the web se
     check(reach(port), f"it still reaches {what}")
 check(not listening(11334), "Rspamd's controller has no port")
 
-# Through Apache, which would ask as www-data.
+# Through Apache, which would ask as www-data. 503 is Apache failing to connect; any other answer came from the service.
 home = f"/home/{USER}/public_html"
-as_user(USER, home + "/.htaccess", "RewriteEngine On\nRewriteRule ^s$ http://127.0.0.1:11333/stat [P]\nRewriteRule ^d$ http://127.0.0.1:8081/api [P]\n"
-        f"RewriteRule ^u$ unix:{SOCK}|http://localhost/history [P]\n")
-for p in ("/s", "/d", "/u"):
+as_user(USER, home + "/.htaccess", "RewriteEngine On\nRewriteRule ^s$ http://127.0.0.1:11333/stat [P]\nRewriteRule ^d$ http://127.0.0.1:8081/api [P]\n")
+for p in ("/s", "/d"):
     st, body = site(DOMAIN, p)
-    check(st >= 400 and "rspamd" not in body.lower().replace("rspamd/xcp", ""), f"a proxy rule in .htaccess gets nothing ({p})", f"{st} {body[:200]}")
+    check(st == 503, f"a proxy rule in .htaccess gets nothing ({p})", f"{st} {body[:200]}")
 
 check("NOAUTH" in sh("redis-cli", "dbsize").stdout + sh("redis-cli", "dbsize").stderr, "Redis asks for a password")
 pw = open("/etc/xcp/secrets/redis-password").read().strip()
@@ -82,7 +81,8 @@ for _ in range(20):
         break
     time.sleep(1)
 check(any(r.get("subject") == subject for r in rows), "mail is still filtered, and root reads the history on the socket", str(rows)[:200])
-check(sh("runuser", "-u", USER, "--", "curl", "-s", "--unix-socket", SOCK, "http://localhost/history").returncode != 0, "the account cannot open the socket")
+for u in (USER, "www-data"):
+    check(sh("runuser", "-u", u, "--", "curl", "-s", "--unix-socket", SOCK, "http://localhost/history").returncode != 0, f"{u} cannot open the socket")
 
 sh("nft", "delete", "table", "inet", "xcp_isolation")
 check(sh("xcpctl", "doctor").returncode != 0, "doctor reports missing rules")

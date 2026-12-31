@@ -59,9 +59,15 @@ func TestVhostGolden(t *testing.T) {
     </Directory>
     <Directory /home/demo1/public_html>
         Options -Indexes -ExecCGI -Includes +SymLinksIfOwnerMatch
-        AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverride AuthConfig Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverrideList ` + HtaccessList + `
         Require all granted
     </Directory>
+    # A .htaccess can name any PHP socket, another account's too. PHP gets
+    # scripts of this account only, and no settings that lift a pool's limits.
+    ProxyFCGISetEnvIf "true" "!PHP_VALUE"
+    ProxyFCGISetEnvIf "true" "!PHP_ADMIN_VALUE"
+    ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') !~ m#^(proxy:fcgi://[^/]*)?/home/demo1/(?!.*\.\w+([/?].*)?/home/demo1/)#" SCRIPT_FILENAME "/dev/null"
     <FilesMatch "\.(php|phtml)$">
         SetHandler "proxy:unix:/run/php/xcp-demo1-8.3.sock|fcgi://localhost"
     </FilesMatch>
@@ -88,9 +94,15 @@ func TestVhostGolden(t *testing.T) {
     </Directory>
     <Directory /home/demo1/domains/shop.example>
         Options -Indexes -ExecCGI -Includes +SymLinksIfOwnerMatch
-        AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverride AuthConfig Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
+        AllowOverrideList ` + HtaccessList + `
         Require all granted
     </Directory>
+    # A .htaccess can name any PHP socket, another account's too. PHP gets
+    # scripts of this account only, and no settings that lift a pool's limits.
+    ProxyFCGISetEnvIf "true" "!PHP_VALUE"
+    ProxyFCGISetEnvIf "true" "!PHP_ADMIN_VALUE"
+    ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') !~ m#^(proxy:fcgi://[^/]*)?/home/demo1/(?!.*\.\w+([/?].*)?/home/demo1/)#" SCRIPT_FILENAME "/dev/null"
     <FilesMatch "\.(php|phtml)$">
         SetHandler "proxy:unix:/run/php/xcp-demo1-8.3.sock|fcgi://localhost"
     </FilesMatch>
