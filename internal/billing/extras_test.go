@@ -26,7 +26,7 @@ func (r *rig) payByStripe(id string, amount int) {
 		r.t.Fatal(err)
 	}
 	for range 6000 {
-		if st, _ := r.status(id); st == Active {
+		if st, _ := r.status(id); st == Active && r.idle() {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)

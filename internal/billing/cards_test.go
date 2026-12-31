@@ -105,7 +105,7 @@ func TestSavedCardIsChargedRetriedAndRemoved(t *testing.T) {
 	// The next invoice: the run's answer was lost, and Stripe's event settles it.
 	until2 := until
 	for range 6000 {
-		if until2, _ = r.subscription(acc); until2.After(until) {
+		if until2, _ = r.subscription(acc); until2.After(until) && r.idle() {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
